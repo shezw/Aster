@@ -47,6 +47,71 @@ bool aster_timer_cancel(Aster *a, uint64_t id)
 }
 uint64_t aster_render_now_ns(const Aster *a)
 { return a && a->rendering ? a->render_time : aster_now_ns(a); }
+static void advance_frame_clock(bool *has_last, uint64_t *last_ns, uint64_t now, uint64_t interval)
+{
+    if (interval == UINT64_MAX) return;
+    if (*has_last && interval > 0) {
+        uint64_t next = add_time(*last_ns, interval);
+        uint64_t limit = add_time(next, interval);
+        if (now >= next && now < limit) {
+            *last_ns = next;
+            return;
+        }
+    }
+    *last_ns = now;
+    *has_last = true;
+}
+uint64_t aster_view_frame_delay_ns(const Aster *a)
+{
+    uint64_t interval = aster_get_frame_interval_ns(a);
+    if (interval == UINT64_MAX) return UINT64_MAX;
+    if (!a->view_frame_has_last) return 0;
+    uint64_t now = aster_now_ns(a);
+    uint64_t due = add_time(a->view_frame_last_ns, interval);
+    return due > now ? due - now : 0;
+}
+bool aster_view_frame_due(const Aster *a)
+{
+    if (!a) return false;
+    if (a->rendering) return a->render_visual_due;
+    uint64_t interval = aster_get_frame_interval_ns(a);
+    if (interval == UINT64_MAX) return false;
+    if (!a->view_frame_has_last) return true;
+    return aster_now_ns(a) >= add_time(a->view_frame_last_ns, interval);
+}
+void aster_view_frame_mark(Aster *a, uint64_t now)
+{
+    if (!a) return;
+    advance_frame_clock(&a->view_frame_has_last, &a->view_frame_last_ns, now, aster_get_frame_interval_ns(a));
+}
+uint64_t aster_js_frame_delay_ns(const Aster *a)
+{
+    uint64_t interval = aster_get_js_frame_interval_ns(a);
+    if (interval == UINT64_MAX) return UINT64_MAX;
+    if (!a->js_frame_has_last) return 0;
+    uint64_t now = aster_now_ns(a);
+    uint64_t due = add_time(a->js_frame_last_ns, interval);
+    return due > now ? due - now : 0;
+}
+bool aster_js_frame_due(const Aster *a, uint64_t now)
+{
+    if (!a) return false;
+    uint64_t interval = aster_get_js_frame_interval_ns(a);
+    if (interval == UINT64_MAX) return false;
+    if (!a->js_frame_has_last) return true;
+    return now >= add_time(a->js_frame_last_ns, interval);
+}
+void aster_js_frame_mark(Aster *a, uint64_t now)
+{
+    if (!a) return;
+    advance_frame_clock(&a->js_frame_has_last, &a->js_frame_last_ns, now, aster_get_js_frame_interval_ns(a));
+}
+void aster_js_frame_reset(Aster *a)
+{
+    if (!a) return;
+    a->js_frame_has_last = false;
+    a->js_frame_last_ns = 0;
+}
 static uint64_t render_delay(Aster *a)
 {
     if(a->rendering)return 0;
@@ -56,7 +121,16 @@ static uint64_t render_delay(Aster *a)
 }
 static AsterStatus render(Aster *a,size_t *remaining)
 {
-    if(!a->rendering){a->render_requested=false;a->render_time=aster_now_ns(a);a->render_phase=0;a->rendering=true;}
+    if(!a->rendering){
+        a->render_requested=false;
+        a->render_time=aster_now_ns(a);
+        a->render_phase=0;
+        a->rendering=true;
+        uint64_t interval=aster_get_frame_interval_ns(a);
+        a->render_visual_due=interval!=UINT64_MAX &&
+            (!a->view_frame_has_last || a->render_time>=add_time(a->view_frame_last_ns,interval));
+        a->last_render_visual_due=a->render_visual_due;
+    }
     while(a->render_phase<=ASTER_FRAME_RESIZE && !a->closed){
         bool complete=true;AsterStatus status=ASTER_OK;
         if((a->render_phase==ASTER_FRAME_EVENTS || a->render_phase==ASTER_FRAME_LAYOUT) && a->view_pump)
@@ -78,7 +152,8 @@ AsterStatus aster_pump_for(Aster *a, size_t max_tasks, uint64_t task_batch_ns,
     a->pumping = true;
     ++a->pump_epoch;
     AsterStatus status=ASTER_OK;
-    uint64_t deadline=task_batch_ns==UINT64_MAX?UINT64_MAX:add_time(aster_now_ns(a),task_batch_ns);
+    uint64_t pump_start=aster_now_ns(a);
+    uint64_t deadline=task_batch_ns==UINT64_MAX?UINT64_MAX:add_time(pump_start,task_batch_ns);
     size_t performed=0,task_limit=max_tasks;bool resumed=a->rendering;
     if(resumed){
         size_t remaining=max_tasks;status=render(a,&remaining);performed=max_tasks-remaining;
@@ -149,6 +224,10 @@ AsterStatus aster_pump_for(Aster *a, size_t max_tasks, uint64_t task_batch_ns,
      * render work waits for the next pump; unused quota still services input. */
     if(resumed)a->view_turn=false;
 finish:
+    {
+        uint64_t pump_end = aster_now_ns(a);
+        a->last_pump_ns = pump_end >= pump_start ? pump_end - pump_start : 0;
+    }
     a->pumping = false;
     if (a->closed) aster_close(a);
     if (next_delay && a->timers) {

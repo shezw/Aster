@@ -155,7 +155,10 @@ AsterStatus view_scroll_pump(void *opaque,unsigned phase,size_t *remaining,bool 
     view_ui_tick(v);
     if(phase==ASTER_FRAME_LAYOUT){
         *complete=true;
-        AsterStatus status=aster_view_update(v);
+        bool need_update=v->dirty || v->revision!=v->document->revision ||
+            css_document_style_needs_update(v->styles) || v->pending_motion ||
+            aster_view_frame_due(v->owner);
+        AsterStatus status=need_update?aster_view_update(v):ASTER_OK;
         if(status==ASTER_OK && v->hover_pending && aster_render_now_ns(v->owner)>=v->hover_due){
             if(!*remaining){*complete=false;return ASTER_OK;}
             bool changed=false;
@@ -167,23 +170,30 @@ AsterStatus view_scroll_pump(void *opaque,unsigned phase,size_t *remaining,bool 
                 if(status==ASTER_OK && !v->owner->closed)status=aster_view_update(v);
                 /* A :hover rule may itself move the hit target. Re-evaluate
                  * at a later frame instead of oscillating inside this one. */
-                if(v->hover_pending)v->hover_due=aster_render_now_ns(v->owner)+UINT64_C(16000000);
+                if(v->hover_pending){
+                    uint64_t interval=aster_get_frame_interval_ns(v->owner);
+                    uint64_t now=aster_render_now_ns(v->owner);
+                    v->hover_due=(interval==UINT64_MAX || UINT64_MAX-now<interval)?UINT64_MAX:now+interval;
+                }
             }
         }
         v->frame_ready=status==ASTER_OK;
         return status;
     }
     v->frame_ready=false;
+    bool visual_due=aster_view_frame_due(v->owner);
     AsterStatus status=ASTER_OK;v->dispatching=true;++v->owner->callback_depth;
     if(!v->frame_phase){
         bool resized;
         status=deliver_resize(v,remaining,&resized);
         if(status!=ASTER_OK || !resized || v->owner->closed)goto done;
-        for (ViewScroll *s=v->scrolls;s;s=s->next) if (s->motion || view_scroll_physics_active(s)) {
-            status=aster_view_update(v);
-            if (status==ASTER_OK)status=view_scroll_advance(v);
-            if (status==ASTER_OK)status=view_scroll_physics_advance(v);
-            break;
+        if(visual_due){
+            for (ViewScroll *s=v->scrolls;s;s=s->next) if (s->motion || view_scroll_physics_active(s)) {
+                status=aster_view_update(v);
+                if (status==ASTER_OK)status=view_scroll_advance(v);
+                if (status==ASTER_OK)status=view_scroll_physics_advance(v);
+                break;
+            }
         }
         if(status==ASTER_OK && !v->scroll_batch)status=settle_anchor_events(v);
         if(status==ASTER_OK){
@@ -198,27 +208,50 @@ AsterStatus view_scroll_pump(void *opaque,unsigned phase,size_t *remaining,bool 
     if(status==ASTER_OK && v->frame_phase==2){
         status=view_frame_styles(v);
         if(status==ASTER_OK)status=css_document_style_dispatch(v->styles,remaining);
-        if(status==ASTER_OK && !css_document_style_batch_pending(v->styles)){v->frame_phase=0;*complete=true;}
+        if(status==ASTER_OK && !css_document_style_batch_pending(v->styles)){
+            bool has_motion=css_document_style_motion_active(v->styles) || view_ui_motion_active(v);
+            if(!has_motion)for(ViewScroll *s=v->scrolls;s;s=s->next)if(s->motion || view_scroll_physics_active(s)){has_motion=true;break;}
+            if(has_motion){
+                if(visual_due)aster_view_frame_mark(v->owner,aster_render_now_ns(v->owner));
+            }else{
+                v->owner->view_frame_has_last=false;
+            }
+            v->frame_phase=0;*complete=true;
+        }
     }
 done:
     --v->owner->callback_depth;v->dispatching=false;
     return v->owner->closed?ASTER_CLOSED:status;
 }
+uint32_t view_frame_activity(const void *opaque)
+{
+    const AsterView *v=opaque;
+    uint32_t flags=ASTER_ACTIVITY_NONE;
+    if(!v)return flags;
+    if(aster_document_visible(v->document))flags|=ASTER_ACTIVITY_VISIBLE;
+    if(v->dirty || v->revision!=v->document->revision || v->damage_all || v->damage.width)
+        flags|=ASTER_ACTIVITY_DIRTY;
+    if(css_document_style_motion_active(v->styles))flags|=ASTER_ACTIVITY_CSS_MOTION;
+    for(const ViewScroll *s=v->scrolls;s;s=s->next)if(s->motion || view_scroll_physics_active(s)){flags|=ASTER_ACTIVITY_SCROLL;break;}
+    if(view_ui_motion_active(v))flags|=ASTER_ACTIVITY_UI_MOTION;
+    return flags;
+}
 uint64_t view_scroll_delay(void *opaque)
 {
     AsterView *v=opaque;
     uint64_t hover=UINT64_MAX;
-    if(v->hover_pending){
+    if(v->hover_pending && v->hover_due!=UINT64_MAX){
         uint64_t now=aster_now_ns(v->owner);
         if(now>=v->hover_due)return 0;
         hover=v->hover_due-now;
     }
     if(viewport_resized(v) || v->window_resize_checked || css_document_style_events_pending(v->styles))return 0;
     if (v->dirty || v->revision!=v->document->revision || v->scroll_events || v->scroll_batch) return 0;
-    if(css_document_style_motion_active(v->styles) && hover>UINT64_C(16000000))hover=UINT64_C(16000000);
-    uint64_t now_d = aster_now_ns(v->owner);
+    uint64_t frame_delay=aster_view_frame_delay_ns(v->owner);
+    if(css_document_style_motion_active(v->styles) && hover>frame_delay)hover=frame_delay;
+    uint64_t now_d=aster_now_ns(v->owner);
     for (ViewScroll *s=v->scrolls;s;s=s->next) {
-        if (s->motion && hover>UINT64_C(16000000)) hover=UINT64_C(16000000);
+        if (s->motion && hover>frame_delay) hover=frame_delay;
         uint64_t pd = view_scroll_physics_delay(v, s, now_d);
         if (pd < hover) hover = pd;
     }

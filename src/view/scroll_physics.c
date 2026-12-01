@@ -406,16 +406,17 @@ AsterStatus view_scroll_wheel_snap_arm(AsterView *v, uint32_t index, unsigned ax
 
 uint64_t view_scroll_physics_delay(const AsterView *v, const ViewScroll *s, uint64_t now)
 {
-    (void)v;
-    if (!s || !s->physics) return UINT64_MAX;
+    if (!v || !s || !s->physics) return UINT64_MAX;
+    uint64_t frame_delay = aster_view_frame_delay_ns(v->owner);
+    if (frame_delay == UINT64_MAX) return UINT64_MAX;
     const ViewScrollPhysics *p = s->physics;
     if (p->mode != VIEW_SCROLL_PHYS_IDLE ||
         fabs(p->overscroll_x) > 0.1 || fabs(p->overscroll_y) > 0.1)
-        return UINT64_C(16000000);
+        return frame_delay;
     for (size_t i = 0; i < p->trail_count; ++i) {
         if (fabs(p->trails[i].offset_x) > 0.1 || fabs(p->trails[i].offset_y) > 0.1 ||
             fabs(p->trails[i].vel_x) > 1.0 || fabs(p->trails[i].vel_y) > 1.0)
-            return UINT64_C(16000000);
+            return frame_delay;
     }
     if (p->snap_due_ns) {
         return now >= p->snap_due_ns ? 0u : (p->snap_due_ns - now);

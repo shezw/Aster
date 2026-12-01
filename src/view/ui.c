@@ -188,6 +188,13 @@ static void step_wheel_physics(AsterView *v)
     }
     if (value_changed) (void)write_temporal_value(v,w);
 }
+bool view_ui_motion_active(const AsterView *v)
+{
+    if (!v || !v->ui) return false;
+    if (v->ui->moving) return true;
+    DomWidget *modal=view_ui_modal(v->ui);
+    return modal && modal->picker_mode==UI_PICKER_TIME && wheel_active(v->ui);
+}
 void view_ui_tick(AsterView *v)
 {
     if (!v->ui) return;
@@ -197,7 +204,7 @@ void view_ui_tick(AsterView *v)
         refresh_notice(v,v->ui->validation);
         if(!v->ui)return;
     }
-    step_wheel_physics(v);
+    if (!v->owner->rendering || aster_view_frame_due(v->owner)) step_wheel_physics(v);
     uint64_t now=aster_now_ns(v->owner);
     for (DomWidget *w=v->ui->first,*next;w;w=next) {
         next=w->next;if (w->expires && w->expires<=now) finish(v,w,true);
@@ -209,12 +216,13 @@ uint64_t view_ui_delay(AsterView *v)
     uint64_t now=aster_now_ns(v->owner),delay=UINT64_MAX;
     for (DomWidget *w=v->ui->first;w;w=w->next)
         if (w->expires) { uint64_t d=w->expires>now?w->expires-now:0;if (d<delay) delay=d; }
+    uint64_t frame_delay=aster_view_frame_delay_ns(v->owner);
     DomWidget *modal=view_ui_modal(v->ui);
-    if (modal && modal->picker_mode==UI_PICKER_TIME && wheel_active(v->ui) && delay>UINT64_C(16000000))
-        delay=UINT64_C(16000000);
+    if (modal && modal->picker_mode==UI_PICKER_TIME && wheel_active(v->ui) && delay>frame_delay)
+        delay=frame_delay;
     if (!modal) {
         DomWidget *visible=v->ui->first;while (visible->next) visible=visible->next;
-        if (visible->kind==UI_PROGRESS && visible->fraction<0 && delay>UINT64_C(16000000)) delay=UINT64_C(16000000);
+        if (visible->kind==UI_PROGRESS && visible->fraction<0 && delay>frame_delay) delay=frame_delay;
     }
     return delay;
 }

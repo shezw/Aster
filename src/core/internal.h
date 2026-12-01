@@ -156,11 +156,31 @@ struct Aster {
 #if ASTER_INSPECTOR_ENABLE
     struct AsterProfRecorder *prof_recorder;
 #endif
+    /* Dynamic frame rate state and telemetry (appended for ABI stability). */
+    AsterFpsTier fps_tier, fixed_js_fps;
+    bool fixed_js_frames;
+    bool view_frame_has_last, js_frame_has_last;
+    bool render_visual_due, last_render_visual_due;
+    uint64_t view_frame_last_ns, js_frame_last_ns;
+    uint32_t (*view_activity)(const void *);
+    uint32_t (*script_activity)(const void *);
+    AsterFpsObserver fps_observer;
+    void *fps_observer_context;
+    uint64_t last_pump_ns, last_render_ns, last_present_ns, last_input_ns, frame_count;
+    uint32_t last_dirty_pixels;
 };
 enum { ASTER_FRAME_EVENTS, ASTER_FRAME_CALLBACKS, ASTER_FRAME_LAYOUT, ASTER_FRAME_RESIZE };
 /* Render operations share a frozen snapshot; performance.now/timers use the
  * actual monotonic clock, even when a quota splits a render across pumps. */
 uint64_t aster_render_now_ns(const Aster *);
+uint64_t aster_view_frame_delay_ns(const Aster *);
+bool aster_view_frame_due(const Aster *);
+void aster_view_frame_mark(Aster *, uint64_t now);
+uint64_t aster_js_frame_delay_ns(const Aster *);
+bool aster_js_frame_due(const Aster *, uint64_t now);
+void aster_js_frame_mark(Aster *, uint64_t now);
+void aster_js_frame_reset(Aster *);
+void aster_frame_record_render(Aster *, uint64_t render_ns, uint32_t dirty_pixels);
 void aster_resources_shutdown(Aster *instance);
 const void *aster_resource_map(const AsterResource *resource);
 void aster_app_shutdown(Aster *instance);

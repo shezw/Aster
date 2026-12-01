@@ -395,6 +395,7 @@ AsterStatus view_scroll_queue(AsterView *,AsterNode *,bool changed,bool complete
 void view_scroll_events_clear(void *);
 AsterStatus view_scroll_pump(void *,unsigned,size_t *remaining,bool *complete);
 uint64_t view_scroll_delay(void *);
+uint32_t view_frame_activity(const void *);
 AsterStatus view_scroll_advance(AsterView *);
 uint32_t view_scroll_hit_box(const AsterView *,AsterNode *);
 AsterNode *view_pan_container(const AsterView *,AsterNode *,double dx,double dy,unsigned *axis);

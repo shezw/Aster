@@ -14,8 +14,52 @@ extern "C" {
 
 #define ASTER_DEFAULT_MEMORY_LIMIT ((size_t)8 * 1024 * 1024)
 #define ASTER_DEFAULT_RESOURCE_LIMIT ((size_t)256 * 1024)
+#ifndef ASTER_MAX_FPS
+#define ASTER_MAX_FPS 120u
+#endif
+#ifndef ASTER_DEFAULT_FPS
+#define ASTER_DEFAULT_FPS 60u
+#endif
+#ifndef ASTER_FIXED_JS_FRAMES
+/* 0 = follow dynamic FPS; otherwise a compile-time fixed JS rAF tier. */
+#define ASTER_FIXED_JS_FRAMES 0u
+#endif
 typedef struct Aster Aster;
 typedef struct AsterResource AsterResource;
+typedef enum {
+    ASTER_FPS_0   = 0,
+    ASTER_FPS_1   = 1,
+    ASTER_FPS_5   = 5,
+    ASTER_FPS_10  = 10,
+    ASTER_FPS_30  = 30,
+    ASTER_FPS_60  = 60,
+    ASTER_FPS_90  = 90,
+    ASTER_FPS_120 = 120,
+    ASTER_FPS_MAX = 0xFFFFu /* Resolves to compile-time ASTER_MAX_FPS. */
+} AsterFpsTier;
+typedef enum {
+    ASTER_ACTIVITY_NONE       = 0,
+    ASTER_ACTIVITY_INPUT      = 1u << 0,
+    ASTER_ACTIVITY_SCROLL     = 1u << 1,
+    ASTER_ACTIVITY_CSS_MOTION = 1u << 2,
+    ASTER_ACTIVITY_RAF        = 1u << 3,
+    ASTER_ACTIVITY_UI_MOTION  = 1u << 4,
+    ASTER_ACTIVITY_DIRTY      = 1u << 5,
+    ASTER_ACTIVITY_VISIBLE    = 1u << 6
+} AsterFrameActivityFlags;
+typedef struct {
+    uint32_t flags;             /* Bitmask of AsterFrameActivityFlags. */
+    uint32_t current_fps;       /* Resolved effective frame rate in Hz. */
+    uint32_t js_fps;            /* Resolved effective JS rAF rate in Hz. */
+    AsterFpsTier tier;          /* Active configured tier. */
+    uint64_t last_pump_ns;      /* Duration of the last aster_pump_for call. */
+    uint64_t last_render_ns;    /* Duration of the last view render_changes call. */
+    uint64_t last_present_ns;   /* Last host-reported presentation duration. */
+    uint64_t last_input_ns;     /* Monotonic timestamp of the last input event. */
+    uint64_t frame_count;       /* Total non-empty rendered frames. */
+    uint32_t last_dirty_pixels; /* Pixels painted in the last render_changes call. */
+} AsterFrameMetrics;
+typedef void (*AsterFpsObserver)(Aster *instance, AsterFpsTier tier, uint32_t effective_fps, void *context);
 typedef enum {
     ASTER_OK, ASTER_EOF, ASTER_INVALID, ASTER_NOMEM, ASTER_IO,
     ASTER_NOT_FOUND, ASTER_CORRUPT, ASTER_UNSUPPORTED, ASTER_DENIED,
@@ -159,9 +203,17 @@ typedef struct {
      * Zero means unmeasured, not proof of zero static/stack usage. */
     size_t reserved_bytes;
     AsterPolicy policy;
-    /* Minimum interval between animation-frame callback batches. Zero selects
-     * the default 16 ms; the host still decides when to call pump/present. */
+    /* Optional explicit frame interval override in ns. Zero derives the interval
+     * from fps_tier (default ASTER_FPS_60). Calling aster_set_fps_tier clears this. */
     uint64_t frame_interval_ns;
+    /* Active discrete FPS tier (default ASTER_FPS_60). Controlled by host/OS or app. */
+    AsterFpsTier fps_tier;
+    /* Lock JS requestAnimationFrame to fixed_js_fps instead of following fps_tier.
+     * Compile-time ASTER_FIXED_JS_FRAMES > 0 always forces this on. */
+    bool fixed_js_frames;
+    AsterFpsTier fixed_js_fps;
+    /* Permit JS aster.fps.set() to switch tiers (default true). Set false for OS-only policy. */
+    bool allow_script_fps_control;
     /* Per-resource default for buffered loading. Zero selects 256 KiB.
      * HTTP transport limits and the instance heap budget still apply. */
     size_t resource_limit_bytes;
@@ -207,6 +259,24 @@ void aster_free(Aster *instance, void *memory);
 
 /* Instance monotonic clock, also the timestamp domain of queued input. */
 uint64_t aster_now_ns(const Aster *instance);
+
+/* Dynamic FPS tier utilities and runtime control (policy owned by host/OS/app). */
+uint32_t aster_fps_max(void);
+bool aster_fps_tier_valid(AsterFpsTier tier);
+uint32_t aster_fps_resolve(AsterFpsTier tier);
+uint64_t aster_fps_interval_ns(AsterFpsTier tier);
+AsterStatus aster_fps_parse_tier(const char *text, AsterFpsTier *out);
+AsterStatus aster_set_fps_tier(Aster *instance, AsterFpsTier tier);
+AsterFpsTier aster_get_fps_tier(const Aster *instance);
+uint32_t aster_get_fps(const Aster *instance);
+uint64_t aster_get_frame_interval_ns(const Aster *instance);
+uint32_t aster_get_js_fps(const Aster *instance);
+uint64_t aster_get_js_frame_interval_ns(const Aster *instance);
+bool aster_is_js_fps_fixed(const Aster *instance);
+AsterStatus aster_set_js_fps_fixed(Aster *instance, bool fixed, AsterFpsTier tier);
+void aster_set_fps_observer(Aster *instance, AsterFpsObserver observer, void *context);
+AsterFrameMetrics aster_frame_metrics(const Aster *instance);
+void aster_frame_report_present(Aster *instance, uint64_t present_ns);
 
 typedef void (*AsterTask)(Aster *instance, void *context);
 AsterStatus aster_timer_start(Aster *instance, uint64_t delay_ns,

@@ -4,12 +4,80 @@
 #include <limits.h>
 #include <math.h>
 
+_Static_assert(ASTER_MAX_FPS >= 1u && ASTER_MAX_FPS <= 1000u,
+               "ASTER_MAX_FPS must be between 1 and 1000");
+
+uint32_t aster_fps_max(void)
+{
+    return (uint32_t)ASTER_MAX_FPS;
+}
+
+bool aster_fps_tier_valid(AsterFpsTier tier)
+{
+    switch (tier) {
+    case ASTER_FPS_0:
+    case ASTER_FPS_1:
+    case ASTER_FPS_5:
+    case ASTER_FPS_10:
+    case ASTER_FPS_30:
+    case ASTER_FPS_60:
+    case ASTER_FPS_90:
+    case ASTER_FPS_120:
+    case ASTER_FPS_MAX:
+        return true;
+    }
+    return false;
+}
+
+uint32_t aster_fps_resolve(AsterFpsTier tier)
+{
+    if (!aster_fps_tier_valid(tier) || tier == ASTER_FPS_0) return 0;
+    if (tier == ASTER_FPS_MAX) return (uint32_t)ASTER_MAX_FPS;
+    uint32_t fps = (uint32_t)tier;
+    return fps > (uint32_t)ASTER_MAX_FPS ? (uint32_t)ASTER_MAX_FPS : fps;
+}
+
+uint64_t aster_fps_interval_ns(AsterFpsTier tier)
+{
+    uint32_t fps = aster_fps_resolve(tier);
+    return fps ? UINT64_C(1000000000) / fps : UINT64_MAX;
+}
+
+AsterStatus aster_fps_parse_tier(const char *text, AsterFpsTier *out)
+{
+    if (!text || !*text || !out) return ASTER_INVALID;
+    if ((text[0] == 'm' || text[0] == 'M') &&
+        (text[1] == 'a' || text[1] == 'A') &&
+        (text[2] == 'x' || text[2] == 'X') && !text[3]) {
+        *out = ASTER_FPS_MAX;
+        return ASTER_OK;
+    }
+    uint32_t value = 0;
+    for (const char *p = text; *p; ++p) {
+        if (*p < '0' || *p > '9') return ASTER_INVALID;
+        if (value > 10000u) return ASTER_INVALID;
+        value = value * 10u + (uint32_t)(*p - '0');
+    }
+    if (!aster_fps_tier_valid((AsterFpsTier)value)) return ASTER_INVALID;
+    *out = (AsterFpsTier)value;
+    return ASTER_OK;
+}
+
 void aster_config_init(AsterConfig *c)
 {
     if (!c) return;
     memset(c, 0, sizeof(*c));
     c->memory_limit = ASTER_DEFAULT_MEMORY_LIMIT;
-    c->frame_interval_ns = UINT64_C(16000000);
+    c->frame_interval_ns = 0;
+    c->fps_tier = ASTER_FPS_60;
+#if ASTER_FIXED_JS_FRAMES
+    c->fixed_js_frames = true;
+    c->fixed_js_fps = (AsterFpsTier)ASTER_FIXED_JS_FRAMES;
+#else
+    c->fixed_js_frames = false;
+    c->fixed_js_fps = ASTER_FPS_60;
+#endif
+    c->allow_script_fps_control = true;
     c->network_cache_directory = "./aster_cache";
     c->policy = (AsterPolicy){true, true, true, true, true};
 }
@@ -84,7 +152,9 @@ AsterStatus aster_create(const AsterConfig *c, Aster **out)
         !c->platform.now_ns || !c->platform.file_open ||
         !c->platform.file_read_at || !c->platform.file_close ||
         !isfinite(c->platform.device_pixel_ratio) || c->platform.device_pixel_ratio<0 ||
-        (c->preferred_language && !language_shape(c->preferred_language)))
+        (c->preferred_language && !language_shape(c->preferred_language)) ||
+        !aster_fps_tier_valid(c->fps_tier) ||
+        (c->fixed_js_frames && !aster_fps_tier_valid(c->fixed_js_fps)))
         return ASTER_INVALID;
     if (c->reserved_bytes > c->memory_limit ||
         sizeof(Aster) > c->memory_limit - c->reserved_bytes)
@@ -119,6 +189,14 @@ AsterStatus aster_create(const AsterConfig *c, Aster **out)
             a->config.platform.parallel_workers = 1u;
         }
     }
+    a->fps_tier = c->fps_tier;
+#if ASTER_FIXED_JS_FRAMES
+    a->fixed_js_frames = true;
+    a->fixed_js_fps = (AsterFpsTier)ASTER_FIXED_JS_FRAMES;
+#else
+    a->fixed_js_frames = c->fixed_js_frames;
+    a->fixed_js_fps = c->fixed_js_frames ? c->fixed_js_fps : ASTER_FPS_60;
+#endif
     *out = a;
     return ASTER_OK;
 }
@@ -474,6 +552,125 @@ void aster_wake(Aster *a)
     ++a->callback_depth;
     a->config.platform.wake(a->config.platform.context);
     --a->callback_depth;
+}
+
+AsterStatus aster_set_fps_tier(Aster *a, AsterFpsTier tier)
+{
+    if (!a || !aster_fps_tier_valid(tier)) return ASTER_INVALID;
+    if (a->closed) return ASTER_CLOSED;
+    uint64_t old_interval = aster_get_frame_interval_ns(a);
+    bool changed = a->fps_tier != tier || a->config.frame_interval_ns != 0;
+    a->fps_tier = tier;
+    a->config.frame_interval_ns = 0;
+    uint64_t new_interval = aster_get_frame_interval_ns(a);
+    if (changed && a->fps_observer) {
+        ++a->callback_depth;
+        a->fps_observer(a, tier, aster_fps_resolve(tier), a->fps_observer_context);
+        --a->callback_depth;
+        if (a->closed) aster_close(a);
+    }
+    if (!a->closed && new_interval < old_interval) aster_wake(a);
+    return a->closed ? ASTER_CLOSED : ASTER_OK;
+}
+
+AsterFpsTier aster_get_fps_tier(const Aster *a)
+{
+    return a ? a->fps_tier : ASTER_FPS_0;
+}
+
+uint64_t aster_get_frame_interval_ns(const Aster *a)
+{
+    if (!a) return UINT64_MAX;
+    if (a->config.frame_interval_ns) return a->config.frame_interval_ns;
+    return aster_fps_interval_ns(a->fps_tier);
+}
+
+uint32_t aster_get_fps(const Aster *a)
+{
+    if (!a) return 0;
+    if (a->config.frame_interval_ns) {
+        uint64_t fps = UINT64_C(1000000000) / a->config.frame_interval_ns;
+        return fps > UINT32_MAX ? UINT32_MAX : (uint32_t)fps;
+    }
+    return aster_fps_resolve(a->fps_tier);
+}
+
+uint32_t aster_get_js_fps(const Aster *a)
+{
+    if (!a) return 0;
+    if (a->fixed_js_frames) return aster_fps_resolve(a->fixed_js_fps);
+    return aster_get_fps(a);
+}
+
+uint64_t aster_get_js_frame_interval_ns(const Aster *a)
+{
+    if (!a) return UINT64_MAX;
+    if (a->fixed_js_frames) return aster_fps_interval_ns(a->fixed_js_fps);
+    return aster_get_frame_interval_ns(a);
+}
+
+bool aster_is_js_fps_fixed(const Aster *a)
+{
+    return a && a->fixed_js_frames;
+}
+
+AsterStatus aster_set_js_fps_fixed(Aster *a, bool fixed, AsterFpsTier tier)
+{
+    if (!a || (fixed && !aster_fps_tier_valid(tier))) return ASTER_INVALID;
+    if (a->closed) return ASTER_CLOSED;
+#if ASTER_FIXED_JS_FRAMES
+    (void)fixed;
+    (void)tier;
+    return ASTER_DENIED;
+#else
+    uint64_t old_interval = aster_get_js_frame_interval_ns(a);
+    a->fixed_js_frames = fixed;
+    if (fixed) a->fixed_js_fps = tier;
+    uint64_t new_interval = aster_get_js_frame_interval_ns(a);
+    if (new_interval < old_interval) aster_wake(a);
+    return ASTER_OK;
+#endif
+}
+
+void aster_set_fps_observer(Aster *a, AsterFpsObserver observer, void *context)
+{
+    if (!a) return;
+    a->fps_observer = observer;
+    a->fps_observer_context = observer ? context : NULL;
+}
+
+AsterFrameMetrics aster_frame_metrics(const Aster *a)
+{
+    AsterFrameMetrics m = {0};
+    if (!a) return m;
+    uint32_t flags = ASTER_ACTIVITY_NONE;
+    if (a->input_head) flags |= ASTER_ACTIVITY_INPUT;
+    if (a->view && a->view_activity) flags |= a->view_activity(a->view);
+    if (a->script && a->script_activity) flags |= a->script_activity(a->script);
+    m.flags = flags;
+    m.current_fps = aster_get_fps(a);
+    m.js_fps = aster_get_js_fps(a);
+    m.tier = a->fps_tier;
+    m.last_pump_ns = a->last_pump_ns;
+    m.last_render_ns = a->last_render_ns;
+    m.last_present_ns = a->last_present_ns;
+    m.last_input_ns = a->last_input_ns;
+    m.frame_count = a->frame_count;
+    m.last_dirty_pixels = a->last_dirty_pixels;
+    return m;
+}
+
+void aster_frame_report_present(Aster *a, uint64_t present_ns)
+{
+    if (a) a->last_present_ns = present_ns;
+}
+
+void aster_frame_record_render(Aster *a, uint64_t render_ns, uint32_t dirty_pixels)
+{
+    if (!a) return;
+    a->last_render_ns = render_ns;
+    a->last_dirty_pixels = dirty_pixels;
+    if (dirty_pixels) ++a->frame_count;
 }
 
 int64_t aster_qjs_wall_time(void *opaque)

@@ -55,8 +55,27 @@ target_link_libraries(aster PRIVATE aster_miniz)
 set_target_properties(aster PROPERTIES C_EXTENSIONS OFF)
 # ESP-IDF can add the runtime directly under its own project.
 include("${CMAKE_CURRENT_LIST_DIR}/version.cmake")
+if(NOT DEFINED ASTER_MAX_FPS OR ASTER_MAX_FPS STREQUAL "")
+  set(ASTER_MAX_FPS 120)
+endif()
+if(NOT ASTER_MAX_FPS MATCHES "^[1-9][0-9]*$" OR ASTER_MAX_FPS GREATER 1000)
+  message(FATAL_ERROR "ASTER_MAX_FPS must be an integer between 1 and 1000 (got '${ASTER_MAX_FPS}')")
+endif()
+if(NOT DEFINED ASTER_FIXED_JS_FRAMES OR ASTER_FIXED_JS_FRAMES STREQUAL "")
+  set(ASTER_FIXED_JS_FRAMES 0)
+endif()
+string(TOUPPER "${ASTER_FIXED_JS_FRAMES}" aster_fixed_js_upper)
+if(aster_fixed_js_upper STREQUAL "MAX")
+  set(aster_fixed_js_def "0xFFFFu")
+elseif(aster_fixed_js_upper MATCHES "^(0|1|5|10|30|60|90|120)$")
+  set(aster_fixed_js_def "${aster_fixed_js_upper}u")
+else()
+  message(FATAL_ERROR "ASTER_FIXED_JS_FRAMES must be 0 (follow), 1, 5, 10, 30, 60, 90, 120, or MAX (got '${ASTER_FIXED_JS_FRAMES}')")
+endif()
 target_compile_definitions(aster PRIVATE ASTER_RUNTIME_VERSION="${ASTER_RUNTIME_VERSION}")
 target_compile_definitions(aster PUBLIC MCU_OPTIMIZE=$<BOOL:${MCU_OPTIMIZE}>
+  ASTER_MAX_FPS=${ASTER_MAX_FPS}u
+  ASTER_FIXED_JS_FRAMES=${aster_fixed_js_def}
   NET_ENABLE=$<BOOL:${NET_ENABLE}>
   HTTP_ENABLE=$<BOOL:${HTTP_ENABLE}> WEBSOCKET_ENABLE=$<BOOL:${WEBSOCKET_ENABLE}> TLS_ENABLE=$<BOOL:${TLS_ENABLE}>)
 target_compile_definitions(aster PUBLIC EMB_ENABLE=$<BOOL:${EMB_ENABLE}> BACKDROP_FILTER_ENABLE=$<BOOL:${BACKDROP_FILTER_ENABLE}>)

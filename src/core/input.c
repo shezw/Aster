@@ -64,6 +64,7 @@ static AsterStatus post_input(Aster *a, const AsterInput *e, bool coalesce)
             prev->delta_y += e->delta_y;
             prev->pressure = e->pressure;
             prev->timestamp_ns = e->timestamp_ns ? e->timestamp_ns : aster_now_ns(a);
+            a->last_input_ns = prev->timestamp_ns;
             aster_wake(a);
             return ASTER_OK;
         }
@@ -85,6 +86,7 @@ static AsterStatus post_input(Aster *a, const AsterInput *e, bool coalesce)
     if (!p) return ASTER_NOMEM;
     *p=(AsterInputPacket){.input=*e};
     if (!p->input.timestamp_ns) p->input.timestamp_ns=aster_now_ns(a);
+    a->last_input_ns = p->input.timestamp_ns;
     if (e->text_length) memcpy(p->text,e->text,e->text_length);
     p->text[e->text_length]=0; p->input.text=p->text;
     if (a->input_tail) a->input_tail->next=p; else a->input_head=p;

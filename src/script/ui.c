@@ -138,6 +138,7 @@ int script_widgets_init(AsterScript *s)
     JSCFunctionListEntry ui[]={JS_CGETSET_DEF("ui",get_ui,NULL)};ui[0].prop_flags=JS_PROP_ENUMERABLE;
     if (JS_IsException(root)) err=-1;
     if (err>=0) err=JS_SetPropertyFunctionList(ctx,root,ui,1);
+    if (err>=0) err=script_fps_init(s,root);
     if (err>=0) err=JS_PreventExtensions(ctx,root);
     JS_FreeValue(ctx,root);JS_FreeValue(ctx,global);return err<0?-1:0;
 }

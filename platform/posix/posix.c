@@ -228,14 +228,49 @@ static void sync_read_unlock(void *ctx, void *lock)
     (void)ctx;
     (void)pthread_rwlock_unlock((pthread_rwlock_t *)lock);
 }
+static bool ascii_ieq(const char *a, const char *b)
+{
+    for (; *a && *b; ++a, ++b) {
+        unsigned char ca = (unsigned char)*a, cb = (unsigned char)*b;
+        if (ca >= 'A' && ca <= 'Z') ca = (unsigned char)(ca - 'A' + 'a');
+        if (cb >= 'A' && cb <= 'Z') cb = (unsigned char)(cb - 'A' + 'a');
+        if (ca != cb) return false;
+    }
+    return *a == *b;
+}
 AsterStatus aster_posix_apply_environment(AsterConfig *config)
 {
     if (!config) return ASTER_INVALID;
     const char *value=getenv("ASTER_DISABLE_PAGE_TEXT_SELECTION");
-    if (!value) return ASTER_OK;
-    if (!strcmp(value,"1")) config->disable_page_text_selection=true;
-    else if (!strcmp(value,"0")) config->disable_page_text_selection=false;
-    else return ASTER_INVALID;
+    if (value) {
+        if (!strcmp(value,"1")) config->disable_page_text_selection=true;
+        else if (!strcmp(value,"0")) config->disable_page_text_selection=false;
+        else return ASTER_INVALID;
+    }
+    const char *fps=getenv("ASTER_FPS");
+    if (fps) {
+        AsterFpsTier tier;
+        if (aster_fps_parse_tier(fps,&tier)!=ASTER_OK) return ASTER_INVALID;
+        config->fps_tier=tier;
+        config->frame_interval_ns=0;
+    }
+    const char *fixed_js=getenv("ASTER_FIXED_JS_FRAMES");
+    if (fixed_js) {
+        if (ascii_ieq(fixed_js,"off") || ascii_ieq(fixed_js,"follow")) {
+            config->fixed_js_frames=false;
+        } else {
+            AsterFpsTier tier;
+            if (aster_fps_parse_tier(fixed_js,&tier)!=ASTER_OK) return ASTER_INVALID;
+            config->fixed_js_frames=true;
+            config->fixed_js_fps=tier;
+        }
+    }
+    const char *allow_script_fps=getenv("ASTER_ALLOW_SCRIPT_FPS");
+    if (allow_script_fps) {
+        if (!strcmp(allow_script_fps,"1")) config->allow_script_fps_control=true;
+        else if (!strcmp(allow_script_fps,"0")) config->allow_script_fps_control=false;
+        else return ASTER_INVALID;
+    }
     return ASTER_OK;
 }
 AsterPlatform aster_posix_platform(void)

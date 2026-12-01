@@ -91,9 +91,12 @@ static void spinner_tick(Aster *owner, void *opaque)
         }
         return;
     }
+    uint64_t interval = aster_get_frame_interval_ns(owner);
+    if (interval == UINT64_MAX || (interval > UINT64_C(55000000) && !aster_view_frame_due(owner))) return;
     AsterNode *n = m->binding.node;
     if (n->document->view_paint_changed) {
         n->document->view_paint_changed(n->document->view, n);
+        if (interval > UINT64_C(55000000)) aster_view_frame_mark(owner, aster_now_ns(owner));
         aster_wake(owner);
     }
 }

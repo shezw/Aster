@@ -13,6 +13,7 @@ bool view_ui_can_partial_paint(AsterView *,AsterPixelRect *out_clip);
 AsterStatus view_ui_paint_partial(AsterView *,AsterDrawTarget,AsterPixelRect clip_px);
 void view_ui_size(AsterView *,AsterDrawTarget);
 void view_ui_tick(AsterView *);
+bool view_ui_motion_active(const AsterView *);
 uint64_t view_ui_delay(AsterView *);
 typedef struct {
     AsterRect panel,message,field,primary,secondary,progress,keypad,palette;

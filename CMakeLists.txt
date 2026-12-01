@@ -39,6 +39,8 @@ option(EMB_ENABLE "Compile standardized Embedded Bridge (aster.emb + AsterRing)"
 option(BACKDROP_FILTER_ENABLE "Compile CSS backdrop sampling and filtering" ON)
 option(SVG_ENABLE "Compile optional SVG rendering and image support" ON)
 option(ASTER_INSPECTOR_ENABLE "Compile lightweight Remote Inspector protocol and structured frame profiler" OFF)
+set(ASTER_MAX_FPS "120" CACHE STRING "Compile-time maximum FPS for ASTER_FPS_MAX tier (default 120)")
+set(ASTER_FIXED_JS_FRAMES "0" CACHE STRING "Compile-time fixed JS rAF FPS tier (0=follow, 1|5|10|30|60|90|120|MAX)")
 option(ASTER_SANITIZE "Instrument runtime and graphics vendors with ASan/UBSan" OFF)
 if(ASTER_SANITIZE)
   add_compile_options(-fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer -g)

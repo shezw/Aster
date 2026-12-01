@@ -590,6 +590,8 @@ int main(int argc,char **argv)
     int dns_profile=0; /* 0=compile-time default, 1=system, 2=global, 3=apac */
 #endif
     bool network=true,remote_local=true,trace_navigation=false,trace_images=false,timed=false;
+    bool has_fps_arg=false,has_fixed_js_fps_arg=false,deny_script_fps=false;
+    AsterFpsTier fps_arg=ASTER_FPS_60,fixed_js_fps_arg=ASTER_FPS_60;
     char **click_targets=NULL;size_t click_count=0;
     const char *frame_trace=NULL,*expected_fragment=NULL,*trace_boxes=NULL,*language=NULL,*checkpoint_dir=NULL;
     size_t reserved_bytes=0,memory_limit=ASTER_DEFAULT_MEMORY_LIMIT;
@@ -652,6 +654,15 @@ int main(int argc,char **argv)
 #endif
         else if (!strcmp(argv[i],"--deny-network"))network=false;
         else if (!strcmp(argv[i],"--deny-remote-local"))remote_local=false;
+        else if (!strcmp(argv[i],"--fps") && i+1<argc){
+            if(aster_fps_parse_tier(argv[++i],&fps_arg)!=ASTER_OK)return 2;
+            has_fps_arg=true;
+        }
+        else if (!strcmp(argv[i],"--fixed-js-fps") && i+1<argc){
+            if(aster_fps_parse_tier(argv[++i],&fixed_js_fps_arg)!=ASTER_OK)return 2;
+            has_fixed_js_fps_arg=true;
+        }
+        else if (!strcmp(argv[i],"--deny-script-fps"))deny_script_fps=true;
         else if ((!strcmp(argv[i],"--replay") || !strcmp(argv[i],"--timed-replay")) && i+1<argc && !replay_path) {
             timed=!strcmp(argv[i],"--timed-replay");replay_path=argv[++i];
         }
@@ -740,8 +751,11 @@ int main(int argc,char **argv)
     AsterConfig config; aster_config_init(&config); config.platform=aster_posix_platform();config.memory_limit=memory_limit;
     config.platform.identity.form_factor=form_factor;
     if(aster_posix_apply_environment(&config)!=ASTER_OK){
-        fputs("ASTER_DISABLE_PAGE_TEXT_SELECTION must be 0 or 1\n",stderr);return 2;
+        fputs("Invalid Aster environment configuration (ASTER_DISABLE_PAGE_TEXT_SELECTION / ASTER_FPS / ASTER_FIXED_JS_FRAMES / ASTER_ALLOW_SCRIPT_FPS)\n",stderr);return 2;
     }
+    if(has_fps_arg){config.fps_tier=fps_arg;config.frame_interval_ns=0;}
+    if(has_fixed_js_fps_arg){config.fixed_js_frames=true;config.fixed_js_fps=fixed_js_fps_arg;}
+    if(deny_script_fps)config.allow_script_fps_control=false;
 #if defined(ASTER_NETWORK_HOST)
     if(network_cache)config.network_cache_directory=network_cache;
 #ifdef ASTER_DESKTOP_STORAGE
@@ -1082,6 +1096,10 @@ int main(int argc,char **argv)
         if(host.quit)break;
         if (status==ASTER_OK) {
             uint64_t batch=headless && !timed?UINT64_MAX:HOST_TASK_BATCH_NS;
+            if (batch!=UINT64_MAX) {
+                uint64_t interval=aster_get_frame_interval_ns(dialogs.page->owner);
+                if (interval!=UINT64_MAX && interval/2<batch) batch=interval/2;
+            }
             status=aster_pump_for(dialogs.page->owner,256,batch,&delay);
         }
         if(status==ASTER_OK && host_page_has_work(dialogs.page)){
@@ -1146,13 +1164,22 @@ int main(int argc,char **argv)
                 count=aster_view_present_regions(view,&areas);
             }
 #if ASTER_INSPECTOR_ENABLE
-            if(status==ASTER_OK && (!suppress_paint || load_bar.visible || load_bar.had_bar_pixels))
+            if(status==ASTER_OK && (!suppress_paint || load_bar.visible || load_bar.had_bar_pixels)){
+                uint64_t present_start=aster_now_ns(a);
                 status=host_devtools_present_app(&host,active_ins,areas,count,&app_had_overlay,&overlay_scratch,&overlay_scratch_cap,
                                                  load_bar.visible?load_bar.progress:0.0,
                                                  load_bar.visible?load_bar.opacity:0.0,
                                                  &load_bar.had_bar_pixels);
+                uint64_t present_end=aster_now_ns(a);
+                aster_frame_report_present(a,present_end>=present_start?present_end-present_start:0);
+            }
 #else
-            if(status==ASTER_OK && count)status=aster_sdl_present_regions(&host,areas,count);
+            if(status==ASTER_OK && count){
+                uint64_t present_start=aster_now_ns(a);
+                status=aster_sdl_present_regions(&host,areas,count);
+                uint64_t present_end=aster_now_ns(a);
+                aster_frame_report_present(a,present_end>=present_start?present_end-present_start:0);
+            }
 #endif
         }
 #endif

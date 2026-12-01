@@ -77,13 +77,24 @@ int main(int argc,char **argv)
     const char *font="NotoSans-Regular.ttf"; AsterBackend backend=ASTER_DOCUMENT_VIEW_BACKEND;
 #endif
     AsterConfig config; aster_config_init(&config); config.platform=aster_posix_platform();
-    bool valid=true;
+    bool valid=aster_posix_apply_environment(&config)==ASTER_OK;
     for (int i=1;i<argc && valid;++i) {
         if (!strcmp(argv[i],"--app") && i+1<argc) app=argv[++i];
 #ifdef ASTER_DESKTOP_STORAGE
         else if (!strcmp(argv[i],"--storage-profile") && i+1<argc)profile_path=argv[++i];
 #endif
         else if (!strcmp(argv[i],"--language") && i+1<argc)config.preferred_language=argv[++i];
+        else if (!strcmp(argv[i],"--fps") && i+1<argc) {
+            AsterFpsTier tier;
+            valid=aster_fps_parse_tier(argv[++i],&tier)==ASTER_OK;
+            if (valid) { config.fps_tier=tier; config.frame_interval_ns=0; }
+        }
+        else if (!strcmp(argv[i],"--fixed-js-fps") && i+1<argc) {
+            AsterFpsTier tier;
+            valid=aster_fps_parse_tier(argv[++i],&tier)==ASTER_OK;
+            if (valid) { config.fixed_js_frames=true; config.fixed_js_fps=tier; }
+        }
+        else if (!strcmp(argv[i],"--deny-script-fps")) config.allow_script_fps_control=false;
 #if defined(ASTER_DOCUMENT_VIEW)
         else if (!strcmp(argv[i],"--font") && i+1<argc) font=argv[++i];
         else if (!strcmp(argv[i],"--backend") && i+1<argc) {

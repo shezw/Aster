@@ -249,8 +249,8 @@ AsterStatus script_resize_deliver(AsterScript *s,size_t *remaining,bool *complet
             if(!r->batch){
                 r->depth=0;
                 if(skipped){
-                    uint64_t interval=s->owner->config.frame_interval_ns?s->owner->config.frame_interval_ns:UINT64_C(16000000);
-                    r->retry=UINT64_MAX-now<interval?UINT64_MAX:now+interval;r->dirty=true;
+                    uint64_t interval=aster_get_js_frame_interval_ns(s->owner);
+                    r->retry=(interval==UINT64_MAX || UINT64_MAX-now<interval)?UINT64_MAX:now+interval;r->dirty=true;
                     script_enter(s);status=loop_error(s);script_leave(s);
                 }
                 return status;
@@ -279,11 +279,12 @@ uint64_t script_resize_delay(AsterScript *s)
     ResizeState *r=s->resize;
     if(!s->document->view || !r || !r->observers)return UINT64_MAX;
     if(r->retry){
+        if(r->retry==UINT64_MAX)return UINT64_MAX;
         uint64_t now=aster_now_ns(s->owner);return r->retry>now?r->retry-now:0;
     }
     if(!r->dirty && r->generation==s->document->resize_generation)return UINT64_MAX;
-    uint64_t now=aster_now_ns(s->owner);
-    return s->frames && s->frame_due>now?s->frame_due-now:0;
+    uint64_t frames=s->frames?aster_js_frame_delay_ns(s->owner):0;
+    return frames==UINT64_MAX?0:frames;
 }
 void script_resize_close(AsterScript *s)
 {

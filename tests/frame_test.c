@@ -30,17 +30,19 @@ static void basic(State *s)
         "var later;requestAnimationFrame(function(t){'use strict';check(this===undefined&&arguments.length===1,'callback receiver');times.push(t);trace.push('first');cancelAnimationFrame(later);Promise.resolve().then(()=>{trace.push('micro');requestAnimationFrame(t=>{trace.push('next');times.push(t)});});});"
         "later=requestAnimationFrame(()=>trace.push('same-batch cancelled'));requestAnimationFrame(t=>{trace.push('last');times.push(t)});check(!trace.length,'asynchronous');");
     pump(s,64);evaluate(s,"check(trace.join(',')==='first,micro,last','snapshot and microtasks');near(times[0],0,'time origin');near(times[1],times[0],'shared timestamp');");
-    uint64_t delay;OK(aster_pump(s->owner,64,&delay));CHECK(delay==16000000);
-    s->now+=15999999;pump(s,64);evaluate(s,"check(trace.length===3,'minimum interval');");
-    ++s->now;pump(s,64);evaluate(s,"check(trace.join(',')==='first,micro,last,next','nested next frame');near(times[2],16,'next frame timestamp');");
+    uint64_t interval=aster_fps_interval_ns(ASTER_FPS_60);
+    uint64_t delay;OK(aster_pump(s->owner,64,&delay));CHECK(delay==interval);
+    s->now+=interval-1;pump(s,64);evaluate(s,"check(trace.length===3,'minimum interval');");
+    ++s->now;pump(s,64);evaluate(s,"check(trace.join(',')==='first,micro,last,next','nested next frame');near(times[2],16.666666,'next frame timestamp');");
     OK(aster_pump(s->owner,64,&delay));CHECK(delay==UINT64_MAX);
-    s->now+=16000000;evaluate(s,"trace=[];requestAnimationFrame(()=>{trace.push('throw');throw Error('reported frame error')});requestAnimationFrame(()=>trace.push('survivor'));");
+    s->now+=interval;evaluate(s,"trace=[];requestAnimationFrame(()=>{trace.push('throw');throw Error('reported frame error')});requestAnimationFrame(()=>trace.push('survivor'));");
     s->expected_error=true;pump(s,64);s->expected_error=false;CHECK(s->errors==1);s->errors=0;
     evaluate(s,"check(trace.join(',')==='throw,survivor','exceptions do not discard later callbacks');");
 }
 static void quota_and_ids(State *s)
 {
-    s->now+=16000000;evaluate(s,"trace=[];times=[];requestAnimationFrame(t=>{trace.push('a');times.push(t);Promise.resolve().then(()=>trace.push('micro'))});requestAnimationFrame(t=>{trace.push('b');times.push(t)});setTimeout(()=>trace.push('timer'),0);");
+    uint64_t interval=aster_fps_interval_ns(ASTER_FPS_60);
+    s->now+=interval;evaluate(s,"trace=[];times=[];requestAnimationFrame(t=>{trace.push('a');times.push(t);Promise.resolve().then(()=>trace.push('micro'))});requestAnimationFrame(t=>{trace.push('b');times.push(t)});setTimeout(()=>trace.push('timer'),0);");
     pump(s,1); /* Timer gets its turn; a rendering snapshot remains pending. */
     s->now+=5000000;pump(s,1);evaluate(s,"check(trace.join(',')==='timer,a,micro','quota callback and microtasks');");
     s->now+=5000000;pump(s,1);evaluate(s,"check(trace.join(',')==='timer,a,micro,b','snapshot continuation');near(times[0],times[1],'quota timestamp fixed');");
@@ -48,7 +50,7 @@ static void quota_and_ids(State *s)
     s->script->next_frame=UINT32_MAX;
     evaluate(s,"var maxId=requestAnimationFrame(()=>{}),afterWrap=requestAnimationFrame(()=>{});check(maxId===4294967295&&afterWrap===2,'wrap avoids live ids');cancelAnimationFrame(firstId);cancelAnimationFrame(maxId);cancelAnimationFrame(afterWrap+4294967296);");
     CHECK(!s->script->frames && !s->script->frame_batch);
-    s->owner->config.frame_interval_ns=5000000;s->now+=16000000;
+    s->owner->config.frame_interval_ns=5000000;s->now+=interval;
     evaluate(s,"var count=0;function again(){++count;if(count<3)requestAnimationFrame(again)}requestAnimationFrame(again);");pump(s,64);
     s->now+=5000000;pump(s,64);s->now+=5000000;pump(s,64);evaluate(s,"check(count===3,'configured interval');");
 }
@@ -73,9 +75,10 @@ static void failures(State *s)
     printf("Queued frame callback: %zu tracked bytes, one allocation\n",s->memory.bytes-bytes);
     JS_FreeValue(s->script->context,result);pump(s,64);CHECK(s->memory.bytes==bytes);
     size_t calls=s->memory.calls;
-    for(unsigned i=0;i<1000;++i){s->now+=16000000;result=JS_Call(s->script->context,fn,JS_UNDEFINED,0,NULL);CHECK(!JS_IsException(result));JS_FreeValue(s->script->context,result);pump(s,64);CHECK(s->memory.bytes==bytes);}
+    uint64_t interval=aster_fps_interval_ns(ASTER_FPS_60);
+    for(unsigned i=0;i<1000;++i){s->now+=interval;result=JS_Call(s->script->context,fn,JS_UNDEFINED,0,NULL);CHECK(!JS_IsException(result));JS_FreeValue(s->script->context,result);pump(s,64);CHECK(s->memory.bytes==bytes);}
     CHECK(s->memory.calls==calls+1000);puts("1000 empty callback frames: one registration allocation each, no dispatch snapshot allocation, stable resident bytes");
-    JS_FreeValue(s->script->context,fn);JS_FreeValue(s->script->context,global);s->now+=16000000;
+    JS_FreeValue(s->script->context,fn);JS_FreeValue(s->script->context,global);s->now+=interval;
     evaluate(s,"var afterFailure=0;requestAnimationFrame(()=>requestAnimationFrame(noop));requestAnimationFrame(()=>++afterFailure);");
     s->expected_error=true;s->memory.fail_at=s->memory.calls+1;
     CHECK(aster_pump(s->owner,64,NULL)==ASTER_NOMEM);s->memory.fail_at=0;s->expected_error=false;
@@ -87,7 +90,7 @@ static void close_and_replace(void)
     State s;create(&s);evaluate(&s,"requestAnimationFrame(()=>{});requestAnimationFrame(()=>{});");
     OK(aster_script_destroy(s.script));AsterScriptConfig config={.context=&s,.log=log_message,.stack_limit=4*1024*1024};OK(aster_script_create(s.document,&config,&s.script));
     evaluate(&s,"var fresh=0;requestAnimationFrame(()=>++fresh);");pump(&s,64);evaluate(&s,"if(fresh!==1)throw Error('new realm');");
-    s.now+=16000000;evaluate(&s,"requestAnimationFrame(()=>console.log('close'));requestAnimationFrame(()=>{throw Error('must not run')});");s.close=true;
+    s.now+=aster_fps_interval_ns(ASTER_FPS_60);evaluate(&s,"requestAnimationFrame(()=>console.log('close'));requestAnimationFrame(()=>{throw Error('must not run')});");s.close=true;
     CHECK(aster_pump(s.owner,64,NULL)==ASTER_CLOSED);CHECK(!s.errors);OK(aster_destroy(s.owner));CHECK(!s.memory.bytes&&!s.memory.blocks);
 }
 static void headless_realm(State *s,bool frozen)

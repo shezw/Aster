@@ -555,6 +555,8 @@ AsterStatus aster_view_render_changes(AsterView *v,AsterDrawTarget t,bool lost,A
     }
     /* A callback budget can split one rendering opportunity across pumps. */
     if(v->owner->rendering && !v->owner->pumping){*out=v->awaiting_present;v->render_reason="frame-pending";return ASTER_OK;}
+    uint64_t render_start=aster_now_ns(v->owner);
+    bool was_frame_ready=v->frame_ready;
     AsterStatus status=ASTER_OK;
     static int prof_env = -1;
     if (prof_env < 0) prof_env = getenv("ASTER_ACC2D_PROF") != NULL ? 1 : 0;
@@ -590,10 +592,11 @@ AsterStatus aster_view_render_changes(AsterView *v,AsterDrawTarget t,bool lost,A
 #endif
         view_damage_reason(v,"retry");return status;
     }
-    if(v->ui)view_ui_tick(v);
+    if(v->ui && (!was_frame_ready || v->owner->last_render_visual_due))view_ui_tick(v);
     AsterPixelRect ui_partial_clip={0};
     bool ui_partial=false;
-    if(v->ui && (v->ui->dirty || v->ui->moving)){
+    bool ui_moving=v->ui && v->ui->moving && (!was_frame_ready || v->owner->last_render_visual_due);
+    if(v->ui && (v->ui->dirty || ui_moving)){
         if(!v->damage_all && !v->pending_regions.count && !v->damage.width &&
            view_ui_can_partial_paint(v,&ui_partial_clip)){
             ui_partial=true;
@@ -702,6 +705,10 @@ AsterStatus aster_view_render_changes(AsterView *v,AsterDrawTarget t,bool lost,A
         v->presented_effects=v->effect_bounds;v->pending_regions.count=0;
         v->damage_all=false;v->damage=(AsterPixelRect){0};
         *out=v->awaiting_present;
+        uint64_t render_end=aster_now_ns(a);
+        uint64_t dirty_pixels=region.width?(uint64_t)region.width*region.height:0;
+        aster_frame_record_render(a,render_end>=render_start?render_end-render_start:0,
+            dirty_pixels>UINT32_MAX?UINT32_MAX:(uint32_t)dirty_pixels);
     }else view_damage_reason(v,"retry");
     v->busy=false;--a->callback_depth;
     if(a->closed){aster_close(a);return ASTER_CLOSED;}
