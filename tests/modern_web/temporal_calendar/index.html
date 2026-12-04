@@ -1,0 +1,58 @@
+<!doctype html>
+<!-- Aster | Gregorian and ISO week round-trip regression | 2026-11-27
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Calendar conversion regression</title>
+<script>
+const input=document.createElement('input');
+function equal(actual, expected) {
+    if(!Object.is(actual,expected)) throw new Error(input.type+' '+input.value+' expected '+expected+' got '+actual);
+}
+const day=86400000;
+let checked=0;
+for(let year=1600;year<2000;year++) {
+    for(const [month,date] of [[0,1],[0,4],[1,28],[1,29],[2,1],[11,28],[11,31]]) {
+        const stamp=Date.UTC(year,month,date), utc=new Date(stamp);
+        if(utc.getUTCMonth()!==month) continue;
+        input.type='date';input.valueAsNumber=stamp+12345;
+        equal(input.value,utc.toISOString().slice(0,10));
+        equal(input.valueAsNumber,stamp);equal(input.valueAsDate.getTime(),stamp);
+        const monday=stamp-((utc.getUTCDay()+6)%7)*day;
+        const weekYear=new Date(monday+3*day).getUTCFullYear();
+        const jan4=Date.UTC(weekYear,0,4);
+        const firstMonday=jan4-((new Date(jan4).getUTCDay()+6)%7)*day;
+        const week=1+(monday-firstMonday)/(7*day);
+        input.type='week';input.valueAsDate=utc;
+        equal(input.value,weekYear+'-W'+String(week).padStart(2,'0'));
+        equal(input.valueAsDate.getTime(),monday);
+        input.stepUp();equal(input.valueAsNumber,monday+7*day);
+        checked++;
+    }
+}
+equal(checked,2497);
+input.type='date';input.value='0001-01-01';input.stepDown();equal(input.value,'0001-01-01');
+input.value='275760-09-13';input.stepUp();equal(input.value,'275760-09-13');
+input.type='datetime-local';input.valueAsNumber=8640000000000000-1;
+equal(input.value,'275760-09-12T23:59:59.999');
+input.type='week';input.value='2020-W53';input.stepUp();equal(input.value,'2021-W01');
+input.type='month';input.valueAsDate=new Date(-1);equal(input.value,'1969-12');
+input.type='time';input.valueAsDate=new Date(-1);equal(input.value,'23:59:59.999');
+input.type='date';input.value='2028-02-29';
+const saved=Date.prototype.getTime;
+try {
+    Date.prototype.getTime=()=>{ throw new Error('invoked mutable prototype method'); };
+    const source=new Date(0);source.valueOf=source.getTime=Date.prototype.getTime;
+    input.valueAsDate=source;equal(input.value,'1970-01-01');
+    input.valueAsDate.setUTCFullYear(1999);equal(input.value,'1970-01-01');
+    for(const value of [{}, Object.create(Date.prototype), new Proxy(source,{})]) {
+        try { input.valueAsDate=value;throw new Error('accepted non-Date'); }
+        catch(e) { equal(e.name,'TypeError'); }
+    }
+    input.valueAsDate=undefined;equal(input.valueAsDate,null);
+} finally { Date.prototype.getTime=saved; }
+input.type='text';
+for(const [argument,expected] of [[null,'InvalidStateError'],[{},'InvalidStateError'],[1,'TypeError']]) {
+    try { input.valueAsDate=argument;throw new Error('accepted unsupported assignment'); }
+    catch(e) { equal(e.name,expected); }
+}
+console.log('TEMPORAL CALENDAR '+checked+' dates passed');
+</script>

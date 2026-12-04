@@ -1,0 +1,14 @@
+<!doctype html>
+<!-- Aster | Submitted pixels after mutations to a document-owned stylesheet | 2026-11-26
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<style>body{margin:0}#swatch{width:110px;height:60px;background-color:rgb(210,20,30)}</style>
+<style id="theme">#swatch{background-color:rgb(20,180,60)}</style>
+<div id="swatch"></div>
+<script>
+const theme=document.styleSheets[1];
+let step=0;
+document.querySelector('#swatch').addEventListener('click',()=>{
+    if(++step===1)theme.cssRules[0].style.backgroundColor='rgb(20,60,200)';
+    if(step===2)theme.disabled=true;
+});
+</script>

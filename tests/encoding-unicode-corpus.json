@@ -1,0 +1,83 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "encoding/api-basics.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/encoding/api-basics.any.js",
+      "git_blob_sha": "9c7fc879b779c6fa29baf566dc14d05dabfb08ba",
+      "expected_tests": 6,
+      "global": "window"
+    },
+    {
+      "path": "encoding/api-surrogates-utf8.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/encoding/api-surrogates-utf8.any.js",
+      "git_blob_sha": "24e3a8a0c63db4d51c46020e72121fe8a14a279b",
+      "expected_tests": 6,
+      "global": "window"
+    },
+    {
+      "path": "encoding/encodeInto-tail-unmodified.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/encoding/encodeInto-tail-unmodified.any.js",
+      "git_blob_sha": "8b5424ab326c431f70cdf01f991d0e6286c46d9b",
+      "expected_tests": 1,
+      "global": "window",
+      "execution_limit_ms": 5000
+    },
+    {
+      "path": "encoding/textdecoder-arguments.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/encoding/textdecoder-arguments.any.js",
+      "git_blob_sha": "6e77025a0bb4c2afbeb43076e2c03ee134525830",
+      "expected_tests": 4,
+      "global": "window"
+    },
+    {
+      "path": "encoding/textdecoder-byte-order-marks.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/encoding/textdecoder-byte-order-marks.any.js",
+      "git_blob_sha": "3c2ce6e98d722a9237296c4f0936695c8b5a4f65",
+      "expected_tests": 3,
+      "global": "window"
+    },
+    {
+      "path": "encoding/textdecoder-fatal-streaming.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/encoding/textdecoder-fatal-streaming.any.js",
+      "git_blob_sha": "872962fbd014a0068e365834980f19a5241f53e1",
+      "expected_tests": 2,
+      "global": "window"
+    },
+    {
+      "path": "encoding/textdecoder-fatal.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/encoding/textdecoder-fatal.any.js",
+      "git_blob_sha": "320ae6ec81917848144d6ea30dfd9a660af26f0c",
+      "expected_tests": 36,
+      "global": "window"
+    },
+    {
+      "path": "encoding/textdecoder-ignorebom.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/encoding/textdecoder-ignorebom.any.js",
+      "git_blob_sha": "c1862b77e4de5a90799463c0d3320fe25d43894a",
+      "expected_tests": 4,
+      "global": "window"
+    },
+    {
+      "path": "encoding/textdecoder-utf16-surrogates.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/encoding/textdecoder-utf16-surrogates.any.js",
+      "git_blob_sha": "59a50424cc074136c10badec3a0cce88226d2441",
+      "expected_tests": 10,
+      "global": "window"
+    },
+    {
+      "path": "encoding/textencoder-utf16-surrogates.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/encoding/textencoder-utf16-surrogates.any.js",
+      "git_blob_sha": "b7294f314745d2dd3b95cf10197294f972696bca",
+      "expected_tests": 7,
+      "global": "window"
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    }
+  ]
+}

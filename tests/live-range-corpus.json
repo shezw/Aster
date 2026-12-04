@@ -1,0 +1,71 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "dom/ranges/Range-adopt-test.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-adopt-test.html",
+      "git_blob_sha": "3735fc38fdb122b52c815106891dfc47e85a4fa7",
+      "expected_tests": 4
+    },
+    {
+      "path": "dom/ranges/Range-attribute-nodes.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-attribute-nodes.html",
+      "git_blob_sha": "581b0eae9de5f01f8c79639abe4b205a2df08def",
+      "expected_tests": 26
+    },
+    {
+      "path": "dom/ranges/Range-attributes.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-attributes.html",
+      "git_blob_sha": "ced47edc5071e80372fc164b55633d8a7aa25ab4",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/ranges/Range-commonAncestorContainer-2.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-commonAncestorContainer-2.html",
+      "git_blob_sha": "f0a3e451cd01eb2e3b00519d5241ecfb1dd30fe0",
+      "expected_tests": 6
+    },
+    {
+      "path": "dom/ranges/Range-comparePoint-2.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-comparePoint-2.html",
+      "git_blob_sha": "30a6c57ad9df1404c19520afd227f9df96bd009e",
+      "expected_tests": 3
+    },
+    {
+      "path": "dom/ranges/Range-constructor.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-constructor.html",
+      "git_blob_sha": "e8cfbef753d9bd057e290d611a273f0d4cbd4fde",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/ranges/Range-detach.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-detach.html",
+      "git_blob_sha": "ac35d71369a21f611c89f034b1b0f351d95994a7",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/ranges/Range-intersectsNode-2.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-intersectsNode-2.html",
+      "git_blob_sha": "ce8b91071ea04f246416e2a7b7edb86fe8c283da",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/ranges/Range-intersectsNode-binding.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-intersectsNode-binding.html",
+      "git_blob_sha": "57d159b03035e5a7a98f012b9c846aa634c265d1",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/ranges/Range-mutations-normalize.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-mutations-normalize.html",
+      "git_blob_sha": "c7248912ef20d06bddbf1fc20108acbe429e571c",
+      "expected_tests": 4
+    },
+    {
+      "path": "dom/ranges/Range-stringifier.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-stringifier.html",
+      "git_blob_sha": "330c7421ea19d0b08ac54593e595668afce438ef",
+      "expected_tests": 5
+    }
+  ]
+}

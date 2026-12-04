@@ -1,0 +1,76 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "custom-elements/CustomElementRegistry-getName.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/custom-elements/CustomElementRegistry-getName.html",
+      "git_blob_sha": "9bd43d51080a838d0377f2eda15e09e71fafa5d5",
+      "expected_tests": 4
+    },
+    {
+      "path": "custom-elements/CustomElementRegistry.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/custom-elements/CustomElementRegistry.html",
+      "git_blob_sha": "14e689a27f5a4b985bca1e876bd86dc4fc227ac6",
+      "expected_tests": 46
+    },
+    {
+      "path": "custom-elements/HTMLElement-constructor.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/custom-elements/HTMLElement-constructor.html",
+      "git_blob_sha": "a387a1239a99247b65c4e4464acb7f2ca38c4f93",
+      "expected_tests": 12
+    },
+    {
+      "path": "custom-elements/attribute-changed-callback.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/custom-elements/attribute-changed-callback.html",
+      "git_blob_sha": "db2a01196a722a01d2297986a52881561a230597",
+      "expected_tests": 13
+    },
+    {
+      "path": "custom-elements/connected-callbacks.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/custom-elements/connected-callbacks.html",
+      "git_blob_sha": "d6e68262a850a9a952877264fdf64594e8025375",
+      "expected_tests": 40
+    },
+    {
+      "path": "custom-elements/createElement-reentrant-construction.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/custom-elements/createElement-reentrant-construction.window.js",
+      "git_blob_sha": "313ddf12821f325f72c498a9d1a229948035b2b6",
+      "expected_tests": 2
+    },
+    {
+      "path": "custom-elements/upgrading.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/custom-elements/upgrading.html",
+      "git_blob_sha": "9a28fcbe12f26eeabe89a5d4cefb40e82dadfb6f",
+      "expected_tests": 28
+    },
+    {
+      "path": "custom-elements/pseudo-class-defined-customized-builtins.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/custom-elements/pseudo-class-defined-customized-builtins.html",
+      "git_blob_sha": "cab343533a9d7a7129f5ba17e50f475cafa40fcd",
+      "expected_tests": 16
+    },
+    {
+      "path": "custom-elements/pseudo-class-defined.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/custom-elements/pseudo-class-defined.html",
+      "git_blob_sha": "89d027adafaaadb6cda4745725317a703e334461",
+      "expected_tests": 24
+    }
+  ],
+  "resources": [
+    {
+      "path": "custom-elements/resources/custom-elements-helpers.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/custom-elements/resources/custom-elements-helpers.js",
+      "git_blob_sha": "48775af162ac86f429431a84daacc86e3ef0c140"
+    },
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "custom-elements/resources/empty-html-document.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/custom-elements/resources/empty-html-document.html",
+      "git_blob_sha": "eaca3f49fd15840a3688a10a91b56524566893c5"
+    }
+  ]
+}

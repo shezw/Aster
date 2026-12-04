@@ -1,0 +1,19 @@
+/* Aster | Controlled desktop applications | 2026-11-27
+ * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
+@font-face{font-family:Test;src:url(NotoSans-Regular.ttf)}
+*{box-sizing:border-box}
+html,body{margin:0;background:#f7f6f1;color:#183438;font:16px/24px Test,sans-serif}
+main{width:100%;padding:12px}
+h1{margin:0 0 8px;font:20px/28px Test,sans-serif}
+#summary{margin:0 0 8px;padding:5px 12px;height:36px;background:#dce6ef;white-space:nowrap}
+#summary.warm{background:#f1d6a6}
+#summary.ok{background:#b0dccc}
+.actions{display:flex;gap:8px;height:36px;margin:0 0 8px}
+button,a.link,input{font:14px/21px Test,sans-serif;color:#163238;border:1px solid #65848b;background:white;height:34px;padding:4px 8px}
+button,a.link{width:114px;text-align:center}
+a.link{display:block;text-decoration:none}
+input{width:140px}
+.rows{overflow:auto;scrollbar-width:none;height:106px;background:white}
+.row{display:block;text-align:left;width:100%;height:32px;border:0;border-bottom:1px solid #d3dcdb;background:white}
+dialog{padding:14px 20px;width:228px;background:white;color:#163238;border:2px solid #397465}
+dialog p{margin:0 0 10px}

@@ -1,0 +1,167 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "scope": "Background shorthand, image, geometry, boxes and attachment. Run each selected upstream file in full.",
+  "files": [
+    {
+      "path": "css/css-backgrounds/parsing/background-attachment-computed.html",
+      "git_blob_sha": "46a0753f3e30af943d8b1707d2865a919ccf14d7",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-attachment-computed.html",
+      "expected_tests": 5
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-attachment-invalid.html",
+      "git_blob_sha": "30757f3a4d02a9b1d1fc82c19255804ee2b20ae9",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-attachment-invalid.html",
+      "expected_tests": 2
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-attachment-valid.html",
+      "git_blob_sha": "14d72c606ba52e85d296a5404c2546486765cd42",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-attachment-valid.html",
+      "expected_tests": 2
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-clip-computed.html",
+      "git_blob_sha": "769a4482b1d4013f761de6c984df19d1f3f7a656",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-clip-computed.html",
+      "expected_tests": 11
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-clip-invalid.html",
+      "git_blob_sha": "f86293635bbc5a5d0fb110fc271e42ba17d71d53",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-clip-invalid.html",
+      "expected_tests": 5
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-clip-valid.html",
+      "git_blob_sha": "b374458c789bd75c53d152a0e4fd3b6793ccaa57",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-clip-valid.html",
+      "expected_tests": 9
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-image-invalid.html",
+      "git_blob_sha": "4b66124331d7777e561cedfdbe47df1346da4769",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-image-invalid.html",
+      "expected_tests": 30
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-image-valid.html",
+      "git_blob_sha": "e54523029388095fe8bf17689537c438c27eb749",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-image-valid.html",
+      "expected_tests": 35
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-invalid.html",
+      "git_blob_sha": "76ff18f35d1f7471f165c61d731f8838a8563059",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-invalid.html",
+      "expected_tests": 2
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-origin-computed.html",
+      "git_blob_sha": "c18bf6e9e5fde025f197e50cdbfce35dad9acfa5",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-origin-computed.html",
+      "expected_tests": 7
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-origin-invalid.html",
+      "git_blob_sha": "5da00dabe33473254830990c43375ac349eea330",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-origin-invalid.html",
+      "expected_tests": 4
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-origin-valid.html",
+      "git_blob_sha": "7e3b0fffcad133948567c5a31b9dcb232891e610",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-origin-valid.html",
+      "expected_tests": 4
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-position-computed.html",
+      "git_blob_sha": "a21e6522fbb98bc5a953f2d9809811e08e862b79",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-position-computed.html",
+      "expected_tests": 32
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-position-invalid.html",
+      "git_blob_sha": "966db4c31a9b1b9d55afbce41ec31bbb98dfc69f",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-position-invalid.html",
+      "expected_tests": 11
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-position-valid.html",
+      "git_blob_sha": "dac7b1012a009ed9def788bc06951b86de3d86e3",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-position-valid.html",
+      "expected_tests": 31
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-repeat-computed.html",
+      "git_blob_sha": "3eb4cc4a90db1ba3d6ef2833f846f837163311d7",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-repeat-computed.html",
+      "expected_tests": 13
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-repeat-invalid.html",
+      "git_blob_sha": "37befb23db81f550bde57a07f7ea91337759b626",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-repeat-invalid.html",
+      "expected_tests": 4
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-repeat-valid.html",
+      "git_blob_sha": "b677007d916c97e14f307ba11ce0f3b2446c4911",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-repeat-valid.html",
+      "expected_tests": 8
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-shorthand-serialization.html",
+      "git_blob_sha": "d01754049fd2799e479e10043a41e9399e3863d2",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-shorthand-serialization.html",
+      "expected_tests": 24
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-shorthand.html",
+      "git_blob_sha": "cee294fd08aae55cbeb974feb65c653ab9918c9f",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-shorthand.html",
+      "expected_tests": 54
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-size-computed.html",
+      "git_blob_sha": "1ffe38386a5d3685bba654a72865dca2a21709c0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-size-computed.html",
+      "expected_tests": 16
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-size-invalid.html",
+      "git_blob_sha": "01a0322002bc4fecc9c48d2266e39d1c2da3e500",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-size-invalid.html",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-size-valid.html",
+      "git_blob_sha": "5529659e21d077a793db40a892cc328d961c7151",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-size-valid.html",
+      "expected_tests": 9
+    },
+    {
+      "path": "css/css-backgrounds/parsing/background-valid.html",
+      "git_blob_sha": "6e477292c5b34f2c9c5654a88c4095e315dafdc1",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-backgrounds/parsing/background-valid.html",
+      "expected_tests": 46
+    }
+  ],
+  "resources": [
+    {
+      "path": "css/support/parsing-testcommon.js",
+      "git_blob_sha": "e2adffa46246f763f3fa369257a3d93a1af15aec",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/parsing-testcommon.js"
+    },
+    {
+      "path": "css/support/computed-testcommon.js",
+      "git_blob_sha": "8e746258061009f29f6ccdde164241729cf065b0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/computed-testcommon.js"
+    },
+    {
+      "path": "css/support/shorthand-testcommon.js",
+      "git_blob_sha": "15e7cf8edf567855393e8fba6e2f5efbd735181d",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/shorthand-testcommon.js"
+    }
+  ]
+}

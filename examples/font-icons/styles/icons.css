@@ -1,0 +1,6 @@
+/* Aster | A S T E R | 2026-11-18
+ * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
+@font-face { font-family:"Aster Demo TTF"; src:url("../fonts/missing.ttf"),url("../fonts/AsterIcons.ttf") format(truetype); font-display:swap; }
+@font-face { font-family:"Aster Demo OTF"; src:url("../fonts/AsterIcons.otf") format(opentype); font-display:swap; }
+@font-face { font-family:"Aster Demo Split"; src:url("../fonts/AsterIcons.ttf"); unicode-range:U+E000; font-display:swap; }
+@font-face { font-family:"Aster Demo Split"; src:url("../fonts/AsterIcons.otf"); unicode-range:U+E001-E002; font-display:swap; }

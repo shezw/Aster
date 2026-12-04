@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- Aster | Catalog stock fetched with CORS preflight | 2026-11-25
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Stock pending</title>
+<style>body{margin:0;background:#fff}#stock{position:absolute;left:8px;top:8px;width:200px;height:52px;background:#906040;color:white}</style>
+<div id="stock">Loading stock</div>
+<script>
+(async()=>{
+    const remote='REMOTE_ORIGIN', results=[];
+    const check=(name,passed)=>results.push({name,passed:!!passed});
+    const read=async(path,opts)=>{const response=await fetch(remote+path,opts);return response.text();};
+    const denied=async(path,opts)=>{try{await read(path,opts);return false;}catch(e){return e instanceof TypeError;}};
+    const header={headers:{'X-Client-Platform':'desktop'}};
+    try {
+        document.cookie='region=north; Path=/';
+        check('simple request',await read('/simple')==='stock:12');
+        const cred={credentials:'include',headers:{'X-Zone':'north','X-Client-Platform':'desktop'}};
+        check('allowed credentialed request',await read('/stock',cred)==='stock:12');
+        check('cached subset',await read('/stock',header)==='stock:12');
+        check('OPTIONS did not set cookies',!document.cookie.includes('preflight='));
+        const data=new Uint8Array([0,128,255]);
+        const pending=fetch(remote+'/update',{method:'PUT',body:data,headers:{'Content-Type':'application/json'}});
+        data[0]=9;const response=await pending;
+        check('PUT uploads original bytes',await response.text()==='0080ff');
+        check('extension method preserves case',await read('/custom',{method:'sToCk'})==='sToCk');
+        check('explicit OPTIONS',await read('/explicit',{method:'OPTIONS'})==='method:OPTIONS');
+        for(const path of ['/refused-origin','/refused-header','/malformed','/bad-status','/redirect','/duplicate-origin'])
+            check(path,await denied(path,header));
+        check('actual response checked',await denied('/actual-refuses',header));
+        check('method is case sensitive',await denied('/wrong-method',{method:'sToCk'}));
+        check('anonymous wildcard',await read('/wildcard',header)==='stock:12');
+        check('credentialed wildcard',await denied('/wildcard',{...header,credentials:'include'}));
+        check('authorization requires explicit grant',await denied('/auth',{headers:{Authorization:'sample'}}));
+        check('zero age first',await read('/fresh',header)==='stock:12');
+        check('zero age again',await read('/fresh',header)==='stock:12');
+        check('ordered range with leading zeros',await read('/range-forward',{headers:{Range:'bytes=0002-10'}})==='stock:12');
+        check('descending range requires permission',await read('/range-reversed',{headers:{Range:'bytes=100000000000000000000-099999999999999999999'}})==='stock:12');
+        const controller=new AbortController();
+        const cancel=fetch(remote+'/cancel',{...header,signal:controller.signal});
+        setTimeout(()=>controller.abort(),35);
+        let aborted=false;try{await cancel;}catch(e){aborted=e.name==='AbortError';}
+        check('cancel preflight',aborted);
+        check('post after cancellation',await read('/recovered',{method:'POST',headers:{'X-Bin':'1'},body:'ok'})==='ok');
+        // Repeating a URL with include needs a fresh grant when an earlier
+        // anonymous preflight only granted access without credentials.
+        check('anonymous permission',await read('/credential-change',header)==='stock:12');
+        check('credential upgrade',await read('/credential-change',{...header,credentials:'include'})==='stock:12');
+    }catch(e){check('unexpected '+e,false);}
+    if(results.every(r=>r.passed)){
+        document.title='Stock 12';const tile=document.querySelector('#stock');
+        tile.textContent='In stock: 12';tile.style.backgroundColor='#256e59';
+    }
+    console.log('CORS_RESULT '+JSON.stringify(results));
+    globalThis.__wptResults=results;globalThis.__wptFinished=true;
+})();
+</script>

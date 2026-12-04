@@ -1,0 +1,17 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "html/editing/the-hidden-attribute/hidden-idl.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/editing/the-hidden-attribute/hidden-idl.html",
+      "git_blob_sha": "331b63f93fd80a360dbc46e7b2da93d24596367c",
+      "expected_tests": 17
+    },
+    {
+      "path": "html/editing/the-hidden-attribute/hidden-until-found-idl.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/editing/the-hidden-attribute/hidden-until-found-idl.html",
+      "git_blob_sha": "dfeee855dcbfad4533f1aedffe8c5ab77a4d6ec3",
+      "expected_tests": 1
+    }
+  ]
+}

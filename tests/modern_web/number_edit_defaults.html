@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- Aster | Number field native default actions, selection and IME
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<input id="qty" type="number" value="123" step="any">
+<script>
+const field = document.querySelector('#qty');
+const events = [];
+field.focus();
+field.select();
+field.addEventListener('input', () => events.push(field.value));
+field.addEventListener('beforeinput', e => {if (e.data === '9') e.preventDefault()});
+field.addEventListener('keydown', e => {
+    if (e.key === 'ArrowDown') e.preventDefault();
+    if (e.key === 'F2') field.readOnly = true;
+});
+window.addEventListener('load', () => setTimeout(() => {
+    let selectionError;
+    try { field.setSelectionRange(0,1) } catch (e) { selectionError = e.name }
+    console.log('DEFAULTS '+JSON.stringify([events,field.value,field.selectionStart,selectionError,field.readOnly]));
+},1450));
+</script>

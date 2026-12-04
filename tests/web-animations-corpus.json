@@ -1,0 +1,83 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "web-animations/interfaces/Animatable/animate.html",
+      "git_blob_sha": "28e803d6905705ad7167b99060e1c06db21dd384",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/web-animations/interfaces/Animatable/animate.html",
+      "expected_tests": 153
+    },
+    {
+      "path": "web-animations/interfaces/Animatable/getAnimations.html",
+      "git_blob_sha": "8cce8c1b7ccf8a865e35c3d4763ce52c74843ac1",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/web-animations/interfaces/Animatable/getAnimations.html",
+      "expected_tests": 34
+    },
+    {
+      "path": "web-animations/interfaces/Animation/id.html",
+      "git_blob_sha": "5b9586bfaf962e73dd418212e407e6d529ecdfd6",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/web-animations/interfaces/Animation/id.html",
+      "expected_tests": 2
+    },
+    {
+      "path": "web-animations/interfaces/Animation/oncancel.html",
+      "git_blob_sha": "d5391196092c9671c2c22c1c035bc173bbef7b4f",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/web-animations/interfaces/Animation/oncancel.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "web-animations/interfaces/Animation/onfinish.html",
+      "git_blob_sha": "0ab2c82dca3dd11f871e77e90a027088cdc60263",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/web-animations/interfaces/Animation/onfinish.html",
+      "expected_tests": 7
+    },
+    {
+      "path": "web-animations/interfaces/KeyframeEffect/getKeyframes.html",
+      "git_blob_sha": "1f8d267e4a660c80b9820ff516079dbd71042f94",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/web-animations/interfaces/KeyframeEffect/getKeyframes.html",
+      "expected_tests": 1
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "resources/testharnessreport.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharnessreport.js",
+      "git_blob_sha": "405a2d8b06f00fe8292e0e9d5b917e193cfd416c"
+    },
+    {
+      "path": "web-animations/resources/easing-tests.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/web-animations/resources/easing-tests.js",
+      "git_blob_sha": "a05264b0f5a990bae68e540a0006a2ad91338110"
+    },
+    {
+      "path": "web-animations/resources/keyframe-tests.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/web-animations/resources/keyframe-tests.js",
+      "git_blob_sha": "34a84f45b20dea524016a6f479e9e0d0f5b7b2e7"
+    },
+    {
+      "path": "web-animations/resources/keyframe-utils.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/web-animations/resources/keyframe-utils.js",
+      "git_blob_sha": "60fb9781a0c080791829abb0bad9e4a084fe2ba6"
+    },
+    {
+      "path": "web-animations/resources/timing-tests.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/web-animations/resources/timing-tests.js",
+      "git_blob_sha": "4b0f021f74e09f6cbde5e27fc7cb8240b7bd9788"
+    },
+    {
+      "path": "web-animations/resources/timing-utils.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/web-animations/resources/timing-utils.js",
+      "git_blob_sha": "fba62a1f6d89e5811c7ed4ef79ae1046e1001971"
+    },
+    {
+      "path": "web-animations/testcommon.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/web-animations/testcommon.js",
+      "git_blob_sha": "c303e1262fc3f62d9126d1d1f4b7c4310b931887"
+    }
+  ]
+}

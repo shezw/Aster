@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- Aster | Live document and form property access | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset=utf-8><title>Pending</title>
+<input form="a" name="amount">
+<form name="calculator" id="a"><input type=checkbox name="workdays" id="flag">
+<input name="opt" type=radio value=a><input name="opt" type=radio value=b>
+<img name="imageControl" id="photo"></form><form id="b"></form>
+<div id="noDocumentName"></div><img name="group" id="ig"><object name="group"></object>
+<script>
+const results=[];
+function check(name, condition){results.push({name,passed:!!condition});}
+const f=document.calculator,other=document.getElementById('b'), input=f.workdays, img=f.imageControl;
+check('two native getters return original wrappers',f===document.forms[0] && input===document.getElementById('flag') && input===f.elements.workdays);
+check('index includes external owner',f[0]===document.querySelector('input') && f[1]===input && f[99]===undefined);
+check('image fallback belongs to form',img===document.getElementById('photo') && f.elements.imageControl===undefined);
+const radio=f.opt;
+check('held radio list and stable identity',radio===f.opt && radio instanceof RadioNodeList && radio.length===2);
+radio.value='b';
+check('radio value writes checked state',radio[1].checked && radio.value==='b');
+const docList=document.group, photo=document.ig;
+check('document collection and image id',docList instanceof HTMLCollection && docList[0]===photo && docList.namedItem('ig')===photo);
+photo.name='other';
+check('held document list updates after mutation',docList.length===1 && document.group===docList[0] && document.ig===photo);
+photo.removeAttribute('name');
+check('image id requires nonempty name',document.ig===undefined && !('ig' in document));
+check('ordinary element or form id alone is not exposed',document.a===undefined && document.noDocumentName===undefined);
+const desc=Object.getOwnPropertyDescriptor(f,'workdays'), idx=Object.getOwnPropertyDescriptor(f,1);
+check('form descriptors',!desc.enumerable && !desc.writable && desc.configurable && idx.enumerable && !idx.writable);
+const docDesc=Object.getOwnPropertyDescriptor(document,'calculator');
+check('document descriptors',docDesc.enumerable && !docDesc.writable && docDesc.configurable);
+check('form own names versus enumerable keys',Object.getOwnPropertyNames(f).includes('workdays') && !Object.keys(f).includes('workdays') && Object.keys(f).includes('1'));
+check('read-only live properties',Reflect.set(f,'workdays',17)===false && Reflect.deleteProperty(f,'1')===false && f[1]===input);
+check('unsupported indices cannot become expandos',!Reflect.defineProperty(f,'999',{value:42}) && f[999]===undefined);
+f.future=42;
+const late=document.createElement('input');late.name='future';f.appendChild(late);
+check('ordinary own property takes priority',f.future===42 && Reflect.ownKeys(f).filter(x=>x==='future').length===1);
+delete f.future;
+check('deleting expando reveals control',f.future===late);
+input.name='renamed';input.removeAttribute('id');
+check('past name retained on owner',f.workdays===input && f.renamed===input);
+input.setAttribute('form','b');input.setAttribute('form','a');
+check('owner transition drops old names',f.workdays===undefined && other.renamed===undefined && f.renamed===input);
+const fresh=document.createElement('input');fresh.name='submit';f.appendChild(fresh);
+check('named control shadows prototype',f.submit===fresh && typeof HTMLFormElement.prototype.submit==='function');
+const byName=document.getElementsByName('renamed');
+check('getElementsByName returns live NodeList',byName instanceof NodeList && byName[0]===input);
+input.name='another';
+check('getElementsByName tracks changes',byName.length===0);
+const second=document.createElement('img');second.name='imageControl';f.appendChild(second);
+const pics=f.imageControl;
+check('multiple form images',pics instanceof RadioNodeList && pics.length===2 && pics[0]===img);
+fresh.name='imageControl';
+check('listed controls precede images',f.imageControl===fresh && pics.length===2);
+const inert=document.implementation.createHTMLDocument(), inertForm=inert.createElement('form');inertForm.name='onlyHere';inert.body.appendChild(inertForm);
+check('document scope',inert.onlyHere===inertForm && document.onlyHere===undefined);
+globalThis.__wptResults=results;globalThis.__wptFinished=true;
+console.log('NAMED_FORMS '+JSON.stringify(results));
+if(results.some(x=>!x.passed))throw Error(JSON.stringify(results.filter(x=>!x.passed)));
+document.title='Named forms ready';
+</script>

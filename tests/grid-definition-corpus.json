@@ -1,0 +1,81 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "css/css-grid/parsing/grid-shorthand-invalid.html",
+      "git_blob_sha": "e5dbe7821c11f45d5663c6ebdf1d5261dbd493c6",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-shorthand-invalid.html",
+      "expected_tests": 34
+    },
+    {
+      "path": "css/css-grid/parsing/grid-shorthand-serialization.html",
+      "git_blob_sha": "aca07d7075dc44d67b0f63bf26934e54a3af5c6b",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-shorthand-serialization.html",
+      "expected_tests": 141
+    },
+    {
+      "path": "css/css-grid/parsing/grid-shorthand-valid.html",
+      "git_blob_sha": "8d546a8212ed6b45fbe9c6b7ca9741f799154267",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-shorthand-valid.html",
+      "expected_tests": 49
+    },
+    {
+      "path": "css/css-grid/parsing/grid-shorthand.html",
+      "git_blob_sha": "9293d27631f4b3ea89c7015a73de322617890747",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-shorthand.html",
+      "expected_tests": 63
+    },
+    {
+      "path": "css/css-grid/parsing/grid-template-shorthand-areas-valid.html",
+      "git_blob_sha": "c4703197e29dc8bfa80e5f51bce205e0ba84aca6",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-template-shorthand-areas-valid.html",
+      "expected_tests": 6
+    },
+    {
+      "path": "css/css-grid/parsing/grid-template-shorthand-composition.html",
+      "git_blob_sha": "2c19f737fdc6e50f77f1972cb8a9eb5623ee3004",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-template-shorthand-composition.html",
+      "expected_tests": 11
+    },
+    {
+      "path": "css/css-grid/parsing/grid-template-shorthand-invalid.html",
+      "git_blob_sha": "1f1385acd5680e4f695e423dae47058df62269bd",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-template-shorthand-invalid.html",
+      "expected_tests": 66
+    },
+    {
+      "path": "css/css-grid/parsing/grid-template-shorthand-valid.html",
+      "git_blob_sha": "e782c734366ef95e02342603d9da4e5828371776",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-template-shorthand-valid.html",
+      "expected_tests": 42
+    },
+    {
+      "path": "css/css-grid/parsing/grid-template-shorthand.html",
+      "git_blob_sha": "bde0118a630e5fe776a9fd22517896e79911bb75",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-template-shorthand.html",
+      "expected_tests": 28
+    }
+  ],
+  "resources": [
+    {
+      "path": "css/support/parsing-testcommon.js",
+      "git_blob_sha": "e2adffa46246f763f3fa369257a3d93a1af15aec",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/parsing-testcommon.js"
+    },
+    {
+      "path": "css/support/computed-testcommon.js",
+      "git_blob_sha": "8e746258061009f29f6ccdde164241729cf065b0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/computed-testcommon.js"
+    },
+    {
+      "path": "css/support/shorthand-testcommon.js",
+      "git_blob_sha": "15e7cf8edf567855393e8fba6e2f5efbd735181d",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/shorthand-testcommon.js"
+    },
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    }
+  ]
+}

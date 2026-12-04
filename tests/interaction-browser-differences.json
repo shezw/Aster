@@ -1,0 +1,10 @@
+{
+  "webkit": {
+    "Pointer coordinates, buttons, modifiers and readonly brands": "Error: : expected exception",
+    "Focus transition order, relatedTarget, activeElement and selectors": "Error: : expected true, got false",
+    "Default focus reveals an offscreen control; preventScroll keeps position": "Error: : expected true, got false"
+  },
+  "blink": {
+    "Removing focus avoids a synthetic blur and inactive capture ids reject": "Error: : expected 0, got 1"
+  }
+}

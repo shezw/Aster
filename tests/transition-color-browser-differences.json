@@ -1,0 +1,137 @@
+[
+  {
+    "browser": "webkit",
+    "case": [
+      "red",
+      "rgb(0 0 255 / .5)"
+    ],
+    "aster": [
+      0.666666687,
+      0,
+      0.333333343,
+      0.75
+    ],
+    "reference": "rgba(170, 0, 85, 0.753)",
+    "reason": "Both witnesses quantize legacy alpha before/after interpolation (0.753 versus Aster 0.75). Aster retains float alpha until raster conversion; all RGB channels agree within 8-bit serialization rounding."
+  },
+  {
+    "browser": "webkit",
+    "case": [
+      "hsl(none none none / none)",
+      "blue"
+    ],
+    "aster": [
+      0,
+      0,
+      1,
+      1
+    ],
+    "reference": "rgb(0, 0, 128)",
+    "reason": "For all-missing HSL components WebKit resolves converted channels to zero instead of carrying the analogous set. Aster preserves the missing RGB set and alpha, following CSS Color 4 section 13.4 (2026-11-12), borrowing all channels from blue before interpolation."
+  },
+  {
+    "browser": "blink",
+    "case": [
+      "red",
+      "rgb(0 0 255 / .5)"
+    ],
+    "aster": [
+      0.666666687,
+      0,
+      0.333333343,
+      0.75
+    ],
+    "reference": "rgba(170, 0, 85, 0.753)",
+    "reason": "Both witnesses quantize legacy alpha before/after interpolation (0.753 versus Aster 0.75). Aster retains float alpha until raster conversion; all RGB channels agree within 8-bit serialization rounding."
+  },
+  {
+    "browser": "blink",
+    "case": [
+      "rgb(none 0 0)",
+      "rgb(200 100 0)"
+    ],
+    "aster": [
+      0.784313738,
+      0.196078435,
+      0,
+      1
+    ],
+    "reference": "oklab(0.305581 0.0457991 0.0619567)",
+    "reason": "Blink 157 routes this missing-component legacy color through Oklab and resolves missing alpha/components differently. Aster uses gamma-encoded sRGB for legacy colors and carries missing channels before premultiplication per CSS Color 4 sections 13.1, 13.4 and 13.5 (2026-11-12). Native expected channels remain explicitly tested; this exception matches only this exact input, output and Aster numeric result."
+  },
+  {
+    "browser": "blink",
+    "case": [
+      "rgb(255 0 0 / none)",
+      "rgb(0 0 255 / .5)"
+    ],
+    "aster": [
+      0.5,
+      0,
+      0.5,
+      0.5
+    ],
+    "reference": "oklab(0.451981 -0.0324625 -0.311523 / 0.25098)",
+    "reason": "Blink 157 routes this missing-component legacy color through Oklab and resolves missing alpha/components differently. Aster uses gamma-encoded sRGB for legacy colors and carries missing channels before premultiplication per CSS Color 4 sections 13.1, 13.4 and 13.5 (2026-11-12). Native expected channels remain explicitly tested; this exception matches only this exact input, output and Aster numeric result."
+  },
+  {
+    "browser": "blink",
+    "case": [
+      "rgb(255 0 0 / none)",
+      "rgb(0 0 255 / none)"
+    ],
+    "aster": [
+      0.5,
+      0,
+      0.5,
+      0
+    ],
+    "reference": "oklab(0 0 0 / 0)",
+    "reason": "Blink 157 routes this missing-component legacy color through Oklab and resolves missing alpha/components differently. Aster uses gamma-encoded sRGB for legacy colors and carries missing channels before premultiplication per CSS Color 4 sections 13.1, 13.4 and 13.5 (2026-11-12). Native expected channels remain explicitly tested; this exception matches only this exact input, output and Aster numeric result."
+  },
+  {
+    "browser": "blink",
+    "case": [
+      "rgb(none 0 none)",
+      "rgb(none 100 none)"
+    ],
+    "aster": [
+      0,
+      0.196078435,
+      0,
+      1
+    ],
+    "reference": "oklab(0.218008 -0.0588376 0.0451653)",
+    "reason": "Blink 157 routes this missing-component legacy color through Oklab and resolves missing alpha/components differently. Aster uses gamma-encoded sRGB for legacy colors and carries missing channels before premultiplication per CSS Color 4 sections 13.1, 13.4 and 13.5 (2026-11-12). Native expected channels remain explicitly tested; this exception matches only this exact input, output and Aster numeric result."
+  },
+  {
+    "browser": "blink",
+    "case": [
+      "hsl(none none none / none)",
+      "blue"
+    ],
+    "aster": [
+      0,
+      0,
+      1,
+      1
+    ],
+    "reference": "oklab(0.451981 -0.0324624 -0.311523 / 0.5)",
+    "reason": "Blink 157 routes this missing-component legacy color through Oklab and resolves missing alpha/components differently. Aster uses gamma-encoded sRGB for legacy colors and carries missing channels before premultiplication per CSS Color 4 sections 13.1, 13.4 and 13.5 (2026-11-12). Native expected channels remain explicitly tested; this exception matches only this exact input, output and Aster numeric result."
+  },
+  {
+    "browser": "blink",
+    "case": [
+      "hwb(0 0% 0% / none)",
+      "rgb(0 0 255 / .5)"
+    ],
+    "aster": [
+      0.5,
+      0,
+      0.5,
+      0.5
+    ],
+    "reference": "oklab(0.451981 -0.0324625 -0.311523 / 0.25098)",
+    "reason": "Blink 157 routes this missing-component legacy color through Oklab and resolves missing alpha/components differently. Aster uses gamma-encoded sRGB for legacy colors and carries missing channels before premultiplication per CSS Color 4 sections 13.1, 13.4 and 13.5 (2026-11-12). Native expected channels remain explicitly tested; this exception matches only this exact input, output and Aster numeric result."
+  }
+]

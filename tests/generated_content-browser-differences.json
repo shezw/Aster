@@ -1,0 +1,10 @@
+{
+  "webkit": {
+    "Explicit raw-string attr": "Error: : expected \"home\", got none",
+    "Foreign element attr names retain case": "Error: : expected \"Case\", got \"lower\""
+  },
+  "blink": {
+    "Inherited content retains resolved originating-element attr": "Error: : expected \"home\", got none",
+    "Capability queries cover implemented content grammar": "Error: attr(x x): expected false, got true"
+  }
+}

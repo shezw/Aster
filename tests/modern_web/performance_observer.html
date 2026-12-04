@@ -1,0 +1,81 @@
+<!doctype html>
+<!-- Aster | Observer-backed navigation and timing records | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Loading navigation</title>
+<style>body{margin:0;background:#852716;color:white}h1{font:22px sans-serif;padding:16px}</style>
+<h1>Waiting for navigation</h1>
+<script>
+const checks=[];
+function check(name,passed){checks.push({name,passed:!!passed})}
+function failed(reason){
+    if(globalThis.__wptFinished)return;
+    check(String(reason),false);
+    globalThis.__wptResults=checks;globalThis.__wptFinished=true;
+    console.log('OBSERVER_RESULT '+JSON.stringify({checks}));
+}
+addEventListener('error',e=>failed(e.message));
+addEventListener('unhandledrejection',e=>failed(e.reason));
+setTimeout(()=>{if(!globalThis.__wptFinished)failed('timeout, supported='+PerformanceObserver.supportedEntryTypes.join(','))},1100);
+const early=performance.getEntriesByType('navigation')[0];
+const phases={};
+document.addEventListener('DOMContentLoaded',()=>{phases.dcl=[early.domContentLoadedEventStart,early.domContentLoadedEventEnd]});
+addEventListener('load',()=>{phases.load=[early.loadEventStart,early.loadEventEnd]});
+const nav=new Promise(resolve=>{
+    new PerformanceObserver((list,observer)=>{
+        const [e]=list.getEntriesByType('navigation');
+        observer.disconnect();resolve(e);
+    }).observe({type:'navigation'});
+});
+const marks=new Promise(resolve=>{
+    const late=performance.mark('late',{startTime:21});
+    const observer=new PerformanceObserver(function(list,obs,options){
+        const all=list.getEntries();
+        check('callback identity',this===observer && obs===observer && list instanceof PerformanceObserverEntryList);
+        check('sorted immutable snapshot',all.map(e=>e.name).join(',')==='early,late,late' && all[1]===late);
+        check('filters read native entry values',list.getEntriesByName('late','mark').length===2 && !list.getEntriesByType('Mark').length);
+        check('drop options',options?.droppedEntriesCount===0);
+        obs.disconnect();performance.clearMarks();
+        check('snapshot survives clear',list.getEntries()[1]===late);
+        resolve();
+    });
+    observer.observe({type:'mark',buffered:true});
+    performance.mark('early',{startTime:1});
+    performance.mark('late',{startTime:21});
+});
+Promise.all([nav,marks]).then(([e])=>{
+    check('navigation object identity',e===early && e instanceof PerformanceNavigationTiming && e instanceof PerformanceResourceTiming);
+    check('actual document URL and type',e.name===location.href && e.entryType==='navigation' && e.initiatorType==='navigation' && e.type==='navigate');
+    check('no resource duplication',performance.getEntriesByType('resource').every(row=>e!==row));
+    check('load edges from inside handlers',phases.dcl[0]>0 && phases.dcl[1]===0 && phases.load[0]>0 && phases.load[1]===0);
+    const times=[e.startTime,e.responseEnd,e.domInteractive,e.domContentLoadedEventStart,e.domContentLoadedEventEnd,
+                 e.domComplete,e.loadEventStart,e.loadEventEnd];
+    check('ordered load milestones',times[0]===0 && times.every((x,i)=>i===0 || x>=times[i-1]) && e.duration===e.loadEventEnd);
+    check('main HTTP response measured',e.responseStatus===200 && e.decodedBodySize>100 && e.responseEnd>0);
+    check('serialized navigation timing',e.toJSON().loadEventEnd===e.loadEventEnd && e.toJSON().name===location.href);
+    new PerformanceObserver((list,observer)=>{
+        observer.disconnect();check('late buffered navigation',list.getEntries()[0]===e);
+        check('navigation exposes HTTP server metrics',e.serverTiming.map(v=>v.name).join(',')==='cache,WMF-Uniq,cache' &&
+            e.serverTiming[0].duration===3.5 && e.serverTiming[0].description==='hit, edge');
+        check('metric shape and frozen list',Object.isFrozen(e.serverTiming) && e.serverTiming[1] instanceof PerformanceServerTiming &&
+            e.serverTiming[1].toJSON().description==='trial-A');
+        const peer='http://127.0.0.1:'+new URLSearchParams(location.search).get('peer');
+        Promise.all(['/resource',peer+'/timing-hidden',peer+'/timing-allowed'].map(async url=>{
+            await (await fetch(url)).text();
+            return performance.getEntriesByName(new URL(url,location.href).href,'resource')[0];
+        })).then(([local,hidden,allowed])=>{
+            check('local resource header',local?.serverTiming[2]?.duration===2);
+            check('cross-origin hidden metrics',hidden?.serverTiming.length===0);
+            check('timing-allow-origin exposes metrics',allowed?.serverTiming[1]?.description==='trial-A');
+            check('navigation callback supplies site metric',e.serverTiming.find(v=>v.name==='WMF-Uniq')?.description==='trial-A');
+            finish();
+        }).catch(failed);
+        function finish(){
+        const ok=checks.every(row=>row.passed);
+        document.title=document.querySelector('h1').textContent=ok?'Navigation received':'Navigation mismatch';
+        document.body.style.backgroundColor=ok?'#196947':'#852716';
+        globalThis.__wptResults=checks;globalThis.__wptFinished=true;
+        console.log('OBSERVER_RESULT '+JSON.stringify({checks,times,status:e.responseStatus,decoded:e.decodedBodySize}));
+        }
+    }).observe({type:'navigation',buffered:true});
+});
+</script>

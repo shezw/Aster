@@ -1,0 +1,27 @@
+<!-- Aster | A S T E R | 2026-11-25
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<!doctype html>
+<meta charset="utf-8">
+<title>Index inside a scroll container</title>
+<style>
+  body { margin: 0; background: white; font: 20px sans-serif; }
+  nav { position: absolute; top: 52px; left: 16px; line-height: 40px; }
+  #pane { position: absolute; top: 104px; left: 20px; width: 380px; height: 220px;
+          overflow: auto; scroll-padding: 18px 0; background: #f0f2fa; }
+  #lead, #tail { height: 600px; }
+  h2 { margin: 0; height: 56px; line-height: 56px; scroll-margin-top: 12px; background: #efcb60; }
+  h2:target { background: #28ab78; }
+</style>
+<nav><a href="#%E7%AB%A0">Chapter index</a></nav>
+<section id="pane"><div id="lead">Introduction</div><h2 id="章">Chapter</h2><div id="tail">Chapter content</div></section>
+<script>
+  document.addEventListener('click', () => setTimeout(() => {
+    const state = {top: document.getElementById('章').getBoundingClientRect().top,
+      scroll: window.scrollY, paneScroll: document.getElementById('pane').scrollTop,
+      target: document.querySelector(':target')?.id ?? null, hit: document.elementFromPoint(120,145)?.id ?? null};
+    console.log('DOCUMENT_STATE ' + JSON.stringify(state));
+    globalThis.__wptResults = state;
+    globalThis.__wptFinished = true;
+  }, 200), true);
+  globalThis.__inputReady = true;
+</script>

@@ -1,0 +1,22 @@
+{
+  "webkit": {
+    "XML fragments infer the context element prefix without an explicit xmlns attribute": "Error: : expected urn:context, got null",
+    "DOMParser handles HTML inertly and validates MIME and receiver": "Error: : expected false, got true",
+    "Current DOM names and strict XML serialization have separate validation rules": "InvalidCharacterError: Unexpected colon in qualified name 'prefix:local:colon'",
+    "Processing instruction uses XML Name while strict serialization rejects colon targets": "Error: : expected InvalidStateError",
+    "Ordinary xmlns attributes cannot change node namespaces during XMLSerializer roundtrip": "Error: : expected null, got urn:wrong"
+  },
+  "blink": {
+    "DOMParser handles HTML inertly and validates MIME and receiver": "Error: : expected false, got true",
+    "Current DOM names and strict XML serialization have separate validation rules": "Error: : expected local:colon, got local",
+    "Processing instruction uses XML Name while strict serialization rejects colon targets": "Error: : expected InvalidStateError",
+    "Ordinary xmlns attributes cannot change node namespaces during XMLSerializer roundtrip": "Error: : expected null, got urn:wrong"
+  },
+  "_review": {
+    "DOMParser": "HTML 8.5.1 creates a Document, not XMLDocument; pinned WPT also asserts this.",
+    "names": "DOM name validation 2026-11-15 splits only at the first colon; strict XML serialization remains separate.",
+    "context": "XML fragment parsing uses lookupNamespaceURI, including the context element own prefix and namespace.",
+    "PI": "HTML XML fragment serialization explicitly rejects colon targets; both tested browser builds instead return markup.",
+    "ordinary_xmlns": "Pinned WPT Drop inconsistent xmlns by matching on local name requires ignoring the non-namespace attribute; tested browsers retain it. Strict XML fragments reject it under HTML 14.3."
+  }
+}

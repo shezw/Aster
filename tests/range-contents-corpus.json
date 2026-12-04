@@ -1,0 +1,93 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "dom/ranges/Range-cloneContents-around-shadow.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-cloneContents-around-shadow.html",
+      "git_blob_sha": "17686fadbffbcfa2286278e2c5c675ca958c2e10"
+    },
+    {
+      "path": "dom/ranges/Range-cloneContents-around-shadow.tentative.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-cloneContents-around-shadow.tentative.html",
+      "git_blob_sha": "640001b1aa9d5d65f3755aad4dd6638c1753fd23"
+    },
+    {
+      "path": "dom/ranges/Range-cloneContents-in-ShadowRoot.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-cloneContents-in-ShadowRoot.html",
+      "git_blob_sha": "d8839d201960473d5d7de4fa86c488cebb60ca0d"
+    },
+    {
+      "path": "dom/ranges/Range-cloneContents.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-cloneContents.html",
+      "git_blob_sha": "92d8c0f9d2e9a4259aa097b1cd8bad98bfea7d15"
+    },
+    {
+      "path": "dom/ranges/Range-deleteContents-around-shadow.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-deleteContents-around-shadow.html",
+      "git_blob_sha": "a6eb6eead41159504af915d360a4ef13d3fe9bd2"
+    },
+    {
+      "path": "dom/ranges/Range-deleteContents-around-shadow.tentative.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-deleteContents-around-shadow.tentative.html",
+      "git_blob_sha": "486842be8769573ab74523436d25cf3bf1fec5ec"
+    },
+    {
+      "path": "dom/ranges/Range-deleteContents-in-ShadowRoot.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-deleteContents-in-ShadowRoot.html",
+      "git_blob_sha": "0655020f80b4361b753e5277076e5c8ae9575f22"
+    },
+    {
+      "path": "dom/ranges/Range-deleteContents.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-deleteContents.html",
+      "git_blob_sha": "6f695ae7bf9bbfc834b3a4d986996da4332296bc"
+    },
+    {
+      "path": "dom/ranges/Range-extractContents-around-shadow.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-extractContents-around-shadow.html",
+      "git_blob_sha": "3ed7ec23342dc0b1fdc1c2b0b95453c8e3b77ddf"
+    },
+    {
+      "path": "dom/ranges/Range-extractContents-around-shadow.tentative.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-extractContents-around-shadow.tentative.html",
+      "git_blob_sha": "c9d73e04c46f67ff2a2b11123356591d9ed20751"
+    },
+    {
+      "path": "dom/ranges/Range-extractContents-dynamic-end.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-extractContents-dynamic-end.html",
+      "git_blob_sha": "71fcc9d7a4072dda74efa29f131600fad4e74622"
+    },
+    {
+      "path": "dom/ranges/Range-extractContents-in-ShadowRoot.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-extractContents-in-ShadowRoot.html",
+      "git_blob_sha": "ab63b512b675b5d9bf4b7a5337a511451cd82901"
+    },
+    {
+      "path": "dom/ranges/Range-extractContents.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-extractContents.html",
+      "git_blob_sha": "88f8fa55f8652fc189b4205f83f0b413e4fb7503"
+    }
+  ],
+  "resources": [
+    {
+      "path": "dom/common.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/common.js",
+      "git_blob_sha": "97d7da542bc74d6a4c0b60eb84b529d0435908be"
+    },
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "resources/testharnessreport.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharnessreport.js",
+      "git_blob_sha": "405a2d8b06f00fe8292e0e9d5b917e193cfd416c"
+    },
+    {
+      "path": "dom/ranges/Range-test-iframe.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/ranges/Range-test-iframe.html",
+      "git_blob_sha": "f354ff758fca36d9fb156900225f1b33424bff31"
+    }
+  ],
+  "tree_cache": true
+}

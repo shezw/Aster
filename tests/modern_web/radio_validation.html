@@ -1,0 +1,107 @@
+<!doctype html>
+<!-- Aster | Radio group submission and visible feedback | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Pickup time</title>
+<style>
+body{margin:0;background:white;color:#162a38;font:16px sans-serif}
+h1{margin:5px;font-size:18px}
+#booking input,#booking label,#send,#feedback{position:absolute;margin:0}
+#morning,#evening{left:8px;width:22px;height:22px}
+#morning,#morningLabel{top:34px}#evening,#eveningLabel{top:66px}
+#booking label{left:38px}#send{left:8px;top:100px;width:104px;height:30px}
+#feedback{left:126px;top:100px;width:150px;height:30px;background:#dce4e9;color:white}
+#feedback.missing{background:#953449}#feedback.confirmed{background:#206746}
+</style>
+<h1>Choose a pickup time</h1>
+<form id="booking">
+<input id="morning" type="radio" name="slot" required disabled><label id="morningLabel" for="morning">Morning (full)</label>
+<input id="evening" type="radio" name="slot"><label id="eveningLabel" for="evening">Evening</label>
+<button id="send">Confirm</button><output id="feedback"></output>
+</form>
+<div id="fixtures" hidden></div>
+<script>
+const by=id=>document.getElementById(id);
+const booking=by('booking'),feedback=by('feedback');
+function show(state,text){feedback.className=state;feedback.textContent=text;console.log('BOOKING '+state)}
+booking.addEventListener('invalid',e=>{e.preventDefault();show('missing','Select a time')},true);
+booking.addEventListener('submit',e=>{e.preventDefault();show('confirmed','Confirmed')});
+const fixtures=by('fixtures'),results={};
+function group(key,inside,external='',run=null){
+    fixtures.innerHTML=external+'<form id="tested">'+inside+'</form>';
+    const form=by('tested'),events=[];
+    const invalid=e=>{events.push(e.target.id);e.preventDefault()};
+    document.addEventListener('invalid',invalid,true);
+    form.addEventListener('submit',e=>{events.push('submit');e.preventDefault()});
+    try{if(run)run(form);else form.requestSubmit();results[key]=events.join(' ')}
+    finally{document.removeEventListener('invalid',invalid,true);fixtures.innerHTML=''}
+}
+const input=(id,attrs)=>'<input type="radio" id="'+id+'" '+attrs+'>';
+const a=input('a','name=g required'),b=input('b','name=g');
+group('disabledRequired',input('a','name=g required disabled')+b);
+group('bothCandidates',a+b);
+group('selectedOptional',a+input('b','name=g checked'));
+group('disabledSelected',a+input('b','name=g disabled checked'));
+group('fieldset', '<fieldset disabled>'+a+'</fieldset>'+b);
+group('datalist','<datalist>'+a+'</datalist>'+b);
+group('unnamed',input('a','required')+input('b','checked'));
+group('emptyName',input('a','name="" required')+input('b','name="" checked'));
+group('unnamedOnly',input('a','required'));
+group('readonlyMember',input('a','name=g required readonly')+b);
+group('datalistChecked',a+'<datalist>'+input('b','name=g checked')+'</datalist>');
+group('firstLegend','<fieldset disabled><legend>'+b+'</legend>'+a+'</fieldset>');
+group('changedOwner',a+b,'<form id="other"></form>',form=>{
+    by('b').checked=true;form.requestSubmit();
+    by('b').setAttribute('form','other');form.requestSubmit();
+});
+group('caseSensitive',a+input('b','name=G checked'));
+group('external',b,input('a','name=g form=tested required'));
+group('otherOwner',a,'<form>'+input('b','name=g checked')+'</form>');
+group('interleaved',b+'<input id="text" required>'+a);
+group('groupChanges',a+b,'',form=>{
+    form.requestSubmit();by('b').checked=true;form.requestSubmit();
+    by('b').name='other';form.requestSubmit();by('a').removeAttribute('required');form.requestSubmit();
+});
+group('formNoValidate',a+b+'<button id="skip" formnovalidate>Skip</button>','',f=>f.requestSubmit(by('skip')));
+group('mutationSnapshot',a+b,'',form=>{
+    by('a').addEventListener('invalid',()=>{by('b').checked=true},{once:true});
+    form.requestSubmit();form.requestSubmit();
+});
+let many='',expected=[];
+for(let i=0;i<64;++i){
+    many+=input('r'+i,'name=g'+i+' required')+input('s'+i,'name=g'+i+(i%2?' checked':''));
+    if(i%2===0)expected.push('r'+i,'s'+i);
+}
+group('many',many);
+results.many=results.many===expected.join(' ');
+const first=document.createElement('input'),second=document.createElement('input');
+first.type=second.type='radio';first.name=second.name='live';first.required=true;
+const detached=document.createElement('div');detached.appendChild(first);detached.appendChild(second);
+const validity=second.validity;
+results.sameValidity=validity===second.validity && validity instanceof ValidityState;
+const live=[validity.valueMissing];
+second.checked=true;live.push(validity.valueMissing);
+second.name='other';second.checked=false;live.push(validity.valueMissing);
+second.name='live';live.push(validity.valueMissing);
+second.remove();live.push(validity.valueMissing);
+detached.appendChild(second);first.required=false;live.push(validity.valueMissing);
+results.detachedLive=live.join(' ');
+function throwsType(fn){try{fn();return false}catch(e){return e instanceof TypeError}}
+const valueGetter=Object.getOwnPropertyDescriptor(ValidityState.prototype,'valueMissing').get;
+const stateGetter=Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'validity').get;
+results.brands=throwsType(()=>new ValidityState()) && throwsType(()=>valueGetter.call({})) &&
+               throwsType(()=>stateGetter.call(detached));
+const f=document.createElement('input');f.required=true;f.disabled=true;f.type='checkbox';
+const cv=f.validity;
+const flags=[f.willValidate,cv.valueMissing];f.type='text';flags.push(f.willValidate,cv.valueMissing);
+f.disabled=false;flags.push(f.willValidate,cv.valueMissing);results.eligibility=flags.join(' ');
+function values(type,examples){f.type=type;return examples.map(s=>{f.value=s;return f.value}).join('|')}
+results.date=values('date',['2000-02-29','1900-02-29','0000-01-01','12024-02-29','2023-11-31']);
+results.month=values('month',['2024-01','2024-00','2024-13','2024-1']);
+results.week=values('week',['2015-W53','2016-W53','2020-W53','2021-W00','2022-W01']);
+results.time=values('time',['00:00','23:59:58.100','24:00','12:60','12:00:60','12:00:00.9999']);
+results.local=values('datetime-local',['2020-02-29 10:23:00.000','2020-02-29T10:23:20.100','2020-02-29T12:05:00.003','2023-02-29T10:23']);
+f.type='date';f.defaultValue='2020-02-29';f.value='2024-02-29';const copy=f.cloneNode(true);
+results.dirtyClone=copy.value+' '+copy.defaultValue;
+globalThis.__wptResults=results;globalThis.__wptFinished=true;
+console.log('RADIOGROUP '+JSON.stringify(results));
+</script>

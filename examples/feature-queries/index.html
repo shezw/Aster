@@ -1,0 +1,20 @@
+<!-- Aster | A S T E R | 2026-11-16
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<!doctype html>
+<meta charset="utf-8">
+<title>Aster feature queries</title>
+<style>
+  body { margin: 20px; color: #162c46; background-color: #eef3f8; }
+  #panel { display: block; padding: 12px; border: 1px solid #52718e; }
+  @supports (display: flex) {
+    #panel { display: flex; gap: 12px; }
+  }
+  @supports (display: grid) {
+    #panel { display: grid; }
+  }
+  @supports not (display: grid) {
+    #panel { background-color: #d8ecdf; }
+  }
+</style>
+<div id="panel"><span>Local application</span><span id="result"></span></div>
+<script src="main.js"></script>

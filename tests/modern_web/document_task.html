@@ -1,0 +1,44 @@
+<!-- Aster | A S T E R | 2026-11-25
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<!doctype html>
+<meta charset="utf-8">
+<title>Document navigation task</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: white; font: 20px sans-serif; }
+  header { position: fixed; top: 0; left: 0; width: 100%; height: 40px; background: #172c48; z-index: 1; }
+  button { margin: 3px 16px; width: 100px; height: 34px; }
+  nav { padding: 52px 16px 0; height: 120px; }
+  nav a { display: block; width: 200px; line-height: 40px; }
+  article { height: 600px; padding: 16px; }
+  h2 { margin: 0; padding-left: 16px; height: 56px; line-height: 56px; background: #efcb60; scroll-margin-top: 48px; }
+  h2:target { background: #28ab78; }
+  main { min-height: 1200px; }
+</style>
+<header><button id="back" type="button">Back</button></header>
+<nav><a id="contents" href="#details">Details</a></nav>
+<article>Document introduction.</article>
+<main><h2 id="details">Section two</h2><p>Content of the selected section.</p></main>
+<script>
+  let timer, beforeBack;
+  function observe() {
+    const section = document.getElementById('details');
+    const box = section.getBoundingClientRect();
+    const hit = document.elementFromPoint(100, 64);
+    const result = { top: box.top, scroll: window.scrollY,
+      target: document.querySelector(':target')?.id || null, hit: hit?.id || null, beforeBack };
+    console.log('DOCUMENT_STATE ' + JSON.stringify(result));
+    globalThis.__wptResults = result;
+    globalThis.__wptFinished = true;
+  }
+  document.addEventListener('click', () => {
+    clearTimeout(timer);
+    timer = setTimeout(observe, 400);
+  }, true);
+  document.getElementById('back').onclick = () => {
+    beforeBack = { top: document.getElementById('details').getBoundingClientRect().top,
+      target: document.querySelector(':target')?.id || null };
+    history.back();
+  };
+  globalThis.__inputReady = true;
+</script>

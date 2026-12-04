@@ -1,0 +1,10 @@
+[
+  ["hsl-lightness-none", "linear-gradient(to right,hsl(120 100% none),blue)"],
+  ["hsl-pair-none", "linear-gradient(to right,hsl(none none 50%),blue)"],
+  ["hsl-pair-reverse", "linear-gradient(to right,blue,hsl(none none 50%))"],
+  ["hsl-both-lightness-none", "linear-gradient(to right,hsl(120 100% none),hsl(240 100% none))"],
+  ["hsl-pair-alpha-none", "linear-gradient(to right,hsl(none none 50% / none),rgb(0 0 255 / .5))"],
+  ["hwb-both-color-none", "linear-gradient(to right,hwb(none none none),hwb(none none none))"],
+  ["rgb-both-color-none", "linear-gradient(to right,rgb(none none none),rgb(none none none))"],
+  ["hwb-both-alpha-none", "linear-gradient(to right,hwb(none none none / none),hwb(none none none / none))"]
+]

@@ -1,0 +1,326 @@
+{
+  "description": "Aster HTML runtime profile. Every case is still run and every strict difference is retained. These 16 pinned cases disagree only on PI EOF diagnostic columns. XML infoset coercion is a separate, unsupported optional profile.",
+  "corpus": "c5495c539ca8a79c3c5107f5f14010bcff9a35d5",
+  "known_position_differences": [
+    {
+      "file": "test3.test",
+      "index": 1167,
+      "state": "Data state",
+      "input": "<?a a",
+      "expected_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 4
+        }
+      ],
+      "actual_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "file": "test3.test",
+      "index": 1168,
+      "state": "Data state",
+      "input": "<?b b",
+      "expected_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 4
+        }
+      ],
+      "actual_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "file": "test3.test",
+      "index": 1169,
+      "state": "Data state",
+      "input": "<?y y",
+      "expected_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 4
+        }
+      ],
+      "actual_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "file": "test3.test",
+      "index": 1170,
+      "state": "Data state",
+      "input": "<?z z",
+      "expected_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 4
+        }
+      ],
+      "actual_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "file": "test3.test",
+      "index": 1171,
+      "state": "Data state",
+      "input": "<?A A",
+      "expected_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 4
+        }
+      ],
+      "actual_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "file": "test3.test",
+      "index": 1172,
+      "state": "Data state",
+      "input": "<?B B",
+      "expected_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 4
+        }
+      ],
+      "actual_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "file": "test3.test",
+      "index": 1173,
+      "state": "Data state",
+      "input": "<?Y Y",
+      "expected_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 4
+        }
+      ],
+      "actual_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "file": "test3.test",
+      "index": 1174,
+      "state": "Data state",
+      "input": "<?Z Z?",
+      "expected_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 4
+        }
+      ],
+      "actual_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 7
+        }
+      ]
+    },
+    {
+      "file": "test3.test",
+      "index": 1175,
+      "state": "Data state",
+      "input": "<?a a",
+      "expected_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 4
+        }
+      ],
+      "actual_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "file": "test3.test",
+      "index": 1176,
+      "state": "Data state",
+      "input": "<?b b",
+      "expected_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 4
+        }
+      ],
+      "actual_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "file": "test3.test",
+      "index": 1177,
+      "state": "Data state",
+      "input": "<?y y",
+      "expected_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 4
+        }
+      ],
+      "actual_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "file": "test3.test",
+      "index": 1178,
+      "state": "Data state",
+      "input": "<?z z",
+      "expected_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 4
+        }
+      ],
+      "actual_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "file": "test3.test",
+      "index": 1179,
+      "state": "Data state",
+      "input": "<?A A",
+      "expected_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 4
+        }
+      ],
+      "actual_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "file": "test3.test",
+      "index": 1180,
+      "state": "Data state",
+      "input": "<?B B",
+      "expected_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 4
+        }
+      ],
+      "actual_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "file": "test3.test",
+      "index": 1181,
+      "state": "Data state",
+      "input": "<?Y Y",
+      "expected_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 4
+        }
+      ],
+      "actual_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    },
+    {
+      "file": "test3.test",
+      "index": 1182,
+      "state": "Data state",
+      "input": "<?Z Z",
+      "expected_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 4
+        }
+      ],
+      "actual_errors": [
+        {
+          "code": "eof-in-processing-instruction",
+          "line": 1,
+          "col": 6
+        }
+      ]
+    }
+  ]
+}

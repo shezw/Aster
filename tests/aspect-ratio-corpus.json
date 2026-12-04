@@ -1,0 +1,46 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "tree_cache": true,
+  "files": [
+    {
+      "path": "css/css-sizing/aspect-ratio/parsing/aspect-ratio-computed.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-sizing/aspect-ratio/parsing/aspect-ratio-computed.html",
+      "git_blob_sha": "d98f6d1dcee3d7f06e11ba024c3f881d011b4495",
+      "expected_tests": 13
+    },
+    {
+      "path": "css/css-sizing/aspect-ratio/parsing/aspect-ratio-invalid.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-sizing/aspect-ratio/parsing/aspect-ratio-invalid.html",
+      "git_blob_sha": "c508c9ed8a4f8215ab712ba4013919ab97b3ab9d",
+      "expected_tests": 11
+    },
+    {
+      "path": "css/css-sizing/aspect-ratio/parsing/aspect-ratio-valid.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-sizing/aspect-ratio/parsing/aspect-ratio-valid.html",
+      "git_blob_sha": "e825b7cdb451f0d71efc0c78ae78ed3bad2d142d",
+      "expected_tests": 14
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "resources/testharnessreport.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharnessreport.js",
+      "git_blob_sha": "405a2d8b06f00fe8292e0e9d5b917e193cfd416c"
+    },
+    {
+      "path": "css/support/parsing-testcommon.js",
+      "git_blob_sha": "e2adffa46246f763f3fa369257a3d93a1af15aec",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/parsing-testcommon.js"
+    },
+    {
+      "path": "css/support/computed-testcommon.js",
+      "git_blob_sha": "8e746258061009f29f6ccdde164241729cf065b0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/computed-testcommon.js"
+    }
+  ]
+}

@@ -1,0 +1,53 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "import-maps/acquiring/modulepreload.html",
+      "git_blob_sha": "13e85294fcdf038441db537158e56300d8f9cdcc",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/acquiring/modulepreload.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "import-maps/acquiring/modulepreload-link-header.html",
+      "git_blob_sha": "5d3eaabd8f5217490f4a9c224576b2d7a6165099",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/acquiring/modulepreload-link-header.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "import-maps/nonimport-integrity.html",
+      "git_blob_sha": "3c1c511a80b4a5c06e457c1e10a8d6cd90c2bf02",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/nonimport-integrity.html",
+      "expected_tests": 10,
+      "expected_exception_messages": [
+        "module load /import-maps/resources/log.js: denied"
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "import-maps/resources/empty.js",
+      "git_blob_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/resources/empty.js"
+    },
+    {
+      "path": "import-maps/resources/log.js",
+      "git_blob_sha": "a024a29bf2482c78cf7eb96544d38217f1d81f81",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/resources/log.js"
+    },
+    {
+      "path": "import-maps/acquiring/modulepreload-link-header.html.headers",
+      "git_blob_sha": "bb81a4c569ec1fbd604725b49048572f42b5ae0a",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/acquiring/modulepreload-link-header.html.headers"
+    },
+    {
+      "path": "images/green.png",
+      "git_blob_sha": "28a1faab37797ef39454aa1deac1b470712f7be4",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/images/green.png"
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- Aster | A S T E R | 2026-11-20
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<html lang="en"><meta charset="utf-8"><title>Float layout</title>
+<style>
+body {margin:24px;background:#f3f5f6;color:#233743;font-family:Test;font-size:16px;line-height:24px}
+main {display:flow-root;width:470px;padding:16px;background:white}
+h1 {margin:0 0 12px;font-size:24px}
+#figure {float:left;width:92px;height:72px;margin:0 12px 8px 0;border-radius:6px;background:#236877;color:white;text-align:center;line-height:72px}
+p {margin:0} footer {clear:both;padding-top:12px} button {margin:16px 0 0}
+</style>
+<main><h1>Sensor log</h1><div id="figure">24.6 °C</div>
+<p id="copy">The sensor measures the temperature at the air inlet. Air flows from the inlet past the display and across the controller. Readings are sampled every second and the log retains the last minute of data.</p>
+<footer id="foot">Sample interval · 1 second</footer></main>
+<button id="side">Move reading to the right</button>
+<script>
+const figure=document.getElementById('figure'),side=document.getElementById('side');
+side.addEventListener('click',()=>{
+    const right=getComputedStyle(figure).cssFloat==='left';
+    figure.style.cssFloat=right?'right':'left';
+    figure.style.margin=right?'0 0 8px 12px':'0 12px 8px 0';
+    side.textContent=right?'Move reading to the left':'Move reading to the right';
+});
+</script></html>

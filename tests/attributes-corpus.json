@@ -1,0 +1,86 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "dom/nodes/Attr-prefix.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/Attr-prefix.html",
+      "git_blob_sha": "840b79d3573720f3d436a67d938b603efc16929f",
+      "expected_tests": 6
+    },
+    {
+      "path": "dom/nodes/Document-createAttribute.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/Document-createAttribute.html",
+      "git_blob_sha": "b3dc8b60b9b0a6e1b0d459a993c21ff9df20ef57",
+      "expected_tests": 36
+    },
+    {
+      "path": "dom/nodes/Element-hasAttribute.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/Element-hasAttribute.html",
+      "git_blob_sha": "26528d756944c936a740b068769f72f281421331",
+      "expected_tests": 2
+    },
+    {
+      "path": "dom/nodes/Element-hasAttributes.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/Element-hasAttributes.html",
+      "git_blob_sha": "fbb9c233b7005121fd5cdb4629663de378a1d525",
+      "expected_tests": 2
+    },
+    {
+      "path": "dom/nodes/Element-removeAttribute.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/Element-removeAttribute.html",
+      "git_blob_sha": "df79e62cf435bd38222e889a952f3e15b1656f26",
+      "expected_tests": 2
+    },
+    {
+      "path": "dom/nodes/Element-removeAttributeNS.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/Element-removeAttributeNS.html",
+      "git_blob_sha": "a2773e6f1e06b872601be6ae5ede48fcdeb79498",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/Element-setAttribute.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/Element-setAttribute.html",
+      "git_blob_sha": "7609406815e5cab63a3fbb9f3a62ed386c80738a",
+      "expected_tests": 2
+    },
+    {
+      "path": "dom/nodes/Element-setAttributeNodeNS.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/Element-setAttributeNodeNS.html",
+      "git_blob_sha": "4d9981ae69780db7f36b97eaa123e85b0a160e68",
+      "expected_tests": 3
+    },
+    {
+      "path": "dom/nodes/attributes-namednodemap-cross-document.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/attributes-namednodemap-cross-document.window.js",
+      "git_blob_sha": "af2090d7d3964b4788cdc8c2a05d9a574c94187c",
+      "expected_tests": 2
+    },
+    {
+      "path": "dom/nodes/attributes-namednodemap.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/attributes-namednodemap.html",
+      "git_blob_sha": "0b631c1fb93d9ff32fa012540630791326508269",
+      "expected_tests": 8
+    },
+    {
+      "path": "dom/nodes/attributes.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/attributes.html",
+      "git_blob_sha": "c292f8b9d94fb8f50bcc19e2614eefaefccb4146",
+      "expected_tests": 67
+    }
+  ],
+  "resources": [
+    {
+      "path": "dom/nodes/attributes.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/attributes.js",
+      "git_blob_sha": "a90159803749d369f219edc128e5bfa285e3e39c"
+    },
+    {
+      "path": "dom/nodes/productions.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/productions.js",
+      "git_blob_sha": "f779c467d890a8f2d6fdaaf8942b98439f0b1e00"
+    }
+  ],
+  "harness": [
+    "wpt_async_harness.js"
+  ]
+}

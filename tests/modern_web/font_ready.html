@@ -1,0 +1,56 @@
+<!doctype html>
+<!-- Aster | Verifying font readiness against rendered glyphs | 2026-11-25
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Web font readiness</title>
+<style>
+@font-face {font-family:Reference;src:url('/reference.ttf');font-display:swap}
+@font-face {font-family:Delayed;src:url('/invalid-first.ttf'),url('/delayed.ttf');font-display:swap}
+@font-face {font-family:Broken;src:url('/broken.ttf');font-display:swap}
+@font-face {font-family:Unused;src:url('/unused.ttf')}
+html,body {margin:0;background:white}
+.sample {position:absolute;left:16px;display:inline-block;font:48px/64px sans-serif;color:#142236}
+#actual {top:8px}
+#reference {top:88px;font-family:Reference,sans-serif}
+#fallback {top:168px}
+#probe {position:absolute;left:16px;top:248px;font:24px/32px sans-serif}
+</style>
+<div id="actual" class="sample">home</div><div id="reference" class="sample">home</div>
+<div id="fallback" class="sample">home</div><div id="probe">home</div>
+<script>
+(async()=>{
+  const result={checks:{},widths:{}};
+  const check=(name,value)=>{result.checks[name]=Boolean(value);};
+  const width=id=>document.getElementById(id).getBoundingClientRect().width;
+  try {
+    const set=document.fonts,initial=set.ready;
+    check('same document set',set===document.fonts && set instanceof FontFaceSet && set instanceof EventTarget);
+    check('initial promise identity',initial===set.ready);
+    check('initial fulfillment',await initial===set && set.status==='loaded');
+    result.widths.before=width('actual');result.widths.reference=width('reference');
+    document.getElementById('actual').style.fontFamily='Delayed,sans-serif';
+    if(location.search==='?layout-first')width('actual');
+    const loading=set.ready;
+    result.widths.waiting=width('actual');result.widths.fallback=width('fallback');
+    check('new cycle',loading!==initial && loading===set.ready);
+    check('loading status',set.status==='loading');
+    let settled=false;loading.then(()=>{settled=true;});
+    if(!(await fetch('/seen-delayed')).ok)throw Error('Delayed face request missing');
+    check('font response still gated',!settled && result.widths.waiting===result.widths.fallback);
+    await fetch('/release');
+    check('successful fulfillment',await loading===set && set.status==='loaded');
+    result.widths.after=width('actual');
+    check('final layout available in reaction',result.widths.after===result.widths.reference && result.widths.after!==result.widths.fallback);
+    const probe=document.getElementById('probe');probe.style.fontFamily='Broken,sans-serif';width('probe');
+    const failed=set.ready;
+    check('failure starts a cycle',failed!==loading);
+    let failureSettled=false;failed.then(()=>{failureSettled=true;});
+    if(!(await fetch('/seen-broken')).ok)throw Error('Broken face request missing');
+    check('failed source still gated',!failureSettled && set.status==='loading');
+    await fetch('/release-broken');
+    check('failed face still settles set',await failed===set && set.status==='loaded');
+    check('fulfilled promise reused',failed===set.ready);
+  }catch(e){result.error=String(e);}
+  globalThis.__wptResults=result;globalThis.__wptFinished=true;
+  console.log('ASTER_FONT_READY='+JSON.stringify(result));
+})();
+</script>

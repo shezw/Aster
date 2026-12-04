@@ -1,0 +1,136 @@
+/* Aster | A S T E R | 2026-11-16
+ * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
+#define _POSIX_C_SOURCE 200809L
+#define _FILE_OFFSET_BITS 64
+#include "posix.h"
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
+#include <errno.h>
+#include <fcntl.h>
+#include <limits.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+static void *allocate(void *ctx, size_t n) { (void)ctx; return malloc(n); }
+static void deallocate(void *ctx, void *p) { (void)ctx; free(p); }
+static uint64_t now_ns(void *ctx)
+{
+    (void)ctx;
+    struct timespec t;
+    if (clock_gettime(CLOCK_MONOTONIC, &t) != 0) return 0;
+    return (uint64_t)t.tv_sec * UINT64_C(1000000000) + (uint64_t)t.tv_nsec;
+}
+static int64_t wall_time_ms(void *ctx)
+{
+    (void)ctx; struct timespec t;
+    if (clock_gettime(CLOCK_REALTIME,&t)!=0) return 0;
+    return (int64_t)t.tv_sec*1000+t.tv_nsec/1000000;
+}
+static int timezone_offset(void *ctx,int64_t milliseconds)
+{
+    (void)ctx; int64_t seconds=milliseconds/1000; time_t time=(time_t)seconds;
+    if ((int64_t)time!=seconds) return 0;
+    struct tm local; char zone[16];
+    if (!localtime_r(&time,&local) || strftime(zone,sizeof(zone),"%z",&local)!=5) return 0;
+    int minutes=((zone[1]-'0')*10+zone[2]-'0')*60+(zone[3]-'0')*10+zone[4]-'0';
+    return zone[0]=='-' ? minutes : -minutes;
+}
+static AsterStatus file_open(void *ctx, const char *path, void **out, uint64_t *size)
+{
+    (void)ctx;
+    *out = NULL;
+    int fd = open(path, O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return errno == ENOENT ? ASTER_NOT_FOUND : ASTER_IO;
+    struct stat s;
+    if (fstat(fd, &s) != 0 || !S_ISREG(s.st_mode) || s.st_size < 0) {
+        close(fd);
+        return ASTER_IO;
+    }
+    *out = (void *)(intptr_t)((intptr_t)fd + 1);
+    *size = (uint64_t)s.st_size;
+    return ASTER_OK;
+}
+static AsterStatus file_read(void *ctx, void *file, uint64_t offset,
+                              void *buffer, size_t capacity, size_t *read)
+{
+    (void)ctx;
+    *read = 0;
+    if (offset > INT64_MAX) return ASTER_LIMIT;
+    if (capacity > (size_t)SSIZE_MAX) capacity = (size_t)SSIZE_MAX;
+    ssize_t n;
+    do { n = pread((int)((intptr_t)file - 1), buffer, capacity, (off_t)offset); }
+    while (n < 0 && errno == EINTR);
+    if (n < 0) return ASTER_IO;
+    *read = (size_t)n;
+    return n || !capacity ? ASTER_OK : ASTER_EOF;
+}
+static void file_close(void *ctx, void *file)
+{
+    (void)ctx;
+    if (file) close((int)((intptr_t)file - 1));
+}
+static AsterStatus random_bytes(void *context,void *output,size_t length)
+{
+    (void)context; int fd=open("/dev/urandom",O_RDONLY | O_CLOEXEC);
+    if (fd<0) return ASTER_IO;
+    unsigned char *p=output; AsterStatus status=ASTER_OK;
+    while (length) {
+        ssize_t n=read(fd,p,length>(size_t)SSIZE_MAX ? (size_t)SSIZE_MAX : length);
+        if (n<0 && errno==EINTR) continue;
+        if (n<=0) { status=ASTER_IO; break; }
+        p+=n; length-=(size_t)n;
+    }
+    close(fd); return status;
+}
+AsterStatus aster_posix_apply_environment(AsterConfig *config)
+{
+    if (!config) return ASTER_INVALID;
+    const char *value=getenv("ASTER_DISABLE_PAGE_TEXT_SELECTION");
+    if (!value) return ASTER_OK;
+    if (!strcmp(value,"1")) config->disable_page_text_selection=true;
+    else if (!strcmp(value,"0")) config->disable_page_text_selection=false;
+    else return ASTER_INVALID;
+    return ASTER_OK;
+}
+AsterPlatform aster_posix_platform(void)
+{
+#if defined(__APPLE__)
+    const char *name="MacIntel";
+#elif defined(__linux__) && defined(__aarch64__)
+    const char *name="Linux aarch64";
+#elif defined(__linux__) && defined(__x86_64__)
+    const char *name="Linux x86_64";
+#elif defined(__linux__)
+    const char *name="Linux";
+#else
+    const char *name="POSIX";
+#endif
+    AsterPlatformIdentity identity = {0};
+#if defined(__APPLE__) && TARGET_OS_OSX
+    identity.os = "macOS";
+    identity.device_family = "Macintosh";
+    identity.form_factor = ASTER_FORM_DESKTOP;
+#elif defined(__linux__)
+    identity.os = "Linux";
+#endif
+#if defined(__aarch64__) || defined(__arm64__)
+    identity.architecture = "arm64";
+#elif defined(__arm__) && defined(__ARM_ARCH) && __ARM_ARCH == 7
+    identity.architecture = "armv7";
+#elif defined(__arm__)
+    identity.architecture = "arm";
+#elif defined(__x86_64__)
+    identity.architecture = "x86_64";
+#elif defined(__i386__)
+    identity.architecture = "x86";
+#elif defined(__riscv) && __riscv_xlen == 64
+    identity.architecture = "riscv64";
+#endif
+    return (AsterPlatform){.allocate = allocate, .deallocate = deallocate,
+        .now_ns = now_ns, .file_open = file_open, .file_read_at = file_read,
+        .file_close = file_close, .wall_time_ms=wall_time_ms, .timezone_offset_minutes=timezone_offset,
+        .random_bytes=random_bytes,.platform_name=name,.device_pixel_ratio=1,.identity=identity};
+}

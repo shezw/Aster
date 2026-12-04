@@ -1,0 +1,73 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "scope": "Complete upstream XML factory, doctype and DOMParser files; preserve all failures and missing metadata coverage.",
+  "files": [
+    {
+      "path": "dom/nodes/DOMImplementation-createDocument.html",
+      "git_blob_sha": "7dc29d8e7d9fe24b7cb837bc8262987075f03f06",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/DOMImplementation-createDocument.html",
+      "expected_tests": 434
+    },
+    {
+      "path": "dom/nodes/DOMImplementation-createDocumentType.html",
+      "git_blob_sha": "f103a8da3ceb61e9816570007ddc667398a36927",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/DOMImplementation-createDocumentType.html",
+      "expected_tests": 82
+    },
+    {
+      "path": "domparsing/DOMParser-parseFromString-xml.html",
+      "git_blob_sha": "b07bb3d87c823bd7cc4c1bcc751eaca3a18b53cb",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/domparsing/DOMParser-parseFromString-xml.html",
+      "expected_tests": 20
+    },
+    {
+      "path": "domparsing/DOMParser-parseFromString-xml-CDATA.html",
+      "git_blob_sha": "1e3b000e25200f30a55f90112bd9b492d9e4dec6",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/domparsing/DOMParser-parseFromString-xml-CDATA.html",
+      "expected_tests": 8
+    },
+    {
+      "path": "domparsing/DOMParser-parseFromString-xml-doctype.html",
+      "git_blob_sha": "cd655acf930e7bb638eb38adf8d93c3d8d1c1c17",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/domparsing/DOMParser-parseFromString-xml-doctype.html",
+      "expected_tests": 3
+    },
+    {
+      "path": "domparsing/DOMParser-parseFromString-xml-empty-nodes.html",
+      "git_blob_sha": "6e9e35eb30782bca308fb7535f76686d92b2305e",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/domparsing/DOMParser-parseFromString-xml-empty-nodes.html",
+      "expected_tests": 8
+    },
+    {
+      "path": "domparsing/DOMParser-parseFromString-xml-internal-subset.html",
+      "git_blob_sha": "26b5fa99f17568bbb9fd831f274e6c1f8d8b98f1",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/domparsing/DOMParser-parseFromString-xml-internal-subset.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "domparsing/DOMParser-parseFromString-xml-parsererror.html",
+      "git_blob_sha": "f57125f6ea4e2f2d0dd98cb73d889267e914341b",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/domparsing/DOMParser-parseFromString-xml-parsererror.html",
+      "expected_tests": 23
+    },
+    {
+      "path": "domparsing/XMLSerializer-serializeToString.html",
+      "git_blob_sha": "65c955cdf8fd020fc0c375b3c69448441ec902fb",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/domparsing/XMLSerializer-serializeToString.html",
+      "expected_tests": 33
+    },
+    {
+      "path": "domparsing/xml-parse-serialize-roundtrip.html",
+      "git_blob_sha": "5195b9f04b5dd9f47937a5d11d2e82f09fdb9204",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/domparsing/xml-parse-serialize-roundtrip.html",
+      "expected_tests": 2
+    }
+  ],
+  "resources": [
+    {
+      "path": "dom/nodes/Document-createElementNS.js",
+      "git_blob_sha": "14b22220ad91c724a9a4119ed3e269a3d7896a0f",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/Document-createElementNS.js"
+    }
+  ]
+}

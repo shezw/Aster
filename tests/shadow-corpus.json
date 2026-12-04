@@ -1,0 +1,131 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "tree_cache": true,
+  "files": [
+    {
+      "path": "shadow-dom/Element-interface-attachShadow-custom-element.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/Element-interface-attachShadow-custom-element.html",
+      "git_blob_sha": "11ae277c4123d8cdb5e701e5bc3d097ff1b14dff",
+      "expected_tests": 6
+    },
+    {
+      "path": "shadow-dom/Element-interface-attachShadow.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/Element-interface-attachShadow.html",
+      "git_blob_sha": "187ac4c4087b5b9009198ba70aeb04447a60bd8b",
+      "expected_tests": 6
+    },
+    {
+      "path": "shadow-dom/Element-interface-shadowRoot-attribute.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/Element-interface-shadowRoot-attribute.html",
+      "git_blob_sha": "02d8050997cfaa0b6b1668c9b350a2ae526bccdd",
+      "expected_tests": 3
+    },
+    {
+      "path": "shadow-dom/Node-prototype-cloneNode.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/Node-prototype-cloneNode.html",
+      "git_blob_sha": "2f2a1110fc75a8eb199f9b1ae12e5f8d6377f08d",
+      "expected_tests": 4
+    },
+    {
+      "path": "shadow-dom/ShadowRoot-interface.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/ShadowRoot-interface.html",
+      "git_blob_sha": "de7ac91f250306409327ab89eae6a70f105dd630",
+      "expected_tests": 12
+    },
+    {
+      "path": "shadow-dom/attach-shadow-non-html-namespace.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/attach-shadow-non-html-namespace.html",
+      "git_blob_sha": "d6e3568ea01daca97a55d1f5b19756a734397d47",
+      "expected_tests": 304
+    },
+    {
+      "path": "shadow-dom/attachShadow-with-ShadowRoot.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/attachShadow-with-ShadowRoot.html",
+      "git_blob_sha": "994053822909ff9b1adc077cb7d912ecb54c430b",
+      "expected_tests": 2
+    },
+    {
+      "path": "shadow-dom/shadow-root-clonable.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/shadow-root-clonable.html",
+      "git_blob_sha": "a8d4a4ca5167549f89a1c154794befc5de706cd4",
+      "expected_tests": 6
+    },
+    {
+      "path": "shadow-dom/event-inside-shadow-tree.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/event-inside-shadow-tree.html",
+      "git_blob_sha": "a7405a59560c790c5708a7eaa4e65b6669adc0dd",
+      "expected_tests": 12
+    },
+    {
+      "path": "shadow-dom/event-inside-slotted-node.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/event-inside-slotted-node.html",
+      "git_blob_sha": "5f8d3b93c6b41fb5046a0f69b105df9a3855b373",
+      "expected_tests": 20
+    },
+    {
+      "path": "shadow-dom/event-post-dispatch.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/event-post-dispatch.html",
+      "git_blob_sha": "0cab1fcc6b47924e6eeed37c6a36ebac56291d4e",
+      "expected_tests": 16
+    },
+    {
+      "path": "shadow-dom/event-post-dispatch-listenerless.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/event-post-dispatch-listenerless.html",
+      "git_blob_sha": "094fe804d9d333ba5e2f90b6616533cf82d36140",
+      "expected_tests": 3
+    },
+    {
+      "path": "shadow-dom/event-composed-path-after-dom-mutation.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/event-composed-path-after-dom-mutation.html",
+      "git_blob_sha": "fd129e036af711b1fa4f9a42fabcc344200fc2d6",
+      "expected_tests": 2
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "resources/testharnessreport.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharnessreport.js",
+      "git_blob_sha": "405a2d8b06f00fe8292e0e9d5b917e193cfd416c"
+    },
+    {
+      "path": "html/resources/common.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/resources/common.js",
+      "git_blob_sha": "a1822115fe5fda22c6165cf0e467d12abf71ae76"
+    },
+    {
+      "path": "resources/testdriver-actions.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testdriver-actions.js",
+      "git_blob_sha": "616a90b36b1b2783205a69473179aad29a1d9919"
+    },
+    {
+      "path": "resources/testdriver-vendor.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testdriver-vendor.js",
+      "git_blob_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "resources/testdriver.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testdriver.js",
+      "git_blob_sha": "d7002b0b0914f0eab9fbe23100d5df26eb3cec81"
+    },
+    {
+      "path": "shadow-dom/../html/resources/common.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/../html/resources/common.js",
+      "git_blob_sha": "a1822115fe5fda22c6165cf0e467d12abf71ae76"
+    },
+    {
+      "path": "shadow-dom/resources/event-path-test-helpers.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/resources/event-path-test-helpers.js",
+      "git_blob_sha": "f0e8ec33ff7162169c00e877f9aba3bba45aebac"
+    },
+    {
+      "path": "shadow-dom/resources/shadow-dom.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/resources/shadow-dom.js",
+      "git_blob_sha": "3a4ad39d42a3d444e795aa539637123f16da0e66"
+    }
+  ]
+}

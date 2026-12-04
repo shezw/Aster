@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- Aster | Live document and shadow stylesheet associations | 2026-11-26
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Associated sheets</title>
+<style id="first">#sample {color: rgb(11, 22, 33)}</style>
+<link rel="stylesheet" href="catalog.css">
+<style id="print" media="print">#sample {color: red}</style>
+<div id="sample">Test</div><div id="host"></div>
+<script>
+(async()=>{
+    const results=[];
+    function check(name,passed){results.push({name,passed:!!passed});}
+    function raises(name,fn){try{fn();return false;}catch(e){return e.name===name;}}
+    try{
+        const list=document.styleSheets, first=document.getElementById('first'), link=document.querySelector('link');
+        const sample=document.getElementById('sample'), color=()=>getComputedStyle(sample).color;
+        const old=first.sheet, rules=old.cssRules;
+        check('live indexed and iterable list',list instanceof StyleSheetList && list===document.styleSheets &&
+            list.length===3 && [...list][0]===old && list.item(1)===link.sheet && list.item(3)===null && list[3]===undefined);
+        check('link owner, href and loaded rule',link.sheet.ownerNode===link && link.sheet.href===link.href &&
+            link.sheet.cssRules[0].selectorText==='.from-link');
+        check('inactive media included',list[2].media.mediaText==='print' && color()==='rgb(11, 22, 33)');
+        check('real CSSOM identity',old.ownerNode===first && old.href===null && old.type==='text/css' &&
+            old instanceof CSSStyleSheet && rules===old.cssRules && rules[0].parentStyleSheet===old);
+        old.insertRule('#sample {color: rgb(3, 4, 5)}',1);
+        check('insertion changes cascade',rules.length===2 && color()==='rgb(3, 4, 5)');
+        rules[1].style.color='rgb(78, 89, 90)';
+        check('declaration change reaches cascade',color()==='rgb(78, 89, 90)');
+        old.deleteRule(1);check('deletion restores original cascade',color()==='rgb(11, 22, 33)');
+        first.media='print';check('media attribute updates retained sheet',old===first.sheet && old.media.mediaText==='print');
+        old.media.mediaText='screen';check('CSSOM media edit enables sheet',color()==='rgb(11, 22, 33)');
+        first.disabled=true;check('disabled sheet remains listed',old.disabled && list[0]===old && color()!=='rgb(11, 22, 33)');
+        old.disabled=false;check('re-enable via CSSOM',!first.disabled && color()==='rgb(11, 22, 33)');
+        first.title='current';check('title follows owner attribute',old.title==='current');
+        const constructed=new CSSStyleSheet();document.adoptedStyleSheets=[constructed];
+        check('separate adoption list',list.length===3 && ![...list].includes(constructed));
+        check('adoption and replacement reject owned sheet',raises('NotAllowedError',()=>document.adoptedStyleSheets.push(old)) &&
+            raises('NotAllowedError',()=>old.replaceSync('p {}')) && await old.replace('p {}').then(()=>false,e=>e.name==='NotAllowedError'));
+        first.textContent='#sample {color: rgb(45, 56, 67)}';
+        check('text replaces association',old.ownerNode===null && first.sheet!==old && first.sheet.ownerNode===first &&
+            first.sheet.cssRules[0].style.color==='rgb(45, 56, 67)' && rules[0].style.color==='rgb(11, 22, 33)');
+        const next=first.sheet;first.remove();
+        check('removal updates retained list',next.ownerNode===null && first.sheet===null && list.length===2 && list[0]===link.sheet);
+        document.head.appendChild(first);
+        check('reinsertion creates new sheet in tree order',first.sheet!==next && list[2]===first.sheet);
+        first.type='text/plain';check('unsupported type disassociates',first.sheet===null && list.length===2);
+        const host=document.getElementById('host'), root=host.attachShadow({mode:'open'}), treeList=root.styleSheets;
+        const style=document.createElement('style');style.textContent='b {color: red}';root.appendChild(style);
+        check('shadow scope isolated',treeList===root.styleSheets && treeList.length===1 &&
+            treeList.item(0)===style.sheet && list.length===2);
+        const held=style.sheet;host.remove();check('detached shadow owner',treeList.length===0 && style.sheet===null && held.ownerNode===null);
+        link.rel='alternate stylesheet';link.title='Alternative';
+        await new Promise(resolve=>setTimeout(resolve,30));
+        check('alternate sheet in document list',link.sheet!==null && [...list].includes(link.sheet) && !link.sheet.disabled);
+        link.disabled=true;check('disabled link leaves list',link.sheet===null && list.length===1);
+        const inert=document.implementation.createHTMLDocument('');
+        const scoped=inert.createElement('style');inert.head.appendChild(scoped);
+        check('independent document list',inert.styleSheets.length===1 && scoped.sheet===inert.styleSheets[0]);
+    }catch(e){results.push({name:'unexpected',passed:false,detail:String(e),stack:e.stack});}
+    globalThis.__wptResults=results;globalThis.__wptFinished=true;
+    console.log('SHEET-CATALOG '+JSON.stringify(results));
+    document.title=results.every(r=>r.passed)?'Catalog ready':'Catalog failed';
+})();
+</script>

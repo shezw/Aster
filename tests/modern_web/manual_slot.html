@@ -1,0 +1,74 @@
+<!doctype html>
+<!-- Aster | Component slot order, input and fallback | 2026-11-27
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8">
+<style>
+* {box-sizing:border-box}
+body {margin:0; background:white; font:16px sans-serif}
+button {display:block;width:200px;height:32px;border:0;padding:0;text-align:center}
+#switcher {background:#eae6da;color:#222}
+#morning {background:#185a91;color:white}
+#evening {background:#a94d19;color:white}
+#status {width:200px;height:8px;background:#555}
+</style>
+<button id="switcher">Change order</button>
+<div id="host"><button id="morning">Morning</button><button id="evening">مساء</button></div>
+<div id="status"></div>
+<script>
+const shadow = host.attachShadow({mode:'open',slotAssignment:'manual'});
+shadow.innerHTML='<slot dir="auto"><div style="height:64px;background:#dbe1cd;text-align:center">List is empty</div></slot>';
+const slot = shadow.querySelector('slot');
+const morning = document.querySelector('#morning'), evening = document.querySelector('#evening');
+let state = 0;
+function show() {
+  if (state === 0) slot.assign(morning, evening);
+  else if (state === 1) slot.assign(evening, morning);
+  else slot.assign();
+  const expected = state === 0 ? [morning,evening] : state === 1 ? [evening,morning] : [];
+  if (slot.assignedElements().length !== expected.length ||
+      !expected.every((n,i)=>slot.assignedElements()[i]===n && n.assignedSlot===slot) ||
+      !slot.matches(state === 1 ? ':dir(rtl)' : ':dir(ltr)')) throw Error('Distribution mismatch');
+  console.log('SLOT_SCENE',state);
+}
+show();
+switcher.onclick=()=>{state=(state+1)%3;show();};
+slot.addEventListener('click',event=>{
+  if (event.target!==evening || !event.composedPath().includes(slot)) throw Error('Incorrect slot hit');
+  document.querySelector('#status').style.backgroundColor='#269340';
+  console.log('SLOT_HIT evening');
+});
+// A separate detached component exercises notification order and reentry.
+(function verifyJobs() {
+  const h = document.createElement('div');
+  const r = h.attachShadow({mode:'open',slotAssignment:'manual'});
+  const one = document.createElement('slot'), two = document.createElement('slot');
+  r.append(one,two);
+  const item = document.createTextNode('text');
+  h.append(item);
+  const order = [];
+  const observer = new MutationObserver(() => order.push('observer'));
+  observer.observe(h,{attributes:true});
+  one.addEventListener('slotchange', e => {
+    if (!(e.isTrusted && e.bubbles && !e.composed && !e.cancelable)) throw Error('slot event flags');
+    order.push('one');
+    if (one.assignedSlot === null && one.assignedNodes().length) two.assign(item);
+  });
+  two.addEventListener('slotchange', () => order.push('two'));
+  one.assign(item);
+  h.setAttribute('data-state','checking');
+  one.assign(item,item);
+  setTimeout(() => {
+    observer.disconnect();
+    if (order.join(',') !== 'observer,one,one,two') throw Error('Slot microtask order: '+order);
+    console.log('SLOT_JOBS_PASSED');
+  },0);
+
+  let nested = document.createElement('slot');
+  const outer = nested;
+  for (let i=0; i<300; ++i) nested = nested.appendChild(document.createElement('slot'));
+  const leaf = nested.appendChild(document.createTextNode('fallback'));
+  r.append(outer);
+  const flattened = outer.assignedNodes({flatten:true});
+  if (flattened.length !== 1 || flattened[0] !== leaf) throw Error('Deep fallback');
+})();
+</script>

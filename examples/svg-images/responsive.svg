@@ -1,0 +1,6 @@
+<!-- Aster | A S T E R | 2026-11-18
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<svg xmlns="http://www.w3.org/2000/svg" width="60" height="20">
+  <style>rect { fill:green } @media (min-width:75px) { rect { fill:red } }</style>
+  <rect width="100%" height="100%"/>
+</svg>

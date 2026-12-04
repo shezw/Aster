@@ -1,0 +1,37 @@
+<!-- Aster | Hit tests during a layout transition | 2026-11-27
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<!doctype html><meta charset="utf-8"><title>Expandable track details</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 8px; font: 14px sans-serif; color: #173433; background: #fafafa }
+button { display: block; width: 170px; height: 30px; padding: 0; color: inherit }
+#panel { margin-top: 4px; width: 170px; height: 12px; background: #4c8391; transition: height 1.2s linear }
+.expanded #panel { height: 132px }
+#following { height: 36px; border: 0; background: #e0995e }
+#receipt { position: absolute; left: 8px; top: 211px; margin: 0 }
+</style>
+<button id="start">Expand details</button>
+<div id="panel"></div>
+<button id="following">Open next track</button>
+<p id="receipt">Ready</p>
+<script>
+const result = {hit: null, events: [], input: []};
+for (const type of ['pointerdown', 'pointerup', 'click']) {
+    document.addEventListener(type, event => result.input.push([type, event.clientX, event.clientY, event.target.id]), true);
+}
+const panel = document.getElementById('panel');
+document.getElementById('start').onclick = () => document.body.classList.add('expanded');
+document.addEventListener('click', event => {
+    if (event.target.id === 'start') return;
+    result.hit = event.target.id;
+    document.getElementById('receipt').textContent = 'Hit: ' + result.hit;
+});
+for (const type of ['transitionrun', 'transitionstart', 'transitionend', 'transitioncancel']) {
+    panel.addEventListener(type, event => result.events.push([event.type, event.propertyName, event.elapsedTime]));
+}
+Object.defineProperty(window, '__wptResults', {get: () => ({
+    ...result, expanded: document.body.classList.contains('expanded'),
+    visibility: document.visibilityState
+})});
+window.__wptFinished = window.__inputReady = true;
+</script>

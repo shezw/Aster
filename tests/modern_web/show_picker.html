@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- Aster | Edit an appointment from separate action buttons | 2026-11-27
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Appointment options</title>
+<style>
+*{box-sizing:border-box}
+body{margin:12px;color:#213b47;background:white;font:15px sans-serif}
+h1{margin:0;font-size:22px;height:44px}
+.row{height:54px;position:relative}
+label{display:block;font-size:12px}
+input,select,.row button{position:absolute;top:16px;height:30px}
+input,select{left:0;width:204px;border:1px solid #72909e;background:white}
+.row button{left:220px;width:140px}
+#save{height:32px;width:130px}output{margin-left:10px}
+</style>
+<h1>Appointment options</h1>
+<form id="booking">
+<div class="row"><label for="date">Visit date</label><input id="date" name="date" type="date" value="2028-02-29"><button id="editdate" type="button">Edit date</button></div>
+<div class="row"><label for="color">Calendar color</label><input id="color" name="color" type="color" value="#126fa2"><button id="editcolor" type="button">Edit color</button></div>
+<div class="row"><label for="service">Service</label><select id="service" name="service"><option value="standard">Standard</option><option value="priority">Priority</option><option value="remote">Remote</option></select><button id="editservice" type="button">Choose service</button></div>
+<button id="save">Save visit</button><output></output>
+</form>
+<script>
+const form=document.querySelector('#booking'),activation=navigator.userActivation;
+const changes=[],opened=[];
+function result(fn){try {fn();return 'ok';}catch(e){return e.name;}}
+const start={stable:activation===navigator.userActivation,initial:activation.isActive,
+    sticky:activation.hasBeenActive,script:result(()=>document.querySelector('#date').showPicker())};
+for(const id of ['date','color','service']){
+    const control=document.getElementById(id),button=document.getElementById('edit'+id);
+    button.addEventListener('click',()=>{
+        const before=activation.isActive;
+        control.showPicker();
+        opened.push([id,before,activation.isActive,activation.hasBeenActive,
+            document.activeElement===button,result(()=>control.showPicker())]);
+    });
+}
+for(const type of ['input','change'])form.addEventListener(type,e=>changes.push([e.target.id,e.type,e.isTrusted]));
+form.addEventListener('submit',e=>{
+    e.preventDefault();
+    const data=new FormData(form);
+    document.querySelector('output').textContent='Visit saved';
+    const row={values:['date','color','service'].map(k=>data.get(k)),changes,opened,start,trusted:e.isTrusted};
+    console.log('BOOKING '+JSON.stringify(row));
+});
+</script>

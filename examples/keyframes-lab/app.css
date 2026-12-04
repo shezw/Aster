@@ -1,0 +1,17 @@
+/* Aster | A S T E R | 2026-11-17
+ * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
+body { margin:24px; font:16px Test,CJK,Arabic; color:#243745; background-color:#edf1f4; }
+h1 { margin:0 0 6px; font-size:28px; } h2 { margin:12px 0; font-size:26px; } p { margin:0; }
+.intro { margin-bottom:18px; } .actions { display:flex; gap:10px; margin-bottom:16px; }
+button { border:1px solid #9aadb7; border-radius:6px; padding:10px 14px; background-color:white; }
+#scene { position:relative; width:748px; height:246px; overflow:hidden; border:2px solid #b3c1c8; border-radius:12px; background-color:#dbe5e9; }
+#card { position:absolute; left:24px; top:20px; width:230px; height:156px; padding:14px; border:4px solid #bc7a29; border-radius:16px; transform-origin:50% 50%; animation:travel 4s ease-in-out infinite alternate; }
+#card span { font-size:12px; } #signal { position:absolute; left:24px; top:224px; width:180px; height:8px; animation:pulse 900ms steps(2,end) infinite alternate; }
+#signal span { display:block; width:var(--signal-size,40px); height:8px; border-radius:4px; background-color:var(--signal-color,#1469df); }
+.caption { position:absolute; right:18px; bottom:12px; color:#5c707c; font-size:13px; }
+.footer { margin-top:14px; } #events { margin-top:7px; color:#5c707c; font-size:14px; }
+@keyframes travel {
+  from { transform:translateX(0) rotate(-2deg); opacity:.4; color:#4b310b; background-color:#f2c573; border-color:#bc7a29; }
+  to { transform:translateX(380px) rotate(2deg); opacity:1; color:#efffff; background-color:#376e7b; border-color:#72ccda; }
+}
+@keyframes pulse { from { opacity:.2; --signal-size:40px; --signal-color:#1469df; } to { opacity:1; --signal-size:180px; --signal-color:#148c71; } }

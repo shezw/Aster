@@ -1,0 +1,8 @@
+<!-- Aster | A S T E R | 2026-11-16
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<!doctype html><html lang=en><meta charset=utf-8><title>Aster Select Controls</title><link rel=stylesheet href=app.css>
+<body><header><h1>Local device settings</h1><p>鼠标 · 多点触控 · 键盘</p></header>
+<form id=panel><div class=row><label for=language>Language / 语言</label><select id=language><option value=en>English</option><option value=zh>简体中文</option><option value=ar>العربية</option><option value=ja>日本語</option></select></div>
+<div class=row><label for=profile>Power profile / 工作模式</label><select id=profile><optgroup label=Normal><option value=balanced>Balanced</option><option value=quiet>Quiet / 安静</option></optgroup><optgroup label=Advanced><option value=boost>Boost / 增强</option><option value=turbo disabled>Turbo (unavailable)</option></optgroup></select></div>
+<div class=lists><div><label for=sensors>Active sensors / 传感器</label><select id=sensors multiple size=4><option value=temp selected>Temperature / 温度</option><option value=humidity selected>Humidity / 湿度</option><option value=pressure>Pressure / 气压</option><option value=light>Light / 光线</option><option value=motion>Motion / 运动</option><option value=sound>Sound / 声音</option></select></div><div><label for=port>Device port / 设备接口</label><select id=port size=4><option selected>UART 1</option><option>UART 2</option><option>BLE</option><option>GPIO</option></select></div></div>
+<div class=footer><button type=reset>Restore defaults</button><span id=status>Ready</span></div></form><p id=summary></p><script src=app.js></script></body></html>

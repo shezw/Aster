@@ -1,0 +1,18 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "scope": "Two complete upstream promise-based scrolling overload files; retain missing Promise-returning API failures.",
+  "files": [
+    {
+      "path": "css/cssom-view/element-scroll-arguments.html",
+      "git_blob_sha": "ca4ea89d0230006a30437a11c26c7b6d64068771",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom-view/element-scroll-arguments.html",
+      "expected_tests": 12
+    },
+    {
+      "path": "css/cssom-view/window-scroll-arguments.html",
+      "git_blob_sha": "551dc4f0ec5586285febb9a302e31d784df6136b",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom-view/window-scroll-arguments.html",
+      "expected_tests": 12
+    }
+  ]
+}

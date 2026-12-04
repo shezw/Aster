@@ -1,0 +1,10 @@
+{
+  "webkit": {
+    "progress labels remain live across ID changes and reparenting": "Error:  length: expected 1, got 2",
+    "progress associations remain in the same tree after the subtree is detached": "Error: labels in same detached tree: expected 2, got 0"
+  },
+  "blink": {
+    "progress setter reflects the supplied finite value before the getter clamps it": "Error: raw value attribute: expected -3, got 0",
+    "progress associations remain in the same tree after the subtree is detached": "Error: labels in same detached tree: expected 2, got 0"
+  }
+}

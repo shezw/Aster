@@ -1,0 +1,760 @@
+[
+  {
+    "name": "positive-level-over-source-order",
+    "html": "<div id=a class=box></div><div id=b class=box></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}.box{position:absolute;left:0;top:0}#a{z-index:2}#b{z-index:1}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "a"
+    },
+    "blink_hits": {
+      "20,20": "a"
+    }
+  },
+  {
+    "name": "equal-level-source-order",
+    "html": "<div id=a class=box></div><div id=b class=box></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}.box{position:absolute;left:0;top:0;z-index:3}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          0,
+          0,
+          255
+        ],
+        "hit": "b"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "b"
+    },
+    "blink_hits": {
+      "20,20": "b"
+    }
+  },
+  {
+    "name": "negative-levels",
+    "html": "<div id=a class=box></div><div id=b class=box></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}.box{position:absolute;left:0;top:0}#a{z-index:-1}#b{z-index:-2}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "a"
+    },
+    "blink_hits": {
+      "20,20": "a"
+    }
+  },
+  {
+    "name": "negative-contained-above-parent-background",
+    "html": "<div id=c class=box><div id=a class=box></div></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}#c{position:relative;z-index:0}#a{position:absolute;z-index:-1}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "a"
+    },
+    "blink_hits": {
+      "20,20": "a"
+    }
+  },
+  {
+    "name": "negative-escapes-auto-under-parent-background",
+    "html": "<div id=c class=box><div id=a class=box></div></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}#c{position:relative}#a{position:absolute;z-index:-1}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          0,
+          128,
+          0
+        ],
+        "hit": "c"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "c"
+    },
+    "blink_hits": {
+      "20,20": "c"
+    }
+  },
+  {
+    "name": "nested-zero-contains-positive",
+    "html": "<div id=p><div id=a class=box></div></div><div id=b class=box></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}#p{position:relative;z-index:0}.box{position:absolute;left:0;top:0}#a{z-index:999}#b{z-index:1}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          0,
+          0,
+          255
+        ],
+        "hit": "b"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "b"
+    },
+    "blink_hits": {
+      "20,20": "b"
+    }
+  },
+  {
+    "name": "nested-auto-does-not-contain-positive",
+    "html": "<div id=p><div id=a class=box></div></div><div id=b class=box></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}#p{position:relative}.box{position:absolute;left:0;top:0}#a{z-index:999}#b{z-index:1}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "a"
+    },
+    "blink_hits": {
+      "20,20": "a"
+    }
+  },
+  {
+    "name": "opacity-contains-positive",
+    "html": "<div id=p><div id=a class=box></div></div><div id=b class=box></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}#p{opacity:.5}.box{position:absolute;left:0;top:0}#a{z-index:999}#b{z-index:1}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          0,
+          0,
+          255
+        ],
+        "hit": "b"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "b"
+    },
+    "blink_hits": {
+      "20,20": "b"
+    }
+  },
+  {
+    "name": "overlap-opacity-once",
+    "html": "<div id=p><div id=a class=box></div><div id=b class=box></div></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}#p{opacity:.5}.box{position:absolute;left:0;top:0}#b{left:50px}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          255,
+          127,
+          127
+        ],
+        "hit": "a"
+      },
+      {
+        "x": 70,
+        "y": 20,
+        "rgb": [
+          127,
+          127,
+          255
+        ],
+        "hit": "b"
+      },
+      {
+        "x": 120,
+        "y": 20,
+        "rgb": [
+          127,
+          127,
+          255
+        ],
+        "hit": "b"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "a",
+      "70,20": "b",
+      "120,20": "b"
+    },
+    "blink_hits": {
+      "20,20": "a",
+      "70,20": "b",
+      "120,20": "b"
+    }
+  },
+  {
+    "name": "nested-opacity",
+    "html": "<div style=\"opacity:.5\"><div style=\"opacity:.5\"><div id=b class=box></div></div></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          191,
+          191,
+          255
+        ],
+        "hit": "b"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "b"
+    },
+    "blink_hits": {
+      "20,20": "b"
+    }
+  },
+  {
+    "name": "opacity-absolute-escapes-static-overflow",
+    "html": "<div id=p><div id=b class=box></div></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}#p{opacity:.5;overflow:hidden;width:20px;height:20px}#b{position:absolute;left:40px;top:40px}",
+    "samples": [
+      {
+        "x": 50,
+        "y": 50,
+        "rgb": [
+          127,
+          127,
+          255
+        ],
+        "hit": "b"
+      }
+    ],
+    "webkit_hits": {
+      "50,50": "b"
+    },
+    "blink_hits": {
+      "50,50": "b"
+    }
+  },
+  {
+    "name": "opacity-fixed-escapes-overflow",
+    "html": "<div id=p><div id=b class=box></div></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}#p{position:relative;opacity:.5;overflow:hidden;width:20px;height:20px}#b{position:fixed;left:40px;top:40px}",
+    "samples": [
+      {
+        "x": 50,
+        "y": 50,
+        "rgb": [
+          127,
+          127,
+          255
+        ],
+        "hit": "b"
+      }
+    ],
+    "webkit_hits": {
+      "50,50": "b"
+    },
+    "blink_hits": {
+      "50,50": "b"
+    }
+  },
+  {
+    "name": "positioned-overflow-clips-context",
+    "html": "<div id=p><div id=b class=box></div></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}#p{position:relative;opacity:.5;overflow:hidden;width:20px;height:20px}#b{position:absolute;left:10px;top:10px}",
+    "samples": [
+      {
+        "x": 15,
+        "y": 15,
+        "rgb": [
+          127,
+          127,
+          255
+        ],
+        "hit": "b"
+      },
+      {
+        "x": 50,
+        "y": 50,
+        "rgb": [
+          255,
+          255,
+          255
+        ],
+        "hit": ""
+      }
+    ],
+    "webkit_hits": {
+      "15,15": "b",
+      "50,50": ""
+    },
+    "blink_hits": {
+      "15,15": "b",
+      "50,50": ""
+    }
+  },
+  {
+    "name": "static-z-index-ignored",
+    "html": "<div id=a class=box></div><div id=b class=box></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}#a{z-index:99}#b{margin-top:-100px}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          0,
+          0,
+          255
+        ],
+        "hit": "b"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "b"
+    },
+    "blink_hits": {
+      "20,20": "b"
+    }
+  },
+  {
+    "name": "flex-static-z-index",
+    "html": "<div style=\"display:flex\"><div id=a class=box></div><div id=b class=box></div></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}#a{z-index:2}#b{margin-left:-100px;z-index:1}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "a"
+    },
+    "blink_hits": {
+      "20,20": "a"
+    }
+  },
+  {
+    "name": "flex-order-paint",
+    "html": "<div style=\"display:flex\"><div id=a class=box></div><div id=b class=box></div></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}#a{order:2;margin-left:-100px}#b{order:1}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "a"
+    },
+    "blink_hits": {
+      "20,20": "a"
+    }
+  },
+  {
+    "name": "flex-auto-descendant-escape",
+    "html": "<div style=\"display:flex\"><div id=p style=\"width:100px;height:100px\"><div id=a class=box></div></div><div id=b class=box></div></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}#a{position:absolute;left:0;top:0;z-index:99}#b{margin-left:-100px;z-index:1}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "a"
+    },
+    "blink_hits": {
+      "20,20": "a"
+    }
+  },
+  {
+    "name": "flex-zero-descendant-contained",
+    "html": "<div style=\"display:flex\"><div id=p style=\"width:100px;height:100px;z-index:0\"><div id=a class=box></div></div><div id=b class=box></div></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}#a{position:absolute;left:0;top:0;z-index:99}#b{margin-left:-100px;z-index:1}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          0,
+          0,
+          255
+        ],
+        "hit": "b"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "b"
+    },
+    "blink_hits": {
+      "20,20": "b"
+    }
+  },
+  {
+    "name": "inline-block-auto-descendant-escape",
+    "html": "<span style=\"display:inline-block\"><div id=a class=box></div></span><div id=b class=box></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}.box{position:absolute;left:0;top:0}#a{z-index:99}#b{z-index:1}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "a"
+    },
+    "blink_hits": {
+      "20,20": "a"
+    }
+  },
+  {
+    "name": "opacity-zero-keeps-hit",
+    "html": "<div id=b class=box></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}#b{opacity:0}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          255,
+          255,
+          255
+        ],
+        "hit": "b"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "b"
+    },
+    "blink_hits": {
+      "20,20": "b"
+    }
+  },
+  {
+    "name": "pointer-events-none",
+    "html": "<div id=a class=box></div><div id=b class=box></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}.box{position:absolute;left:0;top:0}#b{z-index:10;pointer-events:none}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          0,
+          0,
+          255
+        ],
+        "hit": "a"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "a"
+    },
+    "blink_hits": {
+      "20,20": "a"
+    }
+  },
+  {
+    "name": "hidden-parent-visible-child",
+    "html": "<div style=\"visibility:hidden;opacity:.5\"><div id=b class=box></div></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}#b{visibility:visible}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          127,
+          127,
+          255
+        ],
+        "hit": "b"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "b"
+    },
+    "blink_hits": {
+      "20,20": "b"
+    }
+  },
+  {
+    "name": "root-opacity-canvas",
+    "html": "<div id=b class=box></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}html{opacity:.5}body{background-color:red}",
+    "samples": [
+      {
+        "x": 150,
+        "y": 150,
+        "rgb": [
+          255,
+          127,
+          127
+        ],
+        "hit": ""
+      },
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          127,
+          127,
+          255
+        ],
+        "hit": "b"
+      }
+    ],
+    "webkit_hits": {
+      "150,150": "",
+      "20,20": "b"
+    },
+    "blink_hits": {
+      "150,150": "",
+      "20,20": "b"
+    }
+  },
+  {
+    "name": "body-opacity-excludes-propagated-canvas",
+    "html": "<div id=b class=box></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}body{opacity:.5;background-color:red}",
+    "samples": [
+      {
+        "x": 150,
+        "y": 150,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": ""
+      },
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          127,
+          0,
+          128
+        ],
+        "hit": "b"
+      }
+    ],
+    "webkit_hits": {
+      "150,150": "",
+      "20,20": "b"
+    },
+    "blink_hits": {
+      "150,150": "",
+      "20,20": "b"
+    }
+  },
+  {
+    "name": "static-z-does-not-order-opacity",
+    "html": "<div id=a class=box></div><div id=b class=box></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}.box{opacity:.5}#a{z-index:99}#b{margin-top:-100px}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          127,
+          63,
+          191
+        ],
+        "hit": "b"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "b"
+    },
+    "blink_hits": {
+      "20,20": "b"
+    }
+  },
+  {
+    "name": "negative-z-root-canvas",
+    "html": "<div id=b class=box></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}body{background-color:red}#b{position:absolute;z-index:-1}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          0,
+          0,
+          255
+        ],
+        "hit": "b"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "b"
+    },
+    "blink_hits": {
+      "20,20": "b"
+    }
+  },
+  {
+    "name": "fixed-auto-contains-positive",
+    "html": "<div id=p><div id=a class=box></div></div><div id=b class=box></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}#p{position:fixed}.box{position:absolute;left:0;top:0}#a{z-index:999}#b{z-index:1}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          0,
+          0,
+          255
+        ],
+        "hit": "b"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "b"
+    },
+    "blink_hits": {
+      "20,20": "b"
+    }
+  },
+  {
+    "name": "flex-order-with-equal-z-index",
+    "html": "<div style=\"display:flex\"><div id=a class=box></div><div id=b class=box></div></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}.box{z-index:1}#a{order:2;margin-left:-100px}#b{order:1}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "b"
+    },
+    "blink_hits": {
+      "20,20": "a"
+    },
+    "browser_differences": {
+      "webkit": {
+        "hits": {
+          "20,20": "b"
+        },
+        "note": "Actual WKWebView hit order follows DOM order here; Blink and Aster follow CSS Flexbox 4.3 order-modified document order. Retained, not counted as equal."
+      }
+    }
+  },
+  {
+    "name": "nested-negative-context",
+    "html": "<div id=p><div id=a class=box></div></div><div id=b class=box></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}#p{position:absolute;z-index:-1}#a{position:absolute;z-index:999}#b{position:absolute;z-index:0}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          0,
+          0,
+          255
+        ],
+        "hit": "b"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "b"
+    },
+    "blink_hits": {
+      "20,20": "b"
+    }
+  },
+  {
+    "name": "pseudo-auto-descendant-opacity-escape",
+    "html": "<div id=p><div id=a class=box></div></div><div id=b class=box></div>",
+    "css": ".box{width:100px;height:100px}#a{background-color:red}#b{background-color:blue}#c{background-color:green}#p{position:relative}#a{position:relative;opacity:.5;z-index:2}#b{position:absolute;top:0;z-index:1}",
+    "samples": [
+      {
+        "x": 20,
+        "y": 20,
+        "rgb": [
+          128,
+          0,
+          127
+        ],
+        "hit": "a"
+      }
+    ],
+    "webkit_hits": {
+      "20,20": "a"
+    },
+    "blink_hits": {
+      "20,20": "a"
+    }
+  }
+]

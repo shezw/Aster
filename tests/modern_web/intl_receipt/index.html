@@ -1,0 +1,27 @@
+<!-- Aster | A S T E R | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<!doctype html>
+<meta charset="utf-8">
+<style>
+body {margin:24px;font-family:sans-serif;color:#162e46}
+h1 {font-size:22px;margin:0;height:36px} #panel {width:420px;background:#e9eef5;padding:16px}
+p {font-size:19px;line-height:32px;margin:0} button {font-size:16px;padding:6px}
+</style>
+<h1>Invoice 24</h1>
+<div id="panel"><p id="amount"></p><p id="issued"></p><button id="change">Tokyo / JPY</button></div>
+<script>
+const amount=document.getElementById('amount'), issued=document.getElementById('issued');
+function render(tokyo) {
+    const fmt=new Intl.NumberFormat(tokyo?'ja-JP':'de-DE',{style:'currency',currency:tokyo?'JPY':'EUR'});
+    const localTime=new Intl.DateTimeFormat('en-GB',{timeZone:tokyo?'Asia/Tokyo':'UTC',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+    amount.textContent=fmt.format(1234.5);
+    issued.textContent=localTime.format(Date.UTC(2024,0,1,0,0))+' '+localTime.resolvedOptions().timeZone;
+    if (tokyo) document.getElementById('panel').style.backgroundColor='#d8efd9';
+    globalThis.__wptResults={amount:amount.textContent,issued:issued.textContent};
+    globalThis.__wptFinished=true;
+    console.log('INVOICE '+amount.textContent+' | '+issued.textContent);
+}
+document.getElementById('change').addEventListener('click',()=>render(true));
+render(false);
+globalThis.__inputReady=true;
+</script>

@@ -1,0 +1,233 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "dom/nodes/Document-getElementsByClassName.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/Document-getElementsByClassName.html",
+      "git_blob_sha": "db8fac212d7fbcedb746ff0ae4880dec63c91d3b",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/Element-getElementsByClassName.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/Element-getElementsByClassName.html",
+      "git_blob_sha": "bc87b05d251a9aa0dbb2512060e55365e556d68c",
+      "expected_tests": 3
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-01.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-01.htm",
+      "git_blob_sha": "457d6c400f4ef27e6ec4420774cd6fb71a6ccfae",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-02.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-02.htm",
+      "git_blob_sha": "d5e513fa88afe93be21d337a50248f1f562476dc",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-03.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-03.htm",
+      "git_blob_sha": "a9e2d3af1a33cee0935c7f7cc6aef1efd1b6f03e",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-04.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-04.htm",
+      "git_blob_sha": "0c62fed2c52efde26789863fc5495c51f9cb5ded",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-05.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-05.htm",
+      "git_blob_sha": "98245f6427867cc7365096a3b21e1b60d3e93845",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-06.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-06.htm",
+      "git_blob_sha": "4975a89e091f8062fe78813423bf21e6e805a202",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-07.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-07.htm",
+      "git_blob_sha": "b0102fb2e6a3cb4157e94bc9d74331414505ab6b",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-08.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-08.htm",
+      "git_blob_sha": "81b9701687fc7011aee7a2419408c0b755af8ac0",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-09.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-09.htm",
+      "git_blob_sha": "9011f3068cf2c748bcbf0aed2284151b59834be3",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-10.xml",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-10.xml",
+      "git_blob_sha": "b3e3122cb0999e1d0c71cdf493dd0dd612ba5591",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-11.xml",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-11.xml",
+      "git_blob_sha": "8593fa7a0edd62b262e2ee57e85c222ecb657e7a",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-12.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-12.htm",
+      "git_blob_sha": "3b7f328b47beb6ccada67fc1070bbb94012fd16e",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-13.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-13.htm",
+      "git_blob_sha": "f3af106aedf7eca8fa878889ed98cce5a42a6b9e",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-14.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-14.htm",
+      "git_blob_sha": "83addb7ba5d0eb9204a5667ab03a9aa224391cdd",
+      "expected_tests": 2
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-15.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-15.htm",
+      "git_blob_sha": "89614de30dc5b496d159aecf8e75020cfc89e1f5",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-16.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-16.htm",
+      "git_blob_sha": "3f987a7ae0e3681b10f87662915a959321ff7ff1",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-17.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-17.htm",
+      "git_blob_sha": "ae5ebda6e2a7a3215b898700a6577ffdd914d6ad",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-18.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-18.htm",
+      "git_blob_sha": "9f6cf75a50e77aca0c08b019e38b168c7356e6a1",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-19.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-19.htm",
+      "git_blob_sha": "da233c743a9483d43bfece84d4969679bec87650",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-20.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-20.htm",
+      "git_blob_sha": "6429e37bb5bc8bf23913328e5c582fa1462fcdc7",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-21.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-21.htm",
+      "git_blob_sha": "339ff2d3e12fd4e3b1c459ddc0e0219213ee3ceb",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-22.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-22.htm",
+      "git_blob_sha": "c203967007c7724f580be1fa1c6b666cf2e17959",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-23.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-23.htm",
+      "git_blob_sha": "0af8a09952a67b86bc8728f52eef67f5171ae79e",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-24.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-24.htm",
+      "git_blob_sha": "838987ad0c2cb908613b7c73cc24563ebd81f052",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-25.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-25.htm",
+      "git_blob_sha": "21f2a9ff7af6bceb3226466fe97db00de7fd044e",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-26.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-26.htm",
+      "git_blob_sha": "0d7ff1ba1f7b4036df602779dcf750afc8a27e25",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-27.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-27.htm",
+      "git_blob_sha": "95fc674428e80d9ac5cb5801935cb54273232b30",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-28.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-28.htm",
+      "git_blob_sha": "1fc94d807c27a1a12d3b46632d35c2910ebabf38",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-29.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-29.htm",
+      "git_blob_sha": "ad489752cc52219011cf7b7301063fca4aea4b2a",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-30.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-30.htm",
+      "git_blob_sha": "385d043e95b442595de2c51c5cef292ce6afb80e",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-31.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-31.htm",
+      "git_blob_sha": "0e1ac014aee72d5affd763bdc509d32976e799e3",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-32.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-32.html",
+      "git_blob_sha": "29eb41353ce88ddb27716279ae7574d8dfcb1ad8",
+      "expected_tests": 4
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-empty-set.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-empty-set.html",
+      "git_blob_sha": "75b8d5a9f8c16da0ad12da7bff2139d87060c054",
+      "expected_tests": 3
+    },
+    {
+      "path": "dom/nodes/getElementsByClassName-whitespace-class-names.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassName-whitespace-class-names.html",
+      "git_blob_sha": "59bfd2e6b1c0999a4bb1029ea0978315c10acaa9",
+      "expected_tests": 26
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "dom/nodes/getElementsByClassNameFrame.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/getElementsByClassNameFrame.htm",
+      "git_blob_sha": "544df60a991fa01ac7a9e58b3a7b87e90ab0a76d"
+    }
+  ]
+}

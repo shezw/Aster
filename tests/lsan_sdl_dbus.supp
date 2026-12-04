@@ -1,0 +1,5 @@
+# Aster | A S T E R | 2026-11-16
+# @link: https://shezw.com | @author: shezw | @email: hello@shezw.com
+# Linux GUI witness only. Known 1032-byte desktop libdbus allocation.
+# Never apply to core, document or input lifecycle acceptance tests.
+leak:libdbus-1.so.3

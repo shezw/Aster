@@ -1,0 +1,44 @@
+<!-- Aster | A S T E R | 2026-11-25
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<!-- 01 responsive -->
+<style>
+#columns{display:flex} nav{width:85px;height:36px;background:#426c92} article{width:145px;height:67px;background:#22976c}
+@media(width < 600px){#columns{flex-direction:column}}
+</style><div id="columns"><nav></nav><article data-box></article></div>
+<!-- 02 flex-wrap -->
+<style>
+#tools{display:flex;width:235px;gap:5px;flex-wrap:wrap} #tools button{font:16px/22px Latin;background:#9ac8aa;border:0;padding:5px;min-width:65px;flex:1 1 auto}
+</style><div id="tools"><button data-box>Play</button><button data-box>Previous recording</button><button data-box>Library</button></div>
+<!-- 03 grid-span -->
+<style>
+#cards{width:284px;display:grid;grid-template-columns:repeat(3, 80px);gap:8px}
+#cards div{height:30px;background:#258b69}#cards .wide{grid-column:span 2;background:#547ba5}
+</style><div id="cards"><div data-box class="wide"></div><div data-box></div><div data-box></div><div data-box class="wide"></div><div data-box></div></div>
+<!-- 04 badge-scroll -->
+<style>
+#pane{overflow:auto;width:204px;height:110px}#card{position:relative;width:180px;height:180px;background:#92b7ca}#badge{position:absolute;right:7px;top:65px;width:28px;height:18px;background:#c55838}
+</style><div id="pane"><div id="card"><i data-box id="badge"></i></div></div>
+<!-- 05 cjk-wrap -->
+<style>#text{width:133px;font:18px/27px CJK,Latin;background:#ecf2eb}</style>
+<div id="text" data-box>内核版本 2026，首帧可见。进入目录，核对最后一行。</div>
+<!-- 06 bidi -->
+<div dir="rtl" data-box style="width:265px;background:#ecf2eb;font:24px/46px Arabic,Latin">موعد 12:45 في <bdi>Platform 7</bdi> غداً</div>
+<!-- 07 combining -->
+<div data-box style="font:26px/50px Latin,Arabic,CJK;background:#ecf2eb;width:280px">A&#x301; e&#x308; · 水 · مَ · Z</div>
+<!-- 08 font-weight -->
+<style>
+@font-face{font-family:Pair;src:url('weight-regular.ttf');font-weight:400}
+@font-face{font-family:Pair;src:url('bold.ttf');font-weight:700}
+@font-face{font-family:Single;src:url('weight-regular.ttf')}p{font:20px/29px Single}p.heavy{font-weight:700}p.pair{font-family:Pair}
+</style><p>Fieldtone 400</p><p class="heavy">Fieldtone 400</p><p class="pair">Fieldtone 400</p><p class="pair heavy" data-box>Fieldtone 400</p>
+<!-- 09 inline-icon -->
+<div style="font:24px/40px Latin">Code <a href="#docs" style="color:#22599b"><img data-box width="18" height="18" src="icon.svg" alt=""> Read docs</a> now</div>
+<!-- 10 ellipsis -->
+<div data-box style="width:132px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;background:#ecf2eb;font:19px/36px Latin">internationalization document</div>
+<!-- 11 late-font -->
+<style>@font-face{font-family:Late;src:url('NotoSans-Regular.ttf')}#copy{font:20px/26px monospace;width:157px}#copy.ready{font-family:Late}#action{background:#228963;width:92px;height:24px}</style>
+<div id="copy">minimum widths in narrow columns</div><div id="action" data-box></div>
+<script>function advance(){by('copy').className='ready'}</script>
+<!-- 12 article-end -->
+<style>#pane{width:210px;height:124px;overflow:auto;background:#e6eae4}article{height:172px}footer{height:33px;background:#2b8e68}</style>
+<div id="pane"><article>Part one</article><article>Part two</article><footer data-box>Final paragraph</footer></div>

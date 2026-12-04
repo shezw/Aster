@@ -1,0 +1,36 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "scope": "Complete upstream backdrop-filter parsing and computed-style files.",
+  "files": [
+    {
+      "path": "css/filter-effects/parsing/backdrop-filter-computed.html",
+      "git_blob_sha": "808cd10952dd69e87145e50255bd1c4b069a4fc4",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/filter-effects/parsing/backdrop-filter-computed.html",
+      "expected_tests": 74
+    },
+    {
+      "path": "css/filter-effects/parsing/backdrop-filter-parsing-invalid.html",
+      "git_blob_sha": "fdb1d06b1b9a8378dae778a0985f91db5a1fa3c4",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/filter-effects/parsing/backdrop-filter-parsing-invalid.html",
+      "expected_tests": 91
+    },
+    {
+      "path": "css/filter-effects/parsing/backdrop-filter-parsing-valid.html",
+      "git_blob_sha": "a6064fc9caae3c10b40fb673fa84e21a7cafcbfa",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/filter-effects/parsing/backdrop-filter-parsing-valid.html",
+      "expected_tests": 94
+    }
+  ],
+  "resources": [
+    {
+      "path": "css/support/parsing-testcommon.js",
+      "git_blob_sha": "e2adffa46246f763f3fa369257a3d93a1af15aec",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/parsing-testcommon.js"
+    },
+    {
+      "path": "css/support/computed-testcommon.js",
+      "git_blob_sha": "8e746258061009f29f6ccdde164241729cf065b0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/computed-testcommon.js"
+    }
+  ]
+}

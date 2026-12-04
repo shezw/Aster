@@ -1,0 +1,72 @@
+<!-- Aster | Window-reflecting content handlers | 2026-11-27
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<!doctype html>
+<meta charset="utf-8">
+<title>Waiting for load</title>
+<style>
+  * { margin: 0; padding: 0 }
+  #panel { width: 160px; height: 88px; background: #bc352c; color: white }
+  #panel.ready { background: #18734a }
+</style>
+<script>
+const order = [];
+let loaded;
+function check(ok,label){ if(!ok)throw Error(label); }
+addEventListener('load',e=>{order.push('first');loaded=e},{once:true});
+function initialize(e){
+    check(this===window && e===loaded && e.isTrusted && e.target===document &&
+          e.currentTarget===window && e.eventPhase===2 && e.composedPath()[0]===window,'native load');
+    order.push('markup');
+    const panel=document.getElementById('panel');
+    panel.className='ready';panel.textContent='Ready';
+}
+</script>
+<body onload="initialize.call(this,event)">
+<div id="panel">Waiting for load</div>
+<script>
+addEventListener('load',()=>{
+    check(order.join()==='first,markup','parser listener order');
+    setTimeout(verifyHandlers,0);
+},{once:true});
+function verifyHandlers(){
+    check(loaded.target===document && loaded.currentTarget===null,'after trusted dispatch');
+    const body=document.body, alias=document.createElement('frameset'), detached=document.createElement('body');
+    const other=document.implementation.createHTMLDocument('').body;
+    check(body.onload===window.onload && body.onload===alias.onload,'single slot');
+    const fn=body.onload;
+    other.setAttribute('onload','throw Error("inert write")');
+    check(body.onload===fn && other.onload===null,'inert owner');
+    let log=[];
+    const before=()=>log.push('before'),after=()=>log.push('after');
+    addEventListener('resize',before);
+    detached.setAttribute('onresize','window.pushResize(this,event,typeof localOnly,typeof docOnly)');
+    document.docOnly=4;detached.localOnly=7;
+    window.pushResize=(self,e,a,b)=>{check(self===window && e.currentTarget===window && a==='undefined' && b==='undefined','global scope');log.push('attribute')};
+    addEventListener('resize',after);
+    window.dispatchEvent(new Event('resize'));
+    alias.onresize=()=>log.push('idl');
+    window.dispatchEvent(new Event('resize'));
+    detached.removeAttribute('onresize');
+    alias.setAttribute('onresize','window.pushResize(this,event,typeof localOnly,typeof docOnly)');
+    window.dispatchEvent(new Event('resize'));
+    check(log.join()==='before,attribute,after,before,idl,after,before,after,attribute','update/removal order');
+    let n=0;window.tickHash=()=>++n;
+    body.setAttribute('onhashchange','window.tickHash()');window.dispatchEvent(new Event('hashchange'));
+    const div=document.createElement('div');div.setAttribute('onhashchange','window.tickHash()');div.dispatchEvent(new Event('hashchange'));
+    check(n===1,'Window-only attribute');
+    let args;window.saveArgs=(self,a)=>{check(self===window,'error receiver');args=Array.from(a)};
+    body.setAttribute('onerror','saveArgs(this,arguments);return true');
+    check(window.onerror===alias.onerror && body.onerror.length===5,'error IDL');
+    const value={test:1};
+    const error=new ErrorEvent('error',{cancelable:true,message:'failed',filename:'main.js',lineno:9,colno:4,error:value});
+    check(!window.dispatchEvent(error) && args.length===5 && args[0]==='failed' && args[1]==='main.js' &&
+          args[2]===9 && args[3]===4 && args[4]===value,'error arguments/cancellation');
+    const generic=new Event('error',{cancelable:true});
+    check(window.dispatchEvent(generic) && args.length===1 && args[0]===generic,'ordinary error event');
+    window.onerror=()=>false;check(!window.dispatchEvent(new Event('error',{cancelable:true})),'ordinary false');
+    body.removeAttribute('onerror');check(window.onerror===null,'error removal');
+    const marker=new Event('load');window.onload=e=>{check(e===marker && e.target===window,'synthetic load target')};
+    window.dispatchEvent(marker);
+    document.title='Handlers verified';console.log('WINDOW_HANDLERS_PASS');
+}
+</script>

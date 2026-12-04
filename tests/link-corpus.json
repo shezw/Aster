@@ -1,0 +1,46 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "html/semantics/document-metadata/the-link-element/attr-link-fetchpriority.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/document-metadata/the-link-element/attr-link-fetchpriority.html",
+      "git_blob_sha": "8aa515fa4c227066c097b99bf24d42e3e2778488",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/semantics/document-metadata/the-link-element/link-rel-attribute-tokenization.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/document-metadata/the-link-element/link-rel-attribute-tokenization.html",
+      "git_blob_sha": "a522cb095faeab0397a73170b0b304afe033480c",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/document-metadata/the-link-element/link-rel-attribute.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/document-metadata/the-link-element/link-rel-attribute.html",
+      "git_blob_sha": "c44efcd9f93b307989b5cb601efffba5d5a3023d",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/semantics/document-metadata/the-link-element/link-rellist.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/document-metadata/the-link-element/link-rellist.html",
+      "git_blob_sha": "864742675573136ef86fd1ab5a8c0101e8e5177c",
+      "expected_tests": 1
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "html/semantics/document-metadata/the-link-element/resources/link-rel-attribute.css",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/document-metadata/the-link-element/resources/link-rel-attribute.css",
+      "git_blob_sha": "fa95e11ba9ef9a5106663a6a0c00f21a1b9ac577"
+    },
+    {
+      "path": "html/semantics/document-metadata/the-link-element/resources/stylesheet.css",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/document-metadata/the-link-element/resources/stylesheet.css",
+      "git_blob_sha": "e1b2552ffea7300e3ffba041dd3e5d3ab26c2c33"
+    }
+  ]
+}

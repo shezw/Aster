@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- Aster | Live class collection ordering, names and console output | 2026-11-25
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Collection pending</title>
+<section id="root" class="row ready"><i id="first" class="ready row"></i><b name="second" class="row"></b></section>
+<script>
+const results=[];
+function check(name,passed){results.push({name,passed});}
+const root=document.getElementById('root'),first=root.firstElementChild,second=root.lastElementChild;
+const list=root.getElementsByClassName(' row\tready\nrow ');
+check('descendants and duplicate tokens',list instanceof HTMLCollection && list.length===1 && list.item(0)===first);
+check('document scope',document.getElementsByClassName('ready').length===2);
+check('standards mode',document.getElementsByClassName('READY').length===0);
+second.setAttribute('class','row ready');root.insertBefore(second,first);
+check('order after move',list.length===2 && list[0]===second && list[1]===first);
+check('named lookup',list.namedItem('second')===second && list.first===first);
+first.removeAttribute('class');
+check('live removal',list.length===1 && list.namedItem('first')===null);
+root.remove();
+check('detached collection',list[0]===second && !document.getElementsByClassName('ready').length);
+const fn=Element.prototype.getElementsByClassName;
+let converted=false;
+try{fn.call(document,{toString(){converted=true;return 'row'}});}catch(e){check('brand before conversion',e instanceof TypeError && !converted);}
+check('empty queries',root.getElementsByClassName(' \f\r').length===0 && !root.getElementsByClassName('').length);
+for(const name of ['debug','info','warn']){
+    const desc=Object.getOwnPropertyDescriptor(console,name);
+    check(name+' descriptor',desc.enumerable && desc.writable && desc.configurable && desc.value.length===0);
+    check(name+' return',desc.value('CATALOG_LOG',name)===undefined);
+}
+globalThis.__wptResults=results;globalThis.__wptFinished=true;
+if(results.length!==15 || results.some(row=>!row.passed))throw Error(JSON.stringify(results));
+document.title='Collection ready';
+</script>

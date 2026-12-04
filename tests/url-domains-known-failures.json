@@ -1,0 +1,41 @@
+{
+  "revision": "049a18c650baf0c98541fa043188514f7452c08b",
+  "total": 2782,
+  "failures": [
+    {
+      "kind": "constructor",
+      "index": 1480,
+      "mismatch": "TypeError: Invalid URL"
+    },
+    {
+      "kind": "constructor",
+      "index": 1481,
+      "mismatch": "TypeError: Invalid URL"
+    },
+    {
+      "kind": "constructor",
+      "index": 1482,
+      "mismatch": "TypeError: Invalid URL"
+    },
+    {
+      "kind": "constructor",
+      "index": 2494,
+      "mismatch": "TypeError: Invalid URL"
+    },
+    {
+      "kind": "constructor",
+      "index": 2495,
+      "mismatch": "TypeError: Invalid URL"
+    },
+    {
+      "kind": "constructor",
+      "index": 2497,
+      "mismatch": "TypeError: Invalid URL"
+    },
+    {
+      "kind": "constructor",
+      "index": 2498,
+      "mismatch": "TypeError: Invalid URL"
+    }
+  ]
+}

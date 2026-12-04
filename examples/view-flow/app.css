@@ -1,0 +1,22 @@
+/* Aster | A S T E R | 2026-11-16
+ * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
+:root { --accent:#2e7765; --ink:#1b332f; --muted:#60736d; }
+body { margin:0; background-color:#edf3ee; color:var(--ink); font-family:Test,Arabic,CJK; font-size:16px; line-height:24px; }
+main { width:736px; margin:24px auto; }
+h1 { margin:0; font-size:30px; font-weight:400; line-height:40px; }
+p { margin:0; }
+.badge { display:inline-block; margin:0 0 5px; padding:1px 8px; border:1px solid #a5c8b8; border-radius:9px; color:var(--accent); font-size:10px; line-height:16px; }
+.subtitle,.detail { color:var(--muted); font-size:13px; line-height:20px; }
+.location { padding:1px 4px; border:1px solid #a5c8b8; background-color:#e0eee5; }
+.readings { display:flex; gap:10px; margin:18px 0 14px; }
+.reading { flex:1; min-width:0; box-sizing:border-box; padding:14px 16px; border:1px solid #d8e4dc; border-radius:12px; background-color:white; }
+.label { color:var(--muted); font-size:11px; line-height:18px; }
+.value { margin:6px 0 2px; font-size:27px; line-height:34px; color:var(--accent); }
+.panel { padding:12px 18px 8px; border:1px solid #d8e4dc; border-radius:12px; background-color:white; }
+.chart { display:flex; align-items:flex-end; gap:10px; height:66px; }
+.chart span { flex:1; background-color:#88bca5; border-radius:4px 4px 0 0; }
+#live-bar { background-color:var(--accent); }
+footer { display:flex; flex-wrap:wrap; align-items:baseline; margin-top:16px; }
+.locale { flex:1; color:var(--accent); }
+.arabic { flex:1; direction:rtl; text-align:right; font-family:Arabic,Test; }
+footer .detail { flex-basis:100%; }

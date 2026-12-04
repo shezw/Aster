@@ -1,0 +1,95 @@
+<!doctype html>
+<!-- Aster | Window error recovery and presented state | 2026-11-27
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8">
+<title>Recovering</title>
+<style>
+body{margin:0;background:#17212b;color:white;font:14px sans-serif}
+#state{width:144px;height:56px;background:#ad4638}
+.ready #state{background:#287852}
+</style>
+<div id="state"></div><span id="status">Loading data</span>
+<script>
+'use strict';
+const seen=[], violations=[], signals=new Map();
+let active, nested=false, sideEffects=0, continued=0;
+function check(value, message){if(!value)violations.push(message);}
+window.onerror=function(message,file,line,column,error){
+    check(arguments.length===5 && this===window,'onerror arguments');
+    active={message,file,line,column,error};
+    if(error===signals.get('outer') && error!==undefined){
+        nested=true;
+        reportError(new Error('nested-diagnostic'));
+        nested=false;
+    }
+    return true;
+};
+addEventListener('error', e=>{
+    check(!nested && e.isTrusted && e.cancelable && !e.bubbles && !e.composed,'event flags');
+    check(e instanceof ErrorEvent && e.target===window && e.currentTarget===window,'event type and target');
+    check(e.defaultPrevented && e.message===active.message && e.filename===active.file &&
+          e.lineno===active.line && e.colno===active.column && Object.is(e.error,active.error),'legacy and event values');
+    if(e.message==='Script error.'){
+        check(e.filename==='' && e.lineno===0 && e.colno===0 && e.error===null,'opaque source');
+        seen.push('muted');return;
+    }
+    for(const [key,expected] of signals){
+        if(Object.is(e.error,expected)){
+            if(key==='listener'){
+                check(e.filename.endsWith('/actions.js') && e.lineno===4 && e.colno>0,'external throw location');
+            }
+            if(key==='attribute')check(e.filename===location.href,'content handler source');
+            seen.push(key);return;
+        }
+    }
+    if(e.message.includes('cors-timer')){check(e.filename.includes('/peer.js') && e.lineno===2 && e.colno>0,'CORS source');seen.push('cors');}
+    else if(e.message.includes('cors-direct')){check(e.filename.includes('/peer.js') && e.lineno===4,'direct CORS source');seen.push('cors-direct');}
+    else if(e.error instanceof SyntaxError){
+        if(e.filename===location.href)seen.push('attribute-syntax');
+        else {check(e.filename.includes('/bad.js') && e.lineno===1,'syntax location');seen.push('cors-syntax');}
+    }
+    else violations.push('unexpected error '+e.message);
+});
+</script>
+<script src="/actions.js"></script>
+<script src="PEER_ORIGIN/peer.js"></script>
+<script src="PEER_ORIGIN/peer.js" crossorigin="anonymous"></script>
+<script src="PEER_ORIGIN/bad.js"></script>
+<script src="PEER_ORIGIN/bad.js" crossorigin="anonymous"></script>
+<script>
+for(const name of ['listener','timer','microtask','frame','mutation','outer','attribute'])signals.set(name,new Error(name));
+signals.set('undefined',undefined);
+const hostile=new Proxy({},{get(){++sideEffects;throw 0;},getPrototypeOf(){++sideEffects;throw 0;}});
+signals.set('proxy',hostile);
+const target=new EventTarget();
+target.addEventListener('work',throwFromListener);
+target.addEventListener('work',()=>{++continued;});
+check(target.dispatchEvent(new Event('work')) && continued===1,'later listener');
+const action=document.createElement('button');
+action.setAttribute('onclick',"throw signals.get('attribute');");
+action.dispatchEvent(new Event('click'));
+action.setAttribute('onclick','for (;) {}');
+check(action.onclick===null,'invalid attribute');
+reportError(hostile);
+reportError(undefined);
+reportError(signals.get('outer'));
+queueMicrotask(()=>{throw signals.get('microtask');});
+requestAnimationFrame(()=>{throw signals.get('frame');});
+const observer=new MutationObserver(()=>{observer.disconnect();throw signals.get('mutation');});
+observer.observe(document.querySelector('#status'),{attributes:true});
+document.querySelector('#status').setAttribute('data-fetch','pending');
+setTimeout(()=>{throw signals.get('timer');},0);
+setTimeout(()=>{
+    const expected=['listener','proxy','undefined','outer','microtask','frame','mutation','timer','cors','cors-direct','cors-syntax','muted','muted','muted','attribute','attribute-syntax'];
+    check(seen.slice().sort().join('|')===expected.sort().join('|'),'delivery '+seen);
+    check(!sideEffects,'author hook invoked during reporting');
+    if(!violations.length){
+        document.body.className='ready';
+        document.querySelector('#status').textContent='Local data restored';
+        document.title='Recovered';
+    }
+    window.__wptResults={seen:seen.slice().sort(),violations,continued,sideEffects};
+    console.log('WINDOW_RECOVERY '+JSON.stringify(window.__wptResults));
+    window.__wptFinished=true;
+},350);
+</script>

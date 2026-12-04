@@ -1,0 +1,24 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "css/css-cascade/layer-basic.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-cascade/layer-basic.html",
+      "git_blob_sha": "e214bffc25f5fc3b56480ec9c8704a80bf109c17",
+      "expected_tests": 34
+    },
+    {
+      "path": "css/css-cascade/layers-basic.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-cascade/layers-basic.html",
+      "git_blob_sha": "a844082d152a5e4d0f6295bd639231e43244f452",
+      "expected_tests": 1
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    }
+  ]
+}

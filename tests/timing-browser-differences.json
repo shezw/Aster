@@ -1,0 +1,509 @@
+{
+  "source": "https://www.w3.org/TR/web-animations-1/#core-animation-effect-calculations",
+  "reviewed": [
+    {
+      "browser": "webkit",
+      "case": {
+        "duration": 0.1,
+        "delay": 0,
+        "iterations": 3,
+        "direction": 0,
+        "fill": 1,
+        "time": 0.30000000000000004,
+        "easing": "linear"
+      },
+      "actual": [
+        1,
+        2
+      ],
+      "reference": [
+        4.440892098500626e-16,
+        3
+      ],
+      "reason": "After three 100ms iterations, forwards fill holds progress1 of iteration2 (reversed for reverse modes). WebKit division rounds overall progress above3 and reports iteration3; native analytical assertion and Blink agree."
+    },
+    {
+      "browser": "webkit",
+      "case": {
+        "duration": 0.1,
+        "delay": 0,
+        "iterations": 3,
+        "direction": 0,
+        "fill": 1,
+        "time": 0.4,
+        "easing": "linear"
+      },
+      "actual": [
+        1,
+        2
+      ],
+      "reference": [
+        4.440892098500626e-16,
+        3
+      ],
+      "reason": "After three 100ms iterations, forwards fill holds progress1 of iteration2 (reversed for reverse modes). WebKit division rounds overall progress above3 and reports iteration3; native analytical assertion and Blink agree."
+    },
+    {
+      "browser": "webkit",
+      "case": {
+        "duration": 0.1,
+        "delay": 0,
+        "iterations": 3,
+        "direction": 0,
+        "fill": 3,
+        "time": 0.30000000000000004,
+        "easing": "linear"
+      },
+      "actual": [
+        1,
+        2
+      ],
+      "reference": [
+        4.440892098500626e-16,
+        3
+      ],
+      "reason": "After three 100ms iterations, forwards fill holds progress1 of iteration2 (reversed for reverse modes). WebKit division rounds overall progress above3 and reports iteration3; native analytical assertion and Blink agree."
+    },
+    {
+      "browser": "webkit",
+      "case": {
+        "duration": 0.1,
+        "delay": 0,
+        "iterations": 3,
+        "direction": 0,
+        "fill": 3,
+        "time": 0.4,
+        "easing": "linear"
+      },
+      "actual": [
+        1,
+        2
+      ],
+      "reference": [
+        4.440892098500626e-16,
+        3
+      ],
+      "reason": "After three 100ms iterations, forwards fill holds progress1 of iteration2 (reversed for reverse modes). WebKit division rounds overall progress above3 and reports iteration3; native analytical assertion and Blink agree."
+    },
+    {
+      "browser": "webkit",
+      "case": {
+        "duration": 0.1,
+        "delay": 0,
+        "iterations": 3,
+        "direction": 1,
+        "fill": 1,
+        "time": 0.30000000000000004,
+        "easing": "linear"
+      },
+      "actual": [
+        0,
+        2
+      ],
+      "reference": [
+        0.9999999999999996,
+        3
+      ],
+      "reason": "After three 100ms iterations, forwards fill holds progress1 of iteration2 (reversed for reverse modes). WebKit division rounds overall progress above3 and reports iteration3; native analytical assertion and Blink agree."
+    },
+    {
+      "browser": "webkit",
+      "case": {
+        "duration": 0.1,
+        "delay": 0,
+        "iterations": 3,
+        "direction": 1,
+        "fill": 1,
+        "time": 0.4,
+        "easing": "linear"
+      },
+      "actual": [
+        0,
+        2
+      ],
+      "reference": [
+        0.9999999999999996,
+        3
+      ],
+      "reason": "After three 100ms iterations, forwards fill holds progress1 of iteration2 (reversed for reverse modes). WebKit division rounds overall progress above3 and reports iteration3; native analytical assertion and Blink agree."
+    },
+    {
+      "browser": "webkit",
+      "case": {
+        "duration": 0.1,
+        "delay": 0,
+        "iterations": 3,
+        "direction": 1,
+        "fill": 3,
+        "time": 0.30000000000000004,
+        "easing": "linear"
+      },
+      "actual": [
+        0,
+        2
+      ],
+      "reference": [
+        0.9999999999999996,
+        3
+      ],
+      "reason": "After three 100ms iterations, forwards fill holds progress1 of iteration2 (reversed for reverse modes). WebKit division rounds overall progress above3 and reports iteration3; native analytical assertion and Blink agree."
+    },
+    {
+      "browser": "webkit",
+      "case": {
+        "duration": 0.1,
+        "delay": 0,
+        "iterations": 3,
+        "direction": 1,
+        "fill": 3,
+        "time": 0.4,
+        "easing": "linear"
+      },
+      "actual": [
+        0,
+        2
+      ],
+      "reference": [
+        0.9999999999999996,
+        3
+      ],
+      "reason": "After three 100ms iterations, forwards fill holds progress1 of iteration2 (reversed for reverse modes). WebKit division rounds overall progress above3 and reports iteration3; native analytical assertion and Blink agree."
+    },
+    {
+      "browser": "webkit",
+      "case": {
+        "duration": 0.1,
+        "delay": 0,
+        "iterations": 3,
+        "direction": 2,
+        "fill": 1,
+        "time": 0.30000000000000004,
+        "easing": "linear"
+      },
+      "actual": [
+        1,
+        2
+      ],
+      "reference": [
+        0.9999999999999996,
+        3
+      ],
+      "reason": "After three 100ms iterations, forwards fill holds progress1 of iteration2 (reversed for reverse modes). WebKit division rounds overall progress above3 and reports iteration3; native analytical assertion and Blink agree."
+    },
+    {
+      "browser": "webkit",
+      "case": {
+        "duration": 0.1,
+        "delay": 0,
+        "iterations": 3,
+        "direction": 2,
+        "fill": 1,
+        "time": 0.4,
+        "easing": "linear"
+      },
+      "actual": [
+        1,
+        2
+      ],
+      "reference": [
+        0.9999999999999996,
+        3
+      ],
+      "reason": "After three 100ms iterations, forwards fill holds progress1 of iteration2 (reversed for reverse modes). WebKit division rounds overall progress above3 and reports iteration3; native analytical assertion and Blink agree."
+    },
+    {
+      "browser": "webkit",
+      "case": {
+        "duration": 0.1,
+        "delay": 0,
+        "iterations": 3,
+        "direction": 2,
+        "fill": 3,
+        "time": 0.30000000000000004,
+        "easing": "linear"
+      },
+      "actual": [
+        1,
+        2
+      ],
+      "reference": [
+        0.9999999999999996,
+        3
+      ],
+      "reason": "After three 100ms iterations, forwards fill holds progress1 of iteration2 (reversed for reverse modes). WebKit division rounds overall progress above3 and reports iteration3; native analytical assertion and Blink agree."
+    },
+    {
+      "browser": "webkit",
+      "case": {
+        "duration": 0.1,
+        "delay": 0,
+        "iterations": 3,
+        "direction": 2,
+        "fill": 3,
+        "time": 0.4,
+        "easing": "linear"
+      },
+      "actual": [
+        1,
+        2
+      ],
+      "reference": [
+        0.9999999999999996,
+        3
+      ],
+      "reason": "After three 100ms iterations, forwards fill holds progress1 of iteration2 (reversed for reverse modes). WebKit division rounds overall progress above3 and reports iteration3; native analytical assertion and Blink agree."
+    },
+    {
+      "browser": "webkit",
+      "case": {
+        "duration": 0.1,
+        "delay": 0,
+        "iterations": 3,
+        "direction": 3,
+        "fill": 1,
+        "time": 0.30000000000000004,
+        "easing": "linear"
+      },
+      "actual": [
+        0,
+        2
+      ],
+      "reference": [
+        4.440892098500626e-16,
+        3
+      ],
+      "reason": "After three 100ms iterations, forwards fill holds progress1 of iteration2 (reversed for reverse modes). WebKit division rounds overall progress above3 and reports iteration3; native analytical assertion and Blink agree."
+    },
+    {
+      "browser": "webkit",
+      "case": {
+        "duration": 0.1,
+        "delay": 0,
+        "iterations": 3,
+        "direction": 3,
+        "fill": 1,
+        "time": 0.4,
+        "easing": "linear"
+      },
+      "actual": [
+        0,
+        2
+      ],
+      "reference": [
+        4.440892098500626e-16,
+        3
+      ],
+      "reason": "After three 100ms iterations, forwards fill holds progress1 of iteration2 (reversed for reverse modes). WebKit division rounds overall progress above3 and reports iteration3; native analytical assertion and Blink agree."
+    },
+    {
+      "browser": "webkit",
+      "case": {
+        "duration": 0.1,
+        "delay": 0,
+        "iterations": 3,
+        "direction": 3,
+        "fill": 3,
+        "time": 0.30000000000000004,
+        "easing": "linear"
+      },
+      "actual": [
+        0,
+        2
+      ],
+      "reference": [
+        4.440892098500626e-16,
+        3
+      ],
+      "reason": "After three 100ms iterations, forwards fill holds progress1 of iteration2 (reversed for reverse modes). WebKit division rounds overall progress above3 and reports iteration3; native analytical assertion and Blink agree."
+    },
+    {
+      "browser": "webkit",
+      "case": {
+        "duration": 0.1,
+        "delay": 0,
+        "iterations": 3,
+        "direction": 3,
+        "fill": 3,
+        "time": 0.4,
+        "easing": "linear"
+      },
+      "actual": [
+        0,
+        2
+      ],
+      "reference": [
+        4.440892098500626e-16,
+        3
+      ],
+      "reason": "After three 100ms iterations, forwards fill holds progress1 of iteration2 (reversed for reverse modes). WebKit division rounds overall progress above3 and reports iteration3; native analytical assertion and Blink agree."
+    },
+    {
+      "browser": "webkit",
+      "case": {
+        "duration": 0.1,
+        "delay": -0.5,
+        "iterations": "infinity",
+        "direction": 1,
+        "fill": 2,
+        "time": 2.3,
+        "easing": "ease"
+      },
+      "actual": [
+        1,
+        28
+      ],
+      "reference": [
+        1.5559329980148829e-15,
+        27
+      ],
+      "reason": "Nanosecond-based timing reaches the exact iteration/step boundary; browser conversion to floating seconds falls just below it. At2.3s with duration100ms and delay-500ms overall progress28; with delay250ms overall progress20.5. Native analytical assertions cover both."
+    },
+    {
+      "browser": "webkit",
+      "case": {
+        "duration": 0.1,
+        "delay": 0.25,
+        "iterations": "infinity",
+        "direction": 0,
+        "fill": 2,
+        "time": 2.3,
+        "easing": "steps(4,jump-none)"
+      },
+      "actual": [
+        0.6666666666666666,
+        20
+      ],
+      "reference": [
+        0.3333333333333333,
+        20
+      ],
+      "reason": "Nanosecond-based timing reaches the exact iteration/step boundary; browser conversion to floating seconds falls just below it. At2.3s with duration100ms and delay-500ms overall progress28; with delay250ms overall progress20.5. Native analytical assertions cover both."
+    },
+    {
+      "browser": "blink",
+      "case": {
+        "duration": 0,
+        "delay": 0.25,
+        "iterations": "infinity",
+        "direction": 3,
+        "fill": 1,
+        "time": 0.25,
+        "easing": "linear"
+      },
+      "actual": [
+        1,
+        "infinity"
+      ],
+      "reference": [
+        0,
+        "infinity"
+      ],
+      "reason": "Infinite current iteration is forwards under Web Animations 4.9.1 even with alternate-reverse. Aster and WebKit agree; this Blink version reverses it."
+    },
+    {
+      "browser": "blink",
+      "case": {
+        "duration": 0,
+        "delay": 0.25,
+        "iterations": "infinity",
+        "direction": 3,
+        "fill": 1,
+        "time": 0.35,
+        "easing": "linear"
+      },
+      "actual": [
+        1,
+        "infinity"
+      ],
+      "reference": [
+        0,
+        "infinity"
+      ],
+      "reason": "Infinite current iteration is forwards under Web Animations 4.9.1 even with alternate-reverse. Aster and WebKit agree; this Blink version reverses it."
+    },
+    {
+      "browser": "blink",
+      "case": {
+        "duration": 0,
+        "delay": 0.25,
+        "iterations": "infinity",
+        "direction": 3,
+        "fill": 3,
+        "time": 0.25,
+        "easing": "linear"
+      },
+      "actual": [
+        1,
+        "infinity"
+      ],
+      "reference": [
+        0,
+        "infinity"
+      ],
+      "reason": "Infinite current iteration is forwards under Web Animations 4.9.1 even with alternate-reverse. Aster and WebKit agree; this Blink version reverses it."
+    },
+    {
+      "browser": "blink",
+      "case": {
+        "duration": 0,
+        "delay": 0.25,
+        "iterations": "infinity",
+        "direction": 3,
+        "fill": 3,
+        "time": 0.35,
+        "easing": "linear"
+      },
+      "actual": [
+        1,
+        "infinity"
+      ],
+      "reference": [
+        0,
+        "infinity"
+      ],
+      "reason": "Infinite current iteration is forwards under Web Animations 4.9.1 even with alternate-reverse. Aster and WebKit agree; this Blink version reverses it."
+    },
+    {
+      "browser": "blink",
+      "case": {
+        "duration": 0.1,
+        "delay": -0.5,
+        "iterations": "infinity",
+        "direction": 1,
+        "fill": 2,
+        "time": 2.3,
+        "easing": "ease"
+      },
+      "actual": [
+        1,
+        28
+      ],
+      "reference": [
+        1.5559329980148827e-15,
+        27
+      ],
+      "reason": "Nanosecond-based timing reaches the exact iteration/step boundary; browser conversion to floating seconds falls just below it. At2.3s with duration100ms and delay-500ms overall progress28; with delay250ms overall progress20.5. Native analytical assertions cover both."
+    },
+    {
+      "browser": "blink",
+      "case": {
+        "duration": 0.1,
+        "delay": 0.25,
+        "iterations": "infinity",
+        "direction": 0,
+        "fill": 2,
+        "time": 2.3,
+        "easing": "steps(4,jump-none)"
+      },
+      "actual": [
+        0.6666666666666666,
+        20
+      ],
+      "reference": [
+        0.3333333333333333,
+        20
+      ],
+      "reason": "Nanosecond-based timing reaches the exact iteration/step boundary; browser conversion to floating seconds falls just below it. At2.3s with duration100ms and delay-500ms overall progress28; with delay250ms overall progress20.5. Native analytical assertions cover both."
+    }
+  ]
+}

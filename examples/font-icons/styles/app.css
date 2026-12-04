@@ -1,0 +1,20 @@
+/* Aster | A S T E R | 2026-11-18
+ * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
+@import "icons.css";
+body { margin:0; background-color:#f5f7fc; color:#192844; font-family:sans-serif; font-size:16px; }
+main { padding:20px; }
+h1 { margin:0 0 8px; font-size:28px; }
+p { margin:8px 0 16px; }
+section { display:flex; align-items:center; height:64px; }
+label { display:inline-block; width:190px; }
+.symbol { display:inline-block; font-size:48px; line-height:48px; color:#375bce; }
+.ttf { font-family:"Aster Demo TTF"; }
+.otf { font-family:"Aster Demo OTF"; }
+.split { font-family:"Aster Demo Split"; }
+button { margin-left:18px; padding:8px 12px; }
+body.dark { color:#edf2ff; background-color:#172237; }
+body.dark .symbol { color:#a4c6ff; }
+
+.generated { margin-left:20px; }
+.generated::before { content:attr(data-icon); }
+.generated::after { content:"home"; font-family:"Aster Demo OTF"; }

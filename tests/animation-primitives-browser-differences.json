@@ -1,0 +1,125 @@
+{
+  "matrix_decomposition": {
+    "browser": "blink",
+    "pairs": [
+      [
+        "skewX(20deg)",
+        "skewY(40deg)"
+      ],
+      [
+        "matrix(-1,0,0,1,5,10)",
+        "matrix(1,0,0,-1,20,30)"
+      ],
+      [
+        "matrix(-2,1,3,4,50,80)",
+        "matrix(1,2,1,-4,20,-30)"
+      ],
+      [
+        "matrix(-1,8,7,-16,-13,20)",
+        "matrix(15,-11,14,1,2,13)"
+      ],
+      [
+        "matrix(4,-11,10,-12,11,-3)",
+        "matrix(-13,18,-10,-18,-18,11)"
+      ],
+      [
+        "matrix(-10,-14,7,-13,9,-1)",
+        "matrix(12,-13,1,-8,16,-18)"
+      ],
+      [
+        "matrix(4,6,-12,18,-5,17)",
+        "matrix(-4,19,3,-10,-2,15)"
+      ],
+      [
+        "matrix(9,15,-10,-20,5,-12)",
+        "matrix(-14,-14,5,9,3,9)"
+      ],
+      [
+        "matrix(19,-2,-5,-19,-16,-15)",
+        "matrix(4,13,-15,-6,6,9)"
+      ],
+      [
+        "matrix(-8,-10,11,-7,9,-8)",
+        "matrix(3,16,5,0,0,5)"
+      ],
+      [
+        "matrix(-19,-1,5,-3,1,0)",
+        "matrix(2,-18,6,7,-4,0)"
+      ],
+      [
+        "matrix(-17,-7,-9,-5,1,8)",
+        "matrix(7,-15,12,6,2,8)"
+      ],
+      [
+        "matrix(-4,-10,-6,0,-17,3)",
+        "matrix(18,-16,-8,15,-8,0)"
+      ],
+      [
+        "matrix(-17,-19,7,-9,-7,-13)",
+        "matrix(-2,0,-16,5,6,1)"
+      ],
+      [
+        "matrix(20,-16,4,-12,5,-14)",
+        "matrix(-1,1,-9,0,3,16)"
+      ],
+      [
+        "matrix(-9,4,12,-3,1,-12)",
+        "matrix(3,7,19,8,5,3)"
+      ],
+      [
+        "matrix(-10,-12,-18,-8,18,6)",
+        "matrix(2,-17,19,20,-18,3)"
+      ],
+      [
+        "matrix(-13,-2,-19,17,-8,5)",
+        "matrix(15,-6,-2,7,-6,20)"
+      ],
+      [
+        "matrix(20,-19,2,10,11,-13)",
+        "matrix(2,-7,-5,11,-1,-8)"
+      ],
+      [
+        "matrix(-6,-16,-6,10,16,20)",
+        "matrix(7,6,16,-3,-1,-14)"
+      ],
+      [
+        "matrix(13,7,14,-5,-18,15)",
+        "matrix(-18,13,-19,3,12,13)"
+      ],
+      [
+        "matrix(-8,9,16,-16,-7,5)",
+        "matrix(15,0,-7,20,-11,10)"
+      ],
+      [
+        "matrix(-14,18,-5,19,-2,-16)",
+        "matrix(-8,-2,-13,16,2,-13)"
+      ]
+    ],
+    "required_peer": "webkit",
+    "reason": "CSS Transforms 1 two-column-length 2D decomposition (also WebKit) differs from Chromium gfx general decomposition/axis fast path. Only these exact pairs are reviewed, and Aster must still match the simultaneously executed WebKit sample.",
+    "sources": [
+      "https://drafts.csswg.org/css-transforms-1/#decomposing-a-2d-matrix",
+      "https://raw.githubusercontent.com/chromium/chromium/main/ui/gfx/geometry/transform.cc",
+      "https://raw.githubusercontent.com/chromium/chromium/main/ui/gfx/geometry/matrix44.cc"
+    ]
+  },
+  "math_ranges": {
+    "browser": "blink",
+    "values": [
+      "steps(calc(-10),jump-none)",
+      "cubic-bezier(calc(-1),0,calc(2),1)"
+    ],
+    "required_peer": "webkit",
+    "reason": "Out-of-range CSS math values are clamped after computation; this Blink build rejects these literal calc forms. Aster must match the simultaneously executed WebKit sample.",
+    "source": "https://drafts.csswg.org/css-values-4/#calc-range"
+  },
+  "flat_derivative": {
+    "browser": "webkit",
+    "value": "cubic-bezier(1,0,0,1)",
+    "progress": 0.499,
+    "before": false,
+    "aster": 0.4060059212579057,
+    "reference": 0.4025275515636484,
+    "reason": "Independent closed form: x=.5+4(t-.5)^3; at x=.499, y=3t^2-2t^3=.4060059212579057. Native test and Blink agree; WebKit approximation differs near zero dx/dt."
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "reference": "https://drafts.csswg.org/cssom/ (Editor draft 2026-10-13), checked 2026-11-16",
+  "note": "Owned witnesses retain strict CSSOM expectations. Actual browser failures remain in raw reports; only these exact name/error differences are reviewed. Aster has no allowed failures.",
+  "webkit": {
+    "CSSOM removeProperty returns the prior shorthand value": "Error: : expected 3px, got ",
+    "CSSOM attribute change steps reparse an identical style string": "Error: : expected 2, got 5"
+  },
+  "blink": {
+    "CSSStyleProperties interface introduced by current CSSOM": "Error: : expected [object CSSStyleProperties], got [object CSSStyleDeclaration]",
+    "CSSOM removeProperty returns the prior shorthand value": "Error: : expected 3px, got ",
+    "CSSOM attribute change steps reparse an identical style string": "Error: : expected 2, got 5",
+    "Readonly index rejects assignment": "Error: : expected false, got true"
+  }
+}

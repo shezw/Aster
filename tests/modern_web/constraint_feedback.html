@@ -1,0 +1,109 @@
+<!doctype html>
+<!-- Aster | Checkout constraint feedback and recovery | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Reserve a seat</title>
+<style>
+body{margin:8px;font:16px sans-serif;background:white;color:#182c3b}
+h1{font-size:20px;margin:0} label,input,button,#state{position:absolute;left:8px;margin:0}
+label{top:39px} input{top:62px;width:200px;height:28px}
+button{top:112px;width:86px;height:30px} #fix{left:110px} #state{top:161px;width:230px;height:32px;background:#dce4e9}
+#state.failed{background:#962f41;color:white} #state.done{background:#206746;color:white}
+</style>
+<h1>Reserve a seat</h1>
+<form id="booking"><label for="seat">Seat code</label><input id="seat" value="G7" required>
+<button id="save">Reserve</button><button id="fix" type="button">Use H3</button>
+<output id="state">Ready</output></form>
+<script>
+const seat=document.getElementById('seat'), booking=document.getElementById('booking'), state=document.getElementById('state');
+const mode=location.pathname.split('/').pop().split('.')[0];
+const nativeFeedback=mode!=='index';
+if(mode==='check' || mode==='report'){
+    const save=document.getElementById('save');save.type='button';
+    save.addEventListener('click',()=>{
+        if(mode==='check'?seat.checkValidity():booking.reportValidity())booking.requestSubmit();
+    });
+}
+booking.addEventListener('invalid',event=>{
+    console.log('invalid '+event.target.validationMessage);
+    if(!nativeFeedback){event.preventDefault();state.textContent=event.target.validationMessage;state.className='failed'}
+},true);
+booking.addEventListener('submit',event=>{event.preventDefault();state.className='done';state.textContent='Seat reserved';console.log('reserved '+seat.value)});
+document.getElementById('fix').addEventListener('click',()=>{seat.value='H3';seat.setCustomValidity('')});
+if(mode==='pattern'){
+    seat.pattern='H[0-9]';seat.title='Choose H and one digit.';
+}else seat.setCustomValidity('Seat G7 is taken');
+const cases={};
+function probe(name,fn){try{cases[name]=fn()}catch(e){cases[name]=e.name+': '+e.message}}
+function input(type='text'){const n=document.createElement('input');n.type=type;return n}
+probe('pattern',()=>{
+    const n=input(),v=n.validity;
+    function check(pattern,value,expected){n.pattern=pattern;n.value=value;
+        return n.pattern===pattern && v.patternMismatch===expected && n.checkValidity()!==expected}
+    if(!check('a|ab','ab',false) || !check('a|ab','cab',true) || !check('a)(b','de',false) ||
+       !check('','x',true) || !check('','',false) ||
+       !check('[\\p{Letter}--[A-Z]]+','É中',false) || !check('[\\p{Letter}&&\\p{ASCII}]+','é',true) ||
+       !check('([a-z]+)-\\1','xy-xy',false) || !check('([a-z]+)-\\1','xy-yx',true) ||
+       !check('\\p{Emoji_Presentation}','🐈',false) || !check('.','e\u0301',true) ||
+       !check('[\\q{ab|xy}]','xy',false) || !check('x\0y','x\0z',true) ||
+       !check('\\uD800','\ud800',false))return false;
+    n.pattern='ab';n.value='a';
+    const clone=n.cloneNode();clone.pattern='a';clone.value='a';
+    if(!v.patternMismatch || clone.validity.patternMismatch)return false;
+    n.getAttributeNode('pattern').value='a';if(v.patternMismatch)return false;
+    n.removeAttribute('pattern');n.setAttributeNS('urn:other','pattern','z');
+    if(v.patternMismatch || n.pattern!=='')return false;
+    n.pattern='x';n.type='checkbox';if(v.patternMismatch)return false;
+    n.type='email';n.multiple=true;n.pattern='.+@example[.]org';n.value='a@example.org, b@example.org';
+    if(v.patternMismatch)return false;
+    n.value='a@example.org, b@example.net';return v.patternMismatch;
+});
+probe('regexp',()=>{
+    for(const [p,v] of [['a/b--c','a/b--c'],['foo::bar','foo::bar'],['[\\!\\&]','&'],
+        ['[\\q{a\\-b}]','a-b']])if(!new RegExp(p,'v').test(v))return false;
+    for(const p of ['[/]','[::]','[\\q{a/b}]','\\!']){
+        try{new RegExp(p,'v');return false}catch(e){if(!(e instanceof SyntaxError))return false}
+    }
+    return true;
+});
+probe('interfaces',()=>['input','button','select','textarea','output','object','fieldset'].every(tag=>{
+    const n=document.createElement(tag),state=n.validity;
+    n.setCustomValidity('x');
+    return n.validity===state && state.customError && !state.valid &&
+        n.validationMessage===(n.willValidate?'x':'') && !n.cloneNode(true).validity.customError;
+}));
+probe('newlines',()=>{const n=input();n.setCustomValidity('a\r\nb\rc\0d\ud800');return n.validationMessage});
+probe('brand',()=>{let ok=0;const f=HTMLInputElement.prototype.setCustomValidity;for(const call of
+    [()=>f.call(input()),()=>f.call({},'x'),()=>f.call(input(),Symbol())]){
+        try{call()}catch(e){if(e instanceof TypeError)ok++}}return ok});
+probe('disabled',()=>{const n=input();n.setCustomValidity('keep');n.disabled=true;
+    const initial=n.checkValidity() && !n.validationMessage && n.validity.customError;
+    n.disabled=false;return initial && !n.checkValidity() && n.validationMessage==='keep'});
+probe('reset',()=>{const f=document.createElement('form'),n=input();f.appendChild(n);n.setCustomValidity('keep');
+    f.reset();return n.validationMessage==='keep'});
+probe('adopt',()=>{const n=input();n.setCustomValidity('kept');const other=document.implementation.createHTMLDocument();
+    other.adoptNode(n);let count=0;n.addEventListener('invalid',()=>count++);
+    return !n.checkValidity() && n.validationMessage==='kept' && count===1});
+probe('flags',()=>{const n=input('number');n.min='2';n.max='8';n.step='2';const v=n.validity;n.value='9';
+    const invalid=v.rangeOverflow && v.stepMismatch && !v.valid && n.validationMessage.length>0;
+    n.value='4';return invalid && v.valid && n.validationMessage===''});
+probe('decimal',()=>{const n=input('number');
+    return [['0','3e-15','17',true],['0','1e-12','-12345678.9',false],
+        ['0.01','0.3','0.91',false],['-0.15','0.1','0.15',false],
+        ['0.01','0.1','0.210000000000001',false],['0.01','0.1','0.2100001',true],['100000000000000000000','3','1',false]].every(
+          ([base,step,value,expected])=>{n.defaultValue=base;n.step=step;n.value=value;return n.validity.stepMismatch===expected});
+});
+probe('clock',()=>{const n=input('time');n.min='22:00';n.max='06:00';n.value='23:00';const v=n.validity;
+    const inside=v.valid;n.value='14:15';return inside && v.rangeOverflow && v.rangeUnderflow});
+probe('email',()=>{const n=input('email');n.multiple=true;
+    n.value='a@b.c, broken';if(!n.validity.typeMismatch || n.checkValidity())return false;
+    n.value='a@b.c, x@y.z';return n.validity.valid && n.checkValidity()});
+probe('form',()=>{const f=document.createElement('form'),outside=input(),inside=input();
+    f.id='externalOwner';outside.setAttribute('form',f.id);f.appendChild(inside);
+    document.body.appendChild(outside);document.body.appendChild(f);outside.setCustomValidity('external');inside.required=true;
+    const log=[];for(const [item,name] of [[outside,'outside'],[inside,'inside']])item.addEventListener('invalid',e=>{
+       log.push(name+':'+e.bubbles+':'+e.cancelable);e.preventDefault()});
+    let submitted=0;f.addEventListener('submit',e=>{e.preventDefault();submitted++});
+    const valid=f.checkValidity();f.requestSubmit();outside.setCustomValidity('');inside.value='ok';
+    f.requestSubmit();f.remove();outside.remove();return [valid,log.join(','),submitted].join('|')});
+globalThis.__wptResults=cases;globalThis.__wptFinished=true;console.log('CONSTRAINT '+JSON.stringify(cases));
+</script>

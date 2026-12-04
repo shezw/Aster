@@ -1,0 +1,207 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "resources": [
+    {
+      "path": "resize-observer/resources/resizeTestHelper.js",
+      "git_blob_sha": "284a780c259684c2f40a5e20458f8bcf78ab0966",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/resources/resizeTestHelper.js"
+    },
+    {
+      "path": "resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js"
+    },
+    {
+      "path": "fonts/ahem.css",
+      "git_blob_sha": "b278cc14c54af7f6a2d893c6453778bceb65a8ce",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fonts/ahem.css"
+    },
+    {
+      "path": "fonts/Ahem.ttf",
+      "git_blob_sha": "4d4785a4123287a5ca08439a6230514de91df0e7",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fonts/Ahem.ttf"
+    },
+    {
+      "path": "resize-observer/resources/image.png",
+      "git_blob_sha": "51741584a07a915c9efc356c08aa04535fd056bf",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/resources/image.png"
+    },
+    {
+      "path": "resize-observer/resources/iframe.html",
+      "git_blob_sha": "5c801e63682fd6f9e0971c2a61d16347dc6e5d2d",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/resources/iframe.html"
+    }
+  ],
+  "files": [
+    {
+      "path": "resize-observer/observe-001.html",
+      "git_blob_sha": "b3424ce7a99839b0a313e48cc6eda89b5120921c",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/observe-001.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/observe-002.html",
+      "git_blob_sha": "5e355a340010c387626ee201ed0546f9ded71fe6",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/observe-002.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/observe-003.html",
+      "git_blob_sha": "6d6e430dedd338945e45c1ada34065971f407a5e",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/observe-003.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/observe-004.html",
+      "git_blob_sha": "e9a806adf1d01b8f9fcf33e67ec7818a701fb312",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/observe-004.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/observe-005.html",
+      "git_blob_sha": "18a47d923f0c552dae4707d50fff8488cb53ff20",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/observe-005.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/observe-006.html",
+      "git_blob_sha": "87fb8c7cd1d2bc31ee1dc49119950c857f78a1ec",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/observe-006.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/observe-007.html",
+      "git_blob_sha": "e64bda26966a9e4a06a20a8e7aa8768f398ec0a1",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/observe-007.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/observe-008.html",
+      "git_blob_sha": "956f60a18a3094699f1acfd56f280ea876cb2d23",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/observe-008.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/observe-009.html",
+      "git_blob_sha": "9b7935844082140e7591dd4ce1c7995157868c35",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/observe-009.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/observe-010.html",
+      "git_blob_sha": "46b290a4fab19a5d4825a34d4986923752199704",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/observe-010.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/observe-011.html",
+      "git_blob_sha": "1dfbb43a4483ffc2d85555b41fca4b0824ba3820",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/observe-011.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/observe-012.html",
+      "git_blob_sha": "768e79a6dc6eb492ad9efe74f150082e73d0bca7",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/observe-012.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/observe-013.html",
+      "git_blob_sha": "6bdfbd471585a754764c0a752eb9d2ac6f6deebc",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/observe-013.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/observe-014.html",
+      "git_blob_sha": "903274ef4ffe0478f0ab01a70fcedbae344fcb33",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/observe-014.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/observe-015.html",
+      "git_blob_sha": "be99f97dc51ea70245c1f320e77d2f227745f38d",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/observe-015.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/observe-016.html",
+      "git_blob_sha": "8d691af58fb19f4ccf0e998687b22f3fe32fd43c",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/observe-016.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/observe-017.html",
+      "git_blob_sha": "2edde9f7d50d505ce749a5dbde9f85588a256af7",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/observe-017.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/observe-018.html",
+      "git_blob_sha": "f054a610c593f5e57f54dd31701ba6bc8889a661",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/observe-018.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/observe-019.html",
+      "git_blob_sha": "4355bab221da68b233785617ac3086d7e340cf75",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/observe-019.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/observe-020.html",
+      "git_blob_sha": "e62e9ba7ecbaad0debf94b3788c05b2a0f1b47d0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/observe-020.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/eventloop.html",
+      "expected_exception_messages": ["ResizeObserver loop completed with undelivered notifications."],
+      "git_blob_sha": "3a9e453faf2eaef798daaa1171a426ea281009f5",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/eventloop.html",
+      "expected_tests": 5
+    },
+    {
+      "path": "resize-observer/notify.html",
+      "git_blob_sha": "dc2e268b8a11c331a866310dde3a48a91b3ba1c0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/notify.html",
+      "expected_tests": 15
+    },
+    {
+      "path": "resize-observer/change-layout-in-error.html",
+      "expected_exception_messages": ["ResizeObserver loop completed with undelivered notifications."],
+      "git_blob_sha": "9083fb48f94efe2a4d402fda2e452d72f94b1e17",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/change-layout-in-error.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/svg-with-css-box-001.html",
+      "git_blob_sha": "4ec0a7de72f74650d4748f2819f865de7afd51cc",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/svg-with-css-box-001.html",
+      "expected_tests": 4
+    },
+    {
+      "path": "resize-observer/svg.html",
+      "git_blob_sha": "60f24e32e04057e9dcac8401228ad91e07ed6607",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/svg.html",
+      "expected_tests": 20
+    },
+    {
+      "path": "resize-observer/ordering.html",
+      "git_blob_sha": "1cd9950c53499b61ab4a2b9f401c12223d8182a6",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/ordering.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/calculate-depth-for-node.html",
+      "git_blob_sha": "339e52bb79cbd1fc20d1059993ae8ee3b0591b3f",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/calculate-depth-for-node.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "resize-observer/fragments.html",
+      "git_blob_sha": "bba94db88e265413a491f945c9e379e876ff9e18",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resize-observer/fragments.html",
+      "expected_tests": 5
+    }
+  ]
+}

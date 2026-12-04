@@ -1,0 +1,9 @@
+{
+  "webkit": {
+    "font shorthand 16px/1.2em Arial, sans-serif": "Error: : expected 16px / 19.2px Arial, sans-serif, got 16px / 19.200001px Arial, sans-serif",
+    "invalid assignment, implicit reset, declaration serialization and removal": "Error: : expected font: 12px serif;, got font-style: normal; font-variant-caps: normal; font-weight: normal; font-width: normal; font-size: 12px; line-height: normal; font-family: serif; font-size-adjust: none; font-kerning: auto; font-variant-alternates: normal; font-variant-ligatures: normal; font-variant-numeric: normal; font-variant-east-asian: normal; font-variant-position: normal; font-variant-emoji: normal; font-feature-settings: normal; font-optical-sizing: auto; font-variation-settings: normal;"
+  },
+  "blink": {
+    "invalid assignment, implicit reset, declaration serialization and removal": "Error: : expected 12px serif, got "
+  }
+}

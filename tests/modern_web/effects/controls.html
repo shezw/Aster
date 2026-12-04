@@ -1,0 +1,31 @@
+<!-- Aster | A S T E R | 2026-11-25
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<!-- 23 tab-focus -->
+<style>button{width:86px;height:34px;margin:4px}button:focus-visible{outline:4px solid #166c98}</style>
+<button id="first">First</button><button id="second" data-box>Second</button>
+<!-- 24 ime -->
+<label>城市 <input id="edit" style="width:170px;font:21px CJK,Latin"></label><output id="state"></output>
+<script>for(const name of ['compositionstart','compositionupdate','compositionend','input'])by('edit').addEventListener(name,e=>{note(name,e.data);by('state').textContent=e.data||''})</script>
+<!-- 25 bidi-selection -->
+<style>#passage{font:22px/40px Latin,Arabic;width:310px}::selection{background:#5a86b6;color:white}</style>
+<p id="passage">Gate 4 <span dir="rtl">باب رقم 12</span> Exit</p>
+<!-- 26 form-states -->
+<style>input{width:24px;height:24px}button{height:28px}output{display:block}</style>
+<form onsubmit="event.preventDefault();by('status').textContent='Submitted'"><label><input type="checkbox" id="choice">Accept</label>
+<input type="checkbox" disabled checked aria-label="Locked"><button id="send">Send</button><input required aria-label="Required name" style="display:block;width:120px"></form>
+<output id="status"></output><script>document.addEventListener('invalid',()=>{by('status').textContent='Name required';note('invalid')},true)</script>
+<!-- 27 dialog-focus -->
+<style>button{width:108px;height:37px}dialog{position:fixed;top:6px;left:6px;right:auto;bottom:auto;margin:0;padding:6px}dialog::backdrop{background:rgba(48,60,76,.25)}</style>
+<button id="open">Details</button><dialog id="modal"><button id="close">Close</button></dialog>
+<script>by('open').onclick=()=>{by('modal').showModal();note('opened')};by('close').onclick=()=>{by('modal').close();note('closed')}</script>
+<!-- 28 nested-scroll -->
+<style>#outer{width:230px;height:118px;overflow:auto;background:#c2d2dd}
+#pane{width:150px;height:64px;overflow:auto;background:#b5d6c1}.row{height:34px}.tail{height:180px;background:#778fa3}</style>
+<div id="outer"><div id="pane"><div class="row">One</div><div class="row">Two</div><div class="row">Three</div><div id="inner-end" class="row" data-box>Four</div></div><div class="tail">Outer</div></div>
+<!-- 29 range -->
+<input type="range" id="slider" min="0" max="100" value="20" style="width:202px;height:40px"><output id="value">20</output>
+<script>by('slider').oninput=e=>{by('value').textContent=e.target.value;note('value',e.target.value)}</script>
+<!-- 30 pointer-feedback -->
+<style>#pad{width:127px;height:53px;background:#a9bec8;border:0}#pad:hover{background:#328467}#pad:active{background:#c25b3c}</style>
+<button id="pad" data-box>Hold</button><output id="status"></output>
+<script>for(const name of ['pointerdown','pointercancel','pointerup','click'])by('pad').addEventListener(name,e=>{note(name,e.pointerType);by('status').textContent=name})</script>

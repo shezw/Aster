@@ -1,0 +1,77 @@
+<!doctype html>
+<!-- Aster | Offline script modules and state restoration | 2026-11-27
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8">
+<base href="./unused/">
+<title>Loading inline resources</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#102030}
+#panel{width:160px;height:56px;background:#982e38}
+button{margin:6px;width:120px;height:28px}
+</style>
+<div id="panel"></div><button id="apply">Apply profile</button>
+<script>
+const seen=[], failures=[];
+function check(ok,label){if(!ok)failures.push(label);}
+function mark(label){seen.push(label);}
+function external(url,options={},afterAppend){
+    return new Promise(resolve=>{
+        const node=document.createElement('script');
+        Object.assign(node,options);
+        node.onload=()=>resolve('load');
+        node.onerror=()=>resolve('error');
+        node.src=url;
+        document.head.appendChild(node);
+        if(afterAppend)afterAppend(node);
+    });
+}
+</script>
+<script id="first" src="DaTa:text/plain,check(document.currentScript.id==='first','currentScript');mark('classic')#ignored" onload="mark('classic-load')"></script>
+<script>check(seen.join(',')==='classic,classic-load','parser order');mark('parser');</script>
+<script defer src="data:,mark('defer')"></script>
+<script type="module" src="data:application/javascript,import {value} from 'data:text/javascript,export default 1;export const value=6';globalThis.profile=value;mark('module');check(import.meta.url.endsWith(String.fromCharCode(35)+'identity'),'module URL')#identity"></script>
+<script>
+document.addEventListener('DOMContentLoaded',()=>mark('dom-ready'));
+window.addEventListener('load',async()=>{
+    check(seen.join(',')==='classic,classic-load,parser,defer,module,dom-ready','deferred order');
+    const tag=url=>'data:text/javascript,'+encodeURIComponent(url);
+    const statuses=[];
+    const pending=external('data:TEXT/JAVASCRIPT; charset=UTF-8; BASE64,bWFyaygn5Lit5paHJyk7');
+    check(!seen.includes('中文'),'dynamic reentry');
+    statuses.push(await pending);
+    const ordered=[external(tag("mark('one')"),{async:false}),external(tag("mark('two')"),{async:false})];
+    await Promise.all(ordered);
+    check(seen.slice(-3).join(',')==='中文,one,two','ordered dynamic scripts');
+    statuses.push(await external('data:,'),await external('data:text/javascript;base64,'));
+    statuses.push(await external('data:text/javascript;base64,%40!'));
+    // These two negative probes expose a Chromium divergence from Fetch.
+    const mediaProbes=[
+        await external("data:ImAgE/png,mark('image-probe')"),
+        await external("data:text/csv,mark('csv-probe')")];
+    statuses.push(await external("data:text/plain,mark('bad')",{type:'module'}));
+    const url=tag("export const label='profile';export const id=import.meta.url");
+    const mod=await import(url);
+    check(mod===await import(url) && mod.label==='profile' && mod.id===url,'module map');
+    try {await import(tag("import './missing.js'"));failures.push('opaque relative import');} catch(e){check(e instanceof TypeError,'module resolution error');}
+    const module=tag("mark('bad')");
+    statuses.push(await external(module,{type:'module',integrity:'sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA='}));
+    const signed=tag("mark('verified')");
+    const wrong='sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=';
+    const signature='sha256-zeButiLu5CCAl4qYyDuwe8csW9DPZjuD5HVt/rSKqIA=';
+    const signedClassic=[
+        await external(signed,{integrity:wrong},node=>node.integrity=signature),
+        await external(signed,{integrity:signature},node=>node.integrity=wrong)];
+    check(statuses.join(',')==='load,load,load,error,error,error','statuses '+statuses);
+    check(globalThis.profile===6 && !seen.includes('bad'),'profile dependencies');
+    document.getElementById('apply').addEventListener('click',()=>{
+        if(!failures.length){
+            document.getElementById('panel').style.backgroundColor='#287852';
+            document.title='Profile applied';
+        }
+        window.__wptResults={seen,failures,statuses,mediaProbes,signedClassic};
+        console.log('DATA_SCRIPTS '+JSON.stringify(window.__wptResults));
+        window.__wptFinished=true;
+    });
+    window.__inputReady=true;
+});
+</script>

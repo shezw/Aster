@@ -1,0 +1,38 @@
+/* Aster | A S T E R | 2026-11-16
+ * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
+#ifndef ASTER_SDL_HOST_H
+#define ASTER_SDL_HOST_H
+/* Private desktop host header: SDL never crosses the public Aster API. */
+#include "aster/graphics.h"
+#include "aster/input.h"
+#include <SDL.h>
+#include <stdio.h>
+typedef struct {
+    SDL_Window *window;
+    SDL_Surface *surface;
+    Aster *owner;
+    uint32_t *pixels, width, height;
+    uint32_t logical_width,logical_height;
+    double device_pixel_ratio;
+    AsterScreenInfo screen;
+    uint64_t next_pointer;
+    uint32_t mouse_buttons, modifiers;
+    float mouse_x, mouse_y;
+    struct { SDL_TouchID device; SDL_FingerID finger; uint64_t id; float x,y; bool active; } touches[32];
+    FILE *record;
+    bool composing, quit, resized, exposed, hidden;
+} AsterSDL;
+/* Query native backing metrics before constructing the runtime. */
+AsterStatus aster_sdl_open(AsterSDL *,uint32_t width,uint32_t height);
+AsterStatus aster_sdl_create(AsterSDL *host, Aster *owner, uint32_t width, uint32_t height);
+void aster_sdl_destroy(AsterSDL *host);
+AsterStatus aster_sdl_resize_window(AsterSDL *,uint32_t width,uint32_t height);
+AsterStatus aster_sdl_poll(AsterSDL *host, bool *activity);
+AsterStatus aster_sdl_present(AsterSDL *host);
+AsterStatus aster_sdl_present_regions(AsterSDL *,const AsterPixelRect *,size_t);
+AsterStatus aster_sdl_present_region(AsterSDL *,AsterPixelRect);
+AsterDrawTarget aster_sdl_target(AsterSDL *host);
+void aster_sdl_ime_rect(AsterSDL *host, int x, int y, int width, int height);
+/* The same translator is exercised by synthetic SDL event tests. */
+AsterStatus aster_sdl_event(AsterSDL *host, const SDL_Event *event);
+#endif

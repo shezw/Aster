@@ -1,0 +1,103 @@
+<!doctype html>
+<!-- Aster | Range content identity, collapse and cross-document replacement | 2026-11-26
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Range contents</title>
+<main id="target">Previous content</main>
+<script>
+(() => {
+    const results=[];
+    function check(name,pass){results.push({name,passed:!!pass});}
+    function finish(){
+        globalThis.__wptResults=results;globalThis.__wptFinished=true;
+        console.log('RANGE-CONTENTS '+JSON.stringify(results));
+        document.title=results.every(row=>row.passed)?'Range ready':'Range failed';
+    }
+    try{
+        const dst=document.querySelector('main'), doc=document.implementation.createHTMLDocument('');
+        doc.body.innerHTML='<b>New content</b>';
+        const original=doc.body.firstChild;let clicks=0;
+        original.addEventListener('click',()=>clicks++);
+        const clear=document.createRange(),pick=doc.createRange();clear.selectNodeContents(dst);pick.selectNodeContents(doc.body);
+        check('delete returns undefined',clear.deleteContents()===undefined && !dst.firstChild);
+        const part=pick.extractContents();
+        check('source owner and collapse',part.ownerDocument===doc && pick.collapsed && pick.startContainer===doc.body &&
+              pick.startOffset===0 && !doc.body.firstChild && part.firstChild===original);
+        dst.appendChild(part);dst.firstChild.dispatchEvent(new Event('click'));
+        check('cross-document move preserves state',clicks===1 && dst.firstChild===original && original.ownerDocument===document &&
+              dst.textContent==='New content' && !part.firstChild);
+
+        const root=document.createElement('div');root.innerHTML='<p><i>abcd</i><br></p><em>kept</em><u>xyz</u>';
+        const mid=root.children[1],r=document.createRange();
+        r.setStart(root.firstChild.firstChild.firstChild,2);r.setEnd(root.lastChild.firstChild,1);
+        const clone=r.cloneContents();
+        check('clone copies whole and partial elements',clone.firstChild.outerHTML==='<p><i>cd</i><br></p>' &&
+              clone.childNodes[1]!==mid && clone.childNodes[1].isEqualNode(mid) && clone.lastChild.outerHTML==='<u>x</u>' && !r.collapsed);
+        const mirror=r.cloneRange(),ex=r.extractContents();
+        check('extract reparents whole node and copies boundaries',ex.childNodes[1]===mid && ex.firstChild!==root.firstChild &&
+              ex.isEqualNode(clone) && root.innerHTML==='<p><i>ab</i></p><u>yz</u>');
+        check('collapse between partial branches',r.collapsed && r.startContainer===root && r.startOffset===1);
+        check('other live range follows edits',mirror.startContainer.data==='ab' && mirror.startOffset===2 &&
+              mirror.endContainer.data==='yz' && mirror.endOffset===0);
+        const txt=document.createTextNode('a🙂b');r.setStart(txt,2);r.setEnd(txt,3);
+        check('split surrogate uses UTF-16 offsets',r.extractContents().firstChild.data.charCodeAt(0)===0xde42 &&
+              txt.data.length===3 && txt.data.charCodeAt(1)===0xd83d && r.collapsed && r.startOffset===2);
+        const comment=document.createComment('word');r.setStart(comment,1);r.setEnd(comment,3);
+        const piece=r.extractContents().firstChild;
+        check('partial comment preserves type',piece.nodeType===8 && piece.data==='or' && comment.data==='wd');
+        const xml=document.implementation.createDocument(null,'root');
+        const pi=xml.createProcessingInstruction('mode','abcd');r.setStart(pi,1);r.setEnd(pi,3);
+        const pc=r.cloneContents().firstChild;
+        check('partial processing instruction preserves target',pc.target==='mode' && pc.data==='bc' && pc.ownerDocument===xml);
+        const cd=xml.createCDATASection('abcd');r.setStart(cd,0);r.setEnd(cd,2);
+        const cs=r.extractContents().firstChild;check('CDATA remains CDATA',cs.nodeType===4 && cs.data==='ab' && cd.data==='cd');
+        const dt=document.implementation.createDocumentType('book','',''),book=document.implementation.createDocument(null,'book',dt);
+        r.selectNodeContents(book);
+        for(const op of ['extractContents','cloneContents']){
+            let error;try{r[op]();}catch(e){error=e.name;}
+            check(op+' rejects a contained doctype before mutating',error==='HierarchyRequestError' && book.doctype===dt && !r.collapsed);
+        }
+        r.deleteContents();check('delete can remove a doctype',book.firstChild===null && r.collapsed && r.startOffset===0);
+        const attr=document.createAttribute('key');attr.value='value';r.selectNodeContents(attr);
+        check('empty attribute range',!r.extractContents().firstChild && !r.cloneContents().firstChild && attr.value==='value');
+    }catch(e){results.push({name:'unexpected exception',passed:false,detail:String(e),stack:e.stack});}
+    if(!location.search.includes('matrix') && !document.documentElement.hasAttribute('data-matrix')){finish();return;}
+    // Compare every ordered pair of boundary points, including equal offsets
+    // in different levels of the tree, an empty element, a comment and UTF-16.
+    const seed=document.createElement('section');seed.innerHTML='<i>a<b>xy</b>z</i><em></em><!--c--><u>🙂</u>';
+    function index(root){
+        const nodes=[],points=[];
+        function visit(n){
+            nodes.push(n);points.push([n,0]);
+            if(n.nodeType===1){
+                let pos=0;for(const child of n.childNodes){visit(child);points.push([n,++pos]);}
+            }else for(let i=1;i<=n.length;++i)points.push([n,i]);
+        }
+        visit(root);return {nodes,points};
+    }
+    function shape(n,nodes){
+        return [nodes.indexOf(n),n.nodeName,n.nodeType===1 || n.nodeType===11?
+            Array.from(n.childNodes,child=>shape(child,nodes)):n.data];
+    }
+    const ops=['deleteContents','extractContents','cloneContents'],count=index(seed).points.length;
+    let mode=0,a=0,b=0,digest=2166136261,cases=0;
+    function batch(){
+        try{
+            for(let step=0;step<128 && mode<ops.length;++step){
+                const root=seed.cloneNode(true),{nodes,points}=index(root),r=document.createRange();
+                r.setStart(...points[a]);r.setEnd(...points[b]);const other=r.cloneRange(),part=r[ops[mode]]();
+                const position=q=>[nodes.indexOf(q.startContainer),q.startOffset,nodes.indexOf(q.endContainer),q.endOffset];
+                const text=JSON.stringify([shape(root,nodes),part?shape(part,nodes):null,position(r),position(other)]);
+                for(let j=0;j<text.length;++j)digest=Math.imul(digest^text.charCodeAt(j),16777619)>>>0;
+                cases++;
+                if(++b===count){b=++a;}
+                if(a===count){
+                    results.push({name:ops[mode]+' boundary matrix',passed:true,cases,digest});
+                    mode++;a=b=cases=0;digest=2166136261;
+                }
+            }
+        }catch(e){results.push({name:'matrix '+ops[mode],a,b,passed:false,error:String(e)});finish();return;}
+        if(mode===ops.length)finish();else setTimeout(batch,0);
+    }
+    batch();
+})();
+</script>

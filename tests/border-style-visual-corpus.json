@@ -1,0 +1,57 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "css/CSS2/borders/border-style-001.xht",
+      "git_blob_sha": "ce6d23f09eabc6beb28203a00b97fe62bad01562",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/CSS2/borders/border-style-001.xht"
+    },
+    {
+      "path": "css/CSS2/borders/border-style-002.xht",
+      "git_blob_sha": "705588a9450b9a185a55b1d5d8d0362851c45ac2",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/CSS2/borders/border-style-002.xht"
+    },
+    {
+      "path": "css/CSS2/borders/border-style-003.xht",
+      "git_blob_sha": "eaf8096019348df4175c68b6cbf078f975c83b47",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/CSS2/borders/border-style-003.xht"
+    },
+    {
+      "path": "css/CSS2/borders/border-style-004.xht",
+      "git_blob_sha": "2fc8885644393315fc674e3259544075fba686c7",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/CSS2/borders/border-style-004.xht"
+    },
+    {
+      "path": "css/CSS2/borders/border-style-005.xht",
+      "git_blob_sha": "827c19a18e9404e6ec8f56b628f00817995794d4",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/CSS2/borders/border-style-005.xht"
+    },
+    {
+      "path": "css/CSS2/borders/border-style-006.xht",
+      "git_blob_sha": "854059f659e5fedc23e27d48476adcf516cbd834",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/CSS2/borders/border-style-006.xht"
+    },
+    {
+      "path": "css/CSS2/borders/border-style-007.xht",
+      "git_blob_sha": "6bfc450f78598053971fcfa0199df02803c63a19",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/CSS2/borders/border-style-007.xht"
+    },
+    {
+      "path": "css/CSS2/borders/border-style-008.xht",
+      "git_blob_sha": "83f979c34239f02113ac98f29055e91e7aa534c6",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/CSS2/borders/border-style-008.xht"
+    },
+    {
+      "path": "css/CSS2/borders/border-style-009.xht",
+      "git_blob_sha": "faa412a00593c5d0641cf0023aa1542ee631623f",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/CSS2/borders/border-style-009.xht"
+    },
+    {
+      "path": "css/CSS2/borders/border-style-010.xht",
+      "git_blob_sha": "d172298f6f919704789d460d9deacb53114b47b9",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/CSS2/borders/border-style-010.xht"
+    }
+  ],
+  "resources": [],
+  "tree_cache": true
+}

@@ -1,0 +1,135 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "tree_cache": true,
+  "files": [
+    {
+      "path": "xhr/abort-after-send.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/xhr/abort-after-send.any.js",
+      "git_blob_sha": "0ffd8877f87f9255668409c1fc9e973d006e6ae9",
+      "expected_tests": 1
+    },
+    {
+      "path": "xhr/abort-during-open.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/xhr/abort-during-open.any.js",
+      "git_blob_sha": "42a1bce0ef2cbc4578d15fde846010af2092cbdf",
+      "expected_tests": 1
+    },
+    {
+      "path": "xhr/abort-during-unsent.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/xhr/abort-during-unsent.any.js",
+      "git_blob_sha": "648ca055ae01b7fe1acf803b35826788d2b3e0e8",
+      "expected_tests": 1
+    },
+    {
+      "path": "xhr/abort-event-abort.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/xhr/abort-event-abort.any.js",
+      "git_blob_sha": "c730e7199c3663ed166e482e69f28ae73cf3384f",
+      "expected_tests": 1
+    },
+    {
+      "path": "xhr/abort-event-loadend.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/xhr/abort-event-loadend.any.js",
+      "git_blob_sha": "7c19c6d4f3f2e31485909f475d726217b02056a5",
+      "expected_tests": 1
+    },
+    {
+      "path": "xhr/event-loadstart.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/xhr/event-loadstart.any.js",
+      "git_blob_sha": "55af4c3163150f0071ad0cf64e2c5cb0eae79212",
+      "expected_tests": 1
+    },
+    {
+      "path": "xhr/getresponseheader-unsent-opened-state.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/xhr/getresponseheader-unsent-opened-state.htm",
+      "git_blob_sha": "e3bc2720f12d9e5a6128bc84fbec4ea290a81d1d",
+      "expected_tests": 1
+    },
+    {
+      "path": "xhr/open-method-bogus.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/xhr/open-method-bogus.htm",
+      "git_blob_sha": "13bb18bf5c4fae5632d9f076fe93bc65811e1250",
+      "expected_tests": 8
+    },
+    {
+      "path": "xhr/open-method-insecure.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/xhr/open-method-insecure.htm",
+      "git_blob_sha": "a6bf4422481feff2677547c7ab5c64b4b224b812",
+      "expected_tests": 9
+    },
+    {
+      "path": "xhr/open-parameters-toString.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/xhr/open-parameters-toString.htm",
+      "git_blob_sha": "c059482cbf66cf656839bac4718612c1e634487e",
+      "expected_tests": 1
+    },
+    {
+      "path": "xhr/progressevent-constructor.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/xhr/progressevent-constructor.any.js",
+      "git_blob_sha": "c682bd7e8ee2abf7f36f0d02f41995a0ee09dffa",
+      "expected_tests": 10
+    },
+    {
+      "path": "xhr/progressevent-interface.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/xhr/progressevent-interface.html",
+      "git_blob_sha": "ec8d471d783d915c7da9cf3bae25f7394d23c054",
+      "expected_tests": 7
+    },
+    {
+      "path": "xhr/setrequestheader-before-open.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/xhr/setrequestheader-before-open.htm",
+      "git_blob_sha": "5c377fbc10076a2d98bb4bdc46ce2ec8c18ac6af",
+      "expected_tests": 1
+    },
+    {
+      "path": "xhr/setrequestheader-bogus-name.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/xhr/setrequestheader-bogus-name.htm",
+      "git_blob_sha": "ce2308cc67debb52800153a084af614823f59913",
+      "expected_tests": 71
+    },
+    {
+      "path": "xhr/setrequestheader-bogus-value.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/xhr/setrequestheader-bogus-value.htm",
+      "git_blob_sha": "cba341c5dc689336629f525cfe6724ff002e838e",
+      "expected_tests": 5
+    },
+    {
+      "path": "xhr/xmlhttprequest-eventtarget.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/xhr/xmlhttprequest-eventtarget.htm",
+      "git_blob_sha": "ea58fd4dc3e8f1f1d89515b410f2c9357b5d5e60",
+      "expected_tests": 1
+    },
+    {
+      "path": "xhr/xmlhttprequest-unsent.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/xhr/xmlhttprequest-unsent.htm",
+      "git_blob_sha": "82282b0163e6ab493de404920c66a626d954c2fe",
+      "expected_tests": 1
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "resources/testharnessreport.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharnessreport.js",
+      "git_blob_sha": "405a2d8b06f00fe8292e0e9d5b917e193cfd416c"
+    },
+    {
+      "path": "xhr/resources/xmlhttprequest-event-order.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/xhr/resources/xmlhttprequest-event-order.js",
+      "git_blob_sha": "b6bb6cdf3c3e03c2794865dc625ac50757b6cede"
+    },
+    {
+      "path": "xhr/resources/well-formed.xml",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/xhr/resources/well-formed.xml",
+      "git_blob_sha": "2f4f1269880d670d57c1624e17934ac2d5b486e6"
+    },
+    {
+      "path": "xhr/folder.txt",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/xhr/folder.txt",
+      "git_blob_sha": "bf1a1fdefa3c7f4b0180a75a951e9574662a8bc8"
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+<!doctype html>
+<!-- Aster | Reflected catalog links and queued Web Fetch | 2026-11-25
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Loading catalog</title>
+<base href="/catalog/">
+<style>
+body{margin:0;background:#fff}
+button{position:absolute;left:0;top:0;width:160px;height:48px}
+#status{position:absolute;left:0;top:48px;width:240px;height:32px;background:#962529}
+</style>
+<button id="select" type="button">Choose a product</button><div id="status"></div>
+<script>
+const results=[];
+function check(name,value){results.push({name,passed:!!value});}
+function errorOf(fn){try{fn()}catch(e){return e}}
+const el=document.createElement('link'),base=document.querySelector('base');
+check('link prototype',el instanceof HTMLLinkElement && el instanceof HTMLElement);
+const anchor=document.createElement('a');
+base.href='catalog/';
+anchor.href='item/4';
+history.replaceState(null,'','/nested/start');
+check('base URL frozen across history rewrite',document.baseURI===location.origin+'/catalog/' &&
+    anchor.href===location.origin+'/catalog/item/4' && base.href===location.origin+'/nested/catalog/');
+base.setAttribute('href','catalog/');
+check('editing base refreezes relative path',anchor.href===location.origin+'/nested/catalog/item/4');
+history.replaceState(null,'','/');
+base.href='/catalog/';
+const other=document.createElement('base');other.href='/ignored/';document.head.appendChild(other);
+check('second base does not override first',String(anchor)===location.origin+'/catalog/item/4');
+other.remove();
+check('missing href',el.href==='');
+el.href='';
+check('empty href resolves',el.href===location.origin+'/catalog/');
+el.href='a b?q=1#f';
+base.setAttribute('href','/alternate/');
+check('live base',el.href===location.origin+'/alternate/a%20b?q=1#f');
+base.setAttribute('href','/catalog/');
+el.href='https://[';
+check('invalid URL returns raw',el.href==='https://[');
+el.href='\uD800';
+check('href scalar conversion',el.getAttribute('href')==='\uFFFD' && el.href.endsWith('/%EF%BF%BD'));
+el.as='ScRiPt';el.fetchPriority='HIGH';el.referrerPolicy='ORIGIN';
+check('as canonical keyword',el.as==='script');
+check('fetchPriority canonical keyword',el.fetchPriority==='high');
+check('referrerPolicy canonical keyword',el.referrerPolicy==='origin');
+el.crossOrigin='bad';check('anonymous fallback',el.crossOrigin==='anonymous');
+el.crossOrigin=undefined;check('nullable reflection',el.crossOrigin===null && !el.hasAttribute('crossorigin'));
+el.imageSrcset='\uDFFF';check('srcset scalar conversion',el.getAttribute('imagesrcset')==='\uFFFD');
+const list=el.relList;
+el.rel='a\tb a';check('same live list',el.relList===list && list.length===2 && list[1]==='b');
+list.remove('a');list.add('next');check('token writes',el.rel==='b next');
+el.relList='alternate';el.classList.add('product');
+check('separate lists',list.value==='alternate' && el.className==='product' && !list.contains('product'));
+check('feature detection',list.supports('STYLESHEET') && !list.supports('invalid-rel-token'));
+check('sizes lacks vocabulary',errorOf(()=>el.sizes.supports('any')) instanceof TypeError);
+const read=Object.getOwnPropertyDescriptor(HTMLLinkElement.prototype,'href').get;
+check('illegal receiver',errorOf(()=>read.call(document.body)) instanceof TypeError);
+const meta=document.querySelector('meta');
+check('parsed meta wrapper',meta instanceof HTMLMetaElement && meta instanceof HTMLElement &&
+    Object.getPrototypeOf(meta)===HTMLMetaElement.prototype && Object.prototype.toString.call(meta)==='[object HTMLMetaElement]');
+const marker=document.createElement('meta');
+check('meta identity and namespace',marker.cloneNode() instanceof HTMLMetaElement &&
+    !(document.createElementNS('http://www.w3.org/2000/svg','meta') instanceof HTMLMetaElement));
+check('meta constructor rejects direct construction',errorOf(()=>new HTMLMetaElement()) instanceof TypeError);
+for (const [prop,attribute] of [['name','name'],['httpEquiv','http-equiv'],['content','content'],['media','media'],['scheme','scheme']]) {
+    const d=Object.getOwnPropertyDescriptor(HTMLMetaElement.prototype,prop);
+    check('meta '+prop+' descriptor',d.configurable && d.enumerable && typeof d.get==='function' && typeof d.set==='function');
+    marker[prop]='\ud800: X ';
+    check('meta '+prop+' DOMString reflection',marker.getAttribute(attribute)==='\ud800: X ');
+    marker.setAttribute(attribute,'MiXeD');
+    check('meta '+prop+' reads attribute',marker[prop]==='MiXeD');
+    marker.removeAttribute(attribute);
+    check('meta '+prop+' removal',marker[prop]==='');
+    check('meta '+prop+' receiver',errorOf(()=>d.get.call(document.body)) instanceof TypeError &&
+        errorOf(()=>d.set.call(document.body,'bad')) instanceof TypeError);
+}
+new MutationObserver(records=>{
+    for(const record of records)for(const item of record.addedNodes){
+        if(!(item instanceof HTMLMetaElement) || item.name!=='selected-item')continue;
+        document.title=item.content;
+        document.querySelector('#status').style.backgroundColor='#276e59';
+        document.querySelector('#select').textContent=item.content;
+    }
+}).observe(document.head,{childList:true});
+let chosen;
+document.querySelector('#select').addEventListener('click',()=>{
+    if (!chosen) return;
+    marker.name='selected-item';
+    marker.content=chosen;
+    document.head.appendChild(marker);
+});
+async function run(){
+    const jobs=[],cancelled=[];
+    for(let i=0;i<4;i++)jobs.push(fetch('/hold/'+i).then(r=>r.text()));
+    for(let i=0;i<12;i++){
+        if(i%5===0){
+            const controller=new AbortController();
+            const pending=fetch('/cancel/'+i,{signal:controller.signal}).then(()=>false,e=>e.name==='AbortError');
+            controller.abort();cancelled.push(pending);
+        }
+        const link=document.createElement('link');
+        link.rel='alternate';link.type='application/json';link.href='item/'+i;
+        document.head.appendChild(link);
+        jobs.push(fetch(link.href).then(r=>r.json()).then(item=>item.name));
+    }
+    const bytes=new Uint8Array([1,0,255]),headers=new Headers({'X-Catalog':'original'});
+    const echo=fetch('/echo',{method:'POST',headers,body:bytes}).then(r=>r.text());
+    bytes[0]=91;headers.set('X-Catalog','changed');
+    const values=await Promise.all(jobs);
+    check('all links fetched',Array.from({length:12},(_,i)=>values[i+4]==='Item '+i).every(Boolean));
+    check('queued cancellation',(await Promise.all(cancelled)).every(Boolean));
+    check('queued request snapshot',(await echo)==='original:0100ff');
+    if(values[15]==='Item 11'){
+        chosen=values[15];document.title='Catalog ready';
+        document.querySelector('#status').style.backgroundColor='#246cac';
+    }
+}
+run().catch(e=>results.push({name:String(e),passed:false})).finally(()=>{
+    console.log('CATALOG '+JSON.stringify(results));
+    globalThis.__wptResults=results;globalThis.__wptFinished=true;
+});
+</script>

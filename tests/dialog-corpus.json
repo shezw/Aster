@@ -1,0 +1,29 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "html/semantics/interactive-elements/the-dialog-element/dialog-no-throw-requested-state.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/interactive-elements/the-dialog-element/dialog-no-throw-requested-state.html",
+      "git_blob_sha": "c86cbe84a62294b2d4ce949bd3e9d6af6623c8dc",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/interactive-elements/the-dialog-element/dialog-open-2.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/interactive-elements/the-dialog-element/dialog-open-2.html",
+      "git_blob_sha": "79120d07ebdca3625cce5925fc8ede3a528e9e53",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/interactive-elements/the-dialog-element/dialog-return-value.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/interactive-elements/the-dialog-element/dialog-return-value.html",
+      "git_blob_sha": "2a80de65a15a1b291890746306fea4238c7aeea8",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/interactive-elements/the-dialog-element/dialog-showModal.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/interactive-elements/the-dialog-element/dialog-showModal.html",
+      "git_blob_sha": "652378e015b56d88c99dd46bfce9b5e57e0aa076",
+      "expected_tests": 10
+    }
+  ]
+}

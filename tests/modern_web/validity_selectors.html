@@ -1,0 +1,72 @@
+<!doctype html>
+<!-- Aster | A S T E R | Live CSS validity and owned controls | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Parcel pickup</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:white;color:#1c3042;font:16px sans-serif}
+h1,fieldset,label,input,#fieldState,#orderState,#rule{position:absolute;margin:0}
+h1{left:12px;top:8px;font-size:22px}
+fieldset{left:12px;top:46px;width:316px;height:106px;border:1px solid #bcc8cf;padding:0}
+label[for=code]{top:6px;left:8px}#code{left:8px;top:32px;width:118px;height:32px;background:white;color:#152b3b}
+#fieldState,#orderState{padding:4px 8px;width:164px;height:30px;background:#71808a;color:white}
+#fieldState{left:138px;top:33px}#orderState{left:164px;top:185px}
+#code:invalid{border:3px solid #9e3540}#code:valid{border:3px solid #1d7051}
+fieldset:invalid #fieldState,form:invalid #orderState{background:#9e3540}
+fieldset:valid #fieldState,form:valid #orderState{background:#1d7051}
+.good,.bad{display:none}fieldset:valid #fieldState .good,form:valid #orderState .good,
+fieldset:invalid #fieldState .bad,form:invalid #orderState .bad{display:inline}
+#hint{position:absolute;left:8px;top:73px;visibility:hidden;color:#833135}
+fieldset:has(> input:invalid) #hint{visibility:visible}
+#consent{left:12px;top:155px;width:20px;height:20px}label[for=consent]{left:40px;top:155px}
+#rule{left:12px;top:187px;width:132px;height:29px}
+</style>
+<h1>Parcel pickup</h1>
+<form id="order"><fieldset id="codes"><label for="code">Pickup code</label>
+<input id="code" required pattern="H[0-9]"><span id="fieldState"><span class="good">Code accepted</span><span class="bad">Check code</span></span>
+<span id="hint">Use H and one digit</span></fieldset>
+<span id="orderState"><span class="good">Order ready</span><span class="bad">Order incomplete</span></span></form>
+<input type="checkbox" id="consent" form="order" required><label for="consent">Pickup confirmed</label>
+<button type="button" id="rule">Change rule</button>
+<script>
+const code=document.getElementById('code'), order=document.getElementById('order');
+const consent=document.getElementById('consent'), codes=document.getElementById('codes');
+document.getElementById('rule').onclick=()=>{code.pattern='J[0-9]';document.getElementById('hint').textContent='Use J and one digit'};
+let invalidEvents=0;document.addEventListener('invalid',()=>invalidEvents++,true);
+function probe(){
+    const f=document.createElement('form'), other=document.createElement('form'), fs=document.createElement('fieldset');
+    const ordinary=document.createElement('span'), n=document.createElement('input');
+    const state=e=>e.matches(':invalid')?'bad':e.matches(':valid')?'ok':'none';
+    const results={};
+    try{
+        results.syntax=CSS.supports('selector(:valid)') && CSS.supports('selector(:invalid)');
+        f.id='probe-owner';fs.append(n);f.append(fs);other.id='second-owner';document.body.append(f,other);
+        const record=()=>[n,fs,f,other].map(state).join(',');
+        n.required=true;n.setAttribute('form',other.id);
+        results.external=record()==='bad,bad,ok,bad';
+        n.disabled=true;
+        results.disabled=record()==='none,ok,ok,ok' && state(ordinary)==='none' && !n.matches(':is(:valid,:invalid)');
+        n.disabled=false;n.removeAttribute('form');n.value='x';
+        n.setCustomValidity('Example');
+        results.custom=record()==='bad,bad,bad,ok' && n.closest('form:invalid')===f && f.querySelector('fieldset:has(> :invalid)')===fs;
+        n.setCustomValidity('');results.cleared=record()==='ok,ok,ok,ok';
+        n.readOnly=true;results.readonly=state(n)==='none';n.readOnly=false;
+        fs.setCustomValidity('ignored');results.fieldset=state(fs)==='ok';
+        const legend=document.createElement('legend');
+        fs.insertBefore(legend,n);legend.append(n);n.value='';fs.disabled=true;
+        results.legend=record()==='bad,bad,bad,ok';
+        fs.append(n);results.disabledTree=record()==='none,ok,ok,ok';
+        fs.disabled=false;
+        const group=document.createElement('div');group.append(fs);results.detached=state(fs)==='bad' && state(f)==='ok';
+        const host=document.createElement('div'),shadow=host.attachShadow({mode:'open'});f.append(host);shadow.append(fs);
+        results.shadow=state(f)==='ok' && state(fs)==='bad' && state(host)==='none';
+        const a=document.createElement('input'),b=document.createElement('input');a.type=b.type='radio';a.name=b.name='ship';a.required=true;
+        f.append(a);b.setAttribute('form',f.id);document.body.append(b);
+        results.radio=[state(a),state(b),state(f)].join(',')==='bad,bad,bad';
+        b.checked=true;results.radio=results.radio && [state(a),state(b),state(f)].join(',')==='ok,ok,ok';
+        b.remove();
+        results.noEvents=invalidEvents===0;
+    }catch(e){results.error=e.name+' '+e.message}finally{f.remove();other.remove()}
+    return results;
+}
+globalThis.__wptResults=probe();globalThis.__wptFinished=true;console.log('VALIDITY '+JSON.stringify(globalThis.__wptResults));
+</script>

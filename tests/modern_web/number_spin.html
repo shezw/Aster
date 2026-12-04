@@ -1,0 +1,59 @@
+<!doctype html>
+<!-- Aster | Native spin button mouse gestures and common author styles
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8">
+<style>
+body{margin:0;background:white}
+input{position:absolute;left:8px;box-sizing:border-box;width:200px;height:36px;border:2px solid #176248;padding:3px 7px;font:20px sans-serif;color:#123f76}
+#qty{top:8px} #flat{top:52px;appearance:textfield} #css{top:96px}
+#css::-webkit-inner-spin-button{display:none}
+#locked{top:140px} #rtl{top:184px;direction:rtl;transform:translateX(12px)}
+#qty.hidden::-webkit-inner-spin-button{-webkit-appearance:none}
+</style>
+<input id="qty" type="number" value="10" min="0" max="20" step="0.5">
+<input id="flat" type="number" value="10">
+<input id="css" type="number" value="10">
+<input id="locked" type="number" value="10" readonly>
+<input id="rtl" type="number" value="8">
+<script>
+const qty=document.querySelector('#qty'), flat=document.querySelector('#flat'), events=[], stages={};
+let prevent='', detach=false, overflow=[];
+for(const type of ['pointerdown','mousedown','focus','beforeinput','input','pointerup','mouseup','change','click',
+                   'gotpointercapture','lostpointercapture','pointercancel']){
+    document.addEventListener(type,e=>{
+        const n=e.target;
+        if(n.tagName!=='INPUT')return;
+        if(prevent===type)e.preventDefault();
+        events.push([n.id,type,n.value,e.inputType||'',e.data??null,e.isTrusted,Math.round(performance.now())]);
+        if(detach && type==='input')n.remove();
+    },true);
+}
+function mark(name){
+    stages[name]={events:events.splice(0),values:[...document.querySelectorAll('input')].map(n=>n.value)};
+}
+document.addEventListener('keyup',e=>{
+    if(e.key==='F1'){mark('single');qty.value='10'}
+    if(e.key==='F2'){mark('held');qty.value='20'}
+    if(e.key==='F3'){mark('limit');qty.value='10';prevent='beforeinput'}
+    if(e.key==='F4'){mark('cancelled');prevent='mousedown'}
+    if(e.key==='F5'){mark('mousedown');prevent='';qty.className='hidden'}
+    if(e.key==='F6'){mark('hidden');qty.className='';qty.value='10'}
+    if(e.key==='F7'){mark('controls');detach=true}
+    if(e.key==='F8'){mark('removed');console.log('SPINRESULT '+JSON.stringify(stages))}
+    if(e.key==='F9'){
+        detach=false;
+        flat.step='0.1';
+        flat.value='0.123456789012345678901234567890123456789';
+    }
+    if(e.key==='F10')overflow=[flat.scrollLeft,flat.scrollWidth,flat.clientWidth];
+    if(e.key==='F11'){
+        overflow.push(flat.value);
+        globalThis.__wptResults={stages,overflow};
+        console.log('SPINOVERFLOW '+JSON.stringify(overflow));
+    }
+});
+</script>
+<script>
+globalThis.__inputReady=globalThis.__wptFinished=true;
+globalThis.__wptResults=stages;
+</script>

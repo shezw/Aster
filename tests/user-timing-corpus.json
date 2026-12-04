@@ -1,0 +1,132 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "harness": [
+    "wpt_async_harness.js"
+  ],
+  "files": [
+    {
+      "path": "user-timing/clear_all_marks.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/user-timing/clear_all_marks.any.js",
+      "git_blob_sha": "35cd2a04f610369f69442bd27e2e8f00f01a27b1",
+      "global": "window",
+      "expected_tests": 1
+    },
+    {
+      "path": "user-timing/clear_all_measures.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/user-timing/clear_all_measures.any.js",
+      "git_blob_sha": "32c993f2827a301feb7bcb69c11317d4020f12f2",
+      "global": "window",
+      "expected_tests": 1
+    },
+    {
+      "path": "user-timing/clear_non_existent_mark.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/user-timing/clear_non_existent_mark.any.js",
+      "git_blob_sha": "c7d8b4786134015f7aea7ab1852ef7ad0277926b",
+      "global": "window",
+      "expected_tests": 1
+    },
+    {
+      "path": "user-timing/clear_non_existent_measure.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/user-timing/clear_non_existent_measure.any.js",
+      "git_blob_sha": "9de0b5f266d4e2815f28fb29468ea571ba7a1bad",
+      "global": "window",
+      "expected_tests": 1
+    },
+    {
+      "path": "user-timing/clear_one_mark.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/user-timing/clear_one_mark.any.js",
+      "git_blob_sha": "c180199d8c9f9224311d09c2299d2f1220dff970",
+      "global": "window",
+      "expected_tests": 1
+    },
+    {
+      "path": "user-timing/clear_one_measure.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/user-timing/clear_one_measure.any.js",
+      "git_blob_sha": "a5e663772c8bbe9ce9f845ac471fbf10dd5a2867",
+      "global": "window",
+      "expected_tests": 1
+    },
+    {
+      "path": "user-timing/entry_type.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/user-timing/entry_type.any.js",
+      "git_blob_sha": "1e37453d09d42ea9c530bc2902cccb8f66fd6efd",
+      "global": "window",
+      "expected_tests": 2
+    },
+    {
+      "path": "user-timing/mark-entry-constructor.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/user-timing/mark-entry-constructor.any.js",
+      "git_blob_sha": "ef9c403dda67236893e72f0f65a4bff4718b12ed",
+      "global": "window",
+      "meta_scripts": [
+        "resources/user-timing-helper.js"
+      ],
+      "expected_tests": 6
+    },
+    {
+      "path": "user-timing/mark-errors.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/user-timing/mark-errors.any.js",
+      "git_blob_sha": "39bafc045cb721c520d99b3f38c8e460bf6d4bcc",
+      "global": "window",
+      "expected_tests": 10
+    },
+    {
+      "path": "user-timing/mark-measure-return-objects.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/user-timing/mark-measure-return-objects.any.js",
+      "git_blob_sha": "bb15c5839818babf731bfec600395e13e5b794aa",
+      "global": "window",
+      "expected_tests": 5
+    },
+    {
+      "path": "user-timing/mark.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/user-timing/mark.any.js",
+      "git_blob_sha": "7e814d2074ca8bb9015bea02b741ce9875decec2",
+      "global": "window",
+      "expected_tests": 22
+    },
+    {
+      "path": "user-timing/measure-l3.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/user-timing/measure-l3.any.js",
+      "git_blob_sha": "13511dfbf494e5963186e1f97a5e47f4b1fb0eea",
+      "global": "window",
+      "meta_scripts": [
+        "resources/user-timing-helper.js"
+      ],
+      "expected_tests": 3
+    },
+    {
+      "path": "user-timing/measure_syntax_err.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/user-timing/measure_syntax_err.any.js",
+      "git_blob_sha": "9b762a40906351500527b9464837f50c04f77f3b",
+      "global": "window",
+      "expected_tests": 5
+    },
+    {
+      "path": "user-timing/structured-serialize-detail.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/user-timing/structured-serialize-detail.any.js",
+      "git_blob_sha": "dcceffde278df17a1dcf86f9ee11c519bbdc1abd",
+      "global": "window",
+      "expected_tests": 9
+    },
+    {
+      "path": "user-timing/user-timing-tojson.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/user-timing/user-timing-tojson.html",
+      "git_blob_sha": "6aef7fa904ab958a4c3f8600ea592fac418d0522",
+      "expected_tests": 2
+    },
+    {
+      "path": "user-timing/user_timing_exists.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/user-timing/user_timing_exists.any.js",
+      "git_blob_sha": "adf9052ebd58d8b3bb7ad85bca385095212b38ea",
+      "global": "window",
+      "expected_tests": 4
+    }
+  ],
+  "resources": [
+    {
+      "path": "user-timing/resources/user-timing-helper.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/user-timing/resources/user-timing-helper.js",
+      "git_blob_sha": "8d43768ec2819620bf637c41918e8a6e6bc72181"
+    }
+  ]
+}

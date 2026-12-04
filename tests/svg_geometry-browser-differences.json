@@ -1,0 +1,26 @@
+[
+  {
+    "id":"rotated-ellipse","browser":"webkit",
+    "native_bounds":[27.944487245360108,29.542486889354095,72.11102550927978,52.91502622129181],
+    "witness_bounds":[27.935155868530273,29.542070388793945,72.12968444824219,52.915863037109375],
+    "reason":"Aster agrees with analytic rotated-ellipse extrema within 0.0003; WebKit getBBox uses different curve approximation. Retain exact witness. Pixels use the ordinary tolerance."
+  },
+  {
+    "id":"corrected-radius","browser":"webkit",
+    "native_bounds":[13.255035395227203,22.211991119655792,94.7449646047728,33.78800888034421],
+    "witness_bounds":[13.25518798828125,22.22365379333496,94.74481964111328,33.77635192871094],
+    "reason":"Corrected half-ellipse extrema independently computed from rotation and radii. Aster <=45 degree cubic approximation is within 0.0003; retain browser-specific approximation bounds."
+  },
+  {
+    "id":"corrected-radius","browser":"blink",
+    "native_bounds":[13.255035395227203,22.211991119655792,94.7449646047728,33.78800888034421],
+    "witness_bounds":[13.263761520385742,22.223649978637695,94.73623657226562,33.77635192871094],
+    "reason":"Same analytic half-ellipse check as WebKit. Pixel output stays under the common bound; no tolerance exception for missing or displaced ink."
+  },
+  {
+    "id":"moveto-only-excluded","browser":"blink",
+    "native_bounds":[20,30,88,40],
+    "witness_bounds":[20,30,108,82],
+    "reason":"Private Aster geometric bounds exclude moveto-only subpaths, matching WebKit here. Blink includes the final isolated move. This is not an implemented DOM getBBox compatibility claim; keep the difference for that future binding."
+  }
+]

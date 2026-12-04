@@ -1,0 +1,65 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "dom/nodes/Element-closest.html",
+      "git_blob_sha": "386e3bd251bdb41587173bb89bcc0471733e0699",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/Element-closest.html"
+    },
+    {
+      "path": "dom/nodes/Element-matches-init.js",
+      "git_blob_sha": "254af6156554207c87cb31693dcf65fdd2f33e45",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/Element-matches-init.js"
+    },
+    {
+      "path": "dom/nodes/Element-matches.js",
+      "git_blob_sha": "a1455c671f7a372f239ca7843bd50b9652d59b73",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/Element-matches.js"
+    },
+    {
+      "path": "dom/nodes/ParentNode-querySelector-All-content.html",
+      "git_blob_sha": "8dc13545516f6afa6e2689f364eda2b81e341d58",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/ParentNode-querySelector-All-content.html"
+    },
+    {
+      "path": "dom/nodes/ParentNode-querySelector-All-scope.html",
+      "git_blob_sha": "4028dbe40e3c68e4e06005ca51ca6cc901f87344",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/ParentNode-querySelector-All-scope.html"
+    },
+    {
+      "path": "dom/nodes/ParentNode-querySelector-All.js",
+      "git_blob_sha": "3c6c50317988712fa64d26da8d31d4f91c498f2c",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/ParentNode-querySelector-All.js"
+    },
+    {
+      "path": "dom/nodes/ParentNode-querySelector-escapes.html",
+      "git_blob_sha": "65a75e5c030677fe3bf63e4443ac2bfeca348c47",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/ParentNode-querySelector-escapes.html"
+    },
+    {
+      "path": "dom/nodes/ParentNode-querySelector-is-nested-pseudo-class.html",
+      "git_blob_sha": "12cc6d6e3c1b111d6331ace235a14548ae5b5348",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/ParentNode-querySelector-is-nested-pseudo-class.html"
+    },
+    {
+      "path": "dom/nodes/ParentNode-querySelector-is-not.html",
+      "git_blob_sha": "ce63fdbd2eadc24cef56a1ecc06cb1e22c862df6",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/ParentNode-querySelector-is-not.html"
+    },
+    {
+      "path": "dom/nodes/ParentNode-querySelector-nested-nth-child.html",
+      "git_blob_sha": "911aa2dbf07a137571e4823eaa039d577188b0ee",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/ParentNode-querySelector-nested-nth-child.html"
+    },
+    {
+      "path": "dom/nodes/ParentNode-querySelectorAll-case-insensitive-attribute-flag.html",
+      "git_blob_sha": "38f7bfcda422217fc44413417fbcb024b28c0be8",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/ParentNode-querySelectorAll-case-insensitive-attribute-flag.html"
+    },
+    {
+      "path": "dom/nodes/selectors.js",
+      "git_blob_sha": "5e05547c9accf809db7c0b457cb98d7428b2f5d0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/selectors.js"
+    }
+  ]
+}

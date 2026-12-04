@@ -1,0 +1,65 @@
+# 核心架构与内存预算模型
+
+[English](../architecture.md) | 简体中文
+
+Aster 是一个采用 C11 编写、可嵌入的单应用 Web 运行时。外部宿主（或卫星层）拥有进程/RTOS 任务、显示表面、输入硬件、网络协议栈与板级驱动；Aster 拥有文档解析、脚本执行、CSS 层叠、布局排版、分层合成与应用事件循环。
+
+## 分层架构
+
+```mermaid
+flowchart TD
+    App["HTML / CSS / JS / .astp / .astbc / .astb"] --> Doc["HTML5 + DOM + XML + CSS"]
+    App --> JS["QuickJS + Aster 绑定 + SLOT / PBT"]
+    JS <--> Doc
+    Doc --> View["View: Grid / Flex / Table / 控件 / 命中 / 脏区"]
+    View --> Comp["Layer Compositor + --aster-* 策略层"]
+    View --> Text["文字链路: FreeType / HarfBuzz / ICU BiDi / .astf"]
+    Comp --> Gfx["统一 C11 保留场景 (AsterGraphics)"]
+    Gfx --> Acc2D["可选 2D 硬件加速 (acc2d.h)"]
+    Gfx --> CPU["CPU 双后端: Cairo/Pixman 或 ThorVG"]
+    Acc2D --> Target["宿主像素表面 / 显示翻页目标"]
+    CPU --> Target
+    JS --> Dev["Device Access v3 注册表"] --> Providers["宿主外设 Provider"]
+    JS --> Net["HTTP/1.1 + WebSocket + TLS"] --> Transport["宿主 AsterNetTransport"]
+    Host["外部宿主 / 卫星层"] --> Core["Aster Core: 预算分配器、定时器、事件循环、资源层"]
+    Core --> Platform["AsterPlatform 回调（零 OS 依赖）"]
+```
+
+## 模块与构建目标划分
+
+`src/` 下的各个子系统按清晰的 CMake 目标组织，资源受限产品可以只链接需要的部分：
+
+| 目录 | CMake 目标 | 职责 |
+| --- | --- | --- |
+| `src/core/`、`src/resource/` | `aster` | 实例生命周期、预算分配器、单调时钟定时器、延后队列、`aster_pump`、目录与 `.astp` ZIP 流式读取、WHATWG URL/IDNA。 |
+| `src/net/`、`src/device/` | `aster` *（可选）* | 有界 HTTP/1.1（`llhttp`）、WebSocket、Mbed TLS、HTTP 磁盘缓存；Device Access v3 类型化驱动注册表与事件重放。 |
+| `src/html/`、`src/dom/`、`src/xml/` | `aster_html` | 增量 UTF-8 HTML5 分词与建树、DOM/Shadow DOM/Range/表单控件、可选 Expat XML DOM；不依赖 JS 引擎。 |
+| `src/css/` | `aster_css` | 分词解析、选择器匹配、层叠（`@layer`/`@container`/`@media`/`@supports`）、CSS 变量、样式复用、局部失效、过渡与 WAAPI。 |
+| `src/script/` | `aster_script` + `aster_pbt_natv` | 适配版 QuickJS、DOM/CSSOM/Web/Device 绑定、ES Module 图与 `importmap`、`.astbc` 字节码钩子、Kernel SLOT ABI v1、PBT 原生发射器。 |
+| `src/text/`、`src/image/` | `aster_text`、`aster_bitmap` | 字体流式读取（`FreeType`）、复杂脚本整形（`HarfBuzz`）、Unicode BiDi（`ICU`）、断行（`libunibreak`）、`.astf` 静态字体；PNG/JPEG/WebP 流式解码。 |
+| `src/geometry/`、`src/canvas/`、`src/svg/`、`src/graphics/` | `aster_geometry`、`aster_canvas`、`aster_graphics` | 路径几何、Canvas 2D 状态与绘制、内联/外部 SVG、统一保留场景、`acc2d.h` 分发、Cairo/Pixman 与 ThorVG 适配层。 |
+| `src/view/` | `aster_view` | 块/行内/Flex/Grid/Table/Float 布局、`position: sticky`、滚动、原生表单控件、命中测试、Layer Compositor、`--aster-*` 缓存与多区域脏区追踪。 |
+
+## 决定引擎形态的三条硬不变量
+
+### 1. 单所属线程执行模型
+所有 `aster_*` 接口都在实例所属线程上运行——没有隐式后台线程，没有锁竞争，无论在 RTOS 任务还是 Linux 进程上都保持完全确定性的行为。
+
+- 跨线程或中断上下文（触摸屏、UART DMA、网络套接字）只需把事件写入宿主自有队列并调用 `AsterPlatform.wake()`。
+- 所属线程调用 `aster_pump()` / `aster_pump_for()` 推进事件、微任务与动画帧，再调用 `aster_view_render_changes()` 仅绘制变化区域。
+- 若多核宿主希望加速无状态数据并行任务（如图像解码），可通过可选的同步分叉合并钩子 `AsterPlatform.parallel_for` 注入线程池，运行时状态本身依然严格单线程。
+
+### 2. 显式、硬性的内存预算
+所有动态分配——覆盖 Aster 核心、QuickJS、Cairo/Pixman、ThorVG、FreeType、HarfBuzz、ICU BiDi、Expat、libpng/jpeg/webp 与 Mbed TLS——全部经过实例分配器并实时记入 `AsterMemoryStats`。
+
+- `AsterConfig.memory_limit`（默认 `8 MiB`）设定堆上限；`reserved_bytes` 用于扣除已测量的静态区与调用栈占用。
+- OOM 路径经过故障注入测试，统一 fail-closed 返回 `ASTER_NOMEM`，不泄漏内存也不崩溃宿主。
+- 大资源绝不整体拷入 RAM：`.astp` 将字体存为 ZIP `STORE` 按需随机读，FreeType CFF 子程序同样按需流式读取。
+
+### 3. 核心与卫星层解耦
+Aster 核心不内嵌任何操作系统头文件、窗口库或具体芯片厂商 SDK。平台接入通过清晰契约放在核心之外——桌面开发可直接使用内置参考适配（`platform/posix`、`platform/sdl`、`platform/meditation`），产品硬件则在各自的宿主/卫星仓对接。
+
+## 下一步阅读
+
+- 深入了解 Aster 特色加速栈：[二进制加速体系](binary-acceleration.md)。
+- 查看 C 嵌入接口：[核心与平台 API](api/embedded/core-platform.md) 与 [CMake 裁剪配置](api/embedded/cmake-profiles.md)。

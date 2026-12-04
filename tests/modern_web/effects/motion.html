@@ -1,0 +1,37 @@
+<!-- Aster | A S T E R | 2026-11-25
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<!-- 31 page-slide -->
+<style>#deck{width:170px;height:84px;overflow:hidden}#page{width:150px;height:50px;background:#3c8595;transform:translateX(125px);transition:transform 1s linear}
+#bar{width:34px;height:7px;background:#e07645;transition:transform .8s linear}.go #page{transform:translateX(0)}.go #bar{transform:translateX(100px)}</style>
+<div id="deck"><div id="page" data-box></div></div><div id="bar" data-box></div>
+<!-- 32 opacity -->
+<style>#plate{width:145px;height:80px;background:#31579a}#ink{width:95px;height:60px;background:#da783e;opacity:0;transition:opacity 1s linear}.go #ink{opacity:1}</style>
+<div id="plate"><div id="ink" data-box></div></div>
+<!-- 33 expand -->
+<style>#panel{height:12px;width:175px;background:#4c8391;overflow:hidden;transition:height 1s linear}.go #panel{height:78px}#below{width:155px;height:24px;background:#e0995e}</style>
+<div id="panel" data-box></div><div id="below" data-box></div>
+<!-- 34 reverse -->
+<style>#runner{width:40px;height:39px;background:#398766;transform:translateX(0);transition:transform 1s linear}.go #runner{transform:translateX(152px)}</style><div id="runner" data-box></div>
+<!-- 35 resize-motion -->
+<style>#frame{width:25vw;max-width:290px;height:86px;overflow:hidden;background:#d6e0e3}#runner{width:90%;height:42px;background:#347d6a;transition:transform 1s linear}.go #runner{transform:translateX(55%)}</style>
+<div id="frame" data-box><div id="runner" data-box></div></div>
+<!-- 36 keyframe-repeat -->
+<style>@keyframes travel{from{transform:translateX(0)}to{transform:translateX(145px)}}
+#runner{width:40px;height:40px;background:#398766}.go #runner{animation:travel .4s linear .2s 2 alternate both}</style>
+<div id="runner" data-box></div>
+<script>for(const name of ['animationstart','animationiteration','animationend'])by('runner').addEventListener(name,()=>note(name))</script>
+<!-- 37 nested-motion -->
+<style>#stage{background:#dddfd9;width:230px;height:100px}#wrapper{width:95px;height:70px;transition:transform 1s linear}#child{width:75px;height:52px;background:#29799d;transition:opacity 1s linear}.go #wrapper{transform:translateX(85px)}.go #child{opacity:.2}</style>
+<div id="stage"><div id="wrapper" data-box><div id="child" data-box></div></div></div>
+<!-- 38 scroll-fixed -->
+<style>#pane{width:186px;height:113px;overflow:auto}.listrow{height:35px}.even{background:#a1c8ae}.odd{background:#89a6bd}#fixedbar{position:fixed;left:150px;top:2px;width:100px;height:20px;background:#cc693d}</style>
+<div id="pane"></div><div id="fixedbar" data-box></div>
+<script>for(let i=0;i<12;i++){let row=document.createElement('div');row.textContent='Recording '+i;row.className='listrow '+(i%2?'even':'odd');by('pane').appendChild(row)}</script>
+<!-- 39 image-arrival -->
+<style>#cover{display:block}#pick{display:block;background:#a1c8ae;width:160px;height:33px;border:0}</style>
+<img id="cover" alt=""><button id="pick" data-box>Select recording</button>
+<script>function advance(){by('cover').src='bands.png'}by('pick').onclick=e=>{note('picked');e.target.textContent='Selected'}</script>
+<!-- 40 moving-hit -->
+<style>#runner{display:block;width:65px;height:43px;border:0;background:#378967;transition:transform 1s linear}.go #runner{transform:translateX(140px)}#result{font:16px/24px Latin}</style>
+<button data-box id="runner">Pick</button><p id="result"></p>
+<script>by('runner').onclick=()=>{note('moving-hit');by('result').textContent='Hit'}</script>

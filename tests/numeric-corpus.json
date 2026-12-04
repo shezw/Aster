@@ -1,0 +1,47 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "html/semantics/forms/the-input-element/input-step-float.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/input-step-float.html",
+      "git_blob_sha": "5fa016d1e082991db7a2fa032922a50f9ea18af5",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/input-step-realignment.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/input-step-realignment.html",
+      "git_blob_sha": "124f2efd945df6f6718967211a5c8e86e84ab10f",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/input-stepdown-02.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/input-stepdown-02.html",
+      "git_blob_sha": "db71d110092849c90f2f96a5ea476b5476dc8913",
+      "expected_tests": 6
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/input-valueasnumber-invalidstateerr.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/input-valueasnumber-invalidstateerr.html",
+      "git_blob_sha": "a3187ff3fbca4252d701b30c761819f5075611cc",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/input-valueasnumber-typeerror.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/input-valueasnumber-typeerror.html",
+      "git_blob_sha": "78b37bad4a3f71aac6818580b074b468f48a0039",
+      "expected_tests": 4
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/number.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/number.html",
+      "git_blob_sha": "f7b6f189ce3a1d45258497a046e7a2ab4209d0cd",
+      "expected_tests": 34
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/range.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/range.html",
+      "git_blob_sha": "27cc6abe9c1221f66bacb2cebebce08c839f85a2",
+      "expected_tests": 25
+    }
+  ]
+}

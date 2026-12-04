@@ -1,0 +1,59 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "html/semantics/interactive-elements/the-details-element/auto-expand-details-element-fragment.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/interactive-elements/the-details-element/auto-expand-details-element-fragment.html",
+      "git_blob_sha": "d3d04f07a182f5689ce62f31b7864ff0d8d7112d",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/interactive-elements/the-details-element/closed-details-layout-apis.tentative.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/interactive-elements/the-details-element/closed-details-layout-apis.tentative.html",
+      "git_blob_sha": "1936cdb67d8443ba43629777c2490c59418caaa2",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/interactive-elements/the-details-element/details-name-exclusivity-fragment-insertion.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/interactive-elements/the-details-element/details-name-exclusivity-fragment-insertion.html",
+      "git_blob_sha": "25584585c95f1d08a8d38e6772c04721553b491e",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/interactive-elements/the-details-element/details.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/interactive-elements/the-details-element/details.html",
+      "git_blob_sha": "5ed14c53afc9371275917d460f5b9638ab9a091e",
+      "expected_tests": 5
+    },
+    {
+      "path": "html/semantics/interactive-elements/the-details-element/name-attribute.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/interactive-elements/the-details-element/name-attribute.html",
+      "git_blob_sha": "fb1ff695dc2bdf0ae596025607e267a3929aa80f",
+      "expected_tests": 18
+    },
+    {
+      "path": "html/semantics/interactive-elements/the-details-element/toggleEvent.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/interactive-elements/the-details-element/toggleEvent.html",
+      "git_blob_sha": "c918f8eb621219010b708ee5952fdae6243fd3a8",
+      "expected_tests": 11
+    }
+  ],
+  "tree_cache": true,
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "resources/testharnessreport.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharnessreport.js",
+      "git_blob_sha": "405a2d8b06f00fe8292e0e9d5b917e193cfd416c"
+    },
+    {
+      "path": "html/semantics/interactive-elements/the-details-element/support/empty-html-document.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/interactive-elements/the-details-element/support/empty-html-document.html",
+      "git_blob_sha": "56415b84762b7a32d805bb691855456c087228c9"
+    }
+  ]
+}

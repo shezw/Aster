@@ -1,0 +1,37 @@
+<!-- Aster | Keyboard and pointer focus indicators | 2026-11-27
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<style>
+#probe>*{position:absolute;box-sizing:border-box;margin:0;width:65px;height:28px;
+    border:1px solid #445055;background:white;color:#162022;font:12px Latin,sans-serif}
+#probe>:focus-visible{outline:3px solid #166c98}
+#first{left:4px;top:4px} #check{left:84px;top:4px} #field{left:164px;top:4px} #editable{left:244px;top:4px}
+#plain{left:4px;top:50px} #read{left:84px;top:50px} #radio{left:164px;top:50px} #action{left:244px;top:50px}
+#handoff{left:4px;top:96px} #destination{left:84px;top:96px} #label{left:164px;top:96px} #rangeField{left:244px;top:96px}
+</style>
+<div id="probe">
+<div id="first" tabindex="0">First</div><input id="check" type="checkbox"><input id="field" value="Text">
+<div id="editable" contenteditable="true">Edit</div><div id="plain" tabindex="0">Plain</div>
+<input id="read" readonly value="Read"><input id="radio" type="radio"><input id="action" type="button" value="Action">
+<div id="handoff" tabindex="0">Transfer</div><div id="destination" tabindex="0">Target</div>
+<label id="label" for="field">Text label</label><input id="rangeField" type="range"></div>
+<script>
+function sample(id){
+    const e=document.activeElement;
+    note(id,[e.id,e.matches(':focus-visible'),getComputedStyle(e).outlineStyle]);
+}
+document.addEventListener('keyup',e=>{if(e.key==='Tab')sample('tab')});
+document.addEventListener('click',e=>{
+    if(e.target.id==='handoff'){
+        e.target.focus();
+        sample('pointer-source');
+        by('destination').focus();
+        sample('pointer-transfer');
+    } else if(e.target.id==='field'){
+        sample('field-click');
+    } else if(e.target.id==='label'){
+        setTimeout(()=>sample('label-default'),0);
+    } else {
+        sample(e.target.id+'-click');
+    }
+});
+</script>

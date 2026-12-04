@@ -1,0 +1,66 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "scope": "Synchronous inline CSSOM/serialization witnesses. Entire selected files run, including currently unsupported subtests; no assertion is removed.",
+  "files": [
+    {
+      "path": "css/cssom/css-style-attr-decl-block.html",
+      "git_blob_sha": "744b3a744cb2fda98c2ceea251a8c02c6e4bae3b",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/css-style-attr-decl-block.html"
+    },
+    {
+      "path": "css/cssom/cssom-setProperty-shorthand.html",
+      "git_blob_sha": "4c0f9a2f9392bd8e85c2d092db382fcc0cc06c2e",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/cssom-setProperty-shorthand.html"
+    },
+    {
+      "path": "css/cssom/cssstyledeclaration-csstext-final-delimiter.html",
+      "git_blob_sha": "01b0a32c3fe2739f70377d7673b54a5fa7c50d61",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/cssstyledeclaration-csstext-final-delimiter.html"
+    },
+    {
+      "path": "css/cssom/cssstyledeclaration-csstext-important.html",
+      "git_blob_sha": "c12faf63a435903c908e8d0ecc6af5be94b8ab02",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/cssstyledeclaration-csstext-important.html"
+    },
+    {
+      "path": "css/cssom/cssstyledeclaration-csstext.html",
+      "git_blob_sha": "686684e614f6f9ab0956fde06ca556654538930c",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/cssstyledeclaration-csstext.html"
+    },
+    {
+      "path": "css/cssom/cssstyledeclaration-custom-properties.html",
+      "git_blob_sha": "92cf2c847dceda660ebedd2d8ae798e33b3b1d3b",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/cssstyledeclaration-custom-properties.html"
+    },
+    {
+      "path": "css/cssom/cssstyledeclaration-setter-attr.html",
+      "git_blob_sha": "20837052e39368455dedc6ce8901709cc00817cf",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/cssstyledeclaration-setter-attr.html"
+    },
+    {
+      "path": "css/cssom/cssstyledeclaration-setter-declarations.html",
+      "git_blob_sha": "e66466e7a11b7883f9ad9de84d9cedc27ac3ea61",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/cssstyledeclaration-setter-declarations.html"
+    },
+    {
+      "path": "css/cssom/escape.html",
+      "git_blob_sha": "be2432599b121d6533cc3473656f297f85366d39",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/escape.html"
+    },
+    {
+      "path": "css/cssom/setproperty-null-undefined.html",
+      "git_blob_sha": "3de142c0b46dde2722bcf18386c6ca9154372488",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/setproperty-null-undefined.html"
+    },
+    {
+      "path": "css/cssom/style-attr-stray-braces.tentative.html",
+      "git_blob_sha": "0585aaffad5c89f0aa8af4f00a289a90a677a996",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/style-attr-stray-braces.tentative.html"
+    },
+    {
+      "path": "css/cssom/variable-names.html",
+      "git_blob_sha": "5591411e6e5a04a8dbf6a312cfea95babbe59788",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/variable-names.html"
+    }
+  ]
+}

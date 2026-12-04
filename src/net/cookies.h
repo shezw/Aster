@@ -1,0 +1,25 @@
+/* Aster | Web cookie session shared by document and HTTP | 2026-11-25
+ * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
+#ifndef ASTER_COOKIES_H
+#define ASTER_COOKIES_H
+#include "aster/net.h"
+typedef enum { COOKIE_OMIT, COOKIE_SAME_ORIGIN, COOKIE_INCLUDE } WebCredentials;
+typedef struct {
+    const char *document_url;
+    WebCredentials credentials;
+    bool navigation, cross_site_redirect, cross_origin_redirect;
+    bool cache_bypass_read,cache_bypass_write,cache_revalidate;
+} WebCookieRequest;
+/* The public raw HTTP client remains independent of Web session state. */
+AsterStatus net_web_http_start(Aster *,const AsterHttpRequest *,const WebCookieRequest *,
+                               AsterHttpCompletion,void *,uint64_t *);
+AsterStatus net_web_http_receive(Aster *,const AsterHttpRequest *,const WebCookieRequest *,
+                                 AsterHttpCompletion,void *,uint64_t *,unsigned char **body_recipient);
+AsterStatus net_cookie_document_get(Aster *,const char *,char **);
+AsterStatus net_cookie_document_set(Aster *,const char *,const char *,size_t);
+/* Canonical URL hosts. Includes ICANN and private PSL entries. */
+bool net_registrable_suffix(const char *host,const char *candidate);
+bool net_url_trustworthy(const char *url);
+bool cookie_urls_same_site(const char *,const char *);
+bool cookie_urls_same_origin(const char *,const char *);
+#endif

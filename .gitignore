@@ -1,0 +1,17 @@
+# Build outputs & dependency caches
+build*/
+/aster_cache/
+
+# Local verification & benchmark reports (never committed to release repo)
+docs/reports/
+Playground/reports/
+Playground/Cairo/reports/
+Playground/ThorVG/reports/
+
+# Local tooling / editor / OS metadata
+.agent/
+.vscode/
+.DS_Store
+__pycache__/
+*.pyc
+.ruff_cache/

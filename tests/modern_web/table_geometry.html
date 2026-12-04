@@ -1,0 +1,91 @@
+<!doctype html>
+<!-- Aster | Shared table tracks, spans, groups and live reflow | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Table geometry</title>
+<style>
+* {box-sizing:border-box} body {margin:0}
+table,.table {border-spacing:3px 5px;font:16px/20px sans-serif}
+td,th,.cell {padding:0}
+#operator{display:block} #first {width:47px} #second {width:63px} #t td {height:25px}
+.table {display:table} .row {display:table-row} .cell {display:table-cell}
+td>span {display:inline-block;width:8px;height:8px;background:blue}
+#anonymous {position:absolute;left:430px;top:24px;width:280px;font:16px/20px sans-serif}
+#anonymous .table {border-spacing:0}
+#anonymous img {vertical-align:top}
+#run::before {content:"";display:inline-block;width:11px;height:6px}
+#run.plain::before {display:none}
+#farFigure {display:table;float:right;clear:both;margin:900px 24px 0 0}
+</style>
+<table id="t"><tfoot><tr><td id="foot" colspan="2">End</td></tr></tfoot><thead><tr><th id="title" colspan="2">Title</th></tr></thead>
+<tbody id="body"><tr><td id="first" rowspan="2"><span></span></td><td id="second">B</td></tr>
+<tr><td id="below">C</td></tr><tr><td id="last">D</td><td>E</td></tr></tbody></table>
+<div class="table" id="css"><div class="row"><div class="cell" id="x">x</div><div class="cell" id="y">wide text</div></div>
+<div class="row"><div class="cell" id="u">other</div><div class="cell" id="v">v</div></div></div>
+<table id="outer"><tr><td><table id="inner"><tr><td id="in1">inner</td><td id="in2">table</td></tr></table></td><td id="outer2">outside</td></tr></table>
+<table id="limits" cellspacing="4" cellpadding="6" style="border-spacing:4px"><caption id="cap">Caption</caption>
+<colgroup><col style="width:74px"><col style="width:66px"></colgroup>
+<tbody><tr><td id="zero" rowspan="0" bgcolor="#f7fa10">a</td><td id="z1">b</td></tr><tr><td id="z2">c</td></tr></tbody>
+<tbody><tr><td id="z3">d</td><td>e</td></tr></tbody></table>
+<table id="formgrid" cellpadding="5"><tr><td id="opcell" valign="middle"><select id="operator"><option>+</option></select></td>
+<td><div style="height:120px;width:20px" id="stack"></div></td></tr></table>
+<div id="anonymous">
+<button id="contents">Contents</button>
+<div class="table"><div style="display:table-row-group"><div class="row" id="run"><a id="linked" href="#farFigure"><img id="linkedImage" width="36" height="18" alt=""></a><span style="display:contents"><span id="sibling">next</span></span><div class="cell" id="boundary">one</div></div><div class="row"><div class="cell">two</div><div class="cell" id="track">end</div></div></div></div>
+<figure id="farFigure"><a id="farLink" href="#contents"><img id="farImage" width="130" height="45" alt=""></a><figcaption style="display:table-caption">Caption</figcaption></figure>
+</div>
+<script>
+const results=[],geometry={};
+const node=id=>document.getElementById(id);
+const box=id=>node(id).getBoundingClientRect();
+function check(name,passed){results.push({name,passed:!!passed});}
+const near=(a,b)=>Math.abs(a-b)<0.1;
+function measure(){
+    const a=box('first'),b=box('second'),c=box('below'),d=box('last'),t=box('t'),g=box('body'),h=box('title');
+    for(const id of ['t','first','second','below','last','body','title','foot','x','y','u','v']){
+        const r=box(id);geometry[id]=[r.x,r.y,r.width,r.height];
+    }
+    check('UA table roles',getComputedStyle(node('body')).display==='table-row-group' && getComputedStyle(node('first')).display==='table-cell');
+    check('shared widths and horizontal spacing',near(a.width,47)&&near(b.width,63)&&near(b.left-a.right,3));
+    check('rowspan covers two rows',near(a.bottom,c.bottom)&&near(b.height,25)&&near(c.top-b.bottom,5));
+    check('third row aligned',near(a.left,d.left)&&near(d.top-c.bottom,5));
+    check('spanning header and table edges',near(h.width,a.width+3+b.width)&&near(t.width,h.width+6)&&near(h.left,t.left+3));
+    check('header before body and footer after body',h.bottom<=g.top&&g.bottom<=box('foot').top);
+    check('group bounding box',near(g.top,a.top)&&near(g.bottom,d.bottom)&&near(g.width,h.width));
+    check('CSS display table rows',near(box('x').x,box('u').x)&&near(box('y').x,box('v').x)&&box('v').top>box('y').top);
+    check('nested table independent columns',box('in1').right<=box('in2').left&&box('inner').right<=box('outer2').left);
+    const old=box('v').x;node('u').textContent='MMMMMMMMMMMMMMMMM';
+    check('live track resize affects another row',box('y').x>old+20&&near(box('y').x,box('v').x));
+    node('first').setAttribute('rowspan','1');check('live rowspan re-placement',near(box('below').left,box('first').left)&&box('first').bottom<box('below').top);
+    node('css').style.direction='rtl';check('RTL column order',box('x').left>=box('y').right);
+    check('col hints and caption',near(box('zero').width,74)&&near(box('z1').width,66)&&box('cap').bottom<=box('zero').top);
+    check('zero rowspan ends with its row group',near(box('zero').bottom,box('z2').bottom)&&near(box('zero').left,box('z3').left));
+    check('cell color hint and padding cascade',getComputedStyle(node('zero')).backgroundColor==='rgb(247, 250, 16)'&&getComputedStyle(node('zero')).paddingLeft==='0px');
+    node('limits').style.borderSpacing='8px 10px';
+    check('live border spacing',near(box('z1').left-box('zero').right,8)&&near(box('z2').top-box('z1').bottom,10));
+    const pos=()=>box('operator').y-box('opcell').y,tolerance=1;
+    const centered=()=>Math.abs(pos()*2+box('operator').height-box('opcell').height)<=tolerance;
+    check('cell inherits middle from its row',getComputedStyle(node('stack').parentNode).verticalAlign==='middle');
+    check('middle centers a native select',centered());
+    node('stack').style.height='58px';check('reflow centers in the shorter row',centered());
+    node('opcell').style.verticalAlign='top';check('author top overrides valign',pos()<2);
+    node('opcell').style.removeProperty('vertical-align');check('removing author value restores middle',centered());
+    const image=box('linkedImage'),link=box('linked');
+    check('inline image and link share the table cell position',image.left>=box('run').left &&
+        Math.abs(link.left-image.left)<1 && link.width>=35 && link.top<image.bottom && link.bottom>image.top);
+    check('consecutive inline children use one anonymous cell',box('sibling').left>=image.right &&
+        near(box('boundary').left,box('track').left) && box('boundary').left>=box('sibling').right-1);
+    check('linked image receives the real hit',document.elementFromPoint(image.left+12,image.top+10)===node('linkedImage'));
+    node('run').classList.add('plain');
+    check('generated content shares the cell with its inline siblings',near(image.left-box('linkedImage').left,11));
+    const far=box('farImage'),figure=box('farFigure'),button=box('contents');
+    check('offscreen image stays within its floated table',far.top>=figure.top && far.bottom<=figure.bottom+1 &&
+        far.left>=figure.left-1 && far.right<=figure.right+1 && far.top>800);
+    check('offscreen image leaves viewport controls hittable',document.elementFromPoint(button.left+8,button.top+8)===node('contents'));
+    node('farFigure').style.marginTop='30px';
+    check('linked image follows dynamic table movement',near(far.top-box('farImage').top,figure.top-box('farFigure').top) &&
+        document.elementFromPoint(box('farImage').left+10,box('farImage').top+10)===node('farImage'));
+    globalThis.__wptResults=results;globalThis.__wptFinished=true;
+    console.log('TABLE_GEOMETRY '+JSON.stringify({results,geometry}));
+}
+window.addEventListener('load',measure);
+</script>

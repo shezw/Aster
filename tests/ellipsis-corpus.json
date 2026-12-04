@@ -1,0 +1,36 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "css/css-overflow/parsing/text-overflow-computed.html",
+      "git_blob_sha": "32670db9df33bfb5e17eb38851f2052b0f0cd572",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-overflow/parsing/text-overflow-computed.html",
+      "expected_tests": 5
+    },
+    {
+      "path": "css/css-overflow/parsing/text-overflow-invalid.html",
+      "git_blob_sha": "12e65a893607c67d2ecc05b0d6ff714b34ff5954",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-overflow/parsing/text-overflow-invalid.html",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/css-overflow/parsing/text-overflow-valid.html",
+      "git_blob_sha": "fbf6a8b15e6a9f09f5e470c357ba39ed598cf74a",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-overflow/parsing/text-overflow-valid.html",
+      "expected_tests": 5
+    }
+  ],
+  "scope": "Complete specified and computed text-overflow files, including CSS Overflow 4 marker strings.",
+  "resources": [
+    {
+      "path": "css/support/parsing-testcommon.js",
+      "git_blob_sha": "e2adffa46246f763f3fa369257a3d93a1af15aec",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/parsing-testcommon.js"
+    },
+    {
+      "path": "css/support/computed-testcommon.js",
+      "git_blob_sha": "8e746258061009f29f6ccdde164241729cf065b0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/computed-testcommon.js"
+    }
+  ]
+}

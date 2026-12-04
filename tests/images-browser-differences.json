@@ -1,0 +1,5 @@
+{
+  "webkit": {
+    "inert document image activates after adoption": "Error: image event timeout: true 0"
+  }
+}

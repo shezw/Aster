@@ -1,0 +1,37 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "scope": "Four complete upstream scroll completion/interruption files; scrollIntoView failures retained. Aster readiness barrier uses a synchronous layout flush because the runtime has no separate compositor; platform animate API is not substituted.",
+  "files": [
+    {
+      "path": "css/cssom-view/element-scroll-promises.html",
+      "git_blob_sha": "0f6364965c44670cf164c9f13351b25c53cd4968",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom-view/element-scroll-promises.html",
+      "expected_tests": 24
+    },
+    {
+      "path": "css/cssom-view/window-scroll-promises.html",
+      "git_blob_sha": "2ebe1fc40983ad90904b25090ef28822220b0316",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom-view/window-scroll-promises.html",
+      "expected_tests": 18
+    },
+    {
+      "path": "css/cssom-view/element-scroll-promise-interruption.html",
+      "git_blob_sha": "4f94221f667f38806cd241e437d7e08f691fe408",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom-view/element-scroll-promise-interruption.html",
+      "expected_tests": 14
+    },
+    {
+      "path": "css/cssom-view/window-scroll-promise-interruption.html",
+      "git_blob_sha": "2df8b20be339ab3a644c3180ef06baf08511539d",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom-view/window-scroll-promise-interruption.html",
+      "expected_tests": 4
+    }
+  ],
+  "resources": [
+    {
+      "path": "dom/events/scrolling/scroll_support.js",
+      "git_blob_sha": "05b06491670870a18cf3775ee3dacbeaec37b208",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/events/scrolling/scroll_support.js"
+    }
+  ]
+}

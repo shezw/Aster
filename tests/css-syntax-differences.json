@@ -1,0 +1,274 @@
+{
+  "spec": "https://www.w3.org/TR/2026/CRD-css-syntax-3-20261001/#consume-a-declaration",
+  "cases": [
+    {
+      "file": "one_declaration.json",
+      "index": 11,
+      "input": "\n/**/ foo: ",
+      "legacy": [
+        "declaration",
+        "foo",
+        [
+          " "
+        ],
+        false
+      ],
+      "modern": [
+        "declaration",
+        "foo",
+        [],
+        false
+      ],
+      "reason": "CSS Syntax 2026 consume-a-declaration trims surrounding whitespace and stops at semicolon."
+    },
+    {
+      "file": "one_declaration.json",
+      "index": 12,
+      "input": "foo:;",
+      "legacy": [
+        "declaration",
+        "foo",
+        [
+          ";"
+        ],
+        false
+      ],
+      "modern": [
+        "declaration",
+        "foo",
+        [],
+        false
+      ],
+      "reason": "CSS Syntax 2026 consume-a-declaration trims surrounding whitespace and stops at semicolon."
+    },
+    {
+      "file": "one_declaration.json",
+      "index": 14,
+      "input": "foo:;bar:;",
+      "legacy": [
+        "declaration",
+        "foo",
+        [
+          ";",
+          [
+            "ident",
+            "bar"
+          ],
+          ":",
+          ";"
+        ],
+        false
+      ],
+      "modern": [
+        "declaration",
+        "foo",
+        [],
+        false
+      ],
+      "reason": "CSS Syntax 2026 consume-a-declaration trims surrounding whitespace and stops at semicolon."
+    },
+    {
+      "file": "one_declaration.json",
+      "index": 15,
+      "input": "foo: 9000  !Important",
+      "legacy": [
+        "declaration",
+        "foo",
+        [
+          " ",
+          [
+            "number",
+            "9000",
+            9000,
+            "integer"
+          ],
+          " "
+        ],
+        true
+      ],
+      "modern": [
+        "declaration",
+        "foo",
+        [
+          [
+            "number",
+            "9000",
+            9000,
+            "integer"
+          ]
+        ],
+        true
+      ],
+      "reason": "CSS Syntax 2026 consume-a-declaration trims surrounding whitespace and stops at semicolon."
+    },
+    {
+      "file": "one_declaration.json",
+      "index": 16,
+      "input": "foo: 9000  ! /**/\t IMPORTant /**/\f",
+      "legacy": [
+        "declaration",
+        "foo",
+        [
+          " ",
+          [
+            "number",
+            "9000",
+            9000,
+            "integer"
+          ],
+          " "
+        ],
+        true
+      ],
+      "modern": [
+        "declaration",
+        "foo",
+        [
+          [
+            "number",
+            "9000",
+            9000,
+            "integer"
+          ]
+        ],
+        true
+      ],
+      "reason": "CSS Syntax 2026 consume-a-declaration trims surrounding whitespace and stops at semicolon."
+    },
+    {
+      "file": "one_declaration.json",
+      "index": 17,
+      "input": "foo: 9000  /* Dotted capital I */!İmportant",
+      "legacy": [
+        "declaration",
+        "foo",
+        [
+          " ",
+          [
+            "number",
+            "9000",
+            9000,
+            "integer"
+          ],
+          " ",
+          "!",
+          [
+            "ident",
+            "İmportant"
+          ]
+        ],
+        false
+      ],
+      "modern": [
+        "declaration",
+        "foo",
+        [
+          [
+            "number",
+            "9000",
+            9000,
+            "integer"
+          ],
+          " ",
+          "!",
+          [
+            "ident",
+            "İmportant"
+          ]
+        ],
+        false
+      ],
+      "reason": "CSS Syntax 2026 consume-a-declaration trims surrounding whitespace and stops at semicolon."
+    },
+    {
+      "file": "one_declaration.json",
+      "index": 18,
+      "input": "foo: 9000  !important!",
+      "legacy": [
+        "declaration",
+        "foo",
+        [
+          " ",
+          [
+            "number",
+            "9000",
+            9000,
+            "integer"
+          ],
+          " ",
+          "!",
+          [
+            "ident",
+            "important"
+          ],
+          "!"
+        ],
+        false
+      ],
+      "modern": [
+        "declaration",
+        "foo",
+        [
+          [
+            "number",
+            "9000",
+            9000,
+            "integer"
+          ],
+          " ",
+          "!",
+          [
+            "ident",
+            "important"
+          ],
+          "!"
+        ],
+        false
+      ],
+      "reason": "CSS Syntax 2026 consume-a-declaration trims surrounding whitespace and stops at semicolon."
+    },
+    {
+      "file": "one_declaration.json",
+      "index": 19,
+      "input": "foo: 9000  important",
+      "legacy": [
+        "declaration",
+        "foo",
+        [
+          " ",
+          [
+            "number",
+            "9000",
+            9000,
+            "integer"
+          ],
+          " ",
+          [
+            "ident",
+            "important"
+          ]
+        ],
+        false
+      ],
+      "modern": [
+        "declaration",
+        "foo",
+        [
+          [
+            "number",
+            "9000",
+            9000,
+            "integer"
+          ],
+          " ",
+          [
+            "ident",
+            "important"
+          ]
+        ],
+        false
+      ],
+      "reason": "CSS Syntax 2026 consume-a-declaration trims surrounding whitespace and stops at semicolon."
+    }
+  ]
+}

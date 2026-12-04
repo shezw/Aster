@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- Aster | Relative selectors and reverse invalidation | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8">
+<style>
+*{box-sizing:border-box}body,pre{margin:0}body{background:white}
+pre{height:12px;width:80px;background:#2070a0}
+.markdown-body .highlight pre:has(+.zeroclipboard-container){min-height:52px}
+#mark{position:absolute;left:96px;top:0;width:20px;height:20px;background:#a02630}
+#group:has(> section .flag) ~ #mark{background:#206c38}
+#group:has(> section [style]) ~ #mark{width:32px}
+#group:has(input:checked) ~ #mark{height:28px}
+</style>
+<div class="markdown-body"><div class="highlight"><pre></pre><!-- gap --><span class="zeroclipboard-container"></span></div></div>
+<div id="group"><section><i></i></section></div><div id="mark"></div>
+<script>
+const pre=document.querySelector('pre'),copy=pre.nextElementSibling,group=document.querySelector('#group');
+const flag=group.querySelector('i'),mark=document.querySelector('#mark');
+function matches(selector){try{return group.matches(selector)}catch(e){return e.name}}
+const results={};
+results.before=[pre.offsetHeight,getComputedStyle(mark).backgroundColor,mark.offsetWidth];
+flag.className='flag';flag.setAttribute('style','opacity:1');
+results.after=[pre.offsetHeight,getComputedStyle(mark).backgroundColor,mark.offsetWidth];
+copy.className='';results.without=pre.offsetHeight;copy.className='zeroclipboard-container';
+results.selectors=[':has(.flag)',':has(> section > i)',':has(> i)',':has(+ #mark)',':has(~ #mark)',':has( + div > b )',
+ ':has(.missing, :is(.flag, .also-missing))',':not(:has(.flag))',':has()',':has(> )',':has(.flag,:unknown)',
+ ':has(:has(.flag))',':has(::before)',':has(.flag,)',':has(:is(:unknown,.flag))'].map(matches);
+results.scoped=group.querySelectorAll(':scope:has(.flag) > section').length;
+flag.remove();results.detached=getComputedStyle(mark).backgroundColor;group.firstElementChild.appendChild(flag);
+const check=document.createElement('input');check.type='checkbox';group.appendChild(check);
+results.checked=[mark.offsetHeight];check.checked=true;results.checked.push(mark.offsetHeight);check.remove();
+const host=document.createElement('div');host.style.position='absolute';host.style.top='80px';
+host.innerHTML='<span class="outside"></span>';document.body.appendChild(host);
+const shadow=host.attachShadow({mode:'open'});
+shadow.innerHTML='<style>:host{width:10px}:host:has(> .inside){width:30px}:host:has(.outside){width:50px}</style><i class="inside"></i>';
+results.shadow=[host.matches(':has(.inside)'),host.matches(':has(.outside)'),host.offsetWidth];
+shadow.querySelector('i').className='other';results.shadow.push(host.offsetWidth);
+globalThis.__wptResults=results;globalThis.__wptFinished=true;console.log('RELATIVE '+JSON.stringify(results));
+</script>

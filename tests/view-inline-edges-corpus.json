@@ -1,0 +1,1518 @@
+[
+  {
+    "name": "horizontal padding nonempty",
+    "html": "<div id=box><span id=a style='padding:0 5px'>hello</span><span id=b>world</span></div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ],
+      "a": [
+        [
+          0,
+          1,
+          56.0625,
+          27
+        ]
+      ],
+      "b": [
+        [
+          56.0625,
+          1,
+          53.546875,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        800,
+        30
+      ],
+      "a": [
+        0,
+        1,
+        56.0625,
+        27
+      ],
+      "b": [
+        56.0625,
+        1,
+        53.546875,
+        27
+      ]
+    }
+  },
+  {
+    "name": "vertical padding nonempty",
+    "html": "<div id=box><span id=a style='padding:12px 0'>hello</span><span id=b>world</span></div>",
+    "reference_engine": "blink",
+    "reference_note": "Vertical-only decoration preserves contextual kerning across the inline boundary in Blink; horizontal advance remains zero. WebKit separates that shaping context.",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ],
+      "a": [
+        [
+          0,
+          -11,
+          45.671875,
+          51
+        ]
+      ],
+      "b": [
+        [
+          45.671875,
+          1,
+          53.546875,
+          27
+        ]
+      ]
+    },
+    "webkit_expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ],
+      "a": [
+        [
+          0,
+          -11,
+          46.05999755859375,
+          51
+        ]
+      ],
+      "b": [
+        [
+          46.05999755859375,
+          1,
+          53.540000915527344,
+          27
+        ]
+      ]
+    },
+    "blink_expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ],
+      "a": [
+        [
+          0,
+          -11,
+          45.671875,
+          51
+        ]
+      ],
+      "b": [
+        [
+          45.671875,
+          1,
+          53.546875,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        800,
+        30
+      ],
+      "a": [
+        0,
+        -11,
+        45.671875,
+        51
+      ],
+      "b": [
+        45.671875,
+        1,
+        53.546875,
+        27
+      ]
+    }
+  },
+  {
+    "name": "empty horizontal padding",
+    "html": "<div id=box><span id=a style='padding:0 5px'></span></div><div id=b>after</div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ],
+      "a": [
+        [
+          0,
+          1,
+          10,
+          27
+        ]
+      ],
+      "b": [
+        [
+          0,
+          30,
+          800,
+          30
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        800,
+        30
+      ],
+      "a": [
+        0,
+        1,
+        10,
+        27
+      ],
+      "b": [
+        0,
+        30,
+        800,
+        30
+      ]
+    }
+  },
+  {
+    "name": "empty vertical padding",
+    "html": "<div id=box><span id=a style='padding:12px 0'></span></div><div id=b>after</div>",
+    "reference_engine": "blink",
+    "reference_note": "Empty vertical-only decoration does not establish a line box. Blink reports a zero rectangle; WebKit reports vertical decoration extents despite zero flow height. Keep both witnesses.",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          0
+        ]
+      ],
+      "a": [
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "b": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ]
+    },
+    "webkit_expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          0
+        ]
+      ],
+      "a": [
+        [
+          0,
+          -12,
+          0,
+          24
+        ]
+      ],
+      "b": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ]
+    },
+    "blink_expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          0
+        ]
+      ],
+      "a": [
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "b": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        800,
+        0
+      ],
+      "a": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "b": [
+        0,
+        0,
+        800,
+        30
+      ]
+    }
+  },
+  {
+    "name": "empty border",
+    "html": "<div id=box><span id=a style='border:2px solid'></span></div><div id=b>after</div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ],
+      "a": [
+        [
+          0,
+          -1,
+          4,
+          31
+        ]
+      ],
+      "b": [
+        [
+          0,
+          30,
+          800,
+          30
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        800,
+        30
+      ],
+      "a": [
+        0,
+        -1,
+        4,
+        31
+      ],
+      "b": [
+        0,
+        30,
+        800,
+        30
+      ]
+    }
+  },
+  {
+    "name": "empty margin",
+    "html": "<div id=box><span id=a style='margin:10px'></span></div><div id=b>after</div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ],
+      "a": [
+        [
+          10,
+          1,
+          0,
+          27
+        ]
+      ],
+      "b": [
+        [
+          0,
+          30,
+          800,
+          30
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        800,
+        30
+      ],
+      "a": [
+        10,
+        1,
+        0,
+        27
+      ],
+      "b": [
+        0,
+        30,
+        800,
+        30
+      ]
+    }
+  },
+  {
+    "name": "sliced padded wrap",
+    "html": "<div id=box style='width:100px'><span id=a style='padding:2px 3px;border:1px solid'>hello world hello</span></div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          100,
+          90
+        ]
+      ],
+      "a": [
+        [
+          0,
+          -2,
+          50.0625,
+          33
+        ],
+        [
+          0,
+          28,
+          53.546875,
+          33
+        ],
+        [
+          0,
+          58,
+          50.0625,
+          33
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        100,
+        90
+      ],
+      "a": [
+        0,
+        -2,
+        53.546875,
+        93
+      ]
+    }
+  },
+  {
+    "name": "margin with atomic sibling",
+    "html": "<div id=box><span id=a style='margin:10px 5px'>hello</span><span id=b style='display:inline-block;width:20px;height:20px'></span></div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ],
+      "a": [
+        [
+          5,
+          1,
+          46.0625,
+          27
+        ]
+      ],
+      "b": [
+        [
+          56.0625,
+          2,
+          20,
+          20
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        800,
+        30
+      ],
+      "a": [
+        5,
+        1,
+        46.0625,
+        27
+      ],
+      "b": [
+        56.0625,
+        2,
+        20,
+        20
+      ]
+    }
+  },
+  {
+    "name": "trailing space without padding",
+    "html": "<div id=box><span id=a>hello </span></div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ],
+      "a": [
+        [
+          0,
+          1,
+          46.0625,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        800,
+        30
+      ],
+      "a": [
+        0,
+        1,
+        46.0625,
+        27
+      ]
+    }
+  },
+  {
+    "name": "trailing space with padding",
+    "html": "<div id=box><span id=a style='padding:0 5px'>hello </span></div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ],
+      "a": [
+        [
+          0,
+          1,
+          56.0625,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        800,
+        30
+      ],
+      "a": [
+        0,
+        1,
+        56.0625,
+        27
+      ]
+    }
+  },
+  {
+    "name": "leading space with padding",
+    "html": "<div id=box><span id=a style='padding:0 5px'> hello</span></div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ],
+      "a": [
+        [
+          0,
+          1,
+          56.0625,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        800,
+        30
+      ],
+      "a": [
+        0,
+        1,
+        56.0625,
+        27
+      ]
+    }
+  },
+  {
+    "name": "collapsed spaces around padding",
+    "html": "<div id=box>before <span id=a style='padding:0 5px'> hello </span> after</div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ],
+      "a": [
+        [
+          66.90625,
+          1,
+          61.265625,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        800,
+        30
+      ],
+      "a": [
+        66.90625,
+        1,
+        61.265625,
+        27
+      ]
+    }
+  },
+  {
+    "name": "word spanning padded element",
+    "html": "<div id=box style='width:60px'>of<span id=a style='padding:0 5px'>fi</span>ce</div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          60,
+          30
+        ]
+      ],
+      "a": [
+        [
+          18.984375,
+          1,
+          22.046875,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        60,
+        30
+      ],
+      "a": [
+        18.984375,
+        1,
+        22.046875,
+        27
+      ]
+    }
+  },
+  {
+    "name": "nested padding",
+    "html": "<div id=box><span id=a style='padding:3px 5px'>A<span id=b style='padding:2px 7px;border:1px solid'>B</span>C</span></div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ],
+      "a": [
+        [
+          0,
+          -2,
+          64.421875,
+          33
+        ]
+      ],
+      "b": [
+        [
+          17.78125,
+          -2,
+          29,
+          33
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        800,
+        30
+      ],
+      "a": [
+        0,
+        -2,
+        64.421875,
+        33
+      ],
+      "b": [
+        17.78125,
+        -2,
+        29,
+        33
+      ]
+    }
+  },
+  {
+    "name": "nested empty padding",
+    "html": "<div id=box><span id=a style='padding:3px 5px'><span id=b style='padding:2px 7px;border:1px solid'></span></span></div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ],
+      "a": [
+        [
+          0,
+          -2,
+          26,
+          33
+        ]
+      ],
+      "b": [
+        [
+          5,
+          -2,
+          16,
+          33
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        800,
+        30
+      ],
+      "a": [
+        0,
+        -2,
+        26,
+        33
+      ],
+      "b": [
+        5,
+        -2,
+        16,
+        33
+      ]
+    }
+  },
+  {
+    "name": "padded break",
+    "html": "<div id=box><span id=a style='padding:2px 5px'>hello<br id=b>world</span></div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          60
+        ]
+      ],
+      "a": [
+        [
+          0,
+          -1,
+          51.0625,
+          31
+        ],
+        [
+          0,
+          29,
+          58.546875,
+          31
+        ]
+      ],
+      "b": [
+        [
+          51.0625,
+          1,
+          0,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        800,
+        60
+      ],
+      "a": [
+        0,
+        -1,
+        58.546875,
+        61
+      ],
+      "b": [
+        51.0625,
+        1,
+        0,
+        27
+      ]
+    }
+  },
+  {
+    "name": "RTL padding",
+    "html": "<div id=box dir=rtl style='width:200px'><span id=a style='padding:2px 5px;border:1px solid'>مرحبا عالم مرحبا</span></div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          200,
+          30
+        ]
+      ],
+      "a": [
+        [
+          66,
+          -2,
+          134,
+          33
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        200,
+        30
+      ],
+      "a": [
+        66,
+        -2,
+        134,
+        33
+      ]
+    }
+  },
+  {
+    "name": "percentage padding",
+    "html": "<div id=box style='width:200px'><span id=a style='padding:2% 5%'>hello</span></div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          200,
+          30
+        ]
+      ],
+      "a": [
+        [
+          0,
+          -3,
+          66.0625,
+          35
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        200,
+        30
+      ],
+      "a": [
+        0,
+        -3,
+        66.0625,
+        35
+      ]
+    }
+  },
+  {
+    "name": "padded intrinsic inline-block",
+    "html": "<div id=box style='display:inline-block'><span id=a style='padding:2px 5px'>hello world</span></div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          114.8125,
+          30
+        ]
+      ],
+      "a": [
+        [
+          0,
+          -1,
+          114.8125,
+          31
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        114.8125,
+        30
+      ],
+      "a": [
+        0,
+        -1,
+        114.8125,
+        31
+      ]
+    }
+  },
+  {
+    "name": "negative margins",
+    "html": "<div id=box><span id=a style='padding:2px 5px;margin:0 -8px'>hello</span><span id=b>world</span></div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ],
+      "a": [
+        [
+          -8,
+          -1,
+          56.0625,
+          31
+        ]
+      ],
+      "b": [
+        [
+          40.0625,
+          1,
+          53.546875,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        800,
+        30
+      ],
+      "a": [
+        -8,
+        -1,
+        56.0625,
+        31
+      ],
+      "b": [
+        40.0625,
+        1,
+        53.546875,
+        27
+      ]
+    }
+  },
+  {
+    "name": "empty paint border box",
+    "html": "<div id=box style='line-height:50px'><span id=a style='padding:3px 5px;border:2px solid #123456;background-color:#abcdef'></span></div><div id=after style='height:10px'></div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          50
+        ]
+      ],
+      "a": [
+        [
+          0,
+          6,
+          14,
+          37
+        ]
+      ],
+      "after": [
+        [
+          0,
+          50,
+          800,
+          10
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        800,
+        50
+      ],
+      "a": [
+        0,
+        6,
+        14,
+        37
+      ],
+      "after": [
+        0,
+        50,
+        800,
+        10
+      ]
+    }
+  },
+  {
+    "name": "right padding shaping boundary",
+    "html": "<div id=box>of<span id=a style='padding-right:5px'>fi</span>ce</div>",
+    "reference_engine": "blink",
+    "reference_note": "CSS Text shaping-break requires an actual nonzero separating edge. The zero left edge preserves the offi ligature; its glyph belongs to the preceding text span. WebKit splits that context. https://www.w3.org/TR/css-text-3/#boundary-shaping",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ],
+      "a": [
+        [
+          31.03125,
+          1,
+          5,
+          27
+        ]
+      ]
+    },
+    "webkit_expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ],
+      "a": [
+        [
+          18.979999542236328,
+          1,
+          17.040000915527344,
+          27
+        ]
+      ]
+    },
+    "blink_expected": {
+      "box": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ],
+      "a": [
+        [
+          31.03125,
+          1,
+          5,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        800,
+        30
+      ],
+      "a": [
+        31.03125,
+        1,
+        5,
+        27
+      ]
+    }
+  },
+  {
+    "name": "empty child inside padding",
+    "html": "<span id=a style='padding:2px 5px'><span id=b></span>hello</span>",
+    "expected": {
+      "a": [
+        [
+          0,
+          -1,
+          56.0625,
+          31
+        ]
+      ],
+      "b": [
+        [
+          5,
+          1,
+          0,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        -1,
+        56.0625,
+        31
+      ],
+      "b": [
+        5,
+        1,
+        0,
+        27
+      ]
+    }
+  },
+  {
+    "name": "negative child inside padding",
+    "html": "<span id=a style='padding:2px 5px'><span id=b style='padding:0 5px;margin:0 -20px'>hello</span></span>",
+    "expected": {
+      "a": [
+        [
+          0,
+          -1,
+          26.0625,
+          31
+        ]
+      ],
+      "b": [
+        [
+          -15,
+          1,
+          56.0625,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        -1,
+        26.0625,
+        31
+      ],
+      "b": [
+        -15,
+        1,
+        56.0625,
+        27
+      ]
+    }
+  },
+  {
+    "name": "closing padding after wrap space",
+    "html": "<div id=box style='width:60px'><span id=a style='padding:0 5px'>one </span>two</div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          60,
+          60
+        ]
+      ],
+      "a": [
+        [
+          0,
+          1,
+          45.75,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        60,
+        60
+      ],
+      "a": [
+        0,
+        1,
+        45.75,
+        27
+      ]
+    }
+  },
+  {
+    "name": "mixed bidi padded inline",
+    "html": "<div id=box dir=rtl style='width:200px'><span id=a style='padding:2px 5px'>مرحبا ABC عالم</span></div>",
+    "expected": {
+      "box": [
+        [
+          0,
+          0,
+          200,
+          30
+        ]
+      ],
+      "a": [
+        [
+          70.375,
+          -1,
+          129.625,
+          31
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "box": [
+        0,
+        0,
+        200,
+        30
+      ],
+      "a": [
+        70.375,
+        -1,
+        129.625,
+        31
+      ]
+    }
+  },
+  {
+    "name": "padded block in inline",
+    "html": "<span id=a style='padding:2px 5px'>before<div id=b style='height:20px'>block</div>after</span>",
+    "expected": {
+      "a": [
+        [
+          0,
+          -1,
+          66.703125,
+          31
+        ],
+        [
+          0,
+          30,
+          800,
+          20
+        ],
+        [
+          0,
+          49,
+          49.875,
+          31
+        ]
+      ],
+      "b": [
+        [
+          0,
+          30,
+          800,
+          20
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        -1,
+        800,
+        81
+      ],
+      "b": [
+        0,
+        30,
+        800,
+        20
+      ]
+    }
+  },
+  {
+    "name": "empty after padded sibling",
+    "html": "<span style='padding:0 5px'>hello</span><span id=a></span><span id=b style='padding:0 7px'>world</span>",
+    "expected": {
+      "a": [
+        [
+          56.0625,
+          1,
+          0,
+          27
+        ]
+      ],
+      "b": [
+        [
+          56.0625,
+          1,
+          67.546875,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        56.0625,
+        1,
+        0,
+        27
+      ],
+      "b": [
+        56.0625,
+        1,
+        67.546875,
+        27
+      ]
+    }
+  },
+  {
+    "name": "empty between padded descendants",
+    "html": "<span id=a style='padding:0 5px'><span style='padding:0 7px'></span><span id=b></span><span style='padding:0 3px'></span></span>",
+    "expected": {
+      "a": [
+        [
+          0,
+          1,
+          30,
+          27
+        ]
+      ],
+      "b": [
+        [
+          19,
+          1,
+          0,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        1,
+        30,
+        27
+      ],
+      "b": [
+        19,
+        1,
+        0,
+        27
+      ]
+    }
+  },
+  {
+    "name": "RTL empty child inside padding",
+    "html": "<div dir=rtl><span id=a style='padding:2px 5px'><span id=b></span>مرحبا</span></div>",
+    "expected": {
+      "a": [
+        [
+          749.171875,
+          -1,
+          50.828125,
+          31
+        ]
+      ],
+      "b": [
+        [
+          795,
+          1,
+          0,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        749.171875,
+        -1,
+        50.828125,
+        31
+      ],
+      "b": [
+        795,
+        1,
+        0,
+        27
+      ]
+    }
+  },
+  {
+    "name": "cancelled margin padding boundary",
+    "html": "<div>of<span id=a style='padding-left:5px;margin-left:-5px'>fi</span>ce</div>",
+    "expected": {
+      "a": [
+        [
+          13.984375,
+          1,
+          17.046875,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        13.984375,
+        1,
+        17.046875,
+        27
+      ]
+    }
+  },
+  {
+    "name": "right padding Arabic context",
+    "html": "<div dir=rtl>مر<span id=a style='padding-left:5px'>حبا</span></div>",
+    "expected": {
+      "a": [
+        [
+          754.171875,
+          1,
+          28.625,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        754.171875,
+        1,
+        28.625,
+        27
+      ]
+    }
+  },
+  {
+    "name": "negative child on wrapped line",
+    "html": "<div style='width:75px'><span id=a style='padding:0 5px'>hello <span id=b style='margin-left:-5px'>world</span> hello</span></div>",
+    "expected": {
+      "a": [
+        [
+          0,
+          1,
+          51.0625,
+          27
+        ],
+        [
+          0,
+          31,
+          48.546875,
+          27
+        ],
+        [
+          0,
+          61,
+          51.0625,
+          27
+        ]
+      ],
+      "b": [
+        [
+          -5,
+          31,
+          53.546875,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        1,
+        51.0625,
+        87
+      ],
+      "b": [
+        -5,
+        31,
+        53.546875,
+        27
+      ]
+    }
+  }
+]

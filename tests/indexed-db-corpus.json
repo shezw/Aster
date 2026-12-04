@@ -1,0 +1,138 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "tree_cache": true,
+  "files": [
+    {
+      "path": "IndexedDB/idbfactory_cmp.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbfactory_cmp.any.js",
+      "git_blob_sha": "2fa4b7b6a484c7899d1100a84455eab7dda329de"
+    },
+    {
+      "path": "IndexedDB/idbkeyrange-includes.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbkeyrange-includes.any.js",
+      "git_blob_sha": "19ba3cbee5217d2682a83ff45868f49d979c4662"
+    },
+    {
+      "path": "IndexedDB/idbkeyrange.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbkeyrange.any.js",
+      "git_blob_sha": "d22167a104be5895e9585b3b913b265edc9b24e7"
+    },
+    {
+      "path": "IndexedDB/idbkeyrange_incorrect.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbkeyrange_incorrect.any.js",
+      "git_blob_sha": "79c7b27f32afaaa7e9b39d138b5a2b0388a21528"
+    },
+    {
+      "path": "IndexedDB/idbrequest-onupgradeneeded.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbrequest-onupgradeneeded.any.js",
+      "git_blob_sha": "1ceb784762d2671768a6724b5666f4cd43ebaf06"
+    },
+    {
+      "path": "IndexedDB/idbfactory-open-request-success.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbfactory-open-request-success.any.js",
+      "git_blob_sha": "4d0d7fd81b29f5615d875ee25efc528dd9c1e900"
+    },
+    {
+      "path": "IndexedDB/idbfactory-open-request-error.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbfactory-open-request-error.any.js",
+      "git_blob_sha": "d96c4717fe6121d700244d651b1531b17fbc6a20"
+    },
+    {
+      "path": "IndexedDB/idbfactory-deleteDatabase-request-success.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbfactory-deleteDatabase-request-success.any.js",
+      "git_blob_sha": "0aa1543baa327febf02effd97e27339c04370f74"
+    },
+    {
+      "path": "IndexedDB/idbrequest_error.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbrequest_error.any.js",
+      "git_blob_sha": "2614db60fb2309e05c552fa6bdf35025e5f4e34a"
+    },
+    {
+      "path": "IndexedDB/idbrequest_result.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbrequest_result.any.js",
+      "git_blob_sha": "035dd54d563a77d231166273935ba56a09e998d2"
+    },
+    {
+      "path": "IndexedDB/transaction-lifetime-empty.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/transaction-lifetime-empty.any.js",
+      "git_blob_sha": "8874d9b7766362165394c92e2e7f075b50c0c284"
+    },
+    {
+      "path": "IndexedDB/transaction-lifetime.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/transaction-lifetime.any.js",
+      "git_blob_sha": "969960c4aecbe9cbe1248e5dfee756420b273ebb"
+    },
+    {
+      "path": "IndexedDB/event-dispatch-active-flag.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/event-dispatch-active-flag.any.js",
+      "git_blob_sha": "88dac346f7557b8a308dd9a54624afff418558fb"
+    },
+    {
+      "path": "IndexedDB/keyorder.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/keyorder.any.js",
+      "git_blob_sha": "fe3eb11fa92b038514e3ab861b7ad304da7d758d"
+    },
+    {
+      "path": "IndexedDB/get-databases.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/get-databases.any.js",
+      "git_blob_sha": "77f091f5581b4f630c76c2b88dfd53d866305ebd"
+    },
+    {
+      "path": "IndexedDB/abort-in-initial-upgradeneeded.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/abort-in-initial-upgradeneeded.any.js",
+      "git_blob_sha": "52b33807d06d20a4ade2bf51b236925dad9ca4bd"
+    },
+    {
+      "path": "IndexedDB/close-in-upgradeneeded.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/close-in-upgradeneeded.any.js",
+      "git_blob_sha": "592cb91309716b2cc4e56bb1bb10f44cf19f0426"
+    },
+    {
+      "path": "IndexedDB/structured-clone-transaction-state.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/structured-clone-transaction-state.any.js",
+      "git_blob_sha": "adf3be2f70aa892bfe8213f7b31d4d3169c6a9b1"
+    },
+    {
+      "path": "IndexedDB/request-abort-ordering.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/request-abort-ordering.any.js",
+      "git_blob_sha": "e050d327695f08303918d0bfb9eb0fc586f97b05"
+    },
+    {
+      "path": "IndexedDB/transaction-scheduling-ordering.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/transaction-scheduling-ordering.any.js",
+      "git_blob_sha": "fa1ef4e160f1f61f6cd908a4ed9e9322f4bbdd7e"
+    },
+    {
+      "path": "IndexedDB/transaction-scheduling-ro-waits-for-rw.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/transaction-scheduling-ro-waits-for-rw.any.js",
+      "git_blob_sha": "5e7127ffbba355b8f556f98c42284a1df5e1669e"
+    },
+    {
+      "path": "IndexedDB/idbdatabase_close.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbdatabase_close.any.js",
+      "git_blob_sha": "1fa105171a7f7f0325cf6edff3923a4cc9ad9f28"
+    },
+    {
+      "path": "IndexedDB/idbtransaction_abort.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbtransaction_abort.any.js",
+      "git_blob_sha": "1f14bbe4d5dd7c82a9fea8dc96cc6e63362d2104"
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js"
+    },
+    {
+      "path": "IndexedDB/resources/support.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/resources/support.js",
+      "git_blob_sha": "732dc3c7f63a81b23d6e163aa6f22850a132f9b3"
+    },
+    {
+      "path": "IndexedDB/resources/support-promises.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/resources/support-promises.js",
+      "git_blob_sha": "f64b73adc903287b58c62bac8b17475d32f753ae"
+    }
+  ]
+}

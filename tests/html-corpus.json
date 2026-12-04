@@ -1,0 +1,348 @@
+{
+  "_meta": {
+    "project": "Aster | A S T E R",
+    "date": "2026-11-16",
+    "author": "shezw",
+    "email": "hello@shezw.com",
+    "link": "https://shezw.com"
+  },
+  "repository": "web-platform-tests/wpt",
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "html/syntax/parsing/resources/README.md",
+      "git_blob_sha": "0f4be3b4f460437e1a1eab95fc98b9807fd177ae",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/README.md"
+    },
+    {
+      "path": "html/syntax/parsing/resources/adoption-agency-reparenting.js",
+      "git_blob_sha": "434d29695eb6b07c192de8a301c0f0cd3bb8db58",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/adoption-agency-reparenting.js"
+    },
+    {
+      "path": "html/syntax/parsing/resources/adoption01.dat",
+      "git_blob_sha": "38f98efded0ae8a4f096f4c1cebba64a914241ea",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/adoption01.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/adoption02.dat",
+      "git_blob_sha": "880cb505a660efdcacd287d50702d6b68a1c94d7",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/adoption02.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/blocks.dat",
+      "git_blob_sha": "a1a9c75218865eaad103a1cbb77263e566868ad2",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/blocks.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/comments01.dat",
+      "git_blob_sha": "f9a4ece8b5b3b6d1fa1dcfd77a75fb541797e8ef",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/comments01.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/common.js",
+      "git_blob_sha": "b3ac9ece70c433f2b01fe8ad18afcf98d3042b32",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/common.js"
+    },
+    {
+      "path": "html/syntax/parsing/resources/doctype01.dat",
+      "git_blob_sha": "9efdaf704bc3c55a36db4cad06e1b323d51486bf",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/doctype01.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/domjs-unsafe.dat",
+      "git_blob_sha": "0a1b10f96d9d62a67d631c640cf0bd68637da63d",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/domjs-unsafe.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/entities01.dat",
+      "git_blob_sha": "9bacebea050d93acf8ddea2bac5d9e4dbd3efbdf",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/entities01.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/entities02.dat",
+      "git_blob_sha": "74965a35f76509d1cd5306112e8d51851d1d6fef",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/entities02.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/foreign-fragment.dat",
+      "git_blob_sha": "e562c6b8ff62c32ccefcf4c4666a1c9dfb45dd85",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/foreign-fragment.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/html5test-com.dat",
+      "git_blob_sha": "d5462575426533d7830c23eee0457451f4b3c4bf",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/html5test-com.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/inbody01.dat",
+      "git_blob_sha": "10f6520f6fe0c64ac57ebee89bdbbbeac1a3849c",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/inbody01.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/isindex.dat",
+      "git_blob_sha": "733f82ea8eef7314b41711d938e056f75a440ca1",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/isindex.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/main-element.dat",
+      "git_blob_sha": "4b103bb0fa34ce745afe2a995c8020a90018bfa0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/main-element.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/math.dat",
+      "git_blob_sha": "d6a8ae56f24f4608c57bbb497c08e19831746ac6",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/math.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/menuitem-element.dat",
+      "git_blob_sha": "f7c8e2c3ca74eb1468ce76170d536cbceb70819c",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/menuitem-element.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/namespace-sensitivity.dat",
+      "git_blob_sha": "050dca752284fbbee72942aa156cc260f784e5c2",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/namespace-sensitivity.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/noscript01.dat",
+      "git_blob_sha": "ec3496ce92fee5878f3455025978c09624cf693a",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/noscript01.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/pending-spec-changes-plain-text-unsafe.dat",
+      "git_blob_sha": "2c546d40b8b1d8a918878a64d19d36dc7fe29204",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/pending-spec-changes-plain-text-unsafe.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/pending-spec-changes.dat",
+      "git_blob_sha": "1647d7f23a96e03d085c03e6a7c87ddd439c0d2d",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/pending-spec-changes.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/plain-text-unsafe.dat",
+      "git_blob_sha": "87a909f0bb7dd5088cb0bb3929bf142e0204be85",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/plain-text-unsafe.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/processing-instructions.dat",
+      "git_blob_sha": "c516eab0943042edb5cca8562c4087329843814b",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/processing-instructions.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/quirks01.dat",
+      "git_blob_sha": "bc58de5ca0b6f77461708fff88b06c2f5a4d3780",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/quirks01.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/ruby.dat",
+      "git_blob_sha": "f4e5e4e48d72f3cd67a56766d898ea5b9f4ce338",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/ruby.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/scriptdata01.dat",
+      "git_blob_sha": "6abcb6571cf59aa10984e3dced97932f35f74065",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/scriptdata01.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/scripted_adoption01.dat",
+      "git_blob_sha": "5cc0f07496a658ef7a91dbcdb652f88e212e93d1",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/scripted_adoption01.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/scripted_ark.dat",
+      "git_blob_sha": "feebeadba1d8a08a136be74ccfe9352587026989",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/scripted_ark.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/scripted_foster01.dat",
+      "git_blob_sha": "a99760a39b7603628b56684111ebd84b784668cf",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/scripted_foster01.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/scripted_webkit01.dat",
+      "git_blob_sha": "3e71c1baccc9bc26200de9d17698f10f01224a6e",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/scripted_webkit01.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/search-element.dat",
+      "git_blob_sha": "052ee598f5c0a350bcf94c6c9017b49bf2562a92",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/search-element.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/svg.dat",
+      "git_blob_sha": "a452e7afa00d3bc62cf0af746a6375d4eec6c39e",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/svg.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tables01.dat",
+      "git_blob_sha": "40798881618870966bce094d37b5ebd158911952",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tables01.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/template.dat",
+      "git_blob_sha": "11888f306c6ac5a1d560cef797ed813f9b04db21",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/template.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/template.js",
+      "git_blob_sha": "b249fb64c71c16f1b6cefcc59668699f769a2341",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/template.js"
+    },
+    {
+      "path": "html/syntax/parsing/resources/test.js",
+      "git_blob_sha": "d993273e77eed7e249fab1dfd68baf15ec401001",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/test.js"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests1.dat",
+      "git_blob_sha": "c4837b472376b1f95814f4dd58a2cb2f8718065d",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests1.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests10.dat",
+      "git_blob_sha": "3b311e4e03cd861cfd13391682ef0cb7d39962d0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests10.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests11.dat",
+      "git_blob_sha": "b9901e79ec4054762a2bdf134b991dea8829b009",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests11.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests12.dat",
+      "git_blob_sha": "63107d277b6a7f1597155ad2527868bbc2c323de",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests12.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests14.dat",
+      "git_blob_sha": "a08b7649ebab76276be3c38d19e75bb9598e5731",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests14.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests15.dat",
+      "git_blob_sha": "93d06a871708a2929e900c331adec80d3697709e",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests15.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests16.dat",
+      "git_blob_sha": "05f34c13e33d3329ee9a4acdbc29d14c84d7d7c5",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests16.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests17.dat",
+      "git_blob_sha": "1c472d1dc1eb8901912449ac00937650f0e69465",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests17.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests18.dat",
+      "git_blob_sha": "a3bb69a16ef57fef47ced9bc3593a68e89e7d0f1",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests18.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests19.dat",
+      "git_blob_sha": "8b133d39a6f75c9c033fe317ac7a06a8eb995f92",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests19.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests2.dat",
+      "git_blob_sha": "9232edde3091880495754475f98377a25c682639",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests2.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests20.dat",
+      "git_blob_sha": "80c57d1aaa7219c70f5eb63e0625525492a1a828",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests20.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests21.dat",
+      "git_blob_sha": "a926b1384e9798fd7ba7e1620b3a2de541ed9bc0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests21.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests22.dat",
+      "git_blob_sha": "31e6d9e331042da8dc42c1d46776691ff30f1fb3",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests22.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests23.dat",
+      "git_blob_sha": "49e4a4ace58be40162fbeb8c900a4c0053fa8b58",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests23.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests24.dat",
+      "git_blob_sha": "f6dc7eb48a53d7417418f8827c9a24031b5edcd7",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests24.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests25.dat",
+      "git_blob_sha": "5bb369b262660dd58d1ae606717cab6359b3c421",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests25.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests26.dat",
+      "git_blob_sha": "1ba2be2dc86699794285b2481b87c54efeb89004",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests26.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests3.dat",
+      "git_blob_sha": "c7583d99e8b698287e1a45042126485c42d3c174",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests3.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests4.dat",
+      "git_blob_sha": "53770de9e6b5edaff0749b04c00640d555ba46bb",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests4.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests5.dat",
+      "git_blob_sha": "1ef8cae421386e5d1faaae4a2be85c267aa8f9b8",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests5.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests6.dat",
+      "git_blob_sha": "8c36dd3d56c0573112e770f0dc7239fa957d1654",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests6.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests7.dat",
+      "git_blob_sha": "aa7e16b408e2e68e0c94c998505980d7aa7b99e1",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests7.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests8.dat",
+      "git_blob_sha": "d532801e497da812cc7eb2ac89bdc9299829a33e",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests8.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests9.dat",
+      "git_blob_sha": "1456324ffc21f3c2c10c2e8aa7ada6b3a5edd62d",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests9.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tests_innerHTML_1.dat",
+      "git_blob_sha": "09e0456f0f12d4564fed2f89e349549d990c163d",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tests_innerHTML_1.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/tricky01.dat",
+      "git_blob_sha": "753502a2619e0ba75fcb93957c6d2e544183f561",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/tricky01.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/void-in-phrasing.dat",
+      "git_blob_sha": "b7dbd1e7cec2a8420cd50006edfc9790414034b5",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/void-in-phrasing.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/webkit01.dat",
+      "git_blob_sha": "fc7f5c80e07e4b1f4833dcbda5fef2df1b2291b2",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/webkit01.dat"
+    },
+    {
+      "path": "html/syntax/parsing/resources/webkit02.dat",
+      "git_blob_sha": "47a3c5713ea8646ca4c825846969b150cdf28154",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/syntax/parsing/resources/webkit02.dat"
+    }
+  ]
+}

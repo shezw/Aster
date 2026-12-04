@@ -1,0 +1,185 @@
+{
+  "tree_cache": true,
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "html/semantics/scripting-1/the-script-element/script-supports.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/script-supports.html",
+      "git_blob_sha": "495056fce9ade1d8ffb9568c0b2695c7f14c7342",
+      "expected_tests": 5
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/script-referrerpolicy-idl.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/script-referrerpolicy-idl.html",
+      "git_blob_sha": "bf01cb83b8cebbd840b9f6e443d8037f0208941b",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/script-crossorigin.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/script-crossorigin.html",
+      "git_blob_sha": "52857a08ea0ec4459e28b97a07beddc4253b577a",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/script-text.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/script-text.html",
+      "git_blob_sha": "6e864722467451e870024369d33f417e2feafcc5",
+      "expected_tests": 6
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/script-text-modifications.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/script-text-modifications.html",
+      "git_blob_sha": "eca8ab1cb749c9556cbe2d4da1bf5f9f5f664318",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/nomodule-reflect.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/nomodule-reflect.html",
+      "git_blob_sha": "d6a850f58fe0e3f604640169d385a48e32c3bad7",
+      "expected_tests": 10
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/nomodule-set-on-inline-classic-scripts.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/nomodule-set-on-inline-classic-scripts.html",
+      "git_blob_sha": "588d59975cbd02927aa717d8c2dd939da8336365",
+      "expected_tests": 4
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/nomodule-set-on-inline-module-script.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/nomodule-set-on-inline-module-script.html",
+      "git_blob_sha": "b11c25932e9557697339692b884397a73f8f99d1",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/script-type-and-language-empty.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/script-type-and-language-empty.html",
+      "git_blob_sha": "6ce1b279f74f725bb43f6782e1713be807d5a14f",
+      "expected_tests": 4
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/script-type-and-language-js.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/script-type-and-language-js.html",
+      "git_blob_sha": "009123de2b56e47442df017d603f833a36fde88b",
+      "expected_tests": 456
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/script-type-and-language-with-params.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/script-type-and-language-with-params.html",
+      "git_blob_sha": "977ee7d0a482e402c328bc803aef31fd85471718",
+      "expected_tests": 3
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/script-type-whitespace.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/script-type-whitespace.html",
+      "git_blob_sha": "5e8acb1a17bace7ad5f55ac9a3545bbb1220ae10",
+      "expected_tests": 5
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/script-for-event.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/script-for-event.html",
+      "git_blob_sha": "552ea7041a30ffae71a662b11797ecf0f336ea5e",
+      "expected_tests": 18
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/emptyish-script-elements.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/emptyish-script-elements.html",
+      "git_blob_sha": "37f4a87c95ea21fdadee85575ad24e7fed9fba55",
+      "expected_tests": 7
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/changing-src.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/changing-src.html",
+      "git_blob_sha": "e80d803342f028208f76589ae5316da5c15cb7bb",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/change-src-attr-prepare-a-script.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/change-src-attr-prepare-a-script.html",
+      "git_blob_sha": "9dc3808c90ca1d368a05b15e1e522a3f2c619b08",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/remove-src-attr-prepare-a-script.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/remove-src-attr-prepare-a-script.html",
+      "git_blob_sha": "7caacb5917c921bac9083a41277e3dcd03075df8",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/src-empty-or-invalid-error-event-queued.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/src-empty-or-invalid-error-event-queued.html",
+      "git_blob_sha": "4f9112eb28612df86b295e0b9986c51313f4fbb1",
+      "expected_tests": 4
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/async_001.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/async_001.htm",
+      "git_blob_sha": "370152683b9ca38f778e7d9fe5e7d8fb6ccc884f",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/async_002.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/async_002.htm",
+      "git_blob_sha": "e1850ff6e169bd807d3940e0bd07cc50f102bc38",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/async_003.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/async_003.htm",
+      "git_blob_sha": "c6d84f9a875fd9b792e35a03fb33dd0eba7a5746",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/async_004.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/async_004.htm",
+      "git_blob_sha": "5d9df099b750cd9aa25480fe38f3e2c0557d2057",
+      "expected_tests": 1
+    }
+  ],
+  "resources": [
+    {
+      "path": "common/utils.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/common/utils.js",
+      "git_blob_sha": "d410b0753582e061572302f3ce9118e95635c6b1"
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/changing-src.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/changing-src.js",
+      "git_blob_sha": "0395f98f2ddb0e976148a0f376ed42102badfe77"
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/resources/script-type-and-language-js.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/resources/script-type-and-language-js.js",
+      "git_blob_sha": "d357bc49944df2791d351c05f66a3d377ee25acf"
+    },
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "resources/testharnessreport.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharnessreport.js",
+      "git_blob_sha": "405a2d8b06f00fe8292e0e9d5b917e193cfd416c"
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/resources/flag-setter.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/resources/flag-setter.js",
+      "git_blob_sha": "3274e5bfeb26c627f5c887784e239c45b01de876"
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/resources/cocoa-module.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/resources/cocoa-module.js",
+      "git_blob_sha": "24360a7bfe7e05a0cb253841367e71dc1e93b5c7"
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/resources/controlled-stylesheet.py",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/resources/controlled-stylesheet.py",
+      "git_blob_sha": "a6638e02a8d131f2c6bde4a1f5b31c00128cc7c9"
+    },
+    {
+      "path": "html/semantics/scripting-1/the-script-element/log.py",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/scripting-1/the-script-element/log.py",
+      "git_blob_sha": "2a6cc3302962e4bc4fe1c180aea76bbf09ca68a4"
+    }
+  ]
+}

@@ -1,0 +1,105 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "harness": [
+    "wpt_async_harness.js"
+  ],
+  "files": [
+    {
+      "path": "dom/nodes/MutationObserver-sanity.html",
+      "git_blob_sha": "7ce1fb9f6ecd3a667caf3676b5dcdf79857f150d",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/MutationObserver-sanity.html",
+      "expected_tests": 16
+    },
+    {
+      "path": "dom/nodes/MutationObserver-overlapping-registrations.html",
+      "git_blob_sha": "206bb31e885f18678f88f58d93713ecc0e386adc",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/MutationObserver-overlapping-registrations.html",
+      "expected_tests": 3
+    },
+    {
+      "path": "dom/nodes/MutationObserver-callback-arguments.html",
+      "git_blob_sha": "d64758cb4fa00d25ad3dafe576a0098c902922b7",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/MutationObserver-callback-arguments.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "dom/nodes/MutationObserver-disconnect.html",
+      "git_blob_sha": "883edecf74403843b19dc6b295f3b973b9861089",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/MutationObserver-disconnect.html",
+      "expected_tests": 2
+    },
+    {
+      "path": "dom/nodes/MutationObserver-attributes.html",
+      "git_blob_sha": "6721b7eecd13a8254b95940eceec33fc87e2d501",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/MutationObserver-attributes.html",
+      "expected_tests": 42
+    },
+    {
+      "path": "dom/nodes/MutationObserver-callback-tricky.html",
+      "git_blob_sha": "bacc2267362b1fdb60f796b5b293da8d794f8b5d",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/MutationObserver-callback-tricky.html",
+      "expected_tests": 2
+    },
+    {
+      "path": "dom/nodes/MutationObserver-characterData.html",
+      "git_blob_sha": "19d64cc73be8c0f33c229a1ec89d13faf2fdea63",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/MutationObserver-characterData.html",
+      "expected_tests": 23
+    },
+    {
+      "path": "dom/nodes/MutationObserver-childList.html",
+      "git_blob_sha": "5bfe3e322d522a8193eada26114e888b04c4dc48",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/MutationObserver-childList.html",
+      "expected_tests": 40
+    },
+    {
+      "path": "dom/nodes/MutationObserver-document.html",
+      "git_blob_sha": "4662b23459bb677c515c8bfba8e24a9a5dc65e1e",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/MutationObserver-document.html",
+      "expected_tests": 4
+    },
+    {
+      "path": "dom/nodes/MutationObserver-inner-outer.html",
+      "git_blob_sha": "9f6d871417dcb006380f6e59bd0c0a031fd7e78e",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/MutationObserver-inner-outer.html",
+      "expected_tests": 3
+    },
+    {
+      "path": "dom/nodes/MutationObserver-takeRecords.html",
+      "git_blob_sha": "6a27ef77ecacf55a7eaaae18cdd007e017e42cd9",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/MutationObserver-takeRecords.html",
+      "expected_tests": 3
+    },
+    {
+      "path": "dom/nodes/MutationObserver-textContent.html",
+      "git_blob_sha": "404cc259340456364e9eb1ef2e5c90a7ff80090c",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/MutationObserver-textContent.html",
+      "expected_tests": 4
+    },
+    {
+      "path": "dom/nodes/MutationObserver-callback-order.window.js",
+      "git_blob_sha": "b223e46a004284d81efff9e7f14895ba57520573",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/MutationObserver-callback-order.window.js",
+      "expected_tests": 3
+    },
+    {
+      "path": "dom/nodes/MutationObserver-transient-registered-observers.window.js",
+      "git_blob_sha": "6d742849399245e5637cb4df5528a26270300899",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/MutationObserver-transient-registered-observers.window.js",
+      "expected_tests": 15
+    },
+    {
+      "path": "css/cssom/MutationObserver-style.html",
+      "git_blob_sha": "673822d11e1de07d35e616c798ef5d44355962f7",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/MutationObserver-style.html",
+      "expected_tests": 2
+    }
+  ],
+  "resources": [
+    {
+      "path": "dom/nodes/mutationobservers.js",
+      "git_blob_sha": "a95529ab39cdcbc19c627d1b1dc998ac426c5e9b",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/mutationobservers.js"
+    }
+  ]
+}

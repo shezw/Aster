@@ -1,0 +1,7 @@
+{
+  "dom/ranges/Range-attribute-nodes.html": [
+    "insertNode() into an Attr-rooted range throws HierarchyRequestError",
+    "surroundContents() on an Attr-rooted range throws HierarchyRequestError",
+    "insertNode() with an Attr node argument throws HierarchyRequestError"
+  ]
+}

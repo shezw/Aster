@@ -1,0 +1,100 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "tree_cache": true,
+  "files": [
+    {
+      "path": "html/semantics/forms/the-input-element/show-picker-cross-origin-iframe.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/show-picker-cross-origin-iframe.html",
+      "git_blob_sha": "c8197cc18081be33e525d2fdf4cbdb05071304a5",
+      "expected_tests": 4,
+      "requires": "child-browsing-context"
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/show-picker-disabled-readonly.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/show-picker-disabled-readonly.html",
+      "git_blob_sha": "5cf03f32fff27d48c282550c9bee5a1f056b97a1",
+      "expected_tests": 44,
+      "blessings": 22
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/show-picker-does-not-focus.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/show-picker-does-not-focus.html",
+      "git_blob_sha": "8b257c7d1f97d1bf07c8d57c3e7728fccac3fdfb",
+      "expected_tests": 22,
+      "blessings": 22
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/show-picker-user-gesture.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/show-picker-user-gesture.html",
+      "git_blob_sha": "c6ebb7a491a2214a17da26c95c3d295c0b9da2cb",
+      "expected_tests": 63,
+      "blessings": 42
+    },
+    {
+      "path": "html/semantics/forms/the-select-element/show-picker-being-cv-hidden.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-select-element/show-picker-being-cv-hidden.html",
+      "git_blob_sha": "8990734f9366b9ebb6379adfa3b7a758c820523f",
+      "expected_tests": 1,
+      "blessings": 2
+    },
+    {
+      "path": "html/semantics/forms/the-select-element/show-picker-being-rendered.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-select-element/show-picker-being-rendered.html",
+      "git_blob_sha": "e7be4aea526f2b13fcc80dec9bd4c62d8d8b6611",
+      "expected_tests": 1,
+      "blessings": 2
+    },
+    {
+      "path": "html/semantics/forms/the-select-element/show-picker-cross-origin-iframe.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-select-element/show-picker-cross-origin-iframe.html",
+      "git_blob_sha": "3f710b39c60beb205ac131929849442fac2cf430",
+      "expected_tests": 4,
+      "requires": "child-browsing-context"
+    },
+    {
+      "path": "html/semantics/forms/the-select-element/show-picker-disabled.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-select-element/show-picker-disabled.html",
+      "git_blob_sha": "f20bc2cf61b2544892740bf7c37fe617e1ca25ef",
+      "expected_tests": 1,
+      "blessings": 0
+    },
+    {
+      "path": "html/semantics/forms/the-select-element/show-picker-multiple.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-select-element/show-picker-multiple.html",
+      "git_blob_sha": "c38e98ee4e95aa4ae0cc9603ca55c9970faf3b1b",
+      "expected_tests": 1,
+      "blessings": 1
+    },
+    {
+      "path": "html/semantics/forms/the-select-element/show-picker-size.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-select-element/show-picker-size.html",
+      "git_blob_sha": "b9b10c42a9126d21fbf31c704b83d001edc5b7a4",
+      "expected_tests": 1,
+      "blessings": 1
+    },
+    {
+      "path": "html/semantics/forms/the-select-element/show-picker-user-gesture.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-select-element/show-picker-user-gesture.html",
+      "git_blob_sha": "7a9d88cb1c33eea8410f5bfb33aef0c457bfeb88",
+      "expected_tests": 2,
+      "blessings": 1
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "resources/testdriver.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testdriver.js",
+      "git_blob_sha": "d7002b0b0914f0eab9fbe23100d5df26eb3cec81"
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/input-types.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/input-types.js",
+      "git_blob_sha": "44567510523622ff06f3ffccdd26cd44f864f372"
+    }
+  ]
+}

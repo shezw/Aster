@@ -1,0 +1,260 @@
+[
+  {
+    "id": "baidu",
+    "category": "搜索",
+    "name": "百度",
+    "url": "https://www.baidu.com/",
+    "task": "搜索 HTML 标准，打开一条结果再返回",
+    "required_states": [
+      "输入框中显示完整查询",
+      "可读的结果标题与摘要",
+      "详情正文",
+      "返回后原查询与结果位置"
+    ]
+  },
+  {
+    "id": "bing",
+    "category": "搜索",
+    "name": "Bing",
+    "url": "https://www.bing.com/",
+    "task": "搜索 CSS Grid，打开一个结果再返回",
+    "required_states": [
+      "输入框回显 CSS Grid",
+      "搜索结果标题及摘要",
+      "打开的网页正文",
+      "原查询与列表恢复"
+    ]
+  },
+  {
+    "id": "xinhua",
+    "category": "资讯",
+    "name": "新华网",
+    "url": "https://www.news.cn/",
+    "task": "从首页进入要闻，打开一篇文章并读到文末",
+    "required_states": [
+      "站名与要闻入口",
+      "要闻列表",
+      "文章标题及首段",
+      "末段可见"
+    ]
+  },
+  {
+    "id": "guardian",
+    "category": "资讯",
+    "name": "The Guardian",
+    "url": "https://www.theguardian.com/international",
+    "task": "从首页进入 World，打开一篇新闻并继续阅读",
+    "required_states": [
+      "World 导航可见",
+      "World 新闻列表",
+      "新闻标题与正文",
+      "滚动后正文内容变化"
+    ]
+  },
+  {
+    "id": "mdn",
+    "category": "文档知识",
+    "name": "MDN",
+    "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/Properties/display",
+    "task": "阅读 display，点目录到 Examples，再回目录",
+    "required_states": [
+      "display 标题可读",
+      "Examples 目录目标",
+      "目标章节未被顶部栏遮挡",
+      "返回到原目录位置"
+    ]
+  },
+  {
+    "id": "wikipedia",
+    "category": "文档知识",
+    "name": "Wikipedia",
+    "url": "https://en.wikipedia.org/wiki/World_Wide_Web",
+    "task": "阅读 World Wide Web，使用目录定位 History，再打开正文链接",
+    "required_states": [
+      "词条标题与导言",
+      "History 标题及正文",
+      "指向另一词条的链接",
+      "目标词条正文"
+    ]
+  },
+  {
+    "id": "vue",
+    "category": "文档知识",
+    "name": "Vue 中文文档",
+    "url": "https://cn.vuejs.org/guide/essentials/reactivity-fundamentals.html",
+    "task": "定位响应式基础中的 ref() 说明并打开相邻章节",
+    "required_states": [
+      "中文标题和侧栏",
+      "ref() 说明与代码",
+      "下一章节入口",
+      "新章节标题"
+    ]
+  },
+  {
+    "id": "webdev",
+    "category": "博客与内容发布",
+    "name": "web.dev",
+    "url": "https://web.dev/blog",
+    "task": "打开博客列表中的一篇文章，再通过文中链接继续阅读",
+    "required_states": [
+      "文章列表与可辨识标题",
+      "文章标题及正文",
+      "正文中的链接",
+      "相应目标内容"
+    ]
+  },
+  {
+    "id": "zhang",
+    "category": "博客与内容发布",
+    "name": "张鑫旭技术博客",
+    "url": "https://www.zhangxinxu.com/wordpress/",
+    "task": "打开首页第一篇技术文章，读到正文末尾，再返回",
+    "required_states": [
+      "文章列表",
+      "文章标题",
+      "首段与末段可读",
+      "返回后原文章入口可见"
+    ]
+  },
+  {
+    "id": "apple",
+    "category": "商品目录",
+    "name": "Apple 中国",
+    "url": "https://www.apple.com.cn/mac/",
+    "task": "浏览 Mac 产品，打开 MacBook Air 进一步了解页面",
+    "required_states": [
+      "Mac 产品栏",
+      "MacBook Air 名称及产品图",
+      "进一步了解入口",
+      "产品详情页标题和主图"
+    ]
+  },
+  {
+    "id": "ikea",
+    "category": "商品目录",
+    "name": "宜家中国",
+    "url": "https://www.ikea.cn/cn/zh/",
+    "task": "搜索椅子，从结果打开一件商品",
+    "required_states": [
+      "搜索栏中的椅子",
+      "带图商品结果",
+      "点中的商品名与主图",
+      "商品价格或规格"
+    ]
+  },
+  {
+    "id": "openlibrary",
+    "category": "商品目录",
+    "name": "Open Library",
+    "url": "https://openlibrary.org/",
+    "task": "搜索 Frankenstein，打开一个作品详情",
+    "required_states": [
+      "查询可见",
+      "结果中的书名和作者",
+      "作品详情",
+      "可读的版本信息"
+    ]
+  },
+  {
+    "id": "govuk",
+    "category": "表单服务",
+    "name": "GOV.UK",
+    "url": "https://www.gov.uk/calculate-your-holiday-entitlement",
+    "task": "启动假期计算，选择按日工作计算并前进一步",
+    "required_states": [
+      "服务说明和启动按钮",
+      "可选的工作方式",
+      "被选选项状态",
+      "下一步的问题及输入控件"
+    ]
+  },
+  {
+    "id": "calculator",
+    "category": "表单服务",
+    "name": "Calculator.net",
+    "url": "https://www.calculator.net/date-calculator.html",
+    "task": "用日期间隔表单计算同一年 1 月 1 日至 1 月 11 日的普通日期差",
+    "required_states": [
+      "日期间隔表单",
+      "两端日期可确认",
+      "计算后显示 10 days"
+    ]
+  },
+  {
+    "id": "github",
+    "category": "社区",
+    "name": "GitHub",
+    "url": "https://github.com/facebook/react",
+    "task": "从 React 项目首页进入公开 Issues，再打开一个已有问题",
+    "required_states": [
+      "项目名与 Issues 标签",
+      "问题列表",
+      "选中的问题标题",
+      "问题正文或评论"
+    ]
+  },
+  {
+    "id": "stackoverflow",
+    "category": "社区",
+    "name": "Stack Overflow",
+    "url": "https://stackoverflow.com/questions/tagged/css",
+    "task": "打开 CSS 标签页的一条已有回答的问题，再定位答案",
+    "required_states": [
+      "CSS 标签及问题列表",
+      "被选问题标题",
+      "答案区域",
+      "答案正文可读"
+    ]
+  },
+  {
+    "id": "v2ex",
+    "category": "社区",
+    "name": "V2EX",
+    "url": "https://www.v2ex.com/",
+    "task": "从首页打开一个带回复的话题，滚动到回复并返回",
+    "required_states": [
+      "主题列表",
+      "话题标题",
+      "回复正文",
+      "返回到原主题入口"
+    ]
+  },
+  {
+    "id": "caniuse",
+    "category": "交互工具",
+    "name": "Can I use",
+    "url": "https://caniuse.com/",
+    "task": "输入 CSS Grid，打开 Grid Layout 并读取支持表",
+    "required_states": [
+      "搜索框回显 CSS Grid",
+      "对应特性名称",
+      "浏览器列及版本行",
+      "单元格中的支持情况可辨识"
+    ]
+  },
+  {
+    "id": "typescript",
+    "category": "交互工具",
+    "name": "TypeScript Playground",
+    "url": "https://www.typescriptlang.org/play/",
+    "task": "将编辑器内容替换为 const x: number = 2，查看生成的 JavaScript",
+    "required_states": [
+      "编辑器与输出页签",
+      "编辑区显示新代码",
+      "生成区显示 x 与 2 且类型注解已移除"
+    ]
+  },
+  {
+    "id": "excalidraw",
+    "category": "交互工具",
+    "name": "Excalidraw",
+    "url": "https://excalidraw.com/",
+    "task": "选矩形工具，拖出矩形再撤销",
+    "required_states": [
+      "绘图区域与矩形工具",
+      "工具选中反馈",
+      "对应区域出现矩形",
+      "撤销后原区域清空"
+    ]
+  }
+]

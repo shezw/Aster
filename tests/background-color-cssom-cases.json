@@ -1,0 +1,66 @@
+[
+  {
+    "id": "color-00",
+    "css": "color:lime;background:linear-gradient(to right,rgb(none 128 0),blue)"
+  },
+  {
+    "id": "color-01",
+    "css": "color:lime;background:linear-gradient(to right,rgba(100% none 50% / none),blue)"
+  },
+  {
+    "id": "color-02",
+    "css": "color:lime;background:linear-gradient(to right,rgb(none none none),blue)"
+  },
+  {
+    "id": "color-03",
+    "css": "color:lime;background:linear-gradient(to right,hsl(none 100% 50%),blue)"
+  },
+  {
+    "id": "color-04",
+    "css": "color:lime;background:linear-gradient(to right,HSLA(480deg NONE 50% / 100%),blue)"
+  },
+  {
+    "id": "color-05",
+    "css": "color:lime;background:linear-gradient(to right,hsl(none none none / none),blue)"
+  },
+  {
+    "id": "color-06",
+    "css": "color:lime;background:linear-gradient(to right,hwb(740deg none 30% / .5),blue)"
+  },
+  {
+    "id": "color-07",
+    "css": "color:lime;background:linear-gradient(to right,hwb(none none none / none),blue)"
+  },
+  {
+    "id": "color-08",
+    "css": "color:lime;background:linear-gradient(to right,color(srgb none .5 0 / none),blue)"
+  },
+  {
+    "id": "color-09",
+    "css": "color:lime;background:linear-gradient(to right,color(srgb 1 0 0),blue)"
+  },
+  {
+    "id": "color-10",
+    "css": "color:lime;background:linear-gradient(to right,color(srgb 125% -.5 0 / 2),blue)"
+  },
+  {
+    "id": "color-11",
+    "css": "color:lime;background:linear-gradient(to right,color(srgb .000001 0 0),blue)"
+  },
+  {
+    "id": "color-12",
+    "css": "color:lime;background:linear-gradient(to right,color(srgb 0 0 1 / -2),blue)"
+  },
+  {
+    "id": "color-13",
+    "css": "color:lime;background:linear-gradient(to right,rgb(none 255 0 / 0),blue)"
+  },
+  {
+    "id": "color-14",
+    "css": "color:lime;background:linear-gradient(to right,rgb(0 0 0 / none),blue)"
+  },
+  {
+    "id": "color-15",
+    "css": "color:lime;background:linear-gradient(to right,color(srgb 0.125 0.0625 0.25 / .25),blue)"
+  }
+]

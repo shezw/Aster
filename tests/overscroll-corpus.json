@@ -1,0 +1,36 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "scope": "Every file in css/css-overscroll-behavior/parsing at the pinned revision.",
+  "files": [
+    {
+      "path": "css/css-overscroll-behavior/parsing/overscroll-behavior-computed.html",
+      "git_blob_sha": "4bbcc806e07d94321c6c8a0d1f857d7dff0f48b9",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-overscroll-behavior/parsing/overscroll-behavior-computed.html",
+      "expected_tests": 28
+    },
+    {
+      "path": "css/css-overscroll-behavior/parsing/overscroll-behavior-invalid.html",
+      "git_blob_sha": "eefe0ca328ecc8c346d83de274e4bd3e8e882733",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-overscroll-behavior/parsing/overscroll-behavior-invalid.html",
+      "expected_tests": 15
+    },
+    {
+      "path": "css/css-overscroll-behavior/parsing/overscroll-behavior-valid.html",
+      "git_blob_sha": "d3a4e5f5b3ee7e88c7e59dba7c8582feff653a62",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-overscroll-behavior/parsing/overscroll-behavior-valid.html",
+      "expected_tests": 28
+    }
+  ],
+  "resources": [
+    {
+      "path": "css/support/parsing-testcommon.js",
+      "git_blob_sha": "e2adffa46246f763f3fa369257a3d93a1af15aec",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/parsing-testcommon.js"
+    },
+    {
+      "path": "css/support/computed-testcommon.js",
+      "git_blob_sha": "8e746258061009f29f6ccdde164241729cf065b0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/computed-testcommon.js"
+    }
+  ]
+}

@@ -1,0 +1,14 @@
+<!doctype html>
+<!-- Aster | A S T E R | 2026-11-16
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<html lang="en"><head><meta charset="utf-8"><title>Aster form controls</title><link rel="stylesheet" href="app.css"></head>
+<body><header><h1>Device preferences</h1><p>Local form state · keyboard and pointer input</p></header>
+<form id="settings"><section><h2>Operation</h2>
+<label id="alerts-label"><input id="alerts" type="checkbox">Alerts</label>
+<label id="offline-label"><input id="offline" type="checkbox" checked>Offline storage</label>
+<label id="low-label"><input id="low" type="radio" name="power" checked>Low power</label>
+<label id="full-label"><input id="full" type="radio" name="power">Full performance</label></section>
+<section><h2>Identity</h2><label for="name">Device name</label><input id="name" value="Station 01">
+<p>你好 · مرحبا · á</p><button id="reset" type="reset">Restore defaults</button>
+<div id="status"></div></section></form><footer>Space toggles a choice. Arrow keys change the radio selection. Reset restores defaults.</footer>
+<script src="app.js"></script></body></html>

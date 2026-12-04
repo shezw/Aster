@@ -1,0 +1,54 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "scope": "Complete object-fit and object-position parsing and computed-value files.",
+  "files": [
+    {
+      "path": "css/css-images/parsing/object-fit-computed.html",
+      "git_blob_sha": "5d8b7c1f88f9a6ffeb53ccff8e1f7452e8acbcf9",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-images/parsing/object-fit-computed.html",
+      "expected_tests": 6
+    },
+    {
+      "path": "css/css-images/parsing/object-fit-invalid.html",
+      "git_blob_sha": "f76460f56da89bfe1c94ef884f9d981869bf04cd",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-images/parsing/object-fit-invalid.html",
+      "expected_tests": 5
+    },
+    {
+      "path": "css/css-images/parsing/object-fit-valid.html",
+      "git_blob_sha": "f8905624287312ace1dcee3f9c2056177dd3f226",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-images/parsing/object-fit-valid.html",
+      "expected_tests": 9
+    },
+    {
+      "path": "css/css-images/parsing/object-position-computed.html",
+      "git_blob_sha": "97489149e922e3cb0bc5cec88af61afe74fd8f59",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-images/parsing/object-position-computed.html",
+      "expected_tests": 16
+    },
+    {
+      "path": "css/css-images/parsing/object-position-invalid.html",
+      "git_blob_sha": "320f1a07c435d67af4225ee99efaa3ba09c03ed1",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-images/parsing/object-position-invalid.html",
+      "expected_tests": 13
+    },
+    {
+      "path": "css/css-images/parsing/object-position-valid.html",
+      "git_blob_sha": "90178c660229041245c136c6c2aa14060a23bef9",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-images/parsing/object-position-valid.html",
+      "expected_tests": 18
+    }
+  ],
+  "resources": [
+    {
+      "path": "css/support/parsing-testcommon.js",
+      "git_blob_sha": "e2adffa46246f763f3fa369257a3d93a1af15aec",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/parsing-testcommon.js"
+    },
+    {
+      "path": "css/support/computed-testcommon.js",
+      "git_blob_sha": "8e746258061009f29f6ccdde164241729cf065b0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/computed-testcommon.js"
+    }
+  ]
+}

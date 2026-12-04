@@ -1,0 +1,11 @@
+{
+  "webkit": {
+    "Condition \"(color:red)and/**/(display:flex)\"": "Error: : expected true, got false",
+    "Condition \"not (bad])\"": "Error: : expected false, got true",
+    "Condition \"color:red) and (color:blue\"": "Error: : expected true, got false",
+    "Condition \"color:red) or (unknown:x\"": "Error: : expected true, got false"
+  },
+  "blink": {
+    "Declaration [\"--theme\",\"\"]": "Error: : expected true, got false"
+  }
+}

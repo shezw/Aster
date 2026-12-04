@@ -1,0 +1,582 @@
+[
+  {
+    "name": "rotate90",
+    "html": "<div id=a></div>",
+    "css": "#a{background-color:red}#b{background-color:blue}#p{background-color:green}#a{position:absolute;left:100px;top:40px;width:80px;height:40px;transform-origin:0 0;transform:rotate(90deg)}",
+    "samples": [
+      {
+        "x": 80,
+        "y": 60,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      },
+      {
+        "x": 120,
+        "y": 60,
+        "rgb": [
+          255,
+          255,
+          255
+        ],
+        "hit": ""
+      }
+    ],
+    "webkit_hits": {
+      "80,60": "a",
+      "120,60": ""
+    },
+    "blink_hits": {
+      "80,60": "a",
+      "120,60": ""
+    }
+  },
+  {
+    "name": "rotate45",
+    "html": "<div id=a></div>",
+    "css": "#a{background-color:red}#b{background-color:blue}#p{background-color:green}#a{position:absolute;left:100px;top:40px;width:80px;height:40px;transform-origin:0 0;transform:rotate(45deg)}",
+    "samples": [
+      {
+        "x": 100,
+        "y": 60,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      },
+      {
+        "x": 75,
+        "y": 45,
+        "rgb": [
+          255,
+          255,
+          255
+        ],
+        "hit": ""
+      }
+    ],
+    "webkit_hits": {
+      "100,60": "a",
+      "75,45": ""
+    },
+    "blink_hits": {
+      "100,60": "a",
+      "75,45": ""
+    }
+  },
+  {
+    "name": "negative-scale",
+    "html": "<div id=a></div>",
+    "css": "#a{background-color:red}#b{background-color:blue}#p{background-color:green}#a{position:absolute;left:100px;top:40px;width:80px;height:40px;transform-origin:0 0;transform:scale(-1,1)}",
+    "samples": [
+      {
+        "x": 60,
+        "y": 60,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      },
+      {
+        "x": 120,
+        "y": 60,
+        "rgb": [
+          255,
+          255,
+          255
+        ],
+        "hit": ""
+      }
+    ],
+    "webkit_hits": {
+      "60,60": "a",
+      "120,60": ""
+    },
+    "blink_hits": {
+      "60,60": "a",
+      "120,60": ""
+    }
+  },
+  {
+    "name": "skew",
+    "html": "<div id=a></div>",
+    "css": "#a{background-color:red}#b{background-color:blue}#p{background-color:green}#a{position:absolute;left:100px;top:40px;width:80px;height:40px;transform-origin:0 0;transform:skewX(45deg)}",
+    "samples": [
+      {
+        "x": 125,
+        "y": 60,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      },
+      {
+        "x": 105,
+        "y": 60,
+        "rgb": [
+          255,
+          255,
+          255
+        ],
+        "hit": ""
+      }
+    ],
+    "webkit_hits": {
+      "125,60": "a",
+      "105,60": ""
+    },
+    "blink_hits": {
+      "125,60": "a",
+      "105,60": ""
+    }
+  },
+  {
+    "name": "singular",
+    "html": "<div id=a></div>",
+    "css": "#a{background-color:red}#b{background-color:blue}#p{background-color:green}#a{position:absolute;left:100px;top:40px;width:80px;height:40px;transform-origin:0 0;transform:scale(0)}",
+    "samples": [
+      {
+        "x": 100,
+        "y": 40,
+        "rgb": [
+          255,
+          255,
+          255
+        ],
+        "hit": ""
+      }
+    ],
+    "webkit_hits": {
+      "100,40": ""
+    },
+    "blink_hits": {
+      "100,40": ""
+    }
+  },
+  {
+    "name": "translation-scale-order",
+    "html": "<div id=a></div>",
+    "css": "#a{background-color:red}#b{background-color:blue}#p{background-color:green}#a{position:absolute;left:100px;top:40px;width:80px;height:40px;transform-origin:0 0;transform:translate(20px) scale(2)}",
+    "samples": [
+      {
+        "x": 130,
+        "y": 50,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      },
+      {
+        "x": 110,
+        "y": 50,
+        "rgb": [
+          255,
+          255,
+          255
+        ],
+        "hit": ""
+      }
+    ],
+    "webkit_hits": {
+      "130,50": "a",
+      "110,50": ""
+    },
+    "blink_hits": {
+      "130,50": "a",
+      "110,50": ""
+    }
+  },
+  {
+    "name": "scale-translation-order",
+    "html": "<div id=a></div>",
+    "css": "#a{background-color:red}#b{background-color:blue}#p{background-color:green}#a{position:absolute;left:100px;top:40px;width:80px;height:40px;transform-origin:0 0;transform:scale(2) translate(20px)}",
+    "samples": [
+      {
+        "x": 150,
+        "y": 50,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      },
+      {
+        "x": 130,
+        "y": 50,
+        "rgb": [
+          255,
+          255,
+          255
+        ],
+        "hit": ""
+      }
+    ],
+    "webkit_hits": {
+      "150,50": "a",
+      "130,50": ""
+    },
+    "blink_hits": {
+      "150,50": "a",
+      "130,50": ""
+    }
+  },
+  {
+    "name": "nested-transform",
+    "html": "<div id=p><div id=a></div></div>",
+    "css": "#a{background-color:red}#b{background-color:blue}#p{background-color:green}#p{position:absolute;left:100px;top:40px;width:100px;height:100px;transform-origin:0 0;transform:rotate(90deg)}#a{position:absolute;left:20px;top:10px;width:20px;height:20px;transform-origin:0 0;transform:scale(1.5)}",
+    "samples": [
+      {
+        "x": 70,
+        "y": 75,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      },
+      {
+        "x": 95,
+        "y": 45,
+        "rgb": [
+          0,
+          128,
+          0
+        ],
+        "hit": "p"
+      }
+    ],
+    "webkit_hits": {
+      "70,75": "a",
+      "95,45": "p"
+    },
+    "blink_hits": {
+      "70,75": "a",
+      "95,45": "p"
+    }
+  },
+  {
+    "name": "rotated-clip",
+    "html": "<div id=p><div id=a></div></div>",
+    "css": "#a{background-color:red}#b{background-color:blue}#p{background-color:green}#p{position:absolute;left:100px;top:40px;width:80px;height:60px;overflow:hidden;transform-origin:0 0;transform:rotate(90deg)}#a{width:160px;height:40px}",
+    "samples": [
+      {
+        "x": 80,
+        "y": 100,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      },
+      {
+        "x": 80,
+        "y": 160,
+        "rgb": [
+          255,
+          255,
+          255
+        ],
+        "hit": ""
+      },
+      {
+        "x": 50,
+        "y": 100,
+        "rgb": [
+          0,
+          128,
+          0
+        ],
+        "hit": "p"
+      }
+    ],
+    "webkit_hits": {
+      "80,100": "a",
+      "80,160": "",
+      "50,100": "p"
+    },
+    "blink_hits": {
+      "80,100": "a",
+      "80,160": "",
+      "50,100": "p"
+    }
+  },
+  {
+    "name": "rotated-fixed-child-clipped",
+    "html": "<div id=p><div id=a></div></div>",
+    "css": "#a{background-color:red}#b{background-color:blue}#p{background-color:green}#p{position:absolute;left:100px;top:40px;width:80px;height:60px;overflow:hidden;transform-origin:0 0;transform:rotate(90deg)}#a{position:fixed;left:0;top:0;width:160px;height:40px}",
+    "samples": [
+      {
+        "x": 80,
+        "y": 100,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      },
+      {
+        "x": 80,
+        "y": 160,
+        "rgb": [
+          255,
+          255,
+          255
+        ],
+        "hit": ""
+      }
+    ],
+    "webkit_hits": {
+      "80,100": "a",
+      "80,160": ""
+    },
+    "blink_hits": {
+      "80,100": "a",
+      "80,160": ""
+    }
+  },
+  {
+    "name": "singular-ancestor",
+    "html": "<div id=p><div id=a></div></div>",
+    "css": "#a{background-color:red}#b{background-color:blue}#p{background-color:green}#p{transform:scale(0);width:200px;height:100px}#a{position:fixed;left:0;top:0;width:100px;height:100px;transform:scale(2)}",
+    "samples": [
+      {
+        "x": 50,
+        "y": 50,
+        "rgb": [
+          255,
+          255,
+          255
+        ],
+        "hit": ""
+      }
+    ],
+    "webkit_hits": {
+      "50,50": ""
+    },
+    "blink_hits": {
+      "50,50": ""
+    }
+  },
+  {
+    "name": "rotated-opacity-group",
+    "html": "<div id=p><div id=a></div><div id=b></div></div>",
+    "css": "#a{background-color:red}#b{background-color:blue}#p{background-color:green}#p{position:absolute;left:140px;top:40px;width:100px;height:100px;transform:rotate(90deg);transform-origin:0 0;opacity:.5;background-color:transparent}#a,#b{position:absolute;width:60px;height:60px}#b{left:20px;top:20px}",
+    "samples": [
+      {
+        "x": 100,
+        "y": 80,
+        "rgb": [
+          127,
+          127,
+          255
+        ],
+        "hit": "b"
+      },
+      {
+        "x": 130,
+        "y": 50,
+        "rgb": [
+          255,
+          127,
+          127
+        ],
+        "hit": "a"
+      }
+    ],
+    "webkit_hits": {
+      "100,80": "b",
+      "130,50": "a"
+    },
+    "blink_hits": {
+      "100,80": "b",
+      "130,50": "a"
+    }
+  },
+  {
+    "name": "transform-context",
+    "html": "<div id=p><div id=a></div></div><div id=b></div>",
+    "css": "#a{background-color:red}#b{background-color:blue}#p{background-color:green}#p{transform:translate(10px);width:100px;height:100px}#a,#b{position:absolute;left:0;top:0;width:100px;height:100px}#a{z-index:10}#b{z-index:1}",
+    "samples": [
+      {
+        "x": 30,
+        "y": 30,
+        "rgb": [
+          0,
+          0,
+          255
+        ],
+        "hit": "b"
+      }
+    ],
+    "webkit_hits": {
+      "30,30": "b"
+    },
+    "blink_hits": {
+      "30,30": "b"
+    }
+  },
+  {
+    "name": "content-reference-box",
+    "html": "<div id=a></div>",
+    "css": "#a{background-color:red}#b{background-color:blue}#p{background-color:green}#a{width:80px;height:40px;margin:20px;padding:10px;border:5px solid blue;transform-box:content-box;transform:translate(100%)}",
+    "samples": [
+      {
+        "x": 120,
+        "y": 40,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      },
+      {
+        "x": 102,
+        "y": 40,
+        "rgb": [
+          0,
+          0,
+          255
+        ],
+        "hit": "a"
+      },
+      {
+        "x": 80,
+        "y": 40,
+        "rgb": [
+          255,
+          255,
+          255
+        ],
+        "hit": ""
+      }
+    ],
+    "webkit_hits": {
+      "120,40": "a",
+      "102,40": "a",
+      "80,40": ""
+    },
+    "blink_hits": {
+      "120,40": "a",
+      "102,40": "a",
+      "80,40": ""
+    }
+  },
+  {
+    "name": "rotated-round-clip",
+    "html": "<div id=p><div id=a></div></div>",
+    "css": "#a{background-color:red}#b{background-color:blue}#p{background-color:green}#p{position:absolute;left:140px;top:40px;width:100px;height:60px;overflow:hidden;border-radius:25px;transform-origin:0 0;transform:rotate(90deg)}#a{width:200px;height:200px}",
+    "samples": [
+      {
+        "x": 110,
+        "y": 90,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      },
+      {
+        "x": 138,
+        "y": 42,
+        "rgb": [
+          255,
+          255,
+          255
+        ],
+        "hit": ""
+      }
+    ],
+    "webkit_hits": {
+      "110,90": "a",
+      "138,42": "a"
+    },
+    "blink_hits": {
+      "110,90": "a",
+      "138,42": ""
+    },
+    "browser_differences": {
+      "webkit": {
+        "hits": {
+          "110,90": "a",
+          "138,42": "a"
+        },
+        "note": "This WebKit witness hits the child at the clipped rounded corner (138,42). Aster and Blink exclude it; both Aster backends paint the sample white. Retain the native rounded clip hit expectation."
+      }
+    }
+  },
+  {
+    "name": "nonuniform-opacity",
+    "html": "<div id=p><div id=a></div></div>",
+    "css": "#a{background-color:red}#b{background-color:blue}#p{background-color:green}#p{position:absolute;left:20px;top:20px;width:100px;height:100px;transform-origin:0 0;transform:scale(2,.5);opacity:.5}#a{width:50px;height:50px}",
+    "samples": [
+      {
+        "x": 40,
+        "y": 30,
+        "rgb": [
+          255,
+          127,
+          127
+        ],
+        "hit": "a"
+      },
+      {
+        "x": 180,
+        "y": 60,
+        "rgb": [
+          127,
+          191,
+          127
+        ],
+        "hit": "p"
+      }
+    ],
+    "webkit_hits": {
+      "40,30": "a",
+      "180,60": "p"
+    },
+    "blink_hits": {
+      "40,30": "a",
+      "180,60": "p"
+    }
+  },
+  {
+    "name": "fixed-transform-skips-static-clip",
+    "html": "<div id=p><div style=\"overflow:hidden;width:10px;height:10px\"><div id=a></div></div></div>",
+    "css": "#a{background-color:red}#b{background-color:blue}#p{background-color:green}#p{position:absolute;left:100px;top:40px;width:80px;height:60px;transform-origin:0 0;transform:rotate(90deg)}#a{position:fixed;left:0;top:0;width:80px;height:40px}",
+    "samples": [
+      {
+        "x": 80,
+        "y": 100,
+        "rgb": [
+          255,
+          0,
+          0
+        ],
+        "hit": "a"
+      }
+    ],
+    "webkit_hits": {
+      "80,100": "a"
+    },
+    "blink_hits": {
+      "80,100": "a"
+    }
+  }
+]

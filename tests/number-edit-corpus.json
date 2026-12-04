@@ -1,0 +1,29 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "html/semantics/forms/the-input-element/maxlength-number.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/maxlength-number.html",
+      "git_blob_sha": "1e1d9f694cf215ca162bd8cdeceb982db33ea512",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/number-constraint-validation.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/number-constraint-validation.html",
+      "git_blob_sha": "e0eb9c165fd1af11cc11274dc71b15e57e8da1a9",
+      "expected_tests": 5
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/number-disabled.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/number-disabled.html",
+      "git_blob_sha": "11cb82fdda60d69f8b1dd7709ea99210238123f8",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/number-invalid-scientific-key-events.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/number-invalid-scientific-key-events.html",
+      "git_blob_sha": "65d4005f6d6cdeaca931216683991129a5cbd7b5",
+      "expected_tests": 4
+    }
+  ]
+}

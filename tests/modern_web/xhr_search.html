@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- Aster | Search results rendered from XMLHttpRequest | 2026-11-26
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Search ready</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;padding:12px;background:white;color:#142031;font:16px sans-serif}
+button {display:block;width:190px;height:36px}
+#result {position:absolute;left:12px;top:60px;width:280px;height:52px;background:#ddd;padding:14px}
+#result.loaded {background:#156452;color:white}
+</style>
+<button id="search">Search CSS Grid</button><article id="result">Waiting for results</article>
+<script>
+const search=document.getElementById('search'), result=document.getElementById('result');
+function get(url,method='GET'){
+    return new Promise((resolve,reject)=>{
+        const x=new XMLHttpRequest();
+        x.open(method,url);x.responseType='json';
+        if(method==='POST')x.upload.addEventListener('progress',()=>{});
+        x.onload=()=>resolve(x);x.onerror=()=>reject(x);x.send(method==='POST'?'grid':null);
+    });
+}
+search.addEventListener('click',async()=>{
+    const peer='__PEER__';
+    try{
+        let denied=false;
+        try{await get(peer+'/restricted');}catch(x){denied=x.status===0 && x.response===null;}
+        if(!denied)throw Error('Cross-origin result exposed');
+        const ack=await get(peer+'/accept','POST');
+        if(!ack.response.accepted)throw Error('Upload was not accepted');
+        const card=await get('/api/search?q=grid');
+        if(card.status!==200 || card.response.name!=='CSS Grid Layout')throw Error('Search result missing');
+        result.textContent=card.response.name;result.className='loaded';document.title=card.response.name;
+    }catch(e){document.title='Search failed';console.error(String(e));}
+});
+</script>

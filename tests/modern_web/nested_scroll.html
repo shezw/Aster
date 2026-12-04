@@ -1,0 +1,16 @@
+<!-- Aster | Nested scrolling and the item under the pointer | 2026-11-25
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<style>
+#outer {width:240px;height:146px;overflow:auto;background:#e4eaf0}
+#pane {width:160px;height:72px;overflow:auto;overscroll-behavior:VAR_POLICY}
+.item {display:block;width:100%;height:36px;text-align:left;padding:4px 8px;border:0;font:16px/24px Latin;color:#132531}
+#one {background:#ccddd3} #two {background:#a6ccc1} #three {background:#8db3ad} #four {background:#d3af79}
+#outside {display:block;height:180px;width:100%;background:#b1bdce;border:0}
+#status {position:fixed;left:198px;top:18px;color:#17252b}
+</style>
+<div id="outer"><div id="pane" tabindex="0">
+<button class="item" id="one">One</button><button class="item" id="two">Two</button><button class="item" id="three">Three</button><button class="item" id="four">Four</button>
+</div><button id="outside">Outer list</button><div style="height:160px"></div></div><output id="status">Ready</output>
+<script>
+for (const key of ['one','two','three','four','outside']) by(key).onclick=()=>{by('status').textContent=key;note('picked',key)};
+</script>

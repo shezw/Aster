@@ -1,0 +1,57 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "css/cssom-view/range-bounding-client-rect-rtl-ligature-split.html",
+      "git_blob_sha": "af7dc116bd357b98c71e46009f2ad4c3dab7f4fd",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom-view/range-bounding-client-rect-rtl-ligature-split.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/cssom-view/range-bounding-client-rect-with-display-contents.html",
+      "git_blob_sha": "501a94e07fabc014dc0417d59d406bb6c7ed917a",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom-view/range-bounding-client-rect-with-display-contents.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/cssom-view/range-bounding-client-rect-with-nested-text.html",
+      "git_blob_sha": "78ca5421df0b8e7bd3f83087c27ce5f0b57f7b4c",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom-view/range-bounding-client-rect-with-nested-text.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/cssom-view/range-bounding-client-rect-with-shadow-dom.html",
+      "git_blob_sha": "f9c9e488b990e13f69521bbf1045d85f9ffed95e",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom-view/range-bounding-client-rect-with-shadow-dom.html",
+      "expected_tests": 4
+    },
+    {
+      "path": "css/cssom-view/range-client-rects-surrogate-indexing.html",
+      "git_blob_sha": "de50d4fb60f3653b52e81249cf71f1ba38130087",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom-view/range-client-rects-surrogate-indexing.html",
+      "expected_tests": 1
+    }
+  ],
+  "resources": [
+    {
+      "path": "fonts/Ahem.ttf",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fonts/Ahem.ttf",
+      "git_blob_sha": "4d4785a4123287a5ca08439a6230514de91df0e7"
+    },
+    {
+      "path": "fonts/ahem.css",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fonts/ahem.css",
+      "git_blob_sha": "b278cc14c54af7f6a2d893c6453778bceb65a8ce"
+    },
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "fonts/noto/NotoNaskhArabic-regular.woff2",
+      "git_blob_sha": "e24020d46a4c4a4f355941b23e8bad3b9b5003cb",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fonts/noto/NotoNaskhArabic-regular.woff2"
+    }
+  ]
+}

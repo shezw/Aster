@@ -1,0 +1,6 @@
+{
+  "css/css-position/sticky/position-sticky-transforms.html": [
+    "Rotate transforms are carried out on the stuck element position",
+    "Perspective transforms are carried out on the stuck element position"
+  ]
+}

@@ -1,0 +1,148 @@
+/* Aster | A S T E R | 2026-11-16
+ * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
+#ifndef ASTER_GFX_INTERNAL_H
+#define ASTER_GFX_INTERNAL_H
+#include "aster/graphics.h"
+#include "acc2d_internal.h"
+#include "raster.h"
+#include "blur.h"
+#include "vendor_memory.h"
+#ifdef __cplusplus
+extern "C" {
+#endif
+typedef enum { ASTER_NODE_GROUP, ASTER_NODE_PATH, ASTER_NODE_IMAGE, ASTER_NODE_RASTER } AsterNodeKind;
+typedef struct { double x1,y1,x2,y2; bool valid; } AsterBounds;
+AsterStatus aster_draw_mask_group(AsterGraphics *,AsterDrawNode *parent,AsterDrawNode **coverage,AsterDrawNode **content);
+AsterBounds aster_node_local_bounds(const AsterDrawNode *node);
+void aster_draw_invalidate_bounds(AsterDrawNode *node);
+void aster_draw_destroy_detached(AsterDrawNode *node);
+void aster_draw_move_after(AsterDrawNode *parent,AsterDrawNode *child,AsterDrawNode *after);
+AsterBounds aster_clip_bounds(const AsterClip *);
+bool aster_clip_simple(const AsterClip *,AsterPath **,AsterFillRule *,AsterTransform *);
+/* Geometric region membership, independent of backend/pixel coverage. */
+AsterStatus aster_clip_contains(const AsterClip *,double,double,double,bool *);
+AsterStatus aster_clip_contains_bounded(const AsterClip *,double,double,double,size_t *,bool *);
+/* Start in the node's local coordinates and check every ancestor clip while
+ * mapping upward. Opacity never affects geometric input. */
+AsterStatus aster_draw_clips_contains(const AsterDrawNode *,double,double,double,size_t *,bool *);
+typedef enum { ASTER_CLIP_PATH_NODE,ASTER_CLIP_UNION_NODE,ASTER_CLIP_INTERSECTION_NODE,ASTER_CLIP_TRANSFORM_NODE } AsterClipKind;
+struct AsterClip {
+    AsterClip *next;
+    AsterGraphics *graphics;
+    AsterClipKind kind;
+    AsterPath *path;
+    AsterFillRule rule;
+    AsterTransform transform;
+    AsterClip **children;
+    size_t count,users,work;
+    unsigned depth;
+};
+struct AsterPath {
+    AsterPath *next;
+    AsterGraphics *graphics;
+    AsterPathCommand *commands;
+    size_t count, users;
+    uint64_t revision;
+};
+struct AsterImage {
+    AsterImage *next;
+    AsterGraphics *graphics;
+    uint32_t *pixels, width, height;
+    AsterBitmap *bitmap; /* NULL for a mutable, privately owned pixel buffer. */
+    size_t users;
+    uint64_t revision,layer_hash,layer_hash_revision;
+    bool layer_hash_valid;
+    bool opaque; /* True when every pixel has alpha == 0xFF (allows RGB24 SRC fast path). */
+    AsterAcc2DOwnedSurface *hw_surface;
+    bool hw_import_failed;
+    bool persistent; /* Survives aster_graphics_clear_scene; owned by caller cache until graphics_destroy. */
+};
+struct AsterDrawNode {
+    AsterDrawNode *next_all, *parent, *first, *last, *next, *prev;
+    AsterGraphics *graphics;
+    AsterNodeKind kind;
+    AsterPath *path, *clip;
+    AsterClip *clip_region;
+    AsterImage *image;
+    AsterPathStyle style;
+    union {AsterColorStop *stops;AsterRasterSource *raster;};
+    AsterTransform transform;
+    AsterFillRule clip_rule;
+    uint8_t opacity;
+    uint8_t image_sampling;
+    bool mask_source; /* First child of a private identity group, consumed as coverage. */
+    bool cache_subtree; /* Static vector/SVG subtree eligible for software-paint bitmap caching. */
+    bool bounds_valid;
+    AsterBounds cached_bounds;
+    uint64_t cached_bounds_path_epoch;
+    uint64_t revision, cached_revision, cached_path_revision, cached_image_revision, cached_clip_revision;
+    void *backend_data;
+};
+struct CanvasCompositeTile;
+typedef struct {
+    AsterStatus (*create)(AsterGraphics *graphics);
+    AsterStatus (*render)(AsterGraphics *graphics, AsterColor clear, bool clear_target);
+    void (*reset)(AsterGraphics *graphics);
+    void (*destroy)(AsterGraphics *graphics);
+    AsterStatus (*composite)(AsterGraphics *,const struct CanvasCompositeTile *);
+} AsterGraphicsBackend;
+/* One selected backend and allocation domain per Aster. The vendor globals
+ * are released only after the last independent retained scene is destroyed. */
+typedef struct AsterGraphicsDomain {
+    Aster *owner;
+    AsterBackend backend;
+    AsterGraphics *contexts,*primary;
+    void *pixel_dispatch;
+    int32_t *pattern_weights;
+    int pattern_weight_count;
+    bool initialized;
+    unsigned render_depth;
+    AsterStatus render_error;
+    AsterStatus (*vector_painter)(void *,AsterGraphics *,AsterDrawNode *,double,double);
+    Aster2DAccelerator acc2d;
+    Aster2DCaps acc2d_caps;
+    Aster2DStats acc2d_stats;
+    AsterAcc2DOwnedSurface *acc2d_owned_surfaces;
+    AsterAcc2DOwnedSurface *acc2d_group_pool[2];
+    AsterAcc2DOwnedSurface *acc2d_recycle_pool[2];
+    bool acc2d_group_in_use[2];
+    bool acc2d_active, acc2d_in_batch, acc2d_pending_hw;
+} AsterGraphicsDomain;
+AsterStatus aster_graphics_recolor(AsterDrawNode *,bool stroke,AsterColor);
+AsterStatus aster_image_create_cpu(AsterGraphics *,uint32_t width,uint32_t height,AsterImage **out);
+AsterStatus aster_image_set_bitmap(AsterImage *,AsterBitmap *);
+void aster_draw_replace_image(AsterDrawNode *,AsterImage *);
+void aster_graphics_clear_scene(AsterGraphics *);
+void aster_draw_clear_children(AsterDrawNode *);
+void aster_pixels_close(AsterGraphicsDomain *);
+AsterStatus aster_pixels_composite(AsterGraphics *,const struct CanvasCompositeTile *);
+struct AsterGraphics {
+    double text_raster_scale; /* View text only. Standalone surfaces default to 1. */
+    Aster *owner;
+    AsterGraphicsDomain *domain;
+    AsterGraphics *domain_next;
+    AsterBackend backend;
+    const AsterGraphicsBackend *ops;
+    AsterVendorScope scope;
+    void *backend_data;
+    AsterDrawTarget target;
+    Aster2DSurface *target_surface;
+    AsterPixelRect region; /* Only valid during a regional submit. */
+    AsterDrawNode *nodes, *root;
+    AsterPath *paths;
+    AsterClip *clips;
+    uint64_t path_epoch;
+    AsterImage *images;
+    bool topology_changed, target_changed,rendering,primary;
+};
+static inline bool aster_graphics_domain_last(const AsterGraphics *g)
+{return g->domain->contexts==g && !g->domain_next;}
+AsterStatus aster_graphics_canvas_context(Aster *,AsterGraphics **);
+extern const AsterGraphicsBackend aster_cairo_backend;
+void aster_cairo_reset_surface(AsterGraphics *graphics);
+void aster_graphics_reset_surface(AsterGraphics *graphics);
+extern const AsterGraphicsBackend aster_thorvg_backend;
+#ifdef __cplusplus
+}
+#endif
+#endif

@@ -1,0 +1,100 @@
+<!doctype html>
+<!-- Aster | Resource timeline navigation | 2026-11-26
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Repository</title>
+<link rel="stylesheet" href="/theme.css"><script src="/initial.js"></script>
+<body><button id="open">Open Issues</button><h2 id="title">Repository</h2>
+<script>
+const checks={}, observations={};
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const check=(name,value)=>{checks[name]=Boolean(value)};
+const of=path=>performance.getEntriesByName(new URL(path,location.href).href,'resource');
+const resources=()=>performance.getEntriesByType('resource');
+const get=async(url,init)=>{const response=await fetch(url,init);await response.arrayBuffer();
+    // An opaque response can resolve before the network body is drained.
+    const path=new URL(url,location.href).pathname;
+    for(let i=0;i<40 && !of(url).length && !['/second','/drop'].includes(path);++i)await wait(20);
+    await wait(25)};
+async function loadImage(url){
+    const img=document.createElement('img');
+    img.style.cssText='position:absolute;width:1px;height:1px;left:0;top:0';
+    const loaded=new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(Error('Image load failed'))});
+    img.src=url;document.body.appendChild(img);
+    try{await loaded;for(let i=0;i<30 && !of(url).length;++i)await wait(20)}finally{img.remove()}
+}
+async function run(){
+    try{
+        const p=performance,peer='__PEER__';
+        function visit(){window.performance.clearResourceTimings();window.performance.mark('stats:soft-nav-duration')}
+        const script=of('/initial.js')[0],sheet=of('/theme.css')[0];
+        check('external script',script?.initiatorType==='script');
+        check('linked stylesheet',sheet?.initiatorType==='link');
+        visit();
+        check('site mark',p.getEntriesByName('stats:soft-nav-duration','mark').length===1);
+        check('clear preserves mark',resources().length===0);
+        p.measure('retained',{start:0,end:1});
+        await get('/redirect');
+        const row=of('/redirect')[0];observations.redirect=row?.toJSON();
+        check('entry identity',row instanceof PerformanceResourceTiming && row instanceof PerformanceEntry && of('/redirect')[0]===row);
+        check('redirect once',resources().length===1 && of('/body').length===0);
+        check('redirect phases',row.redirectStart===row.startTime && row.redirectEnd>=row.redirectStart && row.fetchStart>=row.redirectEnd);
+        check('network phases',row.fetchStart<=row.requestStart && row.requestStart<=row.responseStart && row.responseStart<=row.responseEnd);
+        check('duration',Math.abs(row.duration-(row.responseEnd-row.startTime))<0.001);
+        check('wire bytes',row.encodedBodySize>0 && row.decodedBodySize===1536 && row.encodedBodySize<row.decodedBodySize);
+        check('fetch initiator',row.initiatorType==='fetch');
+        const originalJSON=PerformanceEntry.prototype.toJSON;
+        try{
+            PerformanceEntry.prototype.toJSON=()=>({name:'replaced'});
+            check('native serialization',row.toJSON().name===row.name);
+        }finally{PerformanceEntry.prototype.toJSON=originalJSON}
+        const snapshot=resources();
+        p.clearResourceTimings();
+        check('retained snapshot',resources().length===0 && snapshot[0]===row && row.decodedBodySize===1536);
+        check('retained measure',p.getEntriesByName('retained','measure').length===1);
+        await new Promise((resolve,reject)=>{const xhr=new XMLHttpRequest();xhr.onload=resolve;xhr.onerror=reject;xhr.open('GET','/xhr');xhr.send()});
+        await wait(25);check('xhr initiator',of('/xhr')[0]?.initiatorType==='xmlhttprequest');
+        await loadImage(peer+'/hidden');
+        const hidden=of(peer+'/hidden')[0];observations.hidden=hidden?.toJSON();
+        check('opaque timing',hidden && hidden.requestStart===0 && hidden.responseStart===0 && hidden.transferSize===0 && hidden.responseEnd>=hidden.startTime);
+        await loadImage(peer+'/allowed');
+        const allowed=of(peer+'/allowed')[0];observations.allowed=allowed?.toJSON();
+        check('TAO permits network timing',allowed && allowed.requestStart>0 && allowed.responseStart>=allowed.requestStart);
+        // Engines differ on whether TAO also exposes an opaque image's bytes.
+        // Both measured policies keep the three byte counters internally consistent.
+        check('TAO opaque sizes',allowed.encodedBodySize===allowed.decodedBodySize &&
+            (allowed.encodedBodySize===0 ? allowed.transferSize===0 : allowed.transferSize===allowed.encodedBodySize+300));
+        await get(peer+'/cors');
+        const cors=of(peer+'/cors')[0];observations.cors=cors?.toJSON();
+        check('CORS and TAO independent',cors && cors.requestStart===0 && cors.decodedBodySize===0);
+        p.setResourceTimingBufferSize(1);
+        check('shrink preserves entries',resources().length===4);
+        p.clearResourceTimings();await get('/first');
+        let events=0,trusted=true;
+        p.onresourcetimingbufferfull=e=>{++events;trusted=trusted && e.target===p && e.isTrusted;p.setResourceTimingBufferSize(2)};
+        const originalEvent=globalThis.Event;
+        try{
+            globalThis.Event=function(){throw Error('buffer event constructed by page')};
+            await get('/second');await wait(30);
+        }finally{globalThis.Event=originalEvent}
+        check('buffer full event',events===1 && trusted);
+        check('secondary retained',resources().length===2 && of('/second').length===1);
+        p.clearResourceTimings();p.setResourceTimingBufferSize(0);
+        p.onresourcetimingbufferfull=()=>{++events};
+        await get('/drop');await wait(30);
+        check('overflow discards',events===2 && !resources().length);
+        p.setResourceTimingBufferSize(250);p.onresourcetimingbufferfull=null;
+        await get('/last');check('buffer recovery',of('/last').length===1);
+        const list=p.getEntries();
+        check('chronological mixed entries',list.every((e,i)=>!i || e.startTime>=list[i-1].startTime));
+        check('unknown entry filter',p.getEntriesByType('aster-unknown').length===0);
+        let illegal=false;try{p.clearResourceTimings.call({})}catch(e){illegal=e instanceof TypeError}check('receiver',illegal);
+    }catch(e){observations.error=String(e)}
+    const ok=Object.keys(checks).length===27 && Object.values(checks).every(Boolean);
+    document.body.className=ok?'pass':'fail';
+    document.getElementById('title').textContent=ok?'Issue list ready':'Timeline check failed';
+    globalThis.__wptResults={checks,observations};globalThis.__wptFinished=true;
+    console.log('RESOURCECHECK '+JSON.stringify(__wptResults));
+}
+document.getElementById('open').addEventListener('click',run,{once:true});
+if(location.search==='?auto')addEventListener('load',()=>setTimeout(run,50),{once:true});
+</script>

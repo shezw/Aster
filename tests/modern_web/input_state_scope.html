@@ -1,0 +1,38 @@
+<!doctype html>
+<!-- Aster | Visible selector dependencies during native pointer input | 2026-11-27
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Selector state propagation</title>
+<style>
+body { margin: 0; background: white }
+#group { position: relative; height: 60px }
+.tile, #control::before { position: absolute; top: 8px; width: 34px; height: 34px; background: #465967 }
+#control { left: 8px }
+#leaf, #control::before { position: absolute; left: 4px; top: 4px; width: 12px; height: 12px; background: #465967 }
+#control::before { content: ''; top: 20px }
+#adj { left: 48px } #later { left: 88px } #has { left: 128px } #idle { left: 168px } #over { left: 208px }
+#graphic { position: absolute; left: 248px; top: 8px } rect { fill: #465967 }
+table { position: absolute; left: 288px; top: 8px; border-collapse: collapse }
+td { width: 34px; height: 34px; padding: 0; background: #465967 }
+#control:active, #control:active #leaf, #control:active::before,
+#control:active + #adj, #control:active ~ #later,
+#group:has(#leaf:active) #has, #group:has(#control:not(:active)) #idle,
+#group:has(#leaf:hover) #over, #control:active ~ table td { background: #23845b }
+#control:active ~ svg rect { fill: #23845b }
+#shadow, #witness { position: absolute; top: 50px; height: 26px; width: 34px; background: #465967 }
+#shadow { left: 8px } #witness { left: 48px }
+#shadow:active, #shadow:active + #witness { background: #23845b }
+</style>
+<div id="group"><div id="control" class="tile"><span id="leaf"></span></div>
+<div class="tile" id="adj"></div><div class="tile" id="later"></div>
+<div class="tile" id="has"></div><div class="tile" id="idle"></div><div class="tile" id="over"></div>
+<svg id="graphic" width="34" height="34"><rect width="34" height="34"/></svg>
+<table><tr><td></td></tr></table></div>
+<div id="shadow"></div><div id="witness"></div>
+<script>
+const shadow = document.getElementById('shadow').attachShadow({mode:'open'});
+shadow.innerHTML = '<style>span{display:block;width:16px;height:16px;background:#465967}:host(:active) span{background:#23845b}</style><span></span>';
+window.__wptResults = [];
+for (const type of ['pointerdown','pointerup','click'])
+    document.addEventListener(type, e => window.__wptResults.push([type, e.target.id]));
+window.__inputReady = window.__wptFinished = true;
+</script>

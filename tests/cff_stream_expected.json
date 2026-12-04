@@ -1,0 +1,76 @@
+{
+  "_meta": {
+    "project": "Aster",
+    "author": "shezw",
+    "email": "hello@shezw.com",
+    "link": "https://shezw.com",
+    "reference": "FreeType 2.15.0, pinned eager CFF loader, before streaming adaptation"
+  },
+  "cases": [
+    {
+      "name": "NotoSansCJKsc-Regular.otf",
+      "step": 1,
+      "font_sha256": "2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b",
+      "glyphs": [
+        "GLYPHS font=NotoSansCJKsc-Regular.otf size=12 unhinted=0 count=65535 step=1 hash=fff0432cd0e975fd",
+        "GLYPHS font=NotoSansCJKsc-Regular.otf size=12 unhinted=1 count=65535 step=1 hash=434f4cb8a8fa4a81",
+        "GLYPHS font=NotoSansCJKsc-Regular.otf size=24 unhinted=0 count=65535 step=1 hash=c1c85962f624b6fd",
+        "GLYPHS font=NotoSansCJKsc-Regular.otf size=24 unhinted=1 count=65535 step=1 hash=3f98c8d1800b7f8e",
+        "GLYPHS font=NotoSansCJKsc-Regular.otf size=48 unhinted=0 count=65535 step=1 hash=a0837905bb216850",
+        "GLYPHS font=NotoSansCJKsc-Regular.otf size=48 unhinted=1 count=65535 step=1 hash=c33f6ea8de1c6595"
+      ]
+    },
+    {
+      "name": "NotoSansCJKsc-Regular.otf",
+      "step": 97,
+      "font_sha256": "2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b",
+      "glyphs": [
+        "GLYPHS font=NotoSansCJKsc-Regular.otf size=12 unhinted=0 count=65535 step=97 hash=9cf64d82f7982728",
+        "GLYPHS font=NotoSansCJKsc-Regular.otf size=12 unhinted=1 count=65535 step=97 hash=1eccdbae44d64bcd",
+        "GLYPHS font=NotoSansCJKsc-Regular.otf size=24 unhinted=0 count=65535 step=97 hash=1312fac8090fb762",
+        "GLYPHS font=NotoSansCJKsc-Regular.otf size=24 unhinted=1 count=65535 step=97 hash=aaf6018be9a514bd",
+        "GLYPHS font=NotoSansCJKsc-Regular.otf size=48 unhinted=0 count=65535 step=97 hash=32dffb73b6812102",
+        "GLYPHS font=NotoSansCJKsc-Regular.otf size=48 unhinted=1 count=65535 step=97 hash=e88773b012e24936"
+      ]
+    },
+    {
+      "name": "valid.cff",
+      "step": 1,
+      "font_sha256": "92489a5a21f71a08872949e560616284998bfa6bcaab576ff0e83465ad4f9e5c",
+      "glyphs": [
+        "GLYPHS font=valid.cff size=12 unhinted=0 count=4 step=1 hash=da0e4202a1bf9f18",
+        "GLYPHS font=valid.cff size=12 unhinted=1 count=4 step=1 hash=bda13574d0eab574",
+        "GLYPHS font=valid.cff size=24 unhinted=0 count=4 step=1 hash=661cfa2594c3020a",
+        "GLYPHS font=valid.cff size=24 unhinted=1 count=4 step=1 hash=e91f070e97376fd9",
+        "GLYPHS font=valid.cff size=48 unhinted=0 count=4 step=1 hash=f6e51cfc456b6401",
+        "GLYPHS font=valid.cff size=48 unhinted=1 count=4 step=1 hash=58b7ce12f6df1b45"
+      ]
+    },
+    {
+      "name": "AdobeVFPrototype.ac.otf",
+      "step": 1,
+      "font_sha256": "ae79f09f398e088787536859bc1f9812f83fc1e9129bb9df446d64a3e82156f6",
+      "glyphs": [
+        "GLYPHS font=AdobeVFPrototype.ac.otf size=12 unhinted=0 count=3 step=1 hash=c823e42017ba97f6",
+        "GLYPHS font=AdobeVFPrototype.ac.otf size=12 unhinted=1 count=3 step=1 hash=f1701f066c580610",
+        "GLYPHS font=AdobeVFPrototype.ac.otf size=24 unhinted=0 count=3 step=1 hash=451308334d20722c",
+        "GLYPHS font=AdobeVFPrototype.ac.otf size=24 unhinted=1 count=3 step=1 hash=765f95272d903fbe",
+        "GLYPHS font=AdobeVFPrototype.ac.otf size=48 unhinted=0 count=3 step=1 hash=0fd3e7113d896281",
+        "GLYPHS font=AdobeVFPrototype.ac.otf size=48 unhinted=1 count=3 step=1 hash=d76f2953d35d14f4"
+      ]
+    },
+    {
+      "name": "SourceSansPro-Regular.ac.otf",
+      "step": 1,
+      "font_sha256": "ed5487b3ad67aa210e5c3214e958122e86e7851055340e215e77e9b867500793",
+      "glyphs": [
+        "GLYPHS font=SourceSansPro-Regular.ac.otf size=12 unhinted=0 count=3 step=1 hash=8852060641573c06",
+        "GLYPHS font=SourceSansPro-Regular.ac.otf size=12 unhinted=1 count=3 step=1 hash=68128c426a0f2dd8",
+        "GLYPHS font=SourceSansPro-Regular.ac.otf size=24 unhinted=0 count=3 step=1 hash=fef5e5810a9cfff6",
+        "GLYPHS font=SourceSansPro-Regular.ac.otf size=24 unhinted=1 count=3 step=1 hash=65b9d0b6d47c45e1",
+        "GLYPHS font=SourceSansPro-Regular.ac.otf size=48 unhinted=0 count=3 step=1 hash=ab0003daa5ee087a",
+        "GLYPHS font=SourceSansPro-Regular.ac.otf size=48 unhinted=1 count=3 step=1 hash=efa1e561cfc21754"
+      ]
+    }
+  ]
+}

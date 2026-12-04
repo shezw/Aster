@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Aster | A S T E R | 2026-11-25
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Aster visual checkpoint</title>
+<style>
+@font-face{font-family:Latin;src:url('NotoSans-Regular.ttf')}
+@font-face{font-family:CJK;src:url('NotoSansCJKsc-Regular.otf')}
+@font-face{font-family:Arabic;src:url('NotoNaskhArabic-Regular.ttf')}
+*{box-sizing:border-box}
+html,body{margin:0;background:white;color:#182528}
+body{font:16px/24px Latin,CJK,sans-serif}
+#surface{position:relative;left:12px;top:12px;width:320px}
+p{margin:0}
+#advance{position:fixed;left:285px;top:195px;width:65px;height:32px;border:0}
+#calibration{position:fixed;left:8px;top:179px;width:10px;height:9px;background:#8752af}
+</style>
+<script>
+const by=id=>document.getElementById(id), events=[];
+function note(type,value){events.push([type,value===undefined?'':value])}
+function advance(){by('surface').classList.toggle('go')}
+</script>
+<body><div id="surface">@@CASE@@</div><button id="advance" tabindex="-1">Next</button><i id="calibration"></i>
+<script>
+function observe(){
+  const box=e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height].map(n=>Math.round(n*100)/100)};
+  const controls={};
+  for(const id of ['choice','edit','value','status','result','pick','slider','pane','outer']){
+    const e=by(id);if(!e)continue;
+    controls[id]=id==='pane'||id==='outer'?e.scrollTop:id==='choice'?e.checked:
+      id==='slider'||id==='edit'?e.value:e.textContent;
+  }
+  return {boxes:Array.from(document.querySelectorAll('[data-box]')).map(box), active:document.activeElement&&document.activeElement.id,
+    controls,selection:typeof getSelection==='function'?String(getSelection()):null,events:[...events],width:document.documentElement.clientWidth,innerWidth:typeof innerWidth==='number'?innerWidth:null};
+}
+Object.defineProperty(globalThis,'__wptResults',{get:observe});
+function ready(){
+  by('advance').addEventListener('click',()=>{note('advance');advance()});
+  globalThis.__inputReady=globalThis.__wptFinished=true;
+  for(const ms of [200,850,1650,2150])setTimeout(()=>console.log('EFFECT_STATE '+JSON.stringify(observe())),ms);
+}
+window.addEventListener('load',ready);
+</script>

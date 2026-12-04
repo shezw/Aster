@@ -1,0 +1,30 @@
+[
+  {"id":"blind_yahoo","group":"general","category":"搜索与门户","region":"intl","blind":true,"name":"Yahoo","url":"https://www.yahoo.com/","task":"加载首页搜索栏与头条资讯","required_states":["搜索框可见","头条新闻卡片","导航栏可读"]},
+  {"id":"blind_qq","group":"general","category":"搜索与门户","region":"cn","blind":true,"name":"腾讯网","url":"https://www.qq.com/","task":"加载门户首屏并读取焦点新闻列表","required_states":["顶部频道栏","焦点新闻标题","资讯列表可读"]},
+
+  {"id":"blind_reuters","group":"general","category":"资讯","region":"intl","blind":true,"name":"Reuters","url":"https://www.reuters.com/","task":"浏览国际要闻头条并读取首屏摘要","required_states":["品牌标识与频道","头条新闻标题","摘要段落可读"]},
+  {"id":"blind_caixin","group":"general","category":"资讯","region":"cn","blind":true,"name":"财新网","url":"https://www.caixin.com/","task":"浏览首页财经要闻列表","required_states":["频道导航","要闻标题列表","图文排版清晰"]},
+
+  {"id":"blind_devdocs","group":"general","category":"文档知识","region":"intl","blind":true,"name":"DevDocs","url":"https://devdocs.io/","task":"加载文档索引侧栏与搜索栏","required_states":["左侧文档列表","搜索输入框","右侧欢迎区正文"]},
+  {"id":"blind_archwiki","group":"general","category":"文档知识","region":"intl","blind":true,"name":"ArchWiki","url":"https://wiki.archlinux.org/title/Main_page","task":"加载首页目录并读取分类入口","required_states":["侧栏导航与搜索","主页面分类卡片","链接可读可点"]},
+
+  {"id":"blind_joshcomeau","group":"general","category":"博客与内容发布","region":"intl","blind":true,"name":"Josh W. Comeau","url":"https://www.joshwcomeau.com/","task":"浏览首页最新文章列表并读取摘要","required_states":["页头导航","文章卡片标题与摘要","分类标签可读"]},
+  {"id":"blind_css_isc","group":"general","category":"博客与内容发布","region":"intl","blind":true,"name":"ishadeed Blog","url":"https://ishadeed.com/articles/","task":"浏览 CSS 技术文章归档列表","required_states":["导航与页面标题","文章列表与日期","图文摘要可读"]},
+
+  {"id":"blind_huawei","group":"general","category":"商品目录","region":"cn","blind":true,"name":"华为商城","url":"https://www.vmall.com/","task":"浏览首页商品导航与主推产品","required_states":["分类导航与搜索","主推商品卡片","商品名与价格可读"]},
+  {"id":"blind_uniqlo","group":"general","category":"商品目录","region":"cn","blind":true,"name":"优衣库中国","url":"https://www.uniqlo.cn/","task":"浏览首页服装分类与商品入口","required_states":["顶部导航栏","商品专题图","分类入口可见"]},
+
+  {"id":"blind_weather_gov","group":"general","category":"表单服务","region":"intl","blind":true,"name":"Weather.gov","url":"https://www.weather.gov/","task":"加载地区查询表单与天气警报图","required_states":["邮编/城市搜索框","查询提交按钮","预报图示区"]},
+  {"id":"blind_example_iana","group":"general","category":"表单服务","region":"intl","blind":true,"name":"Example.com","url":"https://example.com/","task":"加载标准示例页并验证正文与外链","required_states":["主标题 Example Domain","正文说明段","More information 链接"]},
+
+  {"id":"blind_gitlab","group":"general","category":"社区","region":"intl","blind":true,"name":"GitLab Explore","url":"https://gitlab.com/explore/projects/starred","task":"浏览高星公开项目列表","required_states":["搜索与排序控件","项目名称与描述","星标计数可读"]},
+  {"id":"blind_reddit_old","group":"general","category":"社区","region":"intl","blind":true,"name":"Old Reddit","url":"https://old.reddit.com/r/programming/","task":"浏览编程版块帖子列表","required_states":["版块标题栏","帖子标题与票数","评论链接可读"]},
+
+  {"id":"blind_desmos","group":"general","category":"交互工具","region":"intl","blind":true,"name":"Desmos Graphing","url":"https://www.desmos.com/calculator","task":"加载图形计算器坐标网格与表达式栏","required_states":["左侧表达式输入栏","右侧坐标系画布","顶部工具栏"]},
+  {"id":"blind_mermaid","group":"general","category":"交互工具","region":"intl","blind":true,"name":"Mermaid Live","url":"https://mermaid.live/","task":"加载流程图编辑器与 SVG 预览区","required_states":["代码编辑面板","预览画布区","示例与工具栏"]},
+
+  {"id":"blind_soundcloud","group":"specialized","category":"音视频","region":"intl","blind":true,"name":"SoundCloud Discover","url":"https://soundcloud.com/discover","task":"浏览音频探索列表与播放器栏","required_states":["搜索与导航栏","音频封面卡片","曲目标题可读"]},
+  {"id":"blind_amap","group":"specialized","category":"地图","region":"cn","blind":true,"name":"高德地图 Web","url":"https://ditu.amap.com/","task":"加载 Web 地图搜索框与画布容器","required_states":["地点搜索框","地图容器与缩放控件","路线入口可见"]},
+  {"id":"blind_sketchfab","group":"specialized","category":"3D","region":"intl","blind":true,"name":"Sketchfab 3D","url":"https://sketchfab.com/3d-models/popular","task":"浏览热门 3D 模型缩略图网格","required_states":["导航与搜索栏","模型卡片缩略图","标题与统计信息"]},
+  {"id":"blind_photopea","group":"specialized","category":"Wasm 应用","region":"intl","blind":true,"name":"Photopea","url":"https://www.photopea.com/","task":"加载图像编辑器工作区与新建入口","required_states":["顶部菜单栏","左侧工具栏","中央新建/打开面板"]}
+]

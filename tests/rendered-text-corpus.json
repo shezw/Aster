@@ -1,0 +1,85 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "html/dom/elements/the-innertext-and-outertext-properties/getter.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/dom/elements/the-innertext-and-outertext-properties/getter.html",
+      "git_blob_sha": "ffb3d34fe94143e74b63b16ebac9b22ee320d2f3",
+      "expected_tests": 276,
+      "execution_limit_ms": 8000
+    },
+    {
+      "path": "html/dom/elements/the-innertext-and-outertext-properties/innertext-setter.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/dom/elements/the-innertext-and-outertext-properties/innertext-setter.html",
+      "git_blob_sha": "a835a164ed6353ebfb876c95fd81e1042bb51fdb",
+      "expected_tests": 126
+    },
+    {
+      "path": "html/dom/elements/the-innertext-and-outertext-properties/innertext-whitespace-pre-line.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/dom/elements/the-innertext-and-outertext-properties/innertext-whitespace-pre-line.html",
+      "git_blob_sha": "8ce76f2eb1fcb575cb58ac9bd1e6356b7a5cddd2",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/dom/elements/the-innertext-and-outertext-properties/innertext-with-white-spaces.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/dom/elements/the-innertext-and-outertext-properties/innertext-with-white-spaces.html",
+      "git_blob_sha": "8619fce019a74b1742e14377bcf5301d2fdd8973",
+      "expected_tests": 79,
+      "variants": [
+        "?white-space=normal",
+        "?white-space=pre",
+        "?white-space=pre-line",
+        "?white-space=pre-wrap",
+        "?white-space=normal&contenteditable=true",
+        "?white-space=pre&contenteditable=true",
+        "?white-space=pre-line&contenteditable=true",
+        "?white-space=pre-wrap&contenteditable=true",
+        "?white-space=normal&contenteditable=plaintext-only",
+        "?white-space=pre&contenteditable=plaintext-only",
+        "?white-space=pre-line&contenteditable=plaintext-only",
+        "?white-space=pre-wrap&contenteditable=plaintext-only"
+      ]
+    },
+    {
+      "path": "html/dom/elements/the-innertext-and-outertext-properties/multiple-text-nodes.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/dom/elements/the-innertext-and-outertext-properties/multiple-text-nodes.window.js",
+      "git_blob_sha": "07c55e966933924d49ef82d98f35e639e5659669",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/dom/elements/the-innertext-and-outertext-properties/dynamic-getter.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/dom/elements/the-innertext-and-outertext-properties/dynamic-getter.html",
+      "git_blob_sha": "49c0bedaa71368b26d99c7b70095ea00286ff88f",
+      "expected_tests": 9
+    },
+    {
+      "path": "html/dom/elements/the-innertext-and-outertext-properties/getter-first-letter-marker-multicol.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/dom/elements/the-innertext-and-outertext-properties/getter-first-letter-marker-multicol.html",
+      "git_blob_sha": "3b579dca1c5e4dc1a8d00681b1adc7aa2d79bbab",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/dom/elements/the-innertext-and-outertext-properties/outertext-setter.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/dom/elements/the-innertext-and-outertext-properties/outertext-setter.html",
+      "git_blob_sha": "953bedc9a8f0c07b4225e5fc688efdb9551b9baa",
+      "expected_tests": 43
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "html/dom/elements/the-innertext-and-outertext-properties/getter-tests.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/dom/elements/the-innertext-and-outertext-properties/getter-tests.js",
+      "git_blob_sha": "d58eb6b3225afc4bfd9ebc035e99608b32878809"
+    },
+    {
+      "path": "html/dom/elements/the-innertext-and-outertext-properties/innertext-setter-tests.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/dom/elements/the-innertext-and-outertext-properties/innertext-setter-tests.js",
+      "git_blob_sha": "99ae5ec18516ed7b25176da2da49478587ec084f"
+    }
+  ]
+}

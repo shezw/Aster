@@ -1,0 +1,485 @@
+{
+  "results": [
+    {
+      "name": "factory defaults",
+      "value": [
+        [
+          1,
+          0,
+          0,
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    {
+      "name": "interfaces",
+      "value": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        "[object SVGMatrix]",
+        "[object SVGPoint]",
+        "[object SVGRect]"
+      ]
+    },
+    {
+      "name": "constructor SVGMatrix",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "constructor SVGRect",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "constructor SVGPoint",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "root receiver createSVGMatrix",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "root receiver createSVGPoint",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "root receiver createSVGRect",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "attributes",
+      "value": [
+        2,
+        3,
+        4,
+        8,
+        11,
+        13
+      ]
+    },
+    {
+      "name": "multiply",
+      "value": [
+        6,
+        9,
+        20,
+        40,
+        61,
+        106
+      ]
+    },
+    {
+      "name": "inverse",
+      "value": [
+        2,
+        -0.75,
+        -1,
+        0.5,
+        -9,
+        1.75
+      ]
+    },
+    {
+      "name": "inverse composition",
+      "value": [
+        1,
+        0,
+        0,
+        1,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "translate",
+      "value": [
+        2,
+        3,
+        4,
+        8,
+        56.75308561325073,
+        101.38271450996399
+      ]
+    },
+    {
+      "name": "scale",
+      "value": [
+        -4,
+        -6,
+        -8,
+        -16,
+        11,
+        13
+      ]
+    },
+    {
+      "name": "scale nonuniform",
+      "value": [
+        4,
+        6,
+        12,
+        24,
+        11,
+        13
+      ]
+    },
+    {
+      "name": "rotate",
+      "value": [
+        3.8157732492456713,
+        6.783498402334917,
+        2.332353856159294,
+        5.194626976551793,
+        11,
+        13
+      ]
+    },
+    {
+      "name": "rotate vector",
+      "value": [
+        -1.9999999999999998,
+        -4.6,
+        4,
+        7.199999999999999,
+        11,
+        13
+      ]
+    },
+    {
+      "name": "flip x",
+      "value": [
+        -2,
+        -3,
+        4,
+        8,
+        11,
+        13
+      ]
+    },
+    {
+      "name": "flip y",
+      "value": [
+        2,
+        3,
+        -4,
+        -8,
+        11,
+        13
+      ]
+    },
+    {
+      "name": "skew x",
+      "value": [
+        2,
+        3,
+        5.0634188633229575,
+        9.595128294984436,
+        11,
+        13
+      ]
+    },
+    {
+      "name": "skew y",
+      "value": [
+        -1.239136132780028,
+        -3.478272265560056,
+        4,
+        8,
+        11,
+        13
+      ]
+    },
+    {
+      "name": "original unchanged",
+      "value": [
+        2,
+        3,
+        4,
+        8,
+        11,
+        13
+      ]
+    },
+    {
+      "name": "point transform",
+      "value": [
+        3.1234567165374756,
+        -4.987654209136963,
+        -2.7037034034729004,
+        -17.53086280822754,
+        true
+      ]
+    },
+    {
+      "name": "float vs double",
+      "value": [
+        1.1234568357467651,
+        1.1234567890123
+      ]
+    },
+    {
+      "name": "negative rect size",
+      "value": [
+        1.1234568357467651,
+        0,
+        -4,
+        -8
+      ]
+    },
+    {
+      "name": "inverse singular",
+      "value": {
+        "error": "InvalidStateError"
+      }
+    },
+    {
+      "name": "zero x vector",
+      "value": {
+        "error": "InvalidAccessError"
+      }
+    },
+    {
+      "name": "zero y vector",
+      "value": {
+        "error": "InvalidAccessError"
+      }
+    },
+    {
+      "name": "missing translate",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "bad receiver translate",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "missing scale",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "bad receiver scale",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "missing scaleNonUniform",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "bad receiver scaleNonUniform",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "missing rotate",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "bad receiver rotate",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "missing rotateFromVector",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "bad receiver rotateFromVector",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "missing skewX",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "bad receiver skewX",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "missing skewY",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "bad receiver skewY",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "missing multiply",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "bad receiver multiply",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "matrix dictionary rejected",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "matrix proxy rejected",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "point missing",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "point receiver",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "getter receiver",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "setter receiver",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "point setter NaN",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "matrix setter NaN",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "method NaN",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "point setter infinity",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "matrix setter infinity",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "method infinity",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "point setter overflow",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "matrix setter overflow",
+      "value": 1e+100
+    },
+    {
+      "name": "method overflow",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "point setter bigint",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "matrix setter bigint",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "method bigint",
+      "value": {
+        "error": "TypeError"
+      }
+    },
+    {
+      "name": "conversion order",
+      "value": [
+        "x",
+        "y"
+      ]
+    }
+  ],
+  "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36",
+  "source": "Independent Blink execution of tests/svg_values.js; operations checked with inverse-composition identity and SVG IDL receiver/number rules."
+}

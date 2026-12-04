@@ -1,0 +1,98 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "tree_cache": true,
+  "files": [
+    {
+      "path": "IndexedDB/idbobjectstore_createIndex.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbobjectstore_createIndex.any.js",
+      "git_blob_sha": "e63f350fff0ae522f637ee3b8dc7b70f793544de"
+    },
+    {
+      "path": "IndexedDB/idbobjectstore_deleteIndex.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbobjectstore_deleteIndex.any.js",
+      "git_blob_sha": "9cca0e9548cab1c2a826a4a99aa6c860b29eab82"
+    },
+    {
+      "path": "IndexedDB/idbobjectstore-deleteIndex-exception-order.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbobjectstore-deleteIndex-exception-order.any.js",
+      "git_blob_sha": "1575d4aaae1a8b5d43715e620e364eef599edc86"
+    },
+    {
+      "path": "IndexedDB/idbindex_count.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbindex_count.any.js",
+      "git_blob_sha": "96d567250add6335e816e1bfd21fb252d972ee8e"
+    },
+    {
+      "path": "IndexedDB/idbindex_get.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbindex_get.any.js",
+      "git_blob_sha": "3ce33defc10d1b5a8dd853a888873767bcf8d77f"
+    },
+    {
+      "path": "IndexedDB/idbindex_getKey.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbindex_getKey.any.js",
+      "git_blob_sha": "e28af058123f96ad284f9ae3579a3e2a45d89e9c"
+    },
+    {
+      "path": "IndexedDB/idbindex_getAll.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbindex_getAll.any.js",
+      "git_blob_sha": "a48b11911c7b287e8ff2032c197328398a099462"
+    },
+    {
+      "path": "IndexedDB/idbindex_getAllKeys.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbindex_getAllKeys.any.js",
+      "git_blob_sha": "a478079d2aea5bc6aee9b399f87fcbd1846d836f"
+    },
+    {
+      "path": "IndexedDB/idbindex_indexNames.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbindex_indexNames.any.js",
+      "git_blob_sha": "6044da5cbb767fcca65d4e88f586f61825610ab8"
+    },
+    {
+      "path": "IndexedDB/idbindex_keyPath.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbindex_keyPath.any.js",
+      "git_blob_sha": "5ea905fd4f31e094e04953a2b394add3cfb25c4c"
+    },
+    {
+      "path": "IndexedDB/idbindex_openCursor.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbindex_openCursor.any.js",
+      "git_blob_sha": "dbfd849b3f466a436c5a4958a922cc3fce925d37"
+    },
+    {
+      "path": "IndexedDB/idbindex_openKeyCursor.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbindex_openKeyCursor.any.js",
+      "git_blob_sha": "a14a22fdb97be87def5b2d511ee7c3e3b6781af5"
+    },
+    {
+      "path": "IndexedDB/idbindex_reverse_cursor.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/idbindex_reverse_cursor.any.js",
+      "git_blob_sha": "a7fbc958b872e6bd4309e53806673efd30fb8902"
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js"
+    },
+    {
+      "path": "IndexedDB/resources/support.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/resources/support.js",
+      "git_blob_sha": "732dc3c7f63a81b23d6e163aa6f22850a132f9b3"
+    },
+    {
+      "path": "IndexedDB/resources/support-promises.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/resources/support-promises.js",
+      "git_blob_sha": "f64b73adc903287b58c62bac8b17475d32f753ae"
+    },
+    {
+      "path": "IndexedDB/resources/support-get-all.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/resources/support-get-all.js",
+      "git_blob_sha": "b0100fd918fd4f1a15fc426881377f123e03fff1"
+    },
+    {
+      "path": "IndexedDB/resources/nested-cloning-common.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/IndexedDB/resources/nested-cloning-common.js",
+      "git_blob_sha": "042741b431c162f4e92d5f82e2561a6bf5f0c30e"
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "import-maps/multiple-import-maps/basic.html",
+      "git_blob_sha": "1c55e09e79f42efa47f3953aa8135e4bb70feb7e",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/multiple-import-maps/basic.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "import-maps/multiple-import-maps/scope-ordering-reverse.html",
+      "git_blob_sha": "07a0bd63234f576d7d3960c113bcbff3052d4810",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/multiple-import-maps/scope-ordering-reverse.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "import-maps/multiple-import-maps/scope-ordering.html",
+      "git_blob_sha": "a1d3b09b1aafae893a2d7af1d9ea9a6987ef132c",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/multiple-import-maps/scope-ordering.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "import-maps/dynamic-module-map-key.html",
+      "git_blob_sha": "841ed31865c3aea293226ea48f2861cc8438a758",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/dynamic-module-map-key.html",
+      "expected_tests": 5
+    },
+    {
+      "path": "import-maps/external-import-map-errors.html",
+      "git_blob_sha": "ea2a1c058755deb0646505ed3b4909a4a123cb25",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/external-import-map-errors.html",
+      "expected_tests": 3
+    },
+    {
+      "path": "import-maps/module-map-key.html",
+      "git_blob_sha": "3bf15934aa5cb52be50f4ea3fa6d6dc593cb1d1d",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/module-map-key.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "import-maps/script-supports-importmap.html",
+      "git_blob_sha": "026c052f999ccd77d872601e0ea54416aba88646",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/script-supports-importmap.html",
+      "expected_tests": 2
+    },
+    {
+      "path": "import-maps/static-after-innerText.html",
+      "git_blob_sha": "b6472b3ee6d02372f201074b8827a68c967114b5",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/static-after-innerText.html",
+      "expected_tests": 1
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "import-maps/resources/empty.js",
+      "git_blob_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/resources/empty.js"
+    },
+    {
+      "path": "import-maps/resources/log.js",
+      "git_blob_sha": "a024a29bf2482c78cf7eb96544d38217f1d81f81",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/resources/log.js"
+    }
+  ]
+}

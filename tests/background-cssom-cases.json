@@ -1,0 +1,246 @@
+[
+  {
+    "id": "image-00",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(red,blue)"
+  },
+  {
+    "id": "image-01",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(to bottom,red 0%,yellow,black 100px)"
+  },
+  {
+    "id": "image-02",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(180deg,red,blue)"
+  },
+  {
+    "id": "image-03",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(540deg,red,blue)"
+  },
+  {
+    "id": "image-04",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(-90deg,red,blue)"
+  },
+  {
+    "id": "image-05",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(1.25turn,red,blue)"
+  },
+  {
+    "id": "image-06",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(to top,red,blue)"
+  },
+  {
+    "id": "image-07",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(to left,red,blue)"
+  },
+  {
+    "id": "image-08",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(to top right,red,blue)"
+  },
+  {
+    "id": "image-09",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(calc(1turn + 45deg),red,blue)"
+  },
+  {
+    "id": "image-10",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(red 10% 20%,blue 80% 90%)"
+  },
+  {
+    "id": "image-11",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(#123,rgb(20% 40% 60% / .5))"
+  },
+  {
+    "id": "image-12",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(currentcolor,transparent)"
+  },
+  {
+    "id": "image-13",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:radial-gradient(red,blue)"
+  },
+  {
+    "id": "image-14",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:radial-gradient(ellipse farthest-corner at center,red,blue)"
+  },
+  {
+    "id": "image-15",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:radial-gradient(circle at center,red,blue)"
+  },
+  {
+    "id": "image-16",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:radial-gradient(closest-side circle at right top,red,blue)"
+  },
+  {
+    "id": "image-17",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:radial-gradient(10px,red,blue)"
+  },
+  {
+    "id": "image-18",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:radial-gradient(ellipse 20% 3em at bottom 2em right calc(10% + 2px),red,blue)"
+  },
+  {
+    "id": "image-19",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:radial-gradient(50px 60px at 50% 50%,red,blue)"
+  },
+  {
+    "id": "image-20",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:repeating-linear-gradient(to right,red 0,blue 2em)"
+  },
+  {
+    "id": "image-21",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:repeating-radial-gradient(circle at left,red 0,blue 10px)"
+  },
+  {
+    "id": "image-22",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(red calc(1em + 2px),blue min(50%, 80px))"
+  },
+  {
+    "id": "image-23",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(red 0%,30%,blue 100%)"
+  },
+  {
+    "id": "image-24",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:url(../art/Upper.PNG#Part)"
+  },
+  {
+    "id": "image-25",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:url(\"a\\\"b.png\")"
+  },
+  {
+    "id": "image-26",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:url(\"\")"
+  },
+  {
+    "id": "position-0",
+    "css": "font-size:20px;background-position:right calc(20% + 2px) bottom calc(1em + 10%)"
+  },
+  {
+    "id": "position-1",
+    "css": "font-size:20px;background-position:left calc(10% + 2px) top min(20%, 8px)"
+  },
+  {
+    "id": "position-2",
+    "css": "font-size:20px;background-position:calc(20% + 3px) calc(1em + 20%)"
+  },
+  {
+    "id": "position-3",
+    "css": "font-size:20px;background-position:top left"
+  },
+  {
+    "id": "position-4",
+    "css": "font-size:20px;background-position:center"
+  },
+  {
+    "id": "position-5",
+    "css": "font-size:20px;background-position:right 0 bottom 0"
+  },
+  {
+    "id": "shorthand-0",
+    "css": "font-size:20px;background:red"
+  },
+  {
+    "id": "shorthand-1",
+    "css": "font-size:20px;background:url(a) no-repeat, url(b) red"
+  },
+  {
+    "id": "shorthand-2",
+    "css": "font-size:20px;background:url(a) left / contain padding-box border-box red"
+  },
+  {
+    "id": "shorthand-3",
+    "css": "font-size:20px;background:radial-gradient(circle at center,red,blue) center / cover no-repeat blue"
+  },
+  {
+    "id": "lists-0",
+    "css": "font-size:20px;background:none;background-image:url(a),url(b);background-repeat:no-repeat"
+  },
+  {
+    "id": "lists-1",
+    "css": "font-size:20px;background:none;background-image:url(a);background-repeat:no-repeat,space"
+  },
+  {
+    "id": "lists-2",
+    "css": "font-size:20px;background:none;background-size:10px,20px,30px;background-image:url(a),url(b)"
+  },
+  {
+    "id": "lists-3",
+    "css": "font-size:20px;background:none;background-size:10px,20px;background-image:url(a),url(b)"
+  },
+  {
+    "id": "lists-4",
+    "css": "font-size:20px;background:red!important;background-image:url(a)"
+  },
+  {
+    "id": "lists-5",
+    "css": "font-size:20px;background:url(a);background-color:blue!important"
+  },
+  {
+    "id": "lists-6",
+    "css": "font-size:20px;background-size:calc(1em + 2px) min(80%, 50px)"
+  },
+  {
+    "id": "extended-00",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(.5turn,red,blue)"
+  },
+  {
+    "id": "extended-01",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(200grad,red,blue)"
+  },
+  {
+    "id": "extended-02",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(calc(180deg),red,blue)"
+  },
+  {
+    "id": "extended-03",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(0,red,blue)"
+  },
+  {
+    "id": "extended-04",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(0deg,red,blue)"
+  },
+  {
+    "id": "extended-05",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(-0deg,red,blue)"
+  },
+  {
+    "id": "extended-06",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:radial-gradient(5em circle at top left,red,blue)"
+  },
+  {
+    "id": "extended-07",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:radial-gradient(ellipse closest-corner,red,blue)"
+  },
+  {
+    "id": "extended-08",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:radial-gradient(at 50% center,red,blue)"
+  },
+  {
+    "id": "extended-09",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:radial-gradient(circle at right 50% bottom 50%,red,blue)"
+  },
+  {
+    "id": "extended-10",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(red calc(10px + 2px),blue max(20%, 1em))"
+  },
+  {
+    "id": "extended-11",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(red min(10px,20px),blue clamp(0px,10px,20px))"
+  },
+  {
+    "id": "extended-12",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(red calc(10% + 20%),blue)"
+  },
+  {
+    "id": "extended-13",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(red calc(1em + 2em),blue)"
+  },
+  {
+    "id": "extended-14",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(red calc(1px + 2em + 3px + 20%),blue)"
+  },
+  {
+    "id": "extended-15",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:linear-gradient(to right,rgba(255,0,0,.5),blue"
+  },
+  {
+    "id": "extended-16",
+    "css": "font-size:20px;color:rgb(12,34,56);background-image:radial-gradient(circle at left,red,blue"
+  }
+]

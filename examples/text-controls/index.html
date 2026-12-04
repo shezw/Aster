@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- Aster | A S T E R | 2026-11-16
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<html lang="en"><head><meta charset="utf-8"><title>Aster text controls</title><link rel="stylesheet" href="app.css"></head>
+<body><header><h1>Local notes</h1><p>Text fields, shared shaping and native input</p></header>
+<main><section><label for="name">Name</label><input id="name" value="Aster" placeholder="Enter a name">
+<label for="notes">Notes</label><textarea id="notes">Local first.
+你好 · مرحبا · á</textarea><div id="status">Ready</div></section>
+<section><label for="secret">Password</label><input id="secret" type="password" value="á😀Aster">
+<label for="locked">Read only</label><input id="locked" readonly value="Stored on this device">
+<label for="hint">Placeholder</label><input id="hint" placeholder="Write here"><button id="clear">Clear notes</button></section></main>
+<footer>Click to place the caret, drag to select, and type. Tab moves between controls.</footer>
+<script src="app.js"></script></body></html>

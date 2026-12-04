@@ -1,0 +1,27 @@
+<!-- Aster | A S T E R | 2026-11-25
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<!-- 13 contain -->
+<img data-box src="bands.png" alt="" style="display:block;width:135px;height:95px;object-fit:contain;background:#ced4d1">
+<!-- 14 cover-position -->
+<img data-box src="bands.png" alt="" style="display:block;width:94px;height:100px;object-fit:cover;object-position:80% 50%;background:#ced4d1">
+<!-- 15 gradient-image -->
+<div data-box style="width:220px;height:95px;background-image:linear-gradient(to right,rgba(20,80,170,0),rgba(20,80,170,1)),url('bands.png');background-size:100% 100%"></div>
+<!-- 16 round-clip -->
+<div style="width:114px;height:94px;overflow:hidden;border-radius:24px;background:#9ca9a4"><img data-box src="bands.png" width="150" height="100" alt=""></div>
+<!-- 17 opacity-group -->
+<div style="background:#d8e5f1;width:170px;height:100px"><div style="position:relative;opacity:.5">
+<i data-box style="position:absolute;left:10px;top:10px;background:#5040aa;width:75px;height:55px"></i>
+<i data-box style="position:absolute;left:50px;top:37px;background:#dc5c39;width:75px;height:52px"></i></div></div>
+<!-- 18 shadow-scroll -->
+<style>#pane{width:200px;height:110px;overflow:auto;background:#e6eae4}#card{width:85px;height:43px;margin:14px;background:#448e72;box-shadow:8px 7px 5px #213d50}</style>
+<div id="pane"><div id="card" data-box></div><div style="height:180px"></div></div>
+<!-- 19 blur-clip -->
+<div style="width:155px;height:82px;overflow:hidden;background:#eaf0ec"><div data-box style="margin:16px 0 0 94px;width:74px;height:42px;background:#246b91;filter:blur(7px)"></div></div>
+<!-- 20 svg-alpha -->
+<div style="display:flex;gap:12px;background:#dde6e1;width:170px"><img data-box src="icon.svg" width="27" height="27" alt=""><img data-box src="icon.svg" width="54" height="54" alt=""></div>
+<!-- 21 nested-transform -->
+<div style="margin:20px;width:110px;height:67px;transform-origin:0 0;transform:translateX(32px) rotate(12deg);background:#bcced9">
+<div data-box style="width:45px;height:31px;transform-origin:0 0;transform:translate(16px,12px) scale(1.4,.8);background:#297956"></div></div>
+<!-- 22 sticky-overlap -->
+<style>#pane{width:220px;height:118px;overflow:auto;position:relative;background:#dadfda}.sticky{position:sticky;top:0;z-index:2;background:#3c759c;height:26px}.body{height:190px;background:#9bc7a8}.chip{position:absolute;top:75px;left:42px;z-index:3;width:30px;height:23px;background:#dc6846}</style>
+<div id="pane"><div class="sticky" data-box></div><div class="body"></div><div class="chip" data-box></div></div>

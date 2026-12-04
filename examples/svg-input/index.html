@@ -1,0 +1,60 @@
+<!doctype html>
+<!-- Aster | A S T E R | 2026-11-19
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<html lang="zh-CN"><head><meta charset="utf-8"><title>Aster SVG input</title>
+<style>
+body{margin:0;min-height:480px;background-color:#f3f5f9;color:#234b76;font-size:18px}
+h1{position:absolute;left:24px;top:16px;margin:0;font-size:26px}
+#stage{position:absolute;left:24px;top:100px;display:block;background-color:white;border-radius:12px}
+.handle{fill:#37b7bd;stroke:#234b76;stroke-width:1}
+.handle:hover{fill:#e99b42}.handle:focus{stroke:#9b375c;stroke-width:3}
+#status{position:absolute;left:24px;top:320px;margin:0}
+#help{position:absolute;left:24px;top:370px;margin:0}
+</style></head><body>
+<h1>SVG 指针与键盘输入</h1>
+<svg id="stage" width="480" height="200" viewBox="0 0 240 100">
+<path d="M20 50H220" fill="none" stroke="#ccd6e0" stroke-width="2" pointer-events="none"/>
+<circle id="left" class="handle" cx="50" cy="50" r="12" tabindex="0"/>
+<circle id="right" class="handle" cx="150" cy="50" r="12" tabindex="0"/>
+</svg>
+<p id="status">正在初始化</p>
+<p id="help">拖动圆点；Tab 切换焦点，方向键移动。多指可分别拖动两个圆点。</p>
+<script>
+const stage=document.getElementById('stage'),status=document.getElementById('status');
+const handles=[document.getElementById('left'),document.getElementById('right')];
+const position={left:50,right:150},drags=new Map();let revision=0;
+function report(source){
+ status.textContent='左 '+position.left+' · 右 '+position.right+' · '+source;
+ console.log('SVG_INPUT_STATE='+JSON.stringify({left:position.left,right:position.right,revision,source}));
+}
+function localX(event){
+ const matrix=stage.getScreenCTM();if(!matrix)return null;
+ const point=stage.createSVGPoint();point.x=event.clientX;point.y=event.clientY;
+ return point.matrixTransform(matrix.inverse()).x;
+}
+function move(node,value,source){
+ position[node.id]=Math.max(20,Math.min(220,Math.round(value)));
+ node.setAttribute('cx',position[node.id]);++revision;report(source);
+}
+if(typeof stage.getScreenCTM!=='function'||typeof stage.createSVGPoint!=='function'){
+ status.textContent='此固件未启用 SVG 交互能力';
+}else{
+ for(const node of handles){
+  node.addEventListener('pointerdown',event=>{
+   const x=localX(event);if(x===null)return;
+   drags.set(event.pointerId,{node,offset:x-position[node.id]});node.setPointerCapture(event.pointerId);
+  });
+  node.addEventListener('pointermove',event=>{
+   const drag=drags.get(event.pointerId);if(!drag||drag.node!==node)return;
+   const x=localX(event);if(x!==null)move(node,x-drag.offset,event.pointerType);
+  });
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])
+   node.addEventListener(type,event=>drags.delete(event.pointerId));
+  node.addEventListener('keydown',event=>{
+   if(event.key!=='ArrowLeft'&&event.key!=='ArrowRight')return;
+   event.preventDefault();move(node,position[node.id]+(event.key==='ArrowRight'?5:-5),'keyboard');
+  });
+ }
+ report('ready');
+}
+</script></body></html>

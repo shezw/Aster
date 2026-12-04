@@ -1,0 +1,37 @@
+{
+  "css/css-grid/parsing/grid-shorthand-serialization.html": [
+    "e.style.cssText = grid-template-rows: auto auto; grid-template-columns: repeat(auto-fill, 3px); grid-template-areas: \"one two\" \"three four\" should set grid-template-columns",
+    "e.style.cssText = grid-template-rows: auto auto; grid-template-columns: repeat(auto-fit, 3px); grid-template-areas: \"one two\" \"three four\" should set grid-template-columns",
+    "e.style.cssText = grid: auto-flow / 10px; grid-template-columns: repeat(auto-fill, 20px) should set grid",
+    "e.style.cssText = grid: auto-flow / 10px; grid-template-columns: repeat(auto-fill, 20px) should set grid-template-columns",
+    "e.style.cssText = grid: auto-flow / 10px; grid-template-columns: repeat(auto-fit, 20px) should set grid",
+    "e.style.cssText = grid: auto-flow / 10px; grid-template-columns: repeat(auto-fit, 20px) should set grid-template-columns",
+    "e.style.cssText = grid: auto-flow / 10px; grid-template-rows: repeat(auto-fill, 20px) should set grid",
+    "e.style.cssText = grid: auto-flow / 10px; grid-template-rows: repeat(auto-fill, 20px) should set grid-template-rows",
+    "e.style.cssText = grid: auto-flow / 10px; grid-template-rows: repeat(auto-fit, 20px) should set grid",
+    "e.style.cssText = grid: auto-flow / 10px; grid-template-rows: repeat(auto-fit, 20px) should set grid-template-rows",
+    "e.style.cssText = grid: auto-flow 1px / none; grid-template-rows: repeat(auto-fill, 3px) should set grid",
+    "e.style.cssText = grid: auto-flow 1px / none; grid-template-rows: repeat(auto-fill, 3px) should set grid-template-rows",
+    "e.style.cssText = grid: auto-flow 1px / none; grid-template-rows: repeat(auto-fit, 3px) should set grid",
+    "e.style.cssText = grid: auto-flow 1px / none; grid-template-rows: repeat(auto-fit, 3px) should set grid-template-rows",
+    "e.style.cssText = grid: none / auto-flow 1px; grid-template-columns: repeat(auto-fill, 3px) should set grid",
+    "e.style.cssText = grid: none / auto-flow 1px; grid-template-columns: repeat(auto-fill, 3px) should set grid-template-columns",
+    "e.style.cssText = grid: none / auto-flow 1px; grid-template-columns: repeat(auto-fit, 3px) should set grid",
+    "e.style.cssText = grid: none / auto-flow 1px; grid-template-columns: repeat(auto-fit, 3px) should set grid-template-columns"
+  ],
+  "css/css-grid/parsing/grid-shorthand.html": [
+    "e.style['grid'] = \"fit-content(calc(-0.5em + 10px)) / fit-content(calc(0.5em + 10px))\" should not set unrelated longhands",
+    "e.style['grid'] = \"fit-content(calc(-0.5em + 10px)) / fit-content(calc(0.5em + 10px))\" should set grid-auto-columns",
+    "e.style['grid'] = \"fit-content(calc(-0.5em + 10px)) / fit-content(calc(0.5em + 10px))\" should set grid-auto-flow",
+    "e.style['grid'] = \"fit-content(calc(-0.5em + 10px)) / fit-content(calc(0.5em + 10px))\" should set grid-auto-rows",
+    "e.style['grid'] = \"fit-content(calc(-0.5em + 10px)) / fit-content(calc(0.5em + 10px))\" should set grid-template-areas",
+    "e.style['grid'] = \"fit-content(calc(-0.5em + 10px)) / fit-content(calc(0.5em + 10px))\" should set grid-template-columns",
+    "e.style['grid'] = \"fit-content(calc(-0.5em + 10px)) / fit-content(calc(0.5em + 10px))\" should set grid-template-rows"
+  ],
+  "css/css-grid/parsing/grid-template-shorthand.html": [
+    "e.style['grid-template'] = \"fit-content(calc(-0.5em + 10px)) / fit-content(calc(0.5em + 10px))\" should not set unrelated longhands",
+    "e.style['grid-template'] = \"fit-content(calc(-0.5em + 10px)) / fit-content(calc(0.5em + 10px))\" should set grid-template-areas",
+    "e.style['grid-template'] = \"fit-content(calc(-0.5em + 10px)) / fit-content(calc(0.5em + 10px))\" should set grid-template-columns",
+    "e.style['grid-template'] = \"fit-content(calc(-0.5em + 10px)) / fit-content(calc(0.5em + 10px))\" should set grid-template-rows"
+  ]
+}

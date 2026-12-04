@@ -1,0 +1,12 @@
+{
+  "css/css-overflow/parsing/text-overflow-computed.html": [
+    "Property text-overflow value '\"\"'",
+    "Property text-overflow value '\"-\"'",
+    "Property text-overflow value '\"marker string\"'"
+  ],
+  "css/css-overflow/parsing/text-overflow-valid.html": [
+    "e.style['text-overflow'] = \"\\\"\\\"\" should set the property value",
+    "e.style['text-overflow'] = \"\\\"-\\\"\" should set the property value",
+    "e.style['text-overflow'] = \"\\\"marker string\\\"\" should set the property value"
+  ]
+}

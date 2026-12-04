@@ -1,0 +1,57 @@
+<!doctype html>
+<!-- Aster | Fragment alignment across late layout and explicit scrolling | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Loading chapter</title>
+<style>
+*{box-sizing:border-box}html{overflow-anchor:none}body{margin:0;background:white}
+#intro{height:500px}#late{height:40px}h2{margin:0;height:50px;scroll-margin-top:24px;background:#2e986a;color:white}
+#middle{height:360px}#tail{height:1500px}.nested{width:260px;height:180px;overflow:auto;scroll-padding-top:9px}
+#go{position:fixed;right:6px;top:4px}img{position:absolute;width:1px;height:1px}
+</style>
+<a id="go" href="#chapter">Chapter</a>
+<main id="port"><div id="intro"></div><div id="late"></div><h2 id="chapter" tabindex="0">Chapter</h2>
+<div id="middle"></div><h2 id="second" tabindex="0">Second chapter</h2><div id="tail"></div></main>
+<script>
+const mode=new URLSearchParams(location.search).get('case');
+const port=document.getElementById('port'),chapter=document.getElementById('chapter');
+if(mode==='nested')port.className='nested';
+let heading=chapter,focusEvents=0,hashEvents=0;
+addEventListener('hashchange',()=>++hashEvents);
+for(const node of [chapter,document.getElementById('second')])node.addEventListener('focus',()=>++focusEvents);
+const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const read=()=>({top:heading.getBoundingClientRect().top,scroll:scrollY,inner:port.scrollTop,
+                  ready:document.readyState,hit:document.elementFromPoint(5,45)?.id});
+async function run(){
+    await wait(35);
+    if(mode!=='initial')document.getElementById('go').click();
+    await wait(65);
+    if(mode==='finish'){
+        const loaded=new Promise(done=>addEventListener('load',done,{once:true}));
+        await fetch('/release');await loaded;
+    }else if(mode==='wheel'){
+        while(scrollY<550)await wait(12);
+    }else if(mode==='explicit')scrollBy(0,120);
+    else if(mode==='switch'){heading=document.getElementById('second');location.hash=heading.id;}
+    else if(mode==='missing')location.hash='unknown';
+    else if(mode==='removed'){heading=chapter.cloneNode(true);chapter.replaceWith(heading);}
+    await wait(50);
+    const before=read(),focusBefore=focusEvents,historyBefore=history.length,hashBefore=hashEvents;
+    if(mode==='inset'){heading.style.scrollMarginTop='14px';document.documentElement.style.scrollPaddingTop='18px';}
+    else document.getElementById('late').style.height='240px';
+    const sync=read();
+    await wait(100);
+    const presented=read();
+    if(mode!=='complete' && mode!=='finish')await fetch('/release');
+    await wait(90);
+    const end=read();
+    const result={mode,before,sync,presented,end,focusBefore,focusAfter:focusEvents,
+                  historyBefore,historyAfter:history.length,hashBefore,hashAfter:hashEvents};
+    globalThis.__wptResults=result;globalThis.__wptFinished=true;
+    console.log('CHAPTER_RESULT '+JSON.stringify(result));
+}
+if(mode==='complete')addEventListener('load',run);
+else{
+    const img=document.createElement('img');img.src='/pending.png';document.body.appendChild(img);
+    document.addEventListener('DOMContentLoaded',run);
+}
+</script>

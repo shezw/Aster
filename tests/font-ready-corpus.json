@@ -1,0 +1,40 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "css/css-font-loading/fontface-fonts-loading.html",
+      "git_blob_sha": "52355dbc988d2cbe8fd404828eafe717aeb3242f",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-font-loading/fontface-fonts-loading.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-font-loading/fontfaceset-ready-unused-face-failed-local-source.html",
+      "git_blob_sha": "fa11b6332514de538d2f293f2286696cbcc4f204",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-font-loading/fontfaceset-ready-unused-face-failed-local-source.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-font-loading/fontfaceset-update-after-stylesheet-change.html",
+      "git_blob_sha": "f645f520297dc988cd746f6d4cde3187f454977d",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-font-loading/fontfaceset-update-after-stylesheet-change.html",
+      "expected_tests": 1
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js"
+    },
+    {
+      "path": "fonts/Ahem.ttf",
+      "git_blob_sha": "4d4785a4123287a5ca08439a6230514de91df0e7",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fonts/Ahem.ttf"
+    },
+    {
+      "path": "css/css-font-loading/resources/Rochester.otf",
+      "git_blob_sha": "79f63ced683e6342866d734b04f3c687f6dd942f",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-font-loading/resources/Rochester.otf"
+    }
+  ]
+}

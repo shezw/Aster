@@ -1,0 +1,72 @@
+<!doctype html>
+<!-- Aster | Constructed sheet mutation, cascade and submitted colors | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Pending</title>
+<style>html,body{margin:0}#swatch{width:100px;height:60px;background-color:rgb(210,20,30)}</style>
+<div id="swatch"></div>
+<script>
+(async()=>{
+ const results=[];
+ function check(name,passed,actual){results.push({name,passed:!!passed,actual});}
+ const swatch=document.getElementById('swatch'), color=()=>getComputedStyle(swatch).backgroundColor;
+ const sheet=new CSSStyleSheet(), other=new CSSStyleSheet();
+ const list=sheet.cssRules, adopted=document.adoptedStyleSheets;
+ const red='rgb(210, 20, 30)',green='rgb(20, 180, 60)',blue='rgb(20, 60, 200)';
+ check('CSSOM identity and default',sheet instanceof StyleSheet && list instanceof CSSRuleList &&
+    sheet.ownerNode===null && sheet.href===null && color()===red);
+ sheet.replaceSync('@import "ignored.css"; #swatch { background-color: rgb(20, 180, 60); }');
+ const rule=list[0];
+ list.item=()=>null;const indexedRule=list[0];delete list.item;
+ check('retained list and canonical style rule',list.length===1 && indexedRule===rule && rule===sheet.cssRules.item(0) &&
+    rule instanceof CSSStyleRule && rule.parentStyleSheet===sheet && rule.selectorText==='#swatch' &&
+    rule.style.backgroundColor===green && rule.style.parentRule===rule);
+ document.adoptedStyleSheets=[sheet];
+ check('adoption after regular sheets',document.adoptedStyleSheets===adopted && Array.isArray(adopted) && color()===green);
+ other.insertRule('#swatch {background-color:rgb(20,60,200)}');
+ adopted.push(other);
+ check('ordered adoption',color()===blue);
+ adopted.reverse();
+ check('in-place order',color()===green);
+ adopted.push(sheet);adopted.pop();sheet.disabled=true;
+ check('disable all occurrences',color()===blue);
+ sheet.disabled=false;adopted.length=0;
+ const restored=color();check('truncate restores author style',restored===red,restored);
+ document.adoptedStyleSheets.push(sheet);
+ sheet.insertRule('p {}',0);
+ check('identity survives insertion',list[1]===rule && rule.style.backgroundColor===green);
+ sheet.deleteRule(0);rule.style.backgroundColor=blue;
+ check('rule declaration writes reach cascade',list[0]===rule && color()===blue);
+ rule.selectorText='p';check('selector edit invalidates cascade',color()===red);
+ const promise=sheet.replace('#swatch {background-color:rgb(20,180,60)}');
+ check('async replacement resolves original sheet',(await promise)===sheet);
+ check('held rule after replacement',rule.parentStyleSheet===null && rule.selectorText==='p' && rule.style.backgroundColor===blue &&
+      list.length===1 && list[0]!==rule && color()===green);
+ let wrongDoc=false;
+ try{document.implementation.createHTMLDocument('').adoptedStyleSheets=[sheet];}catch(e){wrongDoc=e.name==='NotAllowedError';}
+ check('constructor document validation',wrongDoc);
+ const media=new CSSStyleSheet({media:'print, speech',disabled:false});
+ media.replaceSync('#swatch {background-color:red}');
+ adopted.push(media);
+ check('media list and inactive media',media.media.length===2 && media.media.item(0)==='print' && color()===green);
+ media.media.appendMedium('screen');
+ media.media.deleteMedium('print');
+ check('live MediaList edits',media.media.mediaText==='speech, screen');
+ media.media.mediaText='screen';
+ check('media change reaches cascade',color()==='rgb(255, 0, 0)');
+ adopted.pop();
+ const eof=new CSSStyleSheet();
+ eof.replaceSync('p {color:red');
+ eof.insertRule('div { color: blue',1);
+ check('rules ending at EOF remain independent after insertion',eof.cssRules.length===2 &&
+       eof.cssRules[0].style.color==='red' && eof.cssRules[1].style.color==='blue');
+ let step=0;
+ swatch.addEventListener('click',()=>{
+   ++step;
+   if(step===1)sheet.cssRules[0].style.backgroundColor=blue;
+   if(step===2)document.adoptedStyleSheets=[];
+ });
+ globalThis.__wptResults=results;globalThis.__wptFinished=true;
+ if(results.every(r=>r.passed))document.title='Sheets ready';
+ else console.log('SHEET_FAILURE '+JSON.stringify(results));
+})().catch(e=>{console.log('SHEET_ERROR '+e+' '+e.stack);globalThis.__wptResults=[{name:String(e),passed:false}];globalThis.__wptFinished=true;});
+</script>

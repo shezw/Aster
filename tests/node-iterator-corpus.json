@@ -1,0 +1,35 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "dom/traversal/NodeIterator-removal-during-filtering.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/traversal/NodeIterator-removal-during-filtering.html",
+      "git_blob_sha": "127dd3a769c6db638ad9ae818ce14b7efb354174",
+      "expected_tests": 4
+    },
+    {
+      "path": "dom/traversal/NodeIterator-removal.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/traversal/NodeIterator-removal.html",
+      "git_blob_sha": "4649811dbe1815775ef5a866bc9249cd0dca0972",
+      "expected_tests": 25
+    },
+    {
+      "path": "dom/traversal/NodeIterator.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/traversal/NodeIterator.html",
+      "git_blob_sha": "fb81676cc5bb1094ee52148f949316fa7285d3fe",
+      "expected_tests": 766
+    }
+  ],
+  "resources": [
+    {
+      "path": "dom/common.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/common.js",
+      "git_blob_sha": "97d7da542bc74d6a4c0b60eb84b529d0435908be"
+    },
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    }
+  ]
+}

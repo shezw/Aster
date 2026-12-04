@@ -1,0 +1,14 @@
+/* Aster | A S T E R | 2026-11-17
+ * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
+body { margin:24px; font-family:Test,CJK,Arabic; font-size:16px; color:#243745; background-color:#edf1f4; }
+h1 { font-size:28px; margin:0 0 5px; } h2 { font-size:28px; margin:12px 0; } p { margin:0; }
+.intro { margin-bottom:18px; } .actions { display:flex; gap:10px; margin-bottom:16px; }
+button { background-color:white; border:1px solid #a7b6bf; border-radius:6px; padding:10px 16px; font-size:16px; }
+#scene { position:relative; width:748px; height:250px; overflow:hidden; border:2px solid #b3c1c8; border-radius:10px; background-color:#dbe5e9; }
+#space { position:relative; width:950px; height:400px; }
+#group { opacity:1; }
+.card { position:absolute; width:280px; height:130px; padding:18px; border-radius:12px; }
+.card span { font-size:12px; } #a { left:60px; top:30px; background-color:#e9b965; z-index:1; }
+#b { left:240px; top:60px; color:white; background-color:#376e7b; z-index:2; }
+#fixed { position:fixed; right:24px; top:24px; padding:10px 14px; border-radius:7px; color:white; background-color:#294f5e; z-index:3; }
+#status { margin-top:14px; font-size:15px; }

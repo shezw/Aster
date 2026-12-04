@@ -1,0 +1,35 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "page-visibility/test_attributes_exist.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/page-visibility/test_attributes_exist.html",
+      "git_blob_sha": "748161fdf8fb68319158b717871877c1db745e34",
+      "expected_tests": 4
+    },
+    {
+      "path": "page-visibility/test_default_view.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/page-visibility/test_default_view.html",
+      "git_blob_sha": "6e2f97084f4ad787863ef8d68c7e5714102f58df",
+      "expected_tests": 7
+    },
+    {
+      "path": "page-visibility/test_read_only.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/page-visibility/test_read_only.html",
+      "git_blob_sha": "6d3702292dc4eeed8f5a2a16988514a8c1373fa8",
+      "expected_tests": 4
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js"
+    },
+    {
+      "path": "page-visibility/resources/pagevistestharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/page-visibility/resources/pagevistestharness.js",
+      "git_blob_sha": "d164d4603bfe858924145399179ac514d7476f89"
+    }
+  ]
+}

@@ -1,0 +1,34 @@
+<!doctype html>
+<!-- Aster | Shadow style isolation and host input | 2026-11-26
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Shadow initial</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:white}
+.tile{background:#217a45;width:48px;height:44px;position:absolute;left:8px;top:12px}
+#outside{left:144px;background:#264db3}
+</style>
+<div id="host"><div id="light" class="tile" slot="left"></div></div><div class="tile" id="outside"></div>
+<script>
+const host=document.getElementById('host'),light=document.getElementById('light');
+const outside=document.getElementById('outside'),root=host.attachShadow({mode:'open'});
+root.innerHTML='<slot name="left"></slot><div role="button" class="tile"></div>';
+const inner=root.querySelector('.tile'),slot=root.querySelector('slot');
+const sheet=new CSSStyleSheet();
+const rules=color=>'.tile{position:absolute;left:76px;top:12px;width:48px;height:44px;background:'+color+'}';
+sheet.replaceSync(rules('#d67b16'));
+root.adoptedStyleSheets=[sheet];
+function verify(condition){if(!condition)throw Error('Shadow fixture failed');}
+verify(document.querySelectorAll('.tile').length===2);
+verify(inner.getRootNode()===root && inner.getRootNode({composed:true})===document);
+verify(light.assignedSlot===slot && slot.assignedElements()[0]===light);
+let innerClicks=0;
+inner.addEventListener('click',event=>{
+    verify(event.target===inner && event.composedPath().includes(root));innerClicks++;
+    sheet.replaceSync(rules('#963579'));
+    light.style.background='#264db3';outside.style.background='#217a45';
+});
+host.addEventListener('click',event=>{
+    verify(event.target===host && event.composedPath()[0]===inner && innerClicks===1);
+    document.title='Shadow changed';console.log('SHADOW_PAINT_OK');
+});
+</script>

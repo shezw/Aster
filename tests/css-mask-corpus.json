@@ -1,0 +1,82 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "tree_cache": true,
+  "files": [
+    {
+      "path": "css/css-masking/parsing/mask-image-computed.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-masking/parsing/mask-image-computed.html",
+      "git_blob_sha": "e5e95940a03462a8edcbaad1cc98cf2720f33e17",
+      "expected_tests": 47
+    },
+    {
+      "path": "css/css-masking/parsing/mask-position-invalid.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-masking/parsing/mask-position-invalid.html",
+      "git_blob_sha": "f5127ee06a0fe5edaf8b1f5ca4ce79962d703e14",
+      "expected_tests": 18
+    },
+    {
+      "path": "css/css-masking/parsing/mask-position-valid.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-masking/parsing/mask-position-valid.html",
+      "git_blob_sha": "32e00c6d6bfc2e767ebf8383361ffe43459fe929",
+      "expected_tests": 23
+    },
+    {
+      "path": "css/css-masking/parsing/mask-repeat-computed.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-masking/parsing/mask-repeat-computed.html",
+      "git_blob_sha": "0ecb9aa573d4170e8bccda99b9bbc64a7d3ef255",
+      "expected_tests": 22
+    },
+    {
+      "path": "css/css-masking/parsing/mask-repeat-invalid.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-masking/parsing/mask-repeat-invalid.html",
+      "git_blob_sha": "9a979be4250f3b7ce123458ce62f5c5a9a381d7a",
+      "expected_tests": 6
+    },
+    {
+      "path": "css/css-masking/parsing/mask-repeat-valid.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-masking/parsing/mask-repeat-valid.html",
+      "git_blob_sha": "5360d0d9216eea76f067a730786e0ee1d68c2465",
+      "expected_tests": 24
+    },
+    {
+      "path": "css/css-masking/parsing/mask-size-computed.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-masking/parsing/mask-size-computed.html",
+      "git_blob_sha": "4b41c84115ec171801197d92841014a559966a86",
+      "expected_tests": 16
+    },
+    {
+      "path": "css/css-masking/parsing/mask-size-invalid.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-masking/parsing/mask-size-invalid.html",
+      "git_blob_sha": "9bbcb01da06d6a1e45e7da4ff48300942485cb45",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/css-masking/parsing/mask-size-valid.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-masking/parsing/mask-size-valid.html",
+      "git_blob_sha": "0953f42b5d7846140fe2d7ec10a54abfab7b76e9",
+      "expected_tests": 9
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "resources/testharnessreport.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharnessreport.js",
+      "git_blob_sha": "405a2d8b06f00fe8292e0e9d5b917e193cfd416c"
+    },
+    {
+      "path": "css/support/parsing-testcommon.js",
+      "git_blob_sha": "e2adffa46246f763f3fa369257a3d93a1af15aec",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/parsing-testcommon.js"
+    },
+    {
+      "path": "css/support/computed-testcommon.js",
+      "git_blob_sha": "8e746258061009f29f6ccdde164241729cf065b0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/computed-testcommon.js"
+    }
+  ]
+}

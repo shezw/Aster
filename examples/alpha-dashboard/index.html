@@ -1,0 +1,27 @@
+<!doctype html>
+<!-- Aster | A S T E R | 2026-11-17
+ @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<html lang="en"><head><meta charset="utf-8"><title>Aster · Field station</title>
+<link rel="stylesheet" href="app.css"><script src="app.js" defer></script></head>
+<body data-theme="light"><main class="station">
+<header class="topbar"><div class="identity"><span class="wordmark">ASTER</span><h1>Field station</h1><p class="station-subtitle">Studio 01 <span class="separator">/</span> Local simulation</p></div><div class="toolbar"><span class="run-state"><span id="pulse" class="pulse"></span><span id="run-label">Paused</span></span><button id="run" type="button">Start</button><button id="step" type="button">Update</button><button id="theme" type="button" aria-label="Switch color theme">Dark theme</button></div></header>
+<div class="workspace"><section class="monitor" aria-label="Live measurements">
+<div class="cards">
+<article class="metric temperature"><img src="temperature.png" width="256" height="256" alt="Temperature history"><div class="metric-copy"><h2>Temperature</h2><p class="metric-number"><span id="temperature">23.4</span><span class="unit">°C</span></p><p class="metric-caption">Stable</p></div></article>
+<article class="metric humidity"><img src="humidity.png" width="256" height="256" alt="Humidity history"><div class="metric-copy"><h2>Humidity</h2><p class="metric-number"><span id="humidity">48</span><span class="unit">%</span></p><p class="metric-caption">Comfortable</p></div></article>
+<article class="metric light"><img src="light.png" width="256" height="256" alt="Light history"><div class="metric-copy"><h2>Light</h2><p class="metric-number"><span id="light">620</span><span class="unit">lx</span></p><p class="metric-caption">Daylight</p></div></article>
+<article class="metric power"><img src="power.png" width="256" height="256" alt="Power history"><div class="metric-copy"><h2>Power</h2><p class="metric-number"><span id="power">18.2</span><span class="unit">W</span></p><p class="metric-caption">Eco mode</p></div></article>
+</div>
+<section class="samples panel"><div class="panel-heading"><h2>Room sensors <span class="count">50</span></h2><span id="revision">Sample 0000</span></div><div class="list-heading"><span>ZONE</span><span>READING</span></div><div id="sample-list" class="sample-list" tabindex="0" aria-label="Room sensor readings"></div><div class="list-footer"><span id="selected-room">Select a room to inspect</span><span class="local-tag">LOCAL</span></div></section>
+</section>
+<aside class="settings panel"><div class="panel-heading"><h2>Station settings</h2><span class="settings-marker">01</span></div><form id="settings-form">
+<label class="field-label" for="station-name">Station name</label><input id="station-name" name="name" value="Studio north" maxlength="40">
+<div class="setting-pair"><label class="choice" for="alerts"><input id="alerts" type="checkbox" checked> Alerts</label><label class="choice" for="quiet"><input id="quiet" type="checkbox"> Quiet</label></div>
+<div class="mode-row"><span class="field-label">Mode</span><label class="choice"><input id="eco" type="radio" name="mode" value="eco" checked> Eco</label><label class="choice"><input id="boost" type="radio" name="mode" value="boost"> Boost</label></div>
+<div class="range-heading"><label class="field-label" for="level">Output level</label><span id="level-value">60%</span></div><input id="level" type="range" min="0" max="100" step="5" value="60">
+<div class="locale-row"><label class="field-label" for="locale">Language</label><select id="locale" name="locale"><option value="en">English</option><option value="zh">简体中文</option><option value="ar">العربية</option></select></div>
+<label class="field-label" for="notes">Notes</label><textarea id="notes" name="notes" rows="2">Ready · 就绪 · جاهز · é</textarea>
+<div class="form-actions"><button id="save" class="primary" type="button">Apply settings</button><button id="reset" type="reset">Reset</button></div><p id="save-status" class="save-status" role="status">Changes stay on this station.</p>
+</form></aside></div>
+<footer class="footer"><span id="welcome">Welcome home · 欢迎回家</span><span class="arabic" dir="rtl" lang="ar">مرحبًا بك في المنزل</span><span id="footer-status">All systems ready</span></footer>
+</main></body></html>

@@ -1,0 +1,533 @@
+[
+  {
+    "name": "block padding border",
+    "html": "<div id=\"a\" style=\"width:300px;padding:10px;border:2px solid\"><div id=\"b\" style=\"height:40px;margin:10px 20px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        324,
+        84
+      ],
+      "b": [
+        32,
+        22,
+        260,
+        40
+      ]
+    }
+  },
+  {
+    "name": "parent child margins",
+    "html": "<div id=\"a\" style=\"margin-top:20px;margin-bottom:30px\"><div id=\"b\" style=\"height:40px;margin-top:50px;margin-bottom:10px\"></div></div><div id=\"c\" style=\"height:20px;margin-top:40px\"></div>",
+    "expected": {
+      "a": [
+        0,
+        50,
+        800,
+        40
+      ],
+      "b": [
+        0,
+        50,
+        800,
+        40
+      ],
+      "c": [
+        0,
+        130,
+        800,
+        20
+      ]
+    }
+  },
+  {
+    "name": "negative sibling margins",
+    "html": "<div id=\"a\" style=\"height:40px;margin:30px 0 -10px\"></div><div id=\"b\" style=\"height:20px;margin:20px 0\"></div><div id=\"c\" style=\"height:10px;margin-top:-50px\"></div>",
+    "expected": {
+      "a": [
+        0,
+        30,
+        800,
+        40
+      ],
+      "b": [
+        0,
+        80,
+        800,
+        20
+      ],
+      "c": [
+        0,
+        70,
+        800,
+        10
+      ]
+    }
+  },
+  {
+    "name": "empty collapsing chain",
+    "html": "<div id=\"a\" style=\"margin:20px 0\"><div id=\"b\" style=\"margin:40px 0 -10px\"></div></div><div id=\"c\" style=\"height:10px;margin-top:30px\"></div>",
+    "expected": {
+      "a": [
+        0,
+        30,
+        800,
+        0
+      ],
+      "b": [
+        0,
+        30,
+        800,
+        0
+      ],
+      "c": [
+        0,
+        30,
+        800,
+        10
+      ]
+    }
+  },
+  {
+    "name": "empty between boxes",
+    "html": "<div id=\"a\" style=\"height:20px;margin-bottom:20px\"></div><div id=\"b\" style=\"margin:30px 0 -10px\"></div><div id=\"c\" style=\"height:10px;margin-top:40px\"></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        800,
+        20
+      ],
+      "b": [
+        0,
+        50,
+        800,
+        0
+      ],
+      "c": [
+        0,
+        50,
+        800,
+        10
+      ]
+    }
+  },
+  {
+    "name": "bfc contains margins",
+    "html": "<div id=\"a\" style=\"overflow:hidden\"><div id=\"b\" style=\"height:40px;margin:20px 0 30px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        800,
+        90
+      ],
+      "b": [
+        0,
+        20,
+        800,
+        40
+      ]
+    }
+  },
+  {
+    "name": "fixed height child margins",
+    "html": "<div id=\"a\" style=\"height:100px\"><div id=\"b\" style=\"height:40px;margin:20px 0 30px\"></div></div><div id=\"c\" style=\"height:10px\"></div>",
+    "expected": {
+      "a": [
+        0,
+        20,
+        800,
+        100
+      ],
+      "b": [
+        0,
+        20,
+        800,
+        40
+      ],
+      "c": [
+        0,
+        120,
+        800,
+        10
+      ]
+    }
+  },
+  {
+    "name": "simple text wrapping",
+    "html": "<div id=\"a\" style=\"width:120px\">Alpha beta gamma delta epsilon.</div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        120,
+        120
+      ]
+    }
+  },
+  {
+    "name": "spans joined whitespace",
+    "html": "<div id=\"a\" style=\"width:150px\">   Alpha <span id=\"b\"> beta </span> gamma <span>delta</span>  </div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        150,
+        60
+      ],
+      "b": [
+        59.03125,
+        1,
+        42.03125,
+        27
+      ]
+    }
+  },
+  {
+    "name": "inline block baseline",
+    "html": "<div id=\"a\">Alpha <span id=\"b\" style=\"display:inline-block;width:80px;height:40px;margin:5px 10px\">beta</span> gamma</div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        800,
+        50
+      ],
+      "b": [
+        69.03125,
+        5,
+        80,
+        40
+      ]
+    }
+  },
+  {
+    "name": "empty inline block baseline",
+    "html": "<div id=\"a\">Alpha <span id=\"b\" style=\"display:inline-block;width:80px;height:40px;margin:5px 10px\"></span> gamma</div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        800,
+        58
+      ],
+      "b": [
+        69.03125,
+        5,
+        80,
+        40
+      ]
+    }
+  },
+  {
+    "name": "inline block wrapping",
+    "html": "<div id=\"a\" style=\"width:130px\"><span id=\"b\" style=\"display:inline-block;width:80px;height:40px\"></span> <span id=\"c\" style=\"display:inline-block;width:80px;height:20px\"></span></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        130,
+        78
+      ],
+      "b": [
+        0,
+        0,
+        80,
+        40
+      ],
+      "c": [
+        0,
+        50,
+        80,
+        20
+      ]
+    }
+  },
+  {
+    "name": "inline block shrink",
+    "html": "<div id=\"a\" style=\"width:170px\"><span id=\"b\" style=\"display:inline-block;padding:5px;border:2px solid\">Alpha beta gamma</span></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        170,
+        74
+      ],
+      "b": [
+        0,
+        0,
+        170,
+        74
+      ]
+    }
+  },
+  {
+    "name": "centered text",
+    "html": "<div id=\"a\" style=\"width:300px;text-align:center\"><span id=\"b\">Alpha beta</span></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        30
+      ],
+      "b": [
+        99.46875,
+        1,
+        101.046875,
+        27
+      ]
+    }
+  },
+  {
+    "name": "nowrap text",
+    "html": "<div id=\"a\" style=\"width:70px;white-space:nowrap\"><span id=\"b\">Alpha beta gamma</span></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        70,
+        30
+      ],
+      "b": [
+        0,
+        1,
+        178.390625,
+        27
+      ]
+    }
+  },
+  {
+    "name": "explicit breaks",
+    "html": "<div id=\"a\">Alpha<br><br>beta<br></div><div id=\"b\"><br></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        800,
+        90
+      ],
+      "b": [
+        0,
+        90,
+        800,
+        30
+      ]
+    }
+  },
+  {
+    "name": "mixed font size",
+    "html": "<div id=\"a\">Alpha <span style=\"font-size:32px;line-height:40px\">beta</span> gamma</div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        800,
+        40
+      ]
+    }
+  },
+  {
+    "name": "arabic RTL",
+    "html": "<div id=\"a\" style=\"direction:rtl;width:300px;font-family:Arabic,Test\"><span id=\"b\">مرحبا بالعالم</span></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        30
+      ],
+      "b": [
+        211.8125,
+        -2,
+        88.1875,
+        34
+      ]
+    }
+  },
+  {
+    "name": "cjk wrapping",
+    "html": "<div id=\"a\" style=\"width:100px;font-family:CJK,Test\">现代全球化应用文字排版测试。</div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        100,
+        90
+      ]
+    }
+  },
+  {
+    "name": "block in inline",
+    "html": "<div id=\"a\"><span>before<div id=\"b\" style=\"height:30px;margin:20px 0\">inside</div>after</span></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        800,
+        130
+      ],
+      "b": [
+        0,
+        50,
+        800,
+        30
+      ]
+    }
+  },
+  {
+    "name": "trailing empty margin",
+    "html": "<div id=\"a\"><div id=\"b\" style=\"height:20px;margin-bottom:10px\"></div><div id=\"c\" style=\"margin:30px 0 40px\"></div></div><div id=\"d\" style=\"height:10px;margin-top:50px\"></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        800,
+        20
+      ],
+      "b": [
+        0,
+        0,
+        800,
+        20
+      ],
+      "c": [
+        0,
+        50,
+        800,
+        0
+      ],
+      "d": [
+        0,
+        70,
+        800,
+        10
+      ]
+    }
+  },
+  {
+    "name": "trailing empty bfc",
+    "html": "<div id=\"a\" style=\"overflow:hidden\"><div id=\"b\" style=\"height:20px;margin-bottom:10px\"></div><div id=\"c\" style=\"margin:30px 0 40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        800,
+        60
+      ],
+      "b": [
+        0,
+        0,
+        800,
+        20
+      ],
+      "c": [
+        0,
+        50,
+        800,
+        0
+      ]
+    }
+  },
+  {
+    "name": "adjacent empty margins",
+    "html": "<div id=\"a\" style=\"height:20px;margin-bottom:10px\"></div><div id=\"b\" style=\"margin:30px 0 -10px\"></div><div id=\"c\" style=\"margin:50px 0\"></div><div id=\"d\" style=\"height:10px;margin-top:20px\"></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        800,
+        20
+      ],
+      "b": [
+        0,
+        50,
+        800,
+        0
+      ],
+      "c": [
+        0,
+        60,
+        800,
+        0
+      ],
+      "d": [
+        0,
+        60,
+        800,
+        10
+      ]
+    }
+  },
+  {
+    "name": "normal line height",
+    "html": "<div id=\"a\" style=\"line-height:normal\"><span id=\"b\">Alpha</span></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        800,
+        27
+      ],
+      "b": [
+        0,
+        0,
+        53.828125,
+        27
+      ]
+    }
+  },
+  {
+    "name": "fractional line height",
+    "html": "<div id=\"a\" style=\"font-size:20.5px;line-height:30.5px\"><span id=\"b\">Alpha</span></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        800,
+        30.5
+      ],
+      "b": [
+        0,
+        1,
+        55.171875,
+        28
+      ]
+    },
+    "webkit_expected": {
+      "a": [
+        0,
+        0,
+        800,
+        30
+      ],
+      "b": [
+        0,
+        1,
+        55.16550064086914,
+        28
+      ]
+    },
+    "browser_difference": "WebKit rounds the 30.5px used line height to 30px. Aster preserves the explicit fractional CSS line height, matching Blink."
+  },
+  {
+    "name": "small font",
+    "html": "<div id=\"a\" style=\"font-size:2px;line-height:3px\"><span id=\"b\">Alpha</span></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        800,
+        3
+      ],
+      "b": [
+        0,
+        0,
+        5.390625,
+        3
+      ]
+    }
+  }
+]

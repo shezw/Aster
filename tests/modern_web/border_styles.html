@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- Aster | CSS border styles on painted boxes | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Border styles</title>
+<style>
+body { margin: 0; background: white; color: #202b35; font: 12px sans-serif }
+.tile { position: absolute; box-sizing: border-box; width: 104px; height: 54px; border: 9px solid #6090c0;
+        display: flex; align-items: center; justify-content: center }
+.a { left: 8px } .b { left: 124px } .c { left: 240px } .d { left: 356px }
+.one { top: 8px } .two { top: 72px } .three { top: 136px }
+#dash { border-style: dashed; border-radius: 15px; transition: border-bottom-color .6s linear }
+#dash.changed { border-bottom-color: #bd3625 }
+#dot { border-style: dotted; border-radius: 18px }
+#double { border-style: double; border-radius: 18px }
+#groove { border-style: groove } #ridge { border-style: ridge }
+#inset { border-style: inset } #outset { border-style: outset }
+#none { border-style: hidden }
+#mixed { border-width: 9px 5px 12px 7px; border-style: double dashed groove dotted;
+         border-color: #6090c0 #673b21 #6090c0 #39514d; border-radius: 18px 12px }
+#thin { border: 2px double #6090c0; border-radius: 4px }
+#logical { direction: rtl; border: 0 solid; border-inline-start: 6px double rgba(10,50,90,.5) }
+#single { border: 0 solid; border-top: 7px dashed #6090c0; border-radius: 14px }
+#single { transition: border-top-color .6s linear }
+#single.changed { border-top-color: #bd3625 }
+#groove { transition: border-color .6s linear }
+#groove.changed { border-color: #cc6633 }
+</style>
+<div id="dash" class="tile a one">Dashed</div><div id="dot" class="tile b one">Dotted</div>
+<div id="double" class="tile c one">Double</div><div id="none" class="tile d one">Hidden</div>
+<div id="groove" class="tile a two">Groove</div><div id="ridge" class="tile b two">Ridge</div>
+<div id="inset" class="tile c two">Inset</div><div id="outset" class="tile d two">Outset</div>
+<div id="mixed" class="tile a three">Mixed</div><div id="thin" class="tile b three">Thin</div>
+<div id="logical" class="tile c three">RTL</div><div id="single" role="button" tabindex="0" class="tile d three">Top</div>
+<script>
+const boxes = Array.from(document.querySelectorAll('.tile'));
+console.log('BORDER_STYLES', JSON.stringify(boxes.map(box => {
+    const s = getComputedStyle(box);
+    return [box.id, s.borderTopStyle, s.borderRightStyle, s.borderTopWidth];
+})));
+document.getElementById('single').onclick = () => {
+    for (const id of ['single', 'groove', 'dash']) document.getElementById(id).classList.add('changed');
+    console.log('BORDER_CHANGE');
+};
+</script>

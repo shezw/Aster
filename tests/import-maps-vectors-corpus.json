@@ -1,0 +1,61 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "import-maps/data-driven/resources/data-url-prefix.json",
+      "git_blob_sha": "980f6e005f6e160735c4659f14fde9b4ec6bbaf7",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/data-driven/resources/data-url-prefix.json"
+    },
+    {
+      "path": "import-maps/data-driven/resources/empty-import-map.json",
+      "git_blob_sha": "f488759aa4aefc146aa7c4c1e61c0557d5901e00",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/data-driven/resources/empty-import-map.json"
+    },
+    {
+      "path": "import-maps/data-driven/resources/empty-scopes.json",
+      "git_blob_sha": "259471ad04ddbb5f478632cf02b5742c1417e1bc",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/data-driven/resources/empty-scopes.json"
+    },
+    {
+      "path": "import-maps/data-driven/resources/overlapping-entries.json",
+      "git_blob_sha": "21354025451cf0c5bba5ff31f36f957189237513",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/data-driven/resources/overlapping-entries.json"
+    },
+    {
+      "path": "import-maps/data-driven/resources/packages-via-trailing-slashes.json",
+      "git_blob_sha": "03959fafd213c200768cc0687850db738ebec3ff",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/data-driven/resources/packages-via-trailing-slashes.json"
+    },
+    {
+      "path": "import-maps/data-driven/resources/resolving-null.json",
+      "git_blob_sha": "77563155d11dfc3daa8ac787e1841c5d1bb45e06",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/data-driven/resources/resolving-null.json"
+    },
+    {
+      "path": "import-maps/data-driven/resources/scopes-exact-vs-prefix.json",
+      "git_blob_sha": "3d9d50349f0d644264ed257eb84854677c55fda6",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/data-driven/resources/scopes-exact-vs-prefix.json"
+    },
+    {
+      "path": "import-maps/data-driven/resources/scopes.json",
+      "git_blob_sha": "c266e4c6c1d7d9d75efbb0f252e873160d18b0f8",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/data-driven/resources/scopes.json"
+    },
+    {
+      "path": "import-maps/data-driven/resources/tricky-specifiers.json",
+      "git_blob_sha": "998fe7fb67dba2ad132ef9f8499b929419f323a5",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/data-driven/resources/tricky-specifiers.json"
+    },
+    {
+      "path": "import-maps/data-driven/resources/url-specifiers-schemes.json",
+      "git_blob_sha": "58a97642c2bd81690d6b9703de5688996cd306eb",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/data-driven/resources/url-specifiers-schemes.json"
+    },
+    {
+      "path": "import-maps/data-driven/resources/url-specifiers.json",
+      "git_blob_sha": "6fcf7f466356fa856d9fbef69cd943c07f942b6f",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/import-maps/data-driven/resources/url-specifiers.json"
+    }
+  ],
+  "resources": []
+}

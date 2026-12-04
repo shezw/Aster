@@ -1,0 +1,409 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "css/css-shadow/part/all-hosts.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/all-hosts.html",
+      "git_blob_sha": "fe1bc92107491b46b7c1f215064c37ca3e3a867b",
+      "expected_tests": 2
+    },
+    {
+      "path": "css/css-shadow/part/both-part-and-exportparts.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/both-part-and-exportparts.html",
+      "git_blob_sha": "6cd945c6c0770a7c70e9a56252b646ad41a26052",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/chaining-invalid-selector.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/chaining-invalid-selector.html",
+      "git_blob_sha": "d030cd8d844e9c2bcc5be2508e0e302cf192283c",
+      "expected_tests": 2
+    },
+    {
+      "path": "css/css-shadow/part/complex-matching.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/complex-matching.html",
+      "git_blob_sha": "a09a3180bddd3ef0f544dd701f3e701a9c195c84",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/complex-non-matching.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/complex-non-matching.html",
+      "git_blob_sha": "77740e511d093ea096a4ef43e2849f1b725d8e3a",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/different-host.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/different-host.html",
+      "git_blob_sha": "4382dca5feaaecdf462c8ff5e15a5252e348527d",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/double-forward.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/double-forward.html",
+      "git_blob_sha": "37b7ce8dd50adfec41d58d585d07797f51c4c148",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/exportparts-multiple.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/exportparts-multiple.html",
+      "git_blob_sha": "a0d9dc646191c63bb9ba37255adab064ea0b81df",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/grouping-with-checked.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/grouping-with-checked.html",
+      "git_blob_sha": "bc555d66385e8b7da12086c745fd18c1e5ee13ae",
+      "expected_tests": 4
+    },
+    {
+      "path": "css/css-shadow/part/grouping-with-disabled.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/grouping-with-disabled.html",
+      "git_blob_sha": "b01b0797bcf2b61b4cbe716688f8efcffa2ee2ed",
+      "expected_tests": 4
+    },
+    {
+      "path": "css/css-shadow/part/host-part-001.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/host-part-001.html",
+      "git_blob_sha": "5ab7a58e32097943fd0bbced48636ab6415104d8",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/host-part-002.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/host-part-002.html",
+      "git_blob_sha": "965b7c263e590e6f780daca98827c9a9f347a66d",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/host-part-003.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/host-part-003.html",
+      "git_blob_sha": "675b21f4537e239d92303bd9c533a47f9cee9264",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/host-part-nesting.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/host-part-nesting.html",
+      "git_blob_sha": "e2723b10d01ddf3b88035dcb7f16e148cba2f93b",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/host-stylesheet.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/host-stylesheet.html",
+      "git_blob_sha": "477c75d1d8687ac4f16329025f671854bb24d773",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/inner-host.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/inner-host.html",
+      "git_blob_sha": "a4f290f119bc4c31ba3ddd888a59bc88d85ad8c9",
+      "expected_tests": 2
+    },
+    {
+      "path": "css/css-shadow/part/interaction-with-pseudo-elements.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/interaction-with-pseudo-elements.html",
+      "git_blob_sha": "6ae74f90d6f49c21ff9d637214374acc00967d6d",
+      "expected_tests": 6
+    },
+    {
+      "path": "css/css-shadow/part/invalidation-change-exportparts-forward.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/invalidation-change-exportparts-forward.html",
+      "git_blob_sha": "180c735bf561278742b695978238f8286eafafe6",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/invalidation-change-part-name-forward.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/invalidation-change-part-name-forward.html",
+      "git_blob_sha": "5dffb72aab0ad5e2b722f3f116fef762ec6ec2f4",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/invalidation-change-part-name-idl-domtokenlist.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/invalidation-change-part-name-idl-domtokenlist.html",
+      "git_blob_sha": "2caed9097847a1ec1513cb56112111b8b3cef3c2",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/invalidation-change-part-name-idl-setter.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/invalidation-change-part-name-idl-setter.html",
+      "git_blob_sha": "c9dc594087575ec82565da6911140f7858110183",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/invalidation-change-part-name.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/invalidation-change-part-name.html",
+      "git_blob_sha": "abcb2d54562176a0bf8cac3cba16d54e259eb4ab",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/invalidation-complex-selector-forward.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/invalidation-complex-selector-forward.html",
+      "git_blob_sha": "a9d7982499a8fb3a50bc4a18fe267220fa2ab7b5",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/invalidation-complex-selector.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/invalidation-complex-selector.html",
+      "git_blob_sha": "ab1f10a2583a6b1075342488f322e7723e4fdfbf",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/invalidation-part-pseudo.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/invalidation-part-pseudo.html",
+      "git_blob_sha": "eaf2d955ea634f22d248f85d778ff20401358c2b",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/multiple-parts.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/multiple-parts.html",
+      "git_blob_sha": "cdbaafe412a4dd7f0281bc2fe616fd9800d0ead8",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/css-shadow/part/multiple-scopes.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/multiple-scopes.html",
+      "git_blob_sha": "41ffbcf9a37b261204469059d32018cfe397b782",
+      "expected_tests": 10
+    },
+    {
+      "path": "css/css-shadow/part/part-mutation-pseudo.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/part-mutation-pseudo.html",
+      "git_blob_sha": "67085ee2d67c86cdb77dd5f5bb1211302c7b49a6",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/part-name-idl.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/part-name-idl.html",
+      "git_blob_sha": "d1a2f421b17085ef609e6a0fdfe0cb0c7cd11683",
+      "expected_tests": 4
+    },
+    {
+      "path": "css/css-shadow/part/precedence-part-vs-part.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/precedence-part-vs-part.html",
+      "git_blob_sha": "5a4fbfe75bc67675490bf59a6562b7a6eaa575d2",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/pseudo-classes-after-part.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/pseudo-classes-after-part.html",
+      "git_blob_sha": "4ccfeadd3a3829e4f06a0996a5fdeffbe010aaa5",
+      "expected_tests": 67
+    },
+    {
+      "path": "css/css-shadow/part/pseudo-elements-after-part.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/pseudo-elements-after-part.html",
+      "git_blob_sha": "bb39d0a1bb4a7729100f50ff6cb6e83ab7da105f",
+      "expected_tests": 44
+    },
+    {
+      "path": "css/css-shadow/part/serialization.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/serialization.html",
+      "git_blob_sha": "1c9b1eaa0e3c3be5f66a3b20a69efb3500193fd0",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/css-shadow/part/simple-forward-shorthand.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/simple-forward-shorthand.html",
+      "git_blob_sha": "05c027e7674f8d2fd8f1077af3bbdf01ddeda8a5",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/simple-forward.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/simple-forward.html",
+      "git_blob_sha": "45c9d51b34e09adcfd2928804cc9d5af152e0692",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/simple-important-important.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/simple-important-important.html",
+      "git_blob_sha": "82ad48b1960fc6180615049e3efcf220654a0571",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/simple-important-inline.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/simple-important-inline.html",
+      "git_blob_sha": "1cebc014225ff4018533f75aba2dcb1f77916fe6",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/simple-important.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/simple-important.html",
+      "git_blob_sha": "cb99113e2b32eead8231a07fe82c77d947234599",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/simple-inline.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/simple-inline.html",
+      "git_blob_sha": "0e6211e5672d90fb814057a027f411e84b0f6956",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/simple.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/simple.html",
+      "git_blob_sha": "1b4ab10f77665d4c82c8dab9530b6eadd2ec194c",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-shadow/part/style-sharing.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/style-sharing.html",
+      "git_blob_sha": "f4549afc55ccd1522f2ae7f30b0748e5ccaa7d21",
+      "expected_tests": 1
+    }
+  ],
+  "resources": [
+    {
+      "path": "css/css-shadow/part/support/shadow-helper.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/support/shadow-helper.js",
+      "git_blob_sha": "94accd6b1f9b095fda0079f7b86b866d88ffee01"
+    },
+    {
+      "path": "css/support/parsing-testcommon.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/parsing-testcommon.js",
+      "git_blob_sha": "e2adffa46246f763f3fa369257a3d93a1af15aec"
+    },
+    {
+      "path": "fonts/Ahem.ttf",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fonts/Ahem.ttf",
+      "git_blob_sha": "4d4785a4123287a5ca08439a6230514de91df0e7"
+    },
+    {
+      "path": "fonts/ahem.css",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fonts/ahem.css",
+      "git_blob_sha": "b278cc14c54af7f6a2d893c6453778bceb65a8ce"
+    },
+    {
+      "path": "html/resources/common.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/resources/common.js",
+      "git_blob_sha": "a1822115fe5fda22c6165cf0e467d12abf71ae76"
+    },
+    {
+      "path": "resources/testdriver-actions.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testdriver-actions.js",
+      "git_blob_sha": "616a90b36b1b2783205a69473179aad29a1d9919"
+    },
+    {
+      "path": "resources/testdriver-vendor.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testdriver-vendor.js",
+      "git_blob_sha": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391"
+    },
+    {
+      "path": "resources/testdriver.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testdriver.js",
+      "git_blob_sha": "d7002b0b0914f0eab9fbe23100d5df26eb3cec81"
+    },
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "resources/testharnessreport.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharnessreport.js",
+      "git_blob_sha": "405a2d8b06f00fe8292e0e9d5b917e193cfd416c"
+    },
+    {
+      "path": "common/reftest-wait.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/common/reftest-wait.js",
+      "git_blob_sha": "66106d5bdcf1e77cf3e3ec65fab7bdc2f8e6b393"
+    },
+    {
+      "path": "css/css-shadow/part/animation-part-ref.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/animation-part-ref.html",
+      "git_blob_sha": "c0c8ff040c9d70abb569f058842c99902ff9e2bd"
+    },
+    {
+      "path": "css/css-shadow/part/animation-part.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/animation-part.html",
+      "git_blob_sha": "333785fe6284871ff18358fefcb15e74bedee108"
+    },
+    {
+      "path": "css/css-shadow/part/exportparts-different-scope-ref.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/exportparts-different-scope-ref.html",
+      "git_blob_sha": "d497566c45ce000be904315c221458380d7b965e"
+    },
+    {
+      "path": "css/css-shadow/part/exportparts-different-scope.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/exportparts-different-scope.html",
+      "git_blob_sha": "a487a052de3ae194773892457052ef8c1ad560cd"
+    },
+    {
+      "path": "css/css-shadow/part/exportparts-layered.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/exportparts-layered.html",
+      "git_blob_sha": "9d6d12a4b4f495e72e235005382b5e5917ed4279"
+    },
+    {
+      "path": "css/css-shadow/part/exportparts-layered.ref.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/exportparts-layered.ref.html",
+      "git_blob_sha": "1be4a7eb325c9211b67c1ab08f13e4d58fdb2510"
+    },
+    {
+      "path": "css/css-shadow/part/interaction-with-nested-pseudo-class-ref.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/interaction-with-nested-pseudo-class-ref.html",
+      "git_blob_sha": "e3b99d43a69e6ff44899e6512237978883df06cf"
+    },
+    {
+      "path": "css/css-shadow/part/interaction-with-nested-pseudo-class.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/interaction-with-nested-pseudo-class.html",
+      "git_blob_sha": "55066d3a19136010d1450a0c1a44c541eb06bb38"
+    },
+    {
+      "path": "css/css-shadow/part/part-after-combinator-invalidation-ref.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/part-after-combinator-invalidation-ref.html",
+      "git_blob_sha": "d6db0d0e4c4461a7f7f873f2f243d830b82f1afb"
+    },
+    {
+      "path": "css/css-shadow/part/part-after-combinator-invalidation.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/part-after-combinator-invalidation.html",
+      "git_blob_sha": "1ef9fbb674d7ac03a7b6881bf997d5893a768107"
+    },
+    {
+      "path": "css/css-shadow/part/part-nested-pseudo-ref.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/part-nested-pseudo-ref.html",
+      "git_blob_sha": "8eee65a27045ae97d10ed22050126d94fa69ed9b"
+    },
+    {
+      "path": "css/css-shadow/part/part-nested-pseudo.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/part-nested-pseudo.html",
+      "git_blob_sha": "94339cf7bb748bed160ae18ef3f1c4f313dfa506"
+    },
+    {
+      "path": "css/css-shadow/part/interaction-with-placeholder.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/interaction-with-placeholder.html",
+      "git_blob_sha": "1c0737f04cb5f5d63cb2eefc0b444ec11d92b16e"
+    },
+    {
+      "path": "css/css-shadow/part/interaction-with-placeholder-ref.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-shadow/part/interaction-with-placeholder-ref.html",
+      "git_blob_sha": "41012c5acd491024c36271bf4e4b3f74d55f123b"
+    }
+  ],
+  "reftests": [
+    {
+      "path": "css/css-shadow/part/animation-part.html",
+      "reference": "css/css-shadow/part/animation-part-ref.html"
+    },
+    {
+      "path": "css/css-shadow/part/exportparts-different-scope.html",
+      "reference": "css/css-shadow/part/exportparts-different-scope-ref.html"
+    },
+    {
+      "path": "css/css-shadow/part/exportparts-layered.html",
+      "reference": "css/css-shadow/part/exportparts-layered.ref.html"
+    },
+    {
+      "path": "css/css-shadow/part/interaction-with-nested-pseudo-class.html",
+      "reference": "css/css-shadow/part/interaction-with-nested-pseudo-class-ref.html",
+      "click": "#wpt-test-driver-bless-1"
+    },
+    {
+      "path": "css/css-shadow/part/interaction-with-placeholder.html",
+      "reference": "css/css-shadow/part/interaction-with-placeholder-ref.html"
+    },
+    {
+      "path": "css/css-shadow/part/part-after-combinator-invalidation.html",
+      "reference": "css/css-shadow/part/part-after-combinator-invalidation-ref.html"
+    },
+    {
+      "path": "css/css-shadow/part/part-nested-pseudo.html",
+      "reference": "css/css-shadow/part/part-nested-pseudo-ref.html"
+    }
+  ]
+}

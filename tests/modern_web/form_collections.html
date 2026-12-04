@@ -1,0 +1,46 @@
+<!doctype html>
+<!-- Aster | Live form owners and interactive content attributes | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Pending</title>
+<input form="f" name="outside">
+<form id="f" name="date"><input name="day" id="first" type="radio"><input name="day" id="second" type="radio" value="11">
+<input type="image" name="submit-image"><fieldset name="group"></fieldset>
+<select name="select" onchange="log.push([event.type, this.id, scopeKey, formKey, docKey].join('/')); return false" id="select"><option>January</option></select></form>
+<script>
+const results=[], log=[];
+function check(name,passed){results.push({name,passed:!!passed});}
+const f=document.getElementById('f'), selects=f.elements, fields=document.forms, s=document.getElementById('select');
+const day=selects.namedItem('day'), a=document.getElementById('first'), b=document.getElementById('second');
+check('document collection and form identity',fields===document.forms && fields.date===f && fields[0]===f && selects===f.elements);
+check('listed controls include outside owners and omit image',f.length===5 && selects[0].name==='outside' && !selects['submit-image']);
+check('ID comes before name during enumeration', Object.keys(selects).join('|')==='0|1|2|3|4|outside|first|day|second|group|select');
+check('named group in tree order',day instanceof RadioNodeList && day[0]===a && day[1]===b && day.value==='');
+check('generic first match',HTMLCollection.prototype.namedItem.call(selects,'day')===a);
+day.value='on';check('default radio value',a.checked && day.value==='on');
+day.value='11';check('radio set by value',!a.checked && b.checked && day.value==='11');
+a.remove();check('held group is live',selects.day===b && day.length===1 && day.item(0)===b);
+f.id='renamed';check('external association follows current form ID',!selects.outside && f.length===3);
+const group=selects.group;group.name='section';check('fieldset name mutation',group.form===f && selects.section===group && !selects.group);
+const late=document.createElement('form');document.body.appendChild(late);check('document forms grow',fields.length===2 && fields[1]===late);
+late.remove();check('document forms shrink',fields.length===1);
+s.scopeKey='element';f.formKey='form';document.docKey='document';
+const before=s.onchange;s.addEventListener('change',()=>log.push('listener'));
+check('lazy handler identity',typeof before==='function' && before===s.onchange && before.name==='onchange');
+function send(){return s.dispatchEvent(new Event('change',{cancelable:true}));}
+check('parse-time order, scopes and cancellation',!send() && log.join(',')==='change/select/element/form/document,listener');
+log.length=0;s.setAttribute('onchange',"log.push('new')");
+check('replacement retains slot',send() && log.join(',')==='new,listener');
+log.length=0;s.onchange=()=>log.push('IDL');send();
+check('IDL replaces handler without changing markup',log.join(',')==='IDL,listener' && s.getAttribute('onchange').includes('new'));
+log.length=0;s.removeAttribute('onchange');send();
+check('removal clears IDL',s.onchange===null && log.join(',')==='listener');
+log.length=0;s.setAttribute('onchange',"log.push('again')");send();
+check('reinsertion runs after listener',log.join(',')==='listener,again');
+const detached=s.cloneNode(true);log.length=0;detached.dispatchEvent(new Event('change'));
+check('cloned element has independent content handler',log.join(',')==='again' && detached.onchange!==s.onchange);
+s.onchange=null;log.length=0;send();
+check('IDL null disables content handler',log.join(',')==='listener');
+globalThis.__wptResults=results;globalThis.__wptFinished=true;
+if(results.some(x=>!x.passed))throw Error(JSON.stringify(results.filter(x=>!x.passed)));
+document.title='Form controls ready';
+</script>

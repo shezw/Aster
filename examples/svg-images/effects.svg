@@ -1,0 +1,6 @@
+<!-- Aster | A S T E R | 2026-11-18
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="40" opacity=".5" transform="translate(10 0)">
+  <defs><clipPath id="clip"><rect width="30" height="40"/></clipPath></defs>
+  <g clip-path="url(#clip)"><rect width="60" height="40" fill="red"/></g>
+</svg>

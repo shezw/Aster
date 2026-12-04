@@ -1,0 +1,148 @@
+<!doctype html>
+<!-- Aster | SVG template unwrapping and native ChildNode mutation | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Pending</title>
+<style>html,body{margin:0;background:white}svg{display:block}</style>
+<svg id="stage" width="200" height="72" viewBox="0 0 200 72"></svg>
+<script>
+(() => {
+    const results = [];
+    function check(name, fn) {
+        try {
+            if (!fn()) throw Error('unexpected value');
+            results.push({name, passed:true});
+        } catch (error) {results.push({name, passed:false, actual:String(error)});}
+    }
+    const create = name => document.createElement(name);
+    function siblings() {
+        const parent=create('div');
+        parent.innerHTML='<i></i><b></b><u></u><em></em>';
+        return [parent,...parent.childNodes];
+    }
+    const stage=document.getElementById('stage'), ns='http://www.w3.org/2000/svg';
+    const template=create('template');
+    template.innerHTML='<svg><rect x="8" y="12" width="48" height="44" fill="#217a45"></rect><!--part--><rect x="76" y="12" width="48" height="44" fill="#d67b16"></rect><rect x="144" y="12" width="48" height="44" fill="#264db3"></rect></svg>';
+    check('Lit SVG template keeps marker, node identity and namespace', () => {
+        const fragment=template.content, wrapper=fragment.firstChild, children=[...wrapper.childNodes];
+        const observer=new MutationObserver(()=>{});
+        observer.observe(fragment,{childList:true,subtree:true});
+        wrapper.replaceWith(...wrapper.childNodes);
+        const records=observer.takeRecords();observer.disconnect();
+        const walker=document.createTreeWalker(fragment,129);
+        if(!children.every(n=>walker.nextNode()===n) || walker.nextNode()!==null) return false;
+        stage.appendChild(fragment);
+        return stage.childNodes.length===4 && children[1].nodeType===8 &&
+            children.every((n,i)=>stage.childNodes[i]===n && n.ownerDocument===document) &&
+            children[0].namespaceURI===ns && wrapper.childNodes.length===0 &&
+            records.length===5 && records[4].target===fragment &&
+            records[4].removedNodes[0]===wrapper && records[4].addedNodes.length===4;
+    });
+    check('self and adjacent siblings remain in order', () => {
+        const [p,a,b,c,d]=siblings();
+        b.replaceWith(c,b,a,c,'!');
+        const seq=[...p.childNodes];
+        return seq.length===5 && seq[0]===b && seq[1]===a && seq[2]===c && seq[3].data==='!' && seq[4]===d;
+    });
+    check('anchor survives before and after with duplicate arguments', () => {
+        const [p,a,b,c,d]=siblings();
+        c.before(b,a,b);a.after(c,a,d);
+        return [...p.children].map(n=>n.localName).join(',')==='u,i,em,b';
+    });
+    check('argument conversion precedes parent lookup and tree movement', () => {
+        const [p,a,b]=siblings(), other=create('div');
+        let seen=false;
+        a.replaceWith(b,{toString(){seen=b.parentNode===p;other.appendChild(a);return 'converted';}});
+        return seen && a.parentNode===null && b.parentNode===other && other.textContent==='converted';
+    });
+    check('detached receiver converts strings before returning', () => {
+        const n=create('q'), box=create('div'), child=create('i');
+        box.appendChild(child);let count=0, caught=false;
+        n.after(child,{toString(){++count;return 'a';}});
+        try {n.before(Symbol());} catch(e){caught=e instanceof TypeError;}
+        return caught && count===1 && child.parentNode===box;
+    });
+    check('failed string conversion preserves earlier node arguments', () => {
+        const [p,a,b]=siblings(), token=Error('sentinel');
+        try{a.replaceWith(b,{toString(){throw token;}});}catch(e){return e===token && a.nextSibling===b && b.parentNode===p;}
+        return false;
+    });
+    check('variadic operations bypass overwritten JS helpers', () => {
+        const [p,a,b]=siblings();
+        p.insertBefore=p.appendChild=()=>{throw Error('public helper called');};
+        const createText=document.createTextNode;
+        document.createTextNode=()=>{throw Error('public helper called');};
+        try {a.after('A');p.prepend('B');b.before('C');p.append('D');p.replaceChildren(a,'E',b);}
+        finally {delete document.createTextNode;}
+        return document.createTextNode===createText && p.textContent==='E' && a.nextSibling.data==='E' && p.lastChild===b;
+    });
+    check('document hierarchy and viable successor', () => {
+        const doc=document.implementation.createHTMLDocument(''), root=doc.documentElement, dt=doc.doctype;
+        let error;
+        try{root.replaceWith('invalid text');}catch(e){error=e.name;}
+        const comment=doc.createComment('old');root.before(comment);comment.remove();
+        return error==='HierarchyRequestError' && doc.documentElement===root && dt.nextSibling===root;
+    });
+    check('relative interfaces and unscopables', () => {
+        const descriptor=Object.getOwnPropertyDescriptor(CharacterData.prototype,'replaceWith');
+        let illegal=false;
+        try{Element.prototype.before.call(document.createTextNode('x'),'y');}catch(e){illegal=e instanceof TypeError;}
+        return illegal && descriptor.enumerable && descriptor.writable && descriptor.configurable &&
+            descriptor.value.length===0 && descriptor.value.name==='replaceWith' &&
+            Element.prototype[Symbol.unscopables].replaceWith && !('replaceWith' in document) &&
+            !('append' in document.createComment('x'));
+    });
+    check('custom element callbacks see the completed mutation', () => {
+        const host=create('section');document.body.append(host);
+        const log=[];
+        customElements.define('child-check',class extends HTMLElement {
+            connectedCallback(){log.push('+'+host.textContent);}
+            disconnectedCallback(){log.push('-'+host.textContent);}
+        });
+        const x=create('child-check'),y=create('child-check');
+        try {
+            host.append('a',x);log.length=0;
+            x.replaceWith(y,'b',x);
+            return log.join('|')==='-ab|+ab|+ab';
+        } finally {host.remove();}
+    });
+    check('shallow and deep copies have independent document trees', () => {
+        const original=document.implementation.createHTMLDocument('source');
+        original.body.innerHTML='<template><b>inside</b></template><p>orig</p>';
+        const shallow=original.cloneNode(), copy=original.cloneNode(true);
+        copy.body.lastChild.textContent='edited';
+        const tpl=copy.querySelector('template');
+        return shallow.childNodes.length===0 && copy.doctype!==original.doctype && copy.doctype.name===original.doctype.name &&
+            copy.contentType===original.contentType && copy.compatMode===original.compatMode && copy.readyState==='complete' &&
+            copy.defaultView===null && copy.URL===original.URL && copy.body.ownerDocument===copy &&
+            tpl.content.firstChild.textContent==='inside' && tpl.content.ownerDocument!==original.querySelector('template').content.ownerDocument &&
+            original.body.lastChild.textContent==='orig' && copy.body.lastChild.textContent==='edited';
+    });
+    check('cloned document keeps the current URL and has no default view', () => {
+        const copy=document.cloneNode();
+        return copy.URL===document.URL && copy.compatMode===document.compatMode && !copy.firstChild && copy.defaultView===null;
+    });
+    check('clone retains a base snapshot when the source changes', () => {
+        const doc=document.implementation.createHTMLDocument('base');
+        doc.head.innerHTML='<base href="https://example.org/assets/">';
+        const shallow=doc.cloneNode(),deep=doc.cloneNode(true);
+        doc.head.firstChild.href='https://example.org/next/';
+        deep.head.firstChild.remove();
+        return shallow.baseURI==='https://example.org/assets/' && deep.baseURI===shallow.baseURI &&
+            shallow.URL===doc.URL && doc.baseURI==='https://example.org/next/';
+    });
+    check('original SVG geometry is ready before input',()=>stage.children.length===3 &&
+        stage.firstChild.getAttribute('fill')==='#217a45');
+    let changed=false;
+    stage.addEventListener('click',()=>{
+        if(changed)return;
+        const [left,center,right]=stage.children;
+        const replacement=center.cloneNode(true);replacement.setAttribute('fill','#963579');
+        center.replaceWith(replacement);left.setAttribute('fill','#264db3');right.setAttribute('fill','#217a45');
+        changed=true;
+        document.title='SVG changed';
+    });
+    globalThis.__inputReady=true;globalThis.__wptResults=results;globalThis.__wptFinished=true;
+    if(results.every(row=>row.passed))document.title='ChildNode ready';
+    else console.log('CHILD_FAILURE '+JSON.stringify(results.filter(row=>!row.passed)));
+})();
+</script>

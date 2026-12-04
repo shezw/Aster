@@ -1,0 +1,50 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "html/semantics/forms/textfieldselection/defaultSelection.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/textfieldselection/defaultSelection.html",
+      "git_blob_sha": "ed53fc5ed685e188d86ab1fe26ee717dbdec6ab5"
+    },
+    {
+      "path": "html/semantics/forms/textfieldselection/selection-not-application-textarea.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/textfieldselection/selection-not-application-textarea.html",
+      "git_blob_sha": "48c6313f3241ff7f7afd2e188e90257860a2f355"
+    },
+    {
+      "path": "html/semantics/forms/textfieldselection/selection-not-application.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/textfieldselection/selection-not-application.html",
+      "git_blob_sha": "063836cd23588bb832723664bf19256c9a646bdf"
+    },
+    {
+      "path": "html/semantics/forms/textfieldselection/selection-preserved-after-text-password-type-change.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/textfieldselection/selection-preserved-after-text-password-type-change.html",
+      "git_blob_sha": "8a3897c6089d9929d9513a863b54867ad48e57ee"
+    },
+    {
+      "path": "html/semantics/forms/textfieldselection/selection-start-end-extra.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/textfieldselection/selection-start-end-extra.html",
+      "git_blob_sha": "c8ba83bb988006daec57eb2f0ccf9e9dcf421f5d"
+    },
+    {
+      "path": "html/semantics/forms/textfieldselection/selection-start-end.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/textfieldselection/selection-start-end.html",
+      "git_blob_sha": "768bce41298e6400371819f25cefbb42d62281af"
+    },
+    {
+      "path": "html/semantics/forms/textfieldselection/selection-value-interactions.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/textfieldselection/selection-value-interactions.html",
+      "git_blob_sha": "0fd8a5b182c6aac3e8ad39ef4ca206642260351c"
+    },
+    {
+      "path": "html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/textfieldselection/textfieldselection-setRangeText.html",
+      "git_blob_sha": "b435fe78813333df2b791045db220935d0e03cc2"
+    },
+    {
+      "path": "html/semantics/forms/textfieldselection/textfieldselection-setSelectionRange.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/textfieldselection/textfieldselection-setSelectionRange.html",
+      "git_blob_sha": "3aba6b7adb347c508e34d3e895e316b0cb453a90"
+    }
+  ]
+}

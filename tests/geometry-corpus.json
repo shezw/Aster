@@ -1,0 +1,42 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "scope": "DOMRect/DOMRectReadOnly/DOMRectList and getClientRects, plus offsetParent for body/root and block-in-inline ancestry in the layout-enabled document host. Entire selected synchronous WPT files; no assertions removed.",
+  "files": [
+    {
+      "path": "css/geometry/DOMRect-001.html",
+      "git_blob_sha": "3055d8d26bca5d648760cf8ba70227ad8f1c0374",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/geometry/DOMRect-001.html",
+      "expected_tests": 30
+    },
+    {
+      "path": "css/geometry/DOMRect-002.html",
+      "git_blob_sha": "a5f0f88428f467d9211db58a2e3f2a9a628bd101",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/geometry/DOMRect-002.html",
+      "expected_tests": 32
+    },
+    {
+      "path": "css/geometry/DOMRect-nan.html",
+      "git_blob_sha": "4a7cde5d330781eb7cebedd1a6f81c36553c4ad2",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/geometry/DOMRect-nan.html",
+      "expected_tests": 8
+    },
+    {
+      "path": "css/geometry/DOMRectList.html",
+      "git_blob_sha": "e389c33fa632dbb9cc5c4ce4ed3fb251a3262b78",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/geometry/DOMRectList.html",
+      "expected_tests": 5
+    },
+    {
+      "path": "css/cssom-view/offsetParent-block-in-inline.html",
+      "git_blob_sha": "f2bbb55f36d084b2cdf3e6fad23cd16c00369252",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom-view/offsetParent-block-in-inline.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/cssom-view/offsetParent-body-and-html.html",
+      "git_blob_sha": "ed83b317088c01e6ff23025b12f20a0144f897ed",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom-view/offsetParent-body-and-html.html",
+      "expected_tests": 6
+    }
+  ]
+}

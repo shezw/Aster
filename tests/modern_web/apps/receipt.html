@@ -1,0 +1,5 @@
+<!-- Aster | Confirmation page | 2026-11-27
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<h1>Dispatch receipt</h1><p id="summary" class="ok"></p>
+<div class="actions"><a class="link" href="index.html">Edit address</a></div>
+<script>document.getElementById('summary').textContent='Ship to '+new URLSearchParams(location.search).get('city')</script>

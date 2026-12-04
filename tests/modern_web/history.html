@@ -1,0 +1,39 @@
+<!doctype html>
+<!-- Aster | A S T E R | 2026-11-25
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Document history from a native window</title>
+<style>
+body { margin: 0; font: 20px sans-serif; }
+header { height: 550px; background: #cbd9ec; }
+nav { height: 320px; background: #e6f1e6; }
+nav a { display: block; width: 250px; padding: 22px; }
+nav a:hover { color: #145f8d; background-color: #d3e5da; }
+article { height: 430px; background: #dce9ed; }
+section { height: 1400px; background: #f5e4c8; scroll-margin-top: 50px; }
+h2 { margin: 0; padding: 24px; }
+</style>
+<header>Archive of field notes</header>
+<nav><a href="#fieldwork">Fieldwork details</a><p>Contents — surveys and recordings</p></nav>
+<article>Survey introduction</article>
+<section id="fieldwork"><h2>Fieldwork details</h2><p>Recordings and observations.</p></section>
+<script>
+const firstDocument = document;
+let prevented = false;
+globalThis.__inputReady = true;
+globalThis.__wptResults = [];
+console.log('HISTORY_DOCUMENT_READY');
+function state() {
+  const observation = {y:scrollY,target:!!document.querySelector(':target'),sameDocument:document === firstDocument};
+  console.log('STATE ' + JSON.stringify(observation));
+  globalThis.__wptResults.push(observation);
+  globalThis.__wptFinished = true;
+}
+window.addEventListener('wheel', () => setTimeout(state, 80), {once:true});
+window.addEventListener('hashchange', () => setTimeout(state, 40));
+document.addEventListener('keydown', event => {
+  if (!prevented && event.key === 'BrowserBack') {
+    prevented = true;
+    event.preventDefault();
+  }
+});
+</script>

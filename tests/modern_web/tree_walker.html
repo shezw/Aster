@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- Aster | DOM TreeWalker template mounting and live filters | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset=utf-8><title>Pending</title>
+<template id="card"><article>Version <b><!--marker--></b></article></template>
+<main></main>
+<script>
+const results=[];
+function check(name,passed){results.push({name,passed:!!passed});}
+const f=NodeFilter, fragment=document.querySelector('template').content.cloneNode(true);
+const marker=document.createTreeWalker(document, f.SHOW_ELEMENT | f.SHOW_COMMENT);
+marker.currentNode=fragment;
+const visited=[];
+let node;
+while ((node=marker.nextNode())) {
+    visited.push(node.nodeName);
+    if(node.nodeType===8)node.parentNode.insertBefore(document.createTextNode('42'),node);
+}
+document.querySelector('main').appendChild(fragment);
+check('detached template marks produce visible content', visited.join(',')==='ARTICLE,B,#comment' &&
+    document.querySelector('main').textContent==='Version 42' && marker.currentNode.nodeType===8);
+const box=document.createElement('div');
+box.innerHTML='<a><b></b><s><i></i></s></a><u><em></em></u><p></p>';
+const filter={acceptNode(n){
+    if(this!==filter)throw Error('NodeFilter receiver');
+    return n.nodeName==='A'?f.FILTER_SKIP:n.nodeName==='U'?f.FILTER_REJECT:f.FILTER_ACCEPT;
+}};
+const w=document.createTreeWalker(box,1,filter);
+check('cursor and mask',w instanceof TreeWalker && w.filter===filter && w.whatToShow===1 && w.root===box && w.currentNode===box);
+check('filtered virtual siblings',w.firstChild()===box.querySelector('b') && w.nextSibling()===box.querySelector('s') &&
+      w.nextSibling()===box.querySelector('p') && w.previousSibling()===box.querySelector('s'));
+check('filtered reverse order',w.lastChild()===box.querySelector('i') && w.previousNode()===box.querySelector('s') &&
+      w.previousNode()===box.querySelector('b') && w.parentNode()===box && w.parentNode()===null);
+const thrown={};let first=true,activeError;
+const live=document.createTreeWalker(box,1,function(n){
+    'use strict';
+    if(this!==undefined)throw Error('Bare function receiver');
+    if(first) {
+        first=false;
+        try { live.nextNode(); } catch(e) { activeError=e.name; }
+        throw thrown;
+    }
+    if(n.nodeName==='A'){n.remove();live.currentNode=document;return 65537;}
+    return 1;
+});
+let caught;
+try{live.nextNode();}catch(e){caught=e;}
+check('filter exception releases active flag',caught===thrown && activeError==='InvalidStateError' && live.currentNode===box);
+const detached=live.nextNode();
+check('filter can detach candidate and change cursor',detached && detached.parentNode===null && detached===live.currentNode &&
+      live.nextNode()===detached.firstChild);
+let rejected=false;
+try{w.currentNode=null;}catch(e){rejected=e instanceof TypeError;}
+const defaults=document.createTreeWalker(box,undefined,undefined);
+check('IDL conversion',rejected && defaults.whatToShow===4294967295 && defaults.filter===null &&
+    Object.prototype.toString.call(defaults)==='[object TreeWalker]');
+check('NodeFilter interface and Web IDL descriptors',typeof NodeFilter==='function' && NodeFilter.prototype===undefined &&
+    !Object.getOwnPropertyDescriptor(NodeFilter,'SHOW_ALL').writable &&
+    Object.getOwnPropertyDescriptor(Document.prototype,'createTreeWalker').enumerable &&
+    Object.keys(TreeWalker.prototype).length===11);
+globalThis.__wptResults=results;
+globalThis.__wptFinished=true;
+if(results.some(r=>!r.passed))throw Error(JSON.stringify(results));
+document.title='Tree walker ready';
+</script>

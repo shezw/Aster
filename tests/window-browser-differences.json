@@ -1,0 +1,9 @@
+{
+  "webkit": {
+    "String replacement fast path preserves final captures and failed or ungrouped match semantics": "Error: sticky replacement matched at lastIndex=1: expected bb, got ba",
+    "Navigator collections remain extensible": "Error: legacy platform object: expected false, got true"
+  },
+  "blink": {
+    "Navigator collections reject definitions at unsupported indices": "Error: no indexed setter: expected false, got true"
+  }
+}

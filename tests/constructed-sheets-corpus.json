@@ -1,0 +1,168 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "tree_cache": true,
+  "files": [
+    {
+      "path": "css/cssom/CSSStyleSheet-constructable-baseURL.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/CSSStyleSheet-constructable-baseURL.html",
+      "git_blob_sha": "d0f0f828b03ead6083ca8e3aad6a9070bd2a1f97",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/cssom/CSSStyleSheet-constructable-concat.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/CSSStyleSheet-constructable-concat.html",
+      "git_blob_sha": "87ba6bfea53243b2aa82365e57e16cd09ec299da",
+      "reference": "css/cssom/CSSStyleSheet-constructable-concat-ref.html"
+    },
+    {
+      "path": "css/cssom/CSSStyleSheet-constructable-cssRules.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/CSSStyleSheet-constructable-cssRules.html",
+      "git_blob_sha": "72b0e15c8b84a01f2b96e4acd52aec2507bcf2b8",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/cssom/CSSStyleSheet-constructable-disabled-regular-sheet-insertion.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/CSSStyleSheet-constructable-disabled-regular-sheet-insertion.html",
+      "git_blob_sha": "ef4ea1480658af9aee9ef3464650893481d8ed46",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/cssom/CSSStyleSheet-constructable-disallow-import.tentative.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/CSSStyleSheet-constructable-disallow-import.tentative.html",
+      "git_blob_sha": "d49a084fbe5a3acad9ef0ea7c4d5ffc994a547ef",
+      "expected_tests": 4
+    },
+    {
+      "path": "css/cssom/CSSStyleSheet-constructable-duplicate.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/CSSStyleSheet-constructable-duplicate.html",
+      "git_blob_sha": "579f5d0fcedc44b38ad98a94610e01850a3fef5d",
+      "expected_tests": 4
+    },
+    {
+      "path": "css/cssom/CSSStyleSheet-constructable-insertRule-base-uri.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/CSSStyleSheet-constructable-insertRule-base-uri.html",
+      "git_blob_sha": "22f298a34eb5de6eb27c13130df0162e98503d30",
+      "reference": "css/cssom/CSSStyleSheet-constructable-insertRule-base-uri-ref.html"
+    },
+    {
+      "path": "css/cssom/CSSStyleSheet-constructable-invalidation.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/CSSStyleSheet-constructable-invalidation.html",
+      "git_blob_sha": "f63abaa80c4a20d7b37916d05a1be37ef87bdefa",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/cssom/CSSStyleSheet-constructable-replace-cssRules.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/CSSStyleSheet-constructable-replace-cssRules.html",
+      "git_blob_sha": "adb1b5f70988a33a6535e9c27c9c86dffdb99aaf",
+      "expected_tests": 2
+    },
+    {
+      "path": "css/cssom/CSSStyleSheet-constructable-replace-on-regular-sheet.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/CSSStyleSheet-constructable-replace-on-regular-sheet.html",
+      "git_blob_sha": "76bee452a661bb95908c66e176797dd62f918ab2",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/cssom/CSSStyleSheet-constructable-replace-thenable.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/CSSStyleSheet-constructable-replace-thenable.html",
+      "git_blob_sha": "22c6a093a5e73da18134aadb81fda43e1310b460",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/cssom/CSSStyleSheet-constructable-replaceSync-detached.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/CSSStyleSheet-constructable-replaceSync-detached.html",
+      "git_blob_sha": "3202ee024941e18fc0a09ae1857332083e28f88f",
+      "expected_tests": 5
+    },
+    {
+      "path": "css/cssom/CSSStyleSheet-constructable.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/CSSStyleSheet-constructable.html",
+      "git_blob_sha": "c0ac92cbbd74b20e10824ba750f7556a5597483b",
+      "expected_tests": 32
+    },
+    {
+      "path": "css/cssom/adoptedstylesheets-adopt-link.tentative.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/adoptedstylesheets-adopt-link.tentative.html",
+      "git_blob_sha": "15a948e45aef5ca0e95ff42cacf4c8503b04cae4",
+      "reference": "css/reference/ref-filled-green-100px-square-only.html"
+    },
+    {
+      "path": "css/cssom/adoptedstylesheets-adopt-style-subresource.tentative.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/adoptedstylesheets-adopt-style-subresource.tentative.html",
+      "git_blob_sha": "8774a47198614b39002d62c8bcca7bcb9bf604da",
+      "reference": "css/reference/ref-filled-green-100px-square-only.html"
+    },
+    {
+      "path": "css/cssom/adoptedstylesheets-adopt-style.tentative.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/adoptedstylesheets-adopt-style.tentative.html",
+      "git_blob_sha": "4abb62167b7913a470b4e54980b879ee02c60861",
+      "reference": "css/reference/ref-filled-green-100px-square-only.html"
+    },
+    {
+      "path": "css/cssom/adoptedstylesheets-cascade-order.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/adoptedstylesheets-cascade-order.html",
+      "git_blob_sha": "6c0c9046e7ed0a6dfc6191b50883f93008050f4b",
+      "expected_tests": 13
+    },
+    {
+      "path": "css/cssom/adoptedstylesheets-modify-array-and-sheet.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/adoptedstylesheets-modify-array-and-sheet.html",
+      "git_blob_sha": "dab1da3737f4aec439b7ee418f919ac4db83148f",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/cssom/adoptedstylesheets-observablearray-removal.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/adoptedstylesheets-observablearray-removal.html",
+      "git_blob_sha": "78bc12e45b079d7765518c5f82481e11a9818435",
+      "expected_tests": 12
+    },
+    {
+      "path": "css/cssom/adoptedstylesheets-observablearray.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/adoptedstylesheets-observablearray.html",
+      "git_blob_sha": "d2acde0cbb81aae1c2960a2bde0338aae9d5efa1",
+      "expected_tests": 5
+    }
+  ],
+  "resources": [
+    {
+      "path": "css/cssom/CSSStyleSheet-constructable-concat-ref.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/CSSStyleSheet-constructable-concat-ref.html",
+      "git_blob_sha": "b45332345902c6197f02a8181f737e1e4ab7cc81"
+    },
+    {
+      "path": "css/cssom/CSSStyleSheet-constructable-insertRule-base-uri-ref.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/CSSStyleSheet-constructable-insertRule-base-uri-ref.html",
+      "git_blob_sha": "2696593a45acdb27bf1cdeea26f95ccd491409dd"
+    },
+    {
+      "path": "css/cssom/resources/adoptedstylesheet-adopt-link.css",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/resources/adoptedstylesheet-adopt-link.css",
+      "git_blob_sha": "e5fb8ae965978ec11b7e6476039703e92fc3f1da"
+    },
+    {
+      "path": "css/cssom/support/constructable-import.css",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom/support/constructable-import.css",
+      "git_blob_sha": "d8ccc9d491b65c54bc990066d8292eba8a6d5461"
+    },
+    {
+      "path": "css/reference/ref-filled-green-100px-square-only.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/reference/ref-filled-green-100px-square-only.html",
+      "git_blob_sha": "82fcaa3b2aa4a271db14feb00256d0aedbce2d85"
+    },
+    {
+      "path": "images/green.png",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/images/green.png",
+      "git_blob_sha": "28a1faab37797ef39454aa1deac1b470712f7be4"
+    },
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "resources/testharnessreport.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharnessreport.js",
+      "git_blob_sha": "405a2d8b06f00fe8292e0e9d5b917e193cfd416c"
+    }
+  ]
+}

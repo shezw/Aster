@@ -1,0 +1,55 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "resources": [
+    {
+      "path": "selection/common.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/selection/common.js",
+      "git_blob_sha": "3bdc509462bd3713fbdb5110c8739b911151f4e8"
+    }
+  ],
+  "files": [
+    {
+      "path": "selection/getRangeAt.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/selection/getRangeAt.html",
+      "git_blob_sha": "a84ad46f225323585e03974e275b3d037a344446",
+      "expected_tests": 4
+    },
+    {
+      "path": "selection/extend-exception.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/selection/extend-exception.html",
+      "git_blob_sha": "67e880fa1c0941673ece95813075e1babc0cf304",
+      "expected_tests": 1
+    },
+    {
+      "path": "selection/addRange.htm",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/selection/addRange.htm",
+      "git_blob_sha": "4feb69f8486e0f856b6b11ca51f2ad1d00acd758",
+      "report_after_load": true,
+      "expected_tests": 1
+    },
+    {
+      "path": "selection/removeAllRanges.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/selection/removeAllRanges.html",
+      "git_blob_sha": "026280d6b8c252c8c9486977d31a32d6d211f701",
+      "expected_tests": 116
+    },
+    {
+      "path": "selection/removeRange.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/selection/removeRange.html",
+      "git_blob_sha": "8dcd6d2c074325a47fab80661b91e68cf40c4916",
+      "expected_tests": 29
+    },
+    {
+      "path": "selection/collapseToStartEnd.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/selection/collapseToStartEnd.html",
+      "git_blob_sha": "c2bba3af18958d75a04dba116d2830d35ef803a8",
+      "expected_tests": 57
+    },
+    {
+      "path": "selection/setBaseAndExtent.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/selection/setBaseAndExtent.html",
+      "git_blob_sha": "13108bb506d2ff38d9aef7d1a23eb087360c7ee8",
+      "expected_tests": 120
+    }
+  ]
+}

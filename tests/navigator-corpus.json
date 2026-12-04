@@ -1,0 +1,46 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "html/webappapis/system-state-and-capabilities/the-navigator-object/clientinformation.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/system-state-and-capabilities/the-navigator-object/clientinformation.window.js",
+      "git_blob_sha": "197a3b13e93faf59f30becc455c45c2d574bd8f8",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/webappapis/system-state-and-capabilities/the-navigator-object/navigator-indexed.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/system-state-and-capabilities/the-navigator-object/navigator-indexed.html",
+      "git_blob_sha": "a971fe9d1c41f28417d58892ebbf484df469e71f",
+      "expected_tests": 4
+    },
+    {
+      "path": "html/webappapis/system-state-and-capabilities/the-navigator-object/navigatorcookies-cookieenabled-true.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/system-state-and-capabilities/the-navigator-object/navigatorcookies-cookieenabled-true.html",
+      "git_blob_sha": "fc7f49d143d687b1aa47cc2a52fdf1a2f35d0fb7",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/webappapis/system-state-and-capabilities/the-navigator-object/navigatorlanguage.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/system-state-and-capabilities/the-navigator-object/navigatorlanguage.html",
+      "git_blob_sha": "d56df8a3d857504ebeff29d87339893a8ce78a51",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/webappapis/system-state-and-capabilities/the-navigator-object/navigator.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/system-state-and-capabilities/the-navigator-object/navigator.any.js",
+      "git_blob_sha": "07bccb788052e7ce2cb722558e416b5c017ed9f0",
+      "expected_tests": 12,
+      "global": "window"
+    },
+    {
+      "path": "html/webappapis/system-state-and-capabilities/the-navigator-object/plugins-and-mimetypes.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/system-state-and-capabilities/the-navigator-object/plugins-and-mimetypes.html",
+      "git_blob_sha": "af0501580121f4a5ddc1216cb519052a930dda53",
+      "expected_tests": 3
+    }
+  ],
+  "harness": [
+    "wpt_navigator_harness.js"
+  ],
+  "echo_user_agent": true
+}

@@ -1,0 +1,124 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "css/css-grid/parsing/grid-area-computed.html",
+      "git_blob_sha": "0390f4e9df19ba7c4665a62350c14dfcfed7d6f8",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-area-computed.html",
+      "expected_tests": 35
+    },
+    {
+      "path": "css/css-grid/parsing/grid-area-invalid.html",
+      "git_blob_sha": "c7d35ebf09380a743bc2a6d002d24b7557e063b4",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-area-invalid.html",
+      "expected_tests": 25
+    },
+    {
+      "path": "css/css-grid/parsing/grid-area-shorthand.html",
+      "git_blob_sha": "9cb84e940a53595196dbfe9397e6ec6c17d702a4",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-area-shorthand.html",
+      "expected_tests": 53
+    },
+    {
+      "path": "css/css-grid/parsing/grid-area-valid.html",
+      "git_blob_sha": "ae7847f7510e7eeff8d3dc1bda5bffbaf133630b",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-area-valid.html",
+      "expected_tests": 60
+    },
+    {
+      "path": "css/css-grid/parsing/grid-auto-flow-computed.html",
+      "git_blob_sha": "330956c493c865b0f1b261a070f2738ddfb694a0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-auto-flow-computed.html",
+      "expected_tests": 7
+    },
+    {
+      "path": "css/css-grid/parsing/grid-auto-flow-invalid.html",
+      "git_blob_sha": "a261e8eba11fd295eb33c9288a7e30f589374331",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-auto-flow-invalid.html",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/css-grid/parsing/grid-auto-flow-valid.html",
+      "git_blob_sha": "7db8b189a28e5bbd06fd11fbb856f0a727269933",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-auto-flow-valid.html",
+      "expected_tests": 7
+    },
+    {
+      "path": "css/css-grid/parsing/grid-column-invalid.html",
+      "git_blob_sha": "d1f4dce1723e598ce5012deb8064e607c4857b0b",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-column-invalid.html",
+      "expected_tests": 31
+    },
+    {
+      "path": "css/css-grid/parsing/grid-column-shortest-serialization.html",
+      "git_blob_sha": "868de54c35ce0cf520799e07bc014ce9382984c8",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-column-shortest-serialization.html",
+      "expected_tests": 16
+    },
+    {
+      "path": "css/css-grid/parsing/grid-column-shorthand.html",
+      "git_blob_sha": "b60db55dc3ec6a7c9383d7492537107cb597b009",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-column-shorthand.html",
+      "expected_tests": 48
+    },
+    {
+      "path": "css/css-grid/parsing/grid-row-invalid.html",
+      "git_blob_sha": "ca7b1d681a9ecb712895dd6c5bef9dc2467a3f38",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-row-invalid.html",
+      "expected_tests": 31
+    },
+    {
+      "path": "css/css-grid/parsing/grid-row-shortest-serialization.html",
+      "git_blob_sha": "59558c0ac351b085f5e706837b5efa774277d207",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-row-shortest-serialization.html",
+      "expected_tests": 15
+    },
+    {
+      "path": "css/css-grid/parsing/grid-row-shorthand.html",
+      "git_blob_sha": "505fdb97759c3ca3b10f4562a7a9ac66f6d93eda",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-row-shorthand.html",
+      "expected_tests": 48
+    },
+    {
+      "path": "css/css-grid/parsing/grid-template-areas-computed.html",
+      "git_blob_sha": "8290a40088311e7775f84ec33e6a46fc94c8dbe7",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-template-areas-computed.html",
+      "expected_tests": 9
+    },
+    {
+      "path": "css/css-grid/parsing/grid-template-areas-invalid.html",
+      "git_blob_sha": "b0e60962cfcea643996ff11100687fab96237828",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-template-areas-invalid.html",
+      "expected_tests": 11
+    },
+    {
+      "path": "css/css-grid/parsing/grid-template-areas-one-cell.html",
+      "git_blob_sha": "dc341bc35d29e607e7ce8f1ce800a17d11ddcbac",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-template-areas-one-cell.html",
+      "expected_tests": 6
+    },
+    {
+      "path": "css/css-grid/parsing/grid-template-areas-valid.html",
+      "git_blob_sha": "9c9bd47ec894ccc0e389287120082fb4bf5c9905",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-grid/parsing/grid-template-areas-valid.html",
+      "expected_tests": 9
+    }
+  ],
+  "resources": [
+    {
+      "path": "css/support/parsing-testcommon.js",
+      "git_blob_sha": "e2adffa46246f763f3fa369257a3d93a1af15aec",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/parsing-testcommon.js"
+    },
+    {
+      "path": "css/support/computed-testcommon.js",
+      "git_blob_sha": "8e746258061009f29f6ccdde164241729cf065b0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/computed-testcommon.js"
+    },
+    {
+      "path": "css/support/shorthand-testcommon.js",
+      "git_blob_sha": "15e7cf8edf567855393e8fba6e2f5efbd735181d",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/shorthand-testcommon.js"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "scope": "Complete upstream foreground filter parsing and computed-style files. Keep URL reference cases in results.",
+  "files": [
+    {
+      "path": "css/filter-effects/parsing/filter-computed.html",
+      "git_blob_sha": "524d8893f12b265e27b4ad686c91f019d1bbb3e7",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/filter-effects/parsing/filter-computed.html",
+      "expected_tests": 128
+    },
+    {
+      "path": "css/filter-effects/parsing/filter-parsing-invalid.html",
+      "git_blob_sha": "1cf8ac59a63c96701dac8b135fcf5e4c1642eb7e",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/filter-effects/parsing/filter-parsing-invalid.html",
+      "expected_tests": 91
+    },
+    {
+      "path": "css/filter-effects/parsing/filter-parsing-valid.html",
+      "git_blob_sha": "0a4f7b1d8a7c84f77478e073310b092214012dad",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/filter-effects/parsing/filter-parsing-valid.html",
+      "expected_tests": 144
+    }
+  ],
+  "resources": [
+    {
+      "path": "css/support/parsing-testcommon.js",
+      "git_blob_sha": "e2adffa46246f763f3fa369257a3d93a1af15aec",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/parsing-testcommon.js"
+    },
+    {
+      "path": "css/support/computed-testcommon.js",
+      "git_blob_sha": "8e746258061009f29f6ccdde164241729cf065b0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/computed-testcommon.js"
+    }
+  ]
+}

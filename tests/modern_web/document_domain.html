@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Aster | Document effective domains across factory, navigation and DOMParser | 2026-11-26
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Document domain</title><p>Pending</p>
+<script>
+(()=>{
+    const checks=[];
+    function read(name,fn){
+        try{checks.push([name,fn()??null]);}
+        catch(error){checks.push([name,error.name]);}
+    }
+    const original=location.hostname;
+    const html=document.implementation.createHTMLDocument('detached');
+    const owner=document.createElement('template').content.ownerDocument;
+    for(const [name,doc] of [
+        ['active',document],['constructed',new Document()],['html',html],
+        ['xml',document.implementation.createDocument(null,'root')],
+        ['parsed',new DOMParser().parseFromString('<b>x</b>','text/html')],
+        ['clone',document.cloneNode(false)],['detachedClone',html.cloneNode(false)],
+        ['template',owner],['templateFactory',owner.implementation.createHTMLDocument('')],
+    ]){
+        read(name,()=>doc.domain);
+        if(doc!==document)read(name+' detached assignment',()=>{doc.domain=original;return 'ok';});
+    }
+    read('detached URL',()=>html.URL);
+    const base=document.createElement('base');base.href='https://external.example/path/';document.head.appendChild(base);
+    read('cross-site base',()=>document.domain);
+    read('after changing fragment',()=>{location.hash='next';return document.domain;});
+    read('agent cluster',()=>window.originAgentCluster);
+    const descriptor=Object.getOwnPropertyDescriptor(Document.prototype,'domain');
+    read('accessors',()=>[typeof descriptor.get,typeof descriptor.set,descriptor.enumerable,descriptor.configurable]);
+    read('brand',()=>descriptor.get.call({}));
+    read('assign own hostname',()=>{document.domain=original;return document.domain;});
+    read('unrelated domain',()=>{document.domain='unrelated.example';return document.domain;});
+    read('invalid domain',()=>{document.domain='';return document.domain;});
+    read('after invalid write',()=>document.domain);
+    const text=typeof document.domain==='string'?'Ready '+document.domain:'Missing';
+    document.querySelector('p').textContent=text;
+    globalThis.__wptResults=checks;globalThis.__wptFinished=true;
+    console.log('DOMAIN '+JSON.stringify(checks));
+})();
+</script>

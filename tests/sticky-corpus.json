@@ -1,0 +1,145 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "scope": "Physical and single-axis sticky positioning, percentage insets, margins, padding, inline boxes, transforms, and layout metrics. Every synchronous assertion in these upstream files is preserved.",
+  "files": [
+    {
+      "path": "css/css-position/sticky/position-sticky-bottom.html",
+      "git_blob_sha": "9cfae6d3ba9bdeafa2ff6fcd820dc2c3fdb13660",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-bottom.html",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-get-bounding-client-rect.html",
+      "git_blob_sha": "09124e090defdb5957424239a60bec7a0ff1481e",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-get-bounding-client-rect.html",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-horizontal-rtl-overconstrained.html",
+      "git_blob_sha": "f1b72922e96079cc9852cb109fbcb4b6310c011f",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-horizontal-rtl-overconstrained.html",
+      "expected_tests": 4
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-inflow-position.html",
+      "git_blob_sha": "a6774b7a71c2609551d2ff3bc44133918fc472cc",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-inflow-position.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-left-and-right-overconstrained.html",
+      "git_blob_sha": "eec22e7b181a279abd3e72b0aa2cd35282565b23",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-left-and-right-overconstrained.html",
+      "expected_tests": 4
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-left.html",
+      "git_blob_sha": "1fc2e8f88dadb0a04352c08016985f92bbdb5c31",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-left.html",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-nested-bottom.html",
+      "git_blob_sha": "34fb3b32fc97903a9ca7d8cfb13bb1fc4f15314d",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-nested-bottom.html",
+      "expected_tests": 5
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-nested-left.html",
+      "git_blob_sha": "b92d45319b10350cde5ba949b3ec9e86527566e6",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-nested-left.html",
+      "expected_tests": 5
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-nested-right.html",
+      "git_blob_sha": "0f7e43f35ad7e41df0e8624943815ed9701e766e",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-nested-right.html",
+      "expected_tests": 5
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-nested-top.html",
+      "git_blob_sha": "90dc52dba8e2403d75c9869ada0e635faba74887",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-nested-top.html",
+      "expected_tests": 5
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-right.html",
+      "git_blob_sha": "82d0e9af1db9383621843f5f1a51e7485073e5bb",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-right.html",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-top.html",
+      "git_blob_sha": "9929fc734bab4c9816200bdb04e859eedd11b110",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-top.html",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-block-in-sticky-inline.html",
+      "git_blob_sha": "ba9140b3494a401b81b2a15c77c50b868bb0c2b8",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-block-in-sticky-inline.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-inline-block-in-sticky-inline.html",
+      "git_blob_sha": "3a7053ae80af727e9cbc75f33cc48897cc84e6fb",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-inline-block-in-sticky-inline.html",
+      "expected_tests": 2
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-margins.html",
+      "git_blob_sha": "7a9cf09faa6a9dcc169d47bba8af79ebf64a5a67",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-margins.html",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-offset-top-left.html",
+      "git_blob_sha": "ade9e108cf45039173066cedec39462fa37e5d95",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-offset-top-left.html",
+      "expected_tests": 2
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-overflow-padding.html",
+      "git_blob_sha": "71b74e7886b8660fd66f9d6a40f7bdad666c849a",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-overflow-padding.html",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-single-axis-basic.html",
+      "git_blob_sha": "9057cb8626fbc95a5beb011ac1590f110ea874a1",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-single-axis-basic.html",
+      "expected_tests": 2
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-single-axis-dynamic.html",
+      "git_blob_sha": "ee94cb9a5a28d11637c90e32070e9b5d39b02ed3",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-single-axis-dynamic.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-single-axis-nested.html",
+      "git_blob_sha": "9a71aed2fa8e99ce9315ee5e556ebafec17823c2",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-single-axis-nested.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-single-axis-used-values.html",
+      "git_blob_sha": "4b777269c57ebe66599f02116f72c77c100def6c",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-single-axis-used-values.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/css-position/sticky/position-sticky-transforms.html",
+      "git_blob_sha": "080f05a4ebf8ac538098204c01cc10a1e95d168e",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/sticky/position-sticky-transforms.html",
+      "expected_tests": 3
+    }
+  ],
+  "resources": [
+    {
+      "path": "css/css-position/resources/sticky-util.js",
+      "git_blob_sha": "074c25c81f4759e41253b14e2893b407bfeda7da",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-position/resources/sticky-util.js"
+    }
+  ]
+}

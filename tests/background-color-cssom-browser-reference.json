@@ -1,0 +1,1551 @@
+{
+  "case_sha256": "bba8fba7025032b1b011c7f609fd8909aefa25648af371434fe86b48bc7dedfd",
+  "browsers": {
+    "webkit": {
+      "results": [
+        {
+          "id": "color-00",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, rgb(0, 128, 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, rgb(0, 128, 0), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, rgb(0, 128, 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, rgb(0, 128, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, rgb(0, 128, 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, rgb(0, 128, 0), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, rgb(0, 128, 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, rgb(0, 128, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-01",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, rgba(255, 0, 128, 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, rgba(255, 0, 128, 0), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, rgba(255, 0, 128, 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, rgba(255, 0, 128, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, rgba(255, 0, 128, 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, rgba(255, 0, 128, 0), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, rgba(255, 0, 128, 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, rgba(255, 0, 128, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-02",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, rgb(0, 0, 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, rgb(0, 0, 0), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, rgb(0, 0, 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, rgb(0, 0, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, rgb(0, 0, 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, rgb(0, 0, 0), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, rgb(0, 0, 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, rgb(0, 0, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-03",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, rgb(255, 0, 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, rgb(255, 0, 0), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, rgb(255, 0, 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, rgb(255, 0, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, rgb(255, 0, 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, rgb(255, 0, 0), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, rgb(255, 0, 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, rgb(255, 0, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-04",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, rgb(128, 128, 128), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, rgb(128, 128, 128), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, rgb(128, 128, 128), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, rgb(128, 128, 128), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, rgb(128, 128, 128), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, rgb(128, 128, 128), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, rgb(128, 128, 128), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, rgb(128, 128, 128), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-05",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, rgba(0, 0, 0, 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, rgba(0, 0, 0, 0), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, rgba(0, 0, 0, 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, rgba(0, 0, 0, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, rgba(0, 0, 0, 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, rgba(0, 0, 0, 0), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, rgba(0, 0, 0, 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, rgba(0, 0, 0, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-06",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, rgba(179, 60, 0, 0.5), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, rgba(179, 60, 0, 0.5), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, rgba(179, 60, 0, 0.5), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, rgba(179, 60, 0, 0.5), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, rgba(179, 60, 0, 0.5), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, rgba(179, 60, 0, 0.5), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, rgba(179, 60, 0, 0.5), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, rgba(179, 60, 0, 0.5), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-07",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, rgba(255, 0, 0, 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, rgba(255, 0, 0, 0), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, rgba(255, 0, 0, 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, rgba(255, 0, 0, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, rgba(255, 0, 0, 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, rgba(255, 0, 0, 0), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, rgba(255, 0, 0, 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, rgba(255, 0, 0, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-08",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, color(srgb none 0.5 0 / none), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, color(srgb none 0.5 0 / none), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, color(srgb none 0.5 0 / none), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb none 0.5 0 / none), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, color(srgb none 0.5 0 / none), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, color(srgb none 0.5 0 / none), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, color(srgb none 0.5 0 / none), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb none 0.5 0 / none), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-09",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, color(srgb 1 0 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, color(srgb 1 0 0), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, color(srgb 1 0 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 1 0 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, color(srgb 1 0 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, color(srgb 1 0 0), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, color(srgb 1 0 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 1 0 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-10",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, color(srgb 1.25 -0.5 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, color(srgb 1.25 -0.5 0), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, color(srgb 1.25 -0.5 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 1.25 -0.5 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, color(srgb 1.25 -0.5 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, color(srgb 1.25 -0.5 0), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, color(srgb 1.25 -0.5 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 1.25 -0.5 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-11",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, color(srgb 0.000001 0 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, color(srgb 0.000001 0 0), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, color(srgb 0.000001 0 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 0.000001 0 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, color(srgb 0.000001 0 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, color(srgb 0.000001 0 0), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, color(srgb 0.000001 0 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 0.000001 0 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-12",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, color(srgb 0 0 1 / 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, color(srgb 0 0 1 / 0), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, color(srgb 0 0 1 / 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 0 0 1 / 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, color(srgb 0 0 1 / 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, color(srgb 0 0 1 / 0), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, color(srgb 0 0 1 / 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 0 0 1 / 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-13",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, rgba(0, 255, 0, 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, rgba(0, 255, 0, 0), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, rgba(0, 255, 0, 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, rgba(0, 255, 0, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, rgba(0, 255, 0, 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, rgba(0, 255, 0, 0), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, rgba(0, 255, 0, 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, rgba(0, 255, 0, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-14",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, rgba(0, 0, 0, 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, rgba(0, 0, 0, 0), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, rgba(0, 0, 0, 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, rgba(0, 0, 0, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, rgba(0, 0, 0, 0), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, rgba(0, 0, 0, 0), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, rgba(0, 0, 0, 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, rgba(0, 0, 0, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-15",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, color(srgb 0.125 0.0625 0.25 / 0.25), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, color(srgb 0.125 0.0625 0.25 / 0.25), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, color(srgb 0.125 0.0625 0.25 / 0.25), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 0.125 0.0625 0.25 / 0.25), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, color(srgb 0.125 0.0625 0.25 / 0.25), blue)",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "transparent",
+            "background": "linear-gradient(to right, color(srgb 0.125 0.0625 0.25 / 0.25), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, color(srgb 0.125 0.0625 0.25 / 0.25), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 0.125 0.0625 0.25 / 0.25), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        }
+      ],
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
+    },
+    "blink": {
+      "results": [
+        {
+          "id": "color-00",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, color(srgb none 0.501961 0), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb none 0.501961 0), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, color(srgb none 0.501961 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb none 0.501961 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, color(srgb none 0.501961 0), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb none 0.501961 0), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, color(srgb none 0.501961 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb none 0.501961 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-01",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, color(srgb 1 none 0.5 / none), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb 1 none 0.5 / none), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, color(srgb 1 none 0.5 / none), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 1 none 0.5 / none), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, color(srgb 1 none 0.5 / none), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb 1 none 0.5 / none), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, color(srgb 1 none 0.5 / none), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 1 none 0.5 / none), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-02",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, color(srgb none none none), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb none none none), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, color(srgb none none none), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb none none none), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, color(srgb none none none), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb none none none), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, color(srgb none none none), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb none none none), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-03",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, hsl(none 100% 50%), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, hsl(none 100% 50%), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, hsl(none 100% 50%), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, hsl(none 100% 50%), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, hsl(none 100% 50%), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, hsl(none 100% 50%), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, hsl(none 100% 50%), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, hsl(none 100% 50%), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-04",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, hsl(120 none 50%), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, hsl(120 none 50%), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, hsl(120 none 50%), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, hsl(120 none 50%), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, hsl(120 none 50%), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, hsl(120 none 50%), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, hsl(120 none 50%), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, hsl(120 none 50%), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-05",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, hsl(none none none / none), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, hsl(none none none / none), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, hsl(none none none / none), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, hsl(none none none / none), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, hsl(none none none / none), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, hsl(none none none / none), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, hsl(none none none / none), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, hsl(none none none / none), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-06",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, hwb(20 none 30% / 0.5), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, hwb(20 none 30% / 0.5), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, hwb(20 none 30% / 0.5), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, hwb(20 none 30% / 0.5), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, hwb(20 none 30% / 0.5), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, hwb(20 none 30% / 0.5), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, hwb(20 none 30% / 0.5), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, hwb(20 none 30% / 0.5), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-07",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, hwb(none none none / none), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, hwb(none none none / none), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, hwb(none none none / none), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, hwb(none none none / none), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, hwb(none none none / none), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, hwb(none none none / none), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, hwb(none none none / none), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, hwb(none none none / none), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-08",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, color(srgb none 0.5 0 / none), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb none 0.5 0 / none), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, color(srgb none 0.5 0 / none), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb none 0.5 0 / none), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, color(srgb none 0.5 0 / none), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb none 0.5 0 / none), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, color(srgb none 0.5 0 / none), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb none 0.5 0 / none), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-09",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, color(srgb 1 0 0), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb 1 0 0), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, color(srgb 1 0 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 1 0 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, color(srgb 1 0 0), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb 1 0 0), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, color(srgb 1 0 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 1 0 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-10",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, color(srgb 1.25 -0.5 0), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb 1.25 -0.5 0), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, color(srgb 1.25 -0.5 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 1.25 -0.5 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, color(srgb 1.25 -0.5 0), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb 1.25 -0.5 0), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, color(srgb 1.25 -0.5 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 1.25 -0.5 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-11",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, color(srgb 0.000001 0 0), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb 0.000001 0 0), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, color(srgb 0.000001 0 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 0.000001 0 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, color(srgb 0.000001 0 0), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb 0.000001 0 0), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, color(srgb 0.000001 0 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 0.000001 0 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-12",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, color(srgb 0 0 1 / 0), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb 0 0 1 / 0), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, color(srgb 0 0 1 / 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 0 0 1 / 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, color(srgb 0 0 1 / 0), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb 0 0 1 / 0), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, color(srgb 0 0 1 / 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 0 0 1 / 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-13",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, color(srgb none 1 0 / 0), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb none 1 0 / 0), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, color(srgb none 1 0 / 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb none 1 0 / 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, color(srgb none 1 0 / 0), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb none 1 0 / 0), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, color(srgb none 1 0 / 0), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb none 1 0 / 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-14",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, color(srgb 0 0 0 / none), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb 0 0 0 / none), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, color(srgb 0 0 0 / none), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 0 0 0 / none), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, color(srgb 0 0 0 / none), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb 0 0 0 / none), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, color(srgb 0 0 0 / none), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 0 0 0 / none), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        },
+        {
+          "id": "color-15",
+          "passed": true,
+          "specified": {
+            "background-image": "linear-gradient(to right, color(srgb 0.125 0.0625 0.25 / 0.25), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb 0.125 0.0625 0.25 / 0.25), blue)"
+          },
+          "computed": {
+            "background-image": "linear-gradient(to right, color(srgb 0.125 0.0625 0.25 / 0.25), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 0.125 0.0625 0.25 / 0.25), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          },
+          "roundtrip": {
+            "background-image": "linear-gradient(to right, color(srgb 0.125 0.0625 0.25 / 0.25), blue)",
+            "background-position": "initial",
+            "background-size": "initial",
+            "background-repeat": "initial",
+            "background-attachment": "initial",
+            "background-origin": "initial",
+            "background-clip": "initial",
+            "background-color": "initial",
+            "background": "linear-gradient(to right, color(srgb 0.125 0.0625 0.25 / 0.25), blue)"
+          },
+          "roundtripComputed": {
+            "background-image": "linear-gradient(to right, color(srgb 0.125 0.0625 0.25 / 0.25), rgb(0, 0, 255))",
+            "background-position": "0% 0%",
+            "background-size": "auto",
+            "background-repeat": "repeat",
+            "background-attachment": "scroll",
+            "background-origin": "padding-box",
+            "background-clip": "border-box",
+            "background-color": "rgba(0, 0, 0, 0)",
+            "background": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 0.125 0.0625 0.25 / 0.25), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box"
+          }
+        }
+      ],
+      "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/157.0.0.0 Safari/537.36"
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "scope": "Complete synchronous createHTMLDocument, adoptNode and importNode WPT files. Missing XML factories, Attr interfaces, specialized HTML element prototypes and URL APIs remain reported failures; no assertion is removed.",
+  "files": [
+    {
+      "path": "dom/nodes/DOMImplementation-createHTMLDocument.html",
+      "git_blob_sha": "c6e0beaf75f4ee427aeaabbb4cfda98e174010e0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/DOMImplementation-createHTMLDocument.html",
+      "expected_tests": 13
+    },
+    {
+      "path": "dom/nodes/Document-adoptNode.html",
+      "git_blob_sha": "928b59ed7d6ce0829e57145f505481961df1bdc5",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/Document-adoptNode.html",
+      "expected_tests": 7
+    },
+    {
+      "path": "dom/nodes/Document-importNode.html",
+      "git_blob_sha": "b4f06dd93a79040b69ed3627ff2b64b9e71f37f4",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/Document-importNode.html",
+      "expected_tests": 7
+    }
+  ],
+  "resources": [
+    {
+      "path": "dom/nodes/DOMImplementation-createHTMLDocument.js",
+      "git_blob_sha": "3e7e9aa9b787a1f628043b43dc187c406eb33e7f",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/dom/nodes/DOMImplementation-createHTMLDocument.js"
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+<!-- Aster | A S T E R | 2026-11-27
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<!doctype html><meta charset="utf-8"><title>Preferred aspect ratio</title>
+<style>
+body { margin:0 }
+#host { width:240px }
+.box { background:#187f4a }
+</style>
+<div id="host"></div>
+<script>
+const cases=[
+ ['block-width','','width:90px;aspect-ratio:3/2'],
+ ['block-height','','height:40px;aspect-ratio:3/2'],
+ ['block-auto','','aspect-ratio:3/2'],
+ ['block-auto-ratio','','width:90px;aspect-ratio:auto 3/2'],
+ ['both-definite','','width:90px;height:80px;aspect-ratio:3/2'],
+ ['max-width','','width:180px;max-width:90px;aspect-ratio:3/2'],
+ ['max-height','','width:180px;max-height:40px;aspect-ratio:3/2'],
+ ['content-box','','width:90px;padding:5px;border:2px solid;aspect-ratio:3/2'],
+ ['border-box','','width:90px;padding:5px;border:2px solid;box-sizing:border-box;aspect-ratio:3/2'],
+ ['min-content','','width:40px;aspect-ratio:2','<div style="height:50px"></div>'],
+ ['explicit-min','','width:40px;min-height:0;aspect-ratio:2','<div style="height:50px"></div>'],
+ ['scroll','','width:40px;overflow:auto;aspect-ratio:2','<div style="height:50px"></div>'],
+ ['percentage-child','','width:80px;aspect-ratio:2','<div style="height:50%"></div>'],
+ ['zero','','width:90px;aspect-ratio:1/0'],
+ ['inline-block','','display:inline-block;height:28px;aspect-ratio:2'],
+ ['abspos','position:relative;height:80px','position:absolute;left:4px;height:28px;aspect-ratio:2'],
+ ['row','display:flex;align-items:center','width:40px;aspect-ratio:1.8'],
+ ['row-cross','display:flex;align-items:center','height:28px;aspect-ratio:2'],
+ ['row-flexed','display:flex;align-items:center;width:120px','flex:1;aspect-ratio:2'],
+ ['column','display:flex;flex-direction:column;align-items:start','width:40px;aspect-ratio:2'],
+ ['grid','display:grid;grid-template-columns:80px','width:50px;aspect-ratio:2'],
+ ['replaced','','width:80px;aspect-ratio:4','','canvas'],
+ ['replaced-auto','','width:80px;aspect-ratio:auto 4','','canvas'],
+ ['replaced-height','','height:30px;aspect-ratio:4','','canvas'],
+ ['replaced-both-auto','','aspect-ratio:4','','canvas'],
+ ['replaced-flex-natural','display:flex;align-items:center','height:30px;aspect-ratio:auto 4','','canvas'],
+ ['replaced-flex-authored','display:flex;align-items:center','height:30px;aspect-ratio:4','','canvas'],
+ ['fallback-content-box','','width:100px;box-sizing:border-box;padding-left:50px;aspect-ratio:auto 1'],
+ ['transferred-max','height:100px','max-height:100%;aspect-ratio:1'],
+ ['transferred-min','','min-height:50px;max-width:80px;aspect-ratio:2'],
+ ['auto-inline-min','','height:20px;aspect-ratio:2','<div style="width:80px"></div>'],
+ ['fixed-min-intrinsic','','min-height:25px;height:10px;width:min-content;aspect-ratio:4'],
+ ['indefinite-percent','width:80px','height:100%;aspect-ratio:2'],
+ ['replaced-border','','width:90px;padding:5px;border:2px solid;box-sizing:border-box;aspect-ratio:2','','canvas']
+];
+const host=document.querySelector('#host');
+const answers=cases.map(([name,parent,css,html,tag])=>{
+ const wrap=document.createElement('div'), el=document.createElement(tag||'div');
+ wrap.style.cssText=parent;el.className='box';el.style.cssText=css;
+ if(html)el.innerHTML=html;
+ wrap.appendChild(el);host.appendChild(wrap);
+ const rect=el.getBoundingClientRect();
+ const child=el.firstElementChild;
+ const row=[name,rect.width,rect.height,child?child.getBoundingClientRect().height:null];
+ wrap.remove();
+ return row;
+});
+const dynamic=document.createElement('div');
+host.appendChild(dynamic);
+dynamic.style.cssText='width:60px;aspect-ratio:2'; const before=dynamic.offsetHeight;
+dynamic.style.setProperty('aspect-ratio','3');answers.push(['dynamic',before,dynamic.offsetHeight,null]);
+globalThis.__wptResults=answers;globalThis.__wptFinished=true;
+console.log('ASPECT_RESULTS '+JSON.stringify(answers));
+</script>

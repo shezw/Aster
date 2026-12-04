@@ -1,0 +1,73 @@
+<!doctype html>
+<!-- Aster | Live text tracks, list notifications and nested dispatch | 2026-11-27
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Text track lifecycle</title>
+<script>
+const check = (test, label) => { if (!test) throw new Error(label); };
+async function exercise() {
+    const first = document.createElement('video'), second = new Audio();
+    const list = first.textTracks, other = second.textTracks;
+    check(list === first.textTracks && list !== other && list instanceof TextTrackList && list instanceof EventTarget, 'list identity');
+    const auxiliary = document.implementation.createHTMLDocument('Tracks');
+    const a = document.createElement('track'), b = document.createElement('track');
+    a.id = b.id = 'fr'; a.kind = 'CAPTIONS'; a.label = 'Français'; a.srclang = 'fr';
+    const track = a.track, order = [];
+    check(track === a.track && track instanceof TextTrack && track instanceof EventTarget, 'authored identity');
+    check(track.kind === 'captions' && track.language === 'fr' && track.label === 'Français' && track.mode === 'disabled', 'authored metadata');
+    let finish;
+    const received = new Promise(resolve => { finish = resolve; });
+    function watch(target, name) {
+        for (const type of ['addtrack','removetrack','change']) target.addEventListener(type, e => {
+            check(e.isTrusted && !e.bubbles && !e.cancelable && e.target === target && window.event === e,'trusted ' + type);
+            check(e instanceof TrackEvent === (type !== 'change'),'event interface');
+            order.push(name + ':' + type + ':' + (e.track === track ? 'a' : e.track === b.track ? 'b' : e.track ? 'script' : '-'));
+            if (order.length === 7) finish();
+        });
+    }
+    watch(list,'first'); watch(other,'second');
+    const scripted = first.addTextTrack('metadata','Cues','en');
+    first.append(a,b);
+    check(list.length === 3 && list[0] === track && list[1] === b.track && list[2] === scripted && list.getTrackById('fr') === track, 'DOM before script order');
+    check([...list].length === 3 && Object.keys(list).join(',') === '0,1,2' && !(3 in list),'indices');
+    check(list.getTrackById('') === scripted && list.getTrackById('missing') === null,'empty and absent id');
+    check(scripted.mode === 'hidden' && scripted.kind === 'metadata' && scripted.label === 'Cues' && scripted.language === 'en' && scripted.id === '', 'programmatic metadata');
+    check(!Reflect.set(list,'1',null) && !Reflect.deleteProperty(list,'0'),'read-only indices');
+    a.id = 'new'; a.srclang = 'es'; a.label = 'Español';
+    check(list.getTrackById('fr') === b.track && list.getTrackById('new') === track && track.language === 'es' && track.label === 'Español','live metadata');
+    track.mode = 'hidden'; track.mode = 'showing'; track.mode = 'invalid';
+    check(track.mode === 'showing' && !order.length,'sync mode and async notification');
+    second.append(a);
+    check(list.length === 2 && list[0] === b.track && other[0] === track && a.track === track,'move between owners');
+    track.mode = 'hidden';
+    await received;
+    check(order.filter(e=>e.startsWith('first:')).join('|') === 'first:addtrack:script|first:addtrack:a|first:addtrack:b|first:change:-|first:removetrack:a','first list FIFO and change coalescing ' + order);
+    check(order.filter(e=>e.startsWith('second:')).join('|') === 'second:addtrack:a|second:change:-','second list FIFO ' + order);
+    check(new TrackEvent('x',{track}).track === track && new TrackEvent('x').track === null,'TrackEventInit');
+    const standalone = new EventTarget();
+    const host = document.createElement('div'), shadow = host.attachShadow({mode:'closed'}), child = document.createElement('span');
+    shadow.append(child); document.body.append(host);
+    const ambient = window.event;
+    let normal = false,inside = false;
+    standalone.addEventListener('outer', outer => {
+        child.addEventListener('inner', () => { inside = window.event === outer; });
+        host.addEventListener('inner', inner => { normal = window.event === inner; });
+        child.dispatchEvent(new Event('inner',{bubbles:true,composed:true}));
+        check(window.event === outer,'restore nested dispatch');
+    });
+    standalone.dispatchEvent(new Event('outer'));
+    check(normal && inside && window.event === ambient,'shadow/outer/current event ' + [normal,inside,window.event?.type,ambient?.type]);
+    const descriptor = Object.getOwnPropertyDescriptor(window,'event');
+    window.event=23;
+    standalone.addEventListener('replaced',()=>check(window.event===23,'replaceable accessor'));
+    standalone.dispatchEvent(new Event('replaced'));
+    Object.defineProperty(window,'event',descriptor);
+    // Queue removals while script still retains both lists.
+    second.removeChild(a); first.removeChild(b);
+    const auxVideo=auxiliary.createElement('video'), auxTrack=auxiliary.createElement('track');
+    const auxAdded=new Promise(resolve=>auxVideo.textTracks.addEventListener('addtrack',resolve,{once:true}));
+    auxVideo.appendChild(auxTrack);
+    check((await auxAdded).track === auxTrack.track && auxVideo.textTracks[0] === auxTrack.track,'auxiliary document track event');
+    console.log('TEXT_TRACKS_OK');
+}
+window.addEventListener('load',()=>exercise().catch(e=>console.log('TEXT_TRACKS_FAIL '+e)));
+</script>

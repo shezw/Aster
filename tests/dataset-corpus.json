@@ -1,0 +1,60 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "html/dom/elements/global-attributes/dataset-binding.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/dom/elements/global-attributes/dataset-binding.window.js",
+      "git_blob_sha": "e0e85677d1d4c07533a5d8eaa6dc1268305fa0c6",
+      "expected_tests": 4
+    },
+    {
+      "path": "html/dom/elements/global-attributes/dataset-delete.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/dom/elements/global-attributes/dataset-delete.html",
+      "git_blob_sha": "1440118f6daa531d2bfde982c67676d22cffa197",
+      "expected_tests": 9
+    },
+    {
+      "path": "html/dom/elements/global-attributes/dataset-enumeration.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/dom/elements/global-attributes/dataset-enumeration.html",
+      "git_blob_sha": "4b1063379c798bcb3c64331b26bbb121b380d718",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/dom/elements/global-attributes/dataset-get-invalid-names.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/dom/elements/global-attributes/dataset-get-invalid-names.html",
+      "git_blob_sha": "41cc74cc9b2f7914894cc39adac600427c812c04",
+      "expected_tests": 28
+    },
+    {
+      "path": "html/dom/elements/global-attributes/dataset-get.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/dom/elements/global-attributes/dataset-get.html",
+      "git_blob_sha": "ab4078c4fbf2ba45561cddd74d37926897a4f888",
+      "expected_tests": 10
+    },
+    {
+      "path": "html/dom/elements/global-attributes/dataset-prototype.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/dom/elements/global-attributes/dataset-prototype.html",
+      "git_blob_sha": "6b1661846126bc200d54075f8a36c4460cd9ee01",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/dom/elements/global-attributes/dataset-set.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/dom/elements/global-attributes/dataset-set.html",
+      "git_blob_sha": "fca91347d4a4f3bb2c61d98ba49fbb9194013f10",
+      "expected_tests": 11
+    },
+    {
+      "path": "html/dom/elements/global-attributes/dataset.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/dom/elements/global-attributes/dataset.html",
+      "git_blob_sha": "3a97454ccfc83f4bb0bd3cff70e7a3f1bbe8ce29",
+      "expected_tests": 8
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js"
+    }
+  ]
+}

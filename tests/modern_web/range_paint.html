@@ -1,0 +1,25 @@
+<!doctype html>
+<!-- Aster | Visible range replacement and retained input listener | 2026-11-26
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Range navigation</title>
+<style>
+body{margin:0}
+.swatch{width:110px;height:60px;background-color:rgb(20,180,60)}
+.incoming{background-color:rgb(20,60,200)}
+.selected{background-color:rgb(210,20,30)}
+</style>
+<main><div class="swatch"></div></main>
+<script>
+const main=document.querySelector('main');
+main.firstChild.addEventListener('click',()=>{
+    const incoming=document.implementation.createHTMLDocument('');
+    incoming.body.innerHTML='<div class="swatch incoming"></div>';
+    const item=incoming.body.firstChild;
+    item.addEventListener('click',()=>item.classList.add('selected'));
+    const clear=document.createRange(),pick=incoming.createRange();
+    clear.selectNodeContents(main);
+    pick.selectNodeContents(incoming.body);
+    clear.deleteContents();
+    main.appendChild(pick.extractContents());
+});
+</script>

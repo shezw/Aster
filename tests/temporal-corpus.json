@@ -1,0 +1,137 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "html/semantics/forms/the-input-element/date.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/date.html",
+      "git_blob_sha": "9b95b86b165b66e02a62070bf41429c38b5331d1",
+      "expected_tests": 6
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/datetime-local-trailing-zeros.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/datetime-local-trailing-zeros.html",
+      "git_blob_sha": "0fb031d51090545351e57070c1efb00fc7f8fbea",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/datetime-local-valueasdate.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/datetime-local-valueasdate.html",
+      "git_blob_sha": "153a386869bc9844e16456050f48f8f714eabdf6",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/datetime-local.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/datetime-local.html",
+      "git_blob_sha": "2fe24d7e8ab514d8101c1209bb66f34e13c57cfc",
+      "expected_tests": 17
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/datetime-weekmonth.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/datetime-weekmonth.html",
+      "git_blob_sha": "4a7b66ddd181cefa19d07824f6124be5814f4318",
+      "expected_tests": 14
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/input-stepdown-weekmonth.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/input-stepdown-weekmonth.html",
+      "git_blob_sha": "c50f67fce53cac40390ff24f4a15d22b3daf4a55",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/input-stepdown.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/input-stepdown.html",
+      "git_blob_sha": "3cd246f015645dde7b8495cbbc1aaf4c9e4810b9",
+      "expected_tests": 5
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/input-stepup.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/input-stepup.html",
+      "git_blob_sha": "58573e1485696b88164a67f223a203e39c98a84a",
+      "expected_tests": 53
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/input-valueasdate-invalidstateerr.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/input-valueasdate-invalidstateerr.html",
+      "git_blob_sha": "bd49a15fc82136105c17818561cc1e8f7fbfe7ee",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/input-valueasdate-null.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/input-valueasdate-null.html",
+      "git_blob_sha": "a46c3744349b587f363bbcee839bc8d10740f57d",
+      "expected_tests": 4
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/input-valueasdate-stepping.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/input-valueasdate-stepping.html",
+      "git_blob_sha": "09856110314aaeab6630086e62596b7801d1ec35",
+      "expected_tests": 4
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/input-valueasdate-typeerror.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/input-valueasdate-typeerror.html",
+      "git_blob_sha": "6fa57d51ee6d2e1b54ad166ac83bd50bed2f9461",
+      "expected_tests": 4
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/input-valueasdate.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/input-valueasdate.html",
+      "git_blob_sha": "894983add277e59d017325d847622ae2e6270efd",
+      "expected_tests": 30
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/input-valueasnumber-invalidstateerr.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/input-valueasnumber-invalidstateerr.html",
+      "git_blob_sha": "a3187ff3fbca4252d701b30c761819f5075611cc",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/input-valueasnumber-nan.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/input-valueasnumber-nan.html",
+      "git_blob_sha": "c8aefa51665881079fed9b64127fa6e1276a3446",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/input-valueasnumber-stepping.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/input-valueasnumber-stepping.html",
+      "git_blob_sha": "c93c25b23fd3c5728dee7eb087fd512410f7c0fe",
+      "expected_tests": 7
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/input-valueasnumber-typeerror.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/input-valueasnumber-typeerror.html",
+      "git_blob_sha": "78b37bad4a3f71aac6818580b074b468f48a0039",
+      "expected_tests": 4
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/input-valueasnumber.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/input-valueasnumber.html",
+      "git_blob_sha": "3f75bb2b9de9391604a2ca06136527c7e1598c32",
+      "expected_tests": 64
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/month.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/month.html",
+      "git_blob_sha": "99be9bca673dacaf4101b27807623426b9956e02",
+      "expected_tests": 15
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/time-2.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/time-2.html",
+      "git_blob_sha": "0ffec33bf531a55c9b878d2b7e5db7fa69043863",
+      "expected_tests": 17
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/time.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/time.html",
+      "git_blob_sha": "ec815d4cb302cfb68db7976ba79bec1de762b7b7",
+      "expected_tests": 32
+    },
+    {
+      "path": "html/semantics/forms/the-input-element/week.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/semantics/forms/the-input-element/week.html",
+      "git_blob_sha": "925acfdaf8b7c2f7773b19868d0f9ba9cd0a5268",
+      "expected_tests": 16
+    }
+  ]
+}

@@ -1,0 +1,58 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "css/css-logical/logical-box-border-color.html",
+      "git_blob_sha": "b33528d9cd16b6de169cbd03e98b867403f090a6",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-logical/logical-box-border-color.html"
+    },
+    {
+      "path": "css/css-logical/logical-box-border-shorthands.html",
+      "git_blob_sha": "d05d864f59261bd1dd0ff2cbd9278a8535a5910e",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-logical/logical-box-border-shorthands.html"
+    },
+    {
+      "path": "css/css-logical/logical-box-border-style.html",
+      "git_blob_sha": "448499ddaa47a06bb914ae0fea838065cbf88ead",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-logical/logical-box-border-style.html"
+    },
+    {
+      "path": "css/css-logical/logical-box-border-width.html",
+      "git_blob_sha": "d7cac485b54c3ab479d4f9ff66aff89e10c76468",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-logical/logical-box-border-width.html"
+    },
+    {
+      "path": "css/css-logical/logical-box-inset.html",
+      "git_blob_sha": "8587d79ed917d886e33a5f4d11916fd8294b4df7",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-logical/logical-box-inset.html"
+    },
+    {
+      "path": "css/css-logical/logical-box-margin.html",
+      "git_blob_sha": "86240f96a6e400ca43dfa35aade47cee2a84dd1d",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-logical/logical-box-margin.html"
+    },
+    {
+      "path": "css/css-logical/logical-box-padding.html",
+      "git_blob_sha": "f96f02757c3ba6e07c8059a0fbe3b97b033e1926",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-logical/logical-box-padding.html"
+    }
+  ],
+  "resources": [
+    {
+      "path": "css/css-logical/resources/test-box-properties.js",
+      "git_blob_sha": "ef1854f97de4c93c3156540ed81101fcc9993578",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-logical/resources/test-box-properties.js"
+    },
+    {
+      "path": "css/css-logical/resources/test-shared.js",
+      "git_blob_sha": "7a1da2e649708a0ed7d6d9dbe76322ce67bd266b",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-logical/resources/test-shared.js"
+    },
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    }
+  ],
+  "tree_cache": true
+}

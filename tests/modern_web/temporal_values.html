@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- Aster | Scheduled departure form | 2026-11-27
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Departure schedule</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0;color:#162e37;background:#fff;font:14px sans-serif}
+h1 {margin:8px 12px;font-size:20px}
+section {position:absolute;top:48px;width:240px}
+#live {left:12px} #reference {left:272px}
+h2 {height:24px;margin:0;font-size:15px}
+input {display:block;margin:0 0 6px;width:234px;height:28px;padding:3px 6px;background:white;color:#162e37;border:1px solid #577581}
+button {position:absolute;left:12px;top:247px;width:170px;height:32px}
+</style>
+<h1>Departure schedule</h1>
+<form><section id="live"><h2>Current</h2>
+<input name="date" type="date" value="2028-02-29">
+<input name="month" type="month" value="2028-02">
+<input name="week" type="week" value="2020-W53">
+<input name="time" type="time" value="23:59:59.999" step="0.001">
+<input name="local" type="datetime-local" value="1969-12-31T23:59">
+</section><button>Apply schedule</button></form>
+<section id="reference"><h2>Expected after applying</h2>
+<input type="date" value="2028-03-01">
+<input type="month" value="1969-12">
+<input type="week" value="2021-W01">
+<input type="time" value="00:00:00.125" step="0.001">
+<input type="datetime-local" value="1970-01-01T00:00">
+</section>
+<script>
+const form=document.querySelector('form'), fields=form.querySelectorAll('input');
+let edits=0;
+for(const event of ['input','change'])form.addEventListener(event,()=>++edits);
+form.querySelector('button').addEventListener('click',()=>{
+    fields[0].stepUp();
+    fields[1].valueAsDate=new Date(-1);
+    fields[2].stepUp();
+    fields[3].valueAsNumber=86400125;
+    fields[4].stepUp();
+});
+form.addEventListener('submit',event=>{
+    event.preventDefault();
+    const data=new FormData(form);
+    const result={values:Array.from(fields,el=>data.get(el.name)),edits,valid:form.checkValidity(),
+        epoch:fields[0].valueAsDate.toISOString(),trusted:event.isTrusted};
+    globalThis.__wptResults=result;globalThis.__wptFinished=true;
+    console.log('DEPARTURE '+JSON.stringify(result));
+});
+globalThis.__inputReady=true;
+</script>

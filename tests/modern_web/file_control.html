@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- Aster | A S T E R | File control rendering and CSSOM | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Attach a receipt</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:white;color:#20313b;font:16px sans-serif}
+h1{position:absolute;left:12px;top:8px;font-size:22px;margin:0}
+#receipt{position:absolute;top:50px;left:12px;width:306px;height:40px;border:1px solid #526570}
+#receipt::file-selector-button{background:#236448;color:white;border:0;width:108px;height:32px}
+#receipt.changed::file-selector-button{background:#764063}
+#receipt.hide::file-selector-button{display:none}
+#switch,#covered{position:absolute;left:12px;top:108px;width:160px;height:32px}
+#notice{position:absolute;left:12px;top:156px;margin:0}
+</style>
+<h1>Attach a receipt</h1>
+<input id="receipt" type="file" name="receipt" required><span id="covered"></span><button id="switch">Change options</button>
+<p id="notice">No attachment yet</p>
+<script>
+const file=document.getElementById('receipt'), toggle=document.getElementById('switch');
+const notice=document.getElementById('notice');
+const part=()=>getComputedStyle(file,'::file-selector-button');
+let changes=0, clicks=0;
+file.addEventListener('click',event=>{if(event.target===file){clicks++; notice.textContent='File control activated';}});
+toggle.addEventListener('click',()=>{
+    changes++;
+    if(changes===1){file.multiple=true;file.className='changed';}
+    if(changes===2)file.className='hide';
+    if(changes===3){file.type='text';file.getBoundingClientRect();file.type='file';file.className='';}
+    console.log('PART '+JSON.stringify([changes,part().display,part().backgroundColor,file.multiple,clicks]));
+});
+const result={
+    tree:file.childNodes.length===0 && document.querySelector('::file-selector-button')===null,
+    value:file.value==='' && file.validity.valueMissing && file.matches(':invalid'),
+    style:part().display==='inline-block' && part().backgroundColor==='rgb(35, 100, 72)' &&
+          getComputedStyle(file).backgroundColor!==part().backgroundColor,
+    hit:document.elementFromPoint(45,65)===file && document.elementFromPoint(85,124)===toggle,
+};
+globalThis.__wptResults=result;globalThis.__wptFinished=true;
+console.log('ATTACH '+JSON.stringify(result));
+</script>

@@ -1,0 +1,174 @@
+<!doctype html>
+<!-- Aster | Repository headings, UUID exposure and click geometry | 2026-11-26
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Repository outline</title>
+<style>
+body{margin:0;font:16px sans-serif;color:#fff;background:#22364e}
+h1{margin:0;padding:8px;font:20px sans-serif;background:#385574}
+#open{display:block;margin:8px;width:200px;height:32px}
+#status{position:absolute;left:220px;top:57px;margin:0;line-height:20px}
+.done{background:#216846}
+</style>
+<h1 id="title"><span id="label">Repository outline</span></h1>
+<button id="open">Open issue</button><p id="status">Ready</p>
+<script>
+(()=>{
+    const checks={};
+    const html='http://www.w3.org/1999/xhtml',H=globalThis.HTMLHeadingElement;
+    const title=document.getElementById('title'),label=document.getElementById('label');
+    const secure=globalThis.isSecureContext===true;
+    const tag=e=>Object.prototype.toString.call(e);
+    function check(name,f){try{checks[name]=Boolean(f())}catch(e){checks[name]=e.name}}
+    function rejects(f){try{f()}catch(e){return e instanceof TypeError}return false}
+    check('interface',()=>typeof H==='function' && Object.getPrototypeOf(H)===HTMLElement &&
+        Object.getPrototypeOf(H.prototype)===HTMLElement.prototype && H.prototype.constructor===H);
+    check('window descriptor',()=>{const p=Object.getOwnPropertyDescriptor(globalThis,'HTMLHeadingElement');
+        return !p.enumerable && p.writable && p.configurable && p.value===H});
+    check('name and arity',()=>H.name==='HTMLHeadingElement' && H.length===0);
+    check('illegal constructor',()=>rejects(()=>new H()) && rejects(()=>H()));
+    check('parsed',()=>title instanceof H && title instanceof HTMLElement && tag(title)==='[object HTMLHeadingElement]');
+    for(let level=1;level<=6;++level){
+        const name='h'+level;
+        check(name,()=>[document.createElement(name.toUpperCase()),document.createElementNS(html,'s:'+name)]
+            .every(n=>Object.getPrototypeOf(n)===H.prototype && n.localName===name && tag(n)==='[object HTMLHeadingElement]'));
+    }
+    check('other elements',()=>[document.createTextNode('h1'),document.createElement('h7'),document.createElement('div'),
+        document.createElement('hgroup'),document.createElementNS(null,'h1'),document.createElementNS(html,'H1'),
+        document.createElementNS('http://www.w3.org/2000/svg','h1')].every(n=>!(n instanceof H)));
+    check('clone and import',()=>[title.cloneNode(),document.implementation.createHTMLDocument('').importNode(title,true)]
+        .every(n=>Object.getPrototypeOf(n)===H.prototype));
+    check('fragment',()=>{const t=document.createElement('template');t.innerHTML='<h4></h4>';
+        return t.content.firstChild instanceof H});
+    check('align attribute',()=>{const n=document.createElement('h2');n.align='MiDdLe';const a=n.getAttribute('align');
+        n.setAttribute('align','custom');return a==='MiDdLe' && n.align==='custom' && (n.removeAttribute('align'),n.align==='')});
+    check('align descriptor',()=>{const p=Object.getOwnPropertyDescriptor(H.prototype,'align');
+        return p.enumerable && p.configurable && rejects(()=>p.get.call(document.body)) && rejects(()=>p.set.call({},'left'))});
+    check('list item interface',()=>{
+        const L=HTMLLIElement;
+        const descriptor=Object.getOwnPropertyDescriptor(globalThis,'HTMLLIElement');
+        return Object.getPrototypeOf(L)===HTMLElement && Object.getPrototypeOf(L.prototype)===HTMLElement.prototype &&
+            descriptor.configurable && descriptor.writable && !descriptor.enumerable && rejects(()=>new L());
+    });
+    check('list item namespace',()=>{
+        const item=document.createElement('LI');
+        return Object.getPrototypeOf(item)===HTMLLIElement.prototype && tag(item)==='[object HTMLLIElement]' &&
+            document.createElementNS(html,'li') instanceof HTMLLIElement &&
+            [document.createElementNS(null,'li'),document.createElementNS(html,'LI'),document.createElement('ul')]
+                .every(node=>!(node instanceof HTMLLIElement));
+    });
+    check('parsed cloned and imported list item',()=>{
+        const parent=document.createElement('ol');parent.innerHTML='<li value="-2">entry</li>';
+        const n=parent.firstChild;
+        return [n,n.cloneNode(true),document.implementation.createHTMLDocument('').importNode(n,true)]
+            .every(item=>item instanceof HTMLLIElement && item.value===-2 && item.textContent==='entry');
+    });
+    check('list item value parsing',()=>{
+        const n=document.createElement('li');
+        const values=[[null,0],['',0],[' +12extra',12],['-0',0],['\v3',0],['0x17',0],['-2147483648',-2147483648],
+            ['2147483647',2147483647],['2147483648',0],['-2147483649',0],['9'.repeat(64),0]];
+        return values.every(([value,expected])=>{
+            if(value===null)n.removeAttribute('value');else n.setAttribute('value',value);
+            return n.value===expected;
+        });
+    });
+    check('list item value conversion',()=>{
+        const n=document.createElement('li');
+        for(const [value,text] of [[4.9,'4'],[-4.9,'-4'],[4294967295,'-1'],[NaN,'0'],[null,'0']]){
+            n.value=value;if(n.getAttribute('value')!==text)return false;
+        }
+        return rejects(()=>{n.value=Symbol()}) && rejects(()=>{n.value=1n});
+    });
+    check('list item type reflection',()=>{
+        const n=document.createElement('li');if(n.type!=='')return false;
+        n.type='MiXeD';if(n.getAttribute('type')!=='MiXeD')return false;
+        n.setAttribute('type','square');return n.type==='square';
+    });
+    check('list item illegal receivers',()=>{
+        const n=document.createElement('div');
+        return ['type','value'].every(key=>{
+            const d=Object.getOwnPropertyDescriptor(HTMLLIElement.prototype,key);
+            return d.configurable && d.enumerable && rejects(()=>d.get.call(n)) && rejects(()=>d.set.call(n,0));
+        });
+    });
+    check('crypto shape',()=>typeof Crypto.prototype.getRandomValues==='function' &&
+        ('randomUUID' in Crypto.prototype)===secure && ('randomUUID' in crypto)===secure);
+    check('trust',()=>secure);
+    if(secure){
+        check('uuid descriptor',()=>{const m=Object.getOwnPropertyDescriptor(Crypto.prototype,'randomUUID');
+            return m.value.name==='randomUUID' && m.value.length===0 && m.enumerable && m.configurable && m.writable});
+        check('uuid receiver',()=>rejects(()=>Crypto.prototype.randomUUID.call({})));
+        check('uuid values',()=>{const ids=Array.from({length:32},()=>crypto.randomUUID());
+            return new Set(ids).size===ids.length && ids.every(id=>/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id))});
+    }
+    const position=(a,b)=>a.compareDocumentPosition(b);
+    check('position interface',()=>{
+        const desc=Object.getOwnPropertyDescriptor(Node.prototype,'compareDocumentPosition');
+        return desc.enumerable && desc.writable && desc.configurable && desc.value.length===1 &&
+            rejects(()=>position(title,null)) && rejects(()=>position(title,{})) &&
+            rejects(()=>desc.value.call({},title)) && rejects(()=>title.compareDocumentPosition());
+    });
+    check('position constants',()=>['DISCONNECTED','PRECEDING','FOLLOWING','CONTAINS','CONTAINED_BY','IMPLEMENTATION_SPECIFIC'].every((name,i)=>
+        [Node,Node.prototype].every(obj=>{
+            const d=Object.getOwnPropertyDescriptor(obj,'DOCUMENT_POSITION_'+name);
+            return d.value===(1<<i) && d.enumerable && !d.writable && !d.configurable;
+        })));
+    check('owned attributes',()=>{
+        const el=document.createElement('div'),child=el.appendChild(document.createElement('span'));
+        el.setAttribute('z','1');el.setAttribute('a','2');
+        const z=el.getAttributeNode('z'),a=el.getAttributeNode('a');
+        return position(z,z)===0 && position(z,a)===36 && position(a,z)===34 &&
+            position(el,z)===20 && position(z,el)===10 && position(z,child)===4 && position(child,z)===2;
+    });
+    check('attribute detachment and reinsertion',()=>{
+        const el=document.createElement('div');
+        el.setAttribute('a','1');el.setAttribute('b','2');
+        const a=el.getAttributeNode('a'),b=el.getAttributeNode('b');
+        el.removeAttributeNode(a);
+        const detached=position(a,b);
+        if(![35,37].includes(detached) || position(b,a)!==(detached^6) || position(a,b)!==detached)return false;
+        el.setAttributeNode(a);return position(b,a)===36 && position(a,b)===34;
+    });
+    check('shadow and template roots',()=>{
+        const host=document.createElement('div'),root=host.attachShadow({mode:'open'});
+        const child=root.appendChild(document.createElement('i')),t=document.createElement('template');
+        const detached=(a,b)=>[35,37].includes(position(a,b)) && (position(a,b)^6)===position(b,a);
+        return position(root,child)===20 && detached(host,child) && detached(t,t.content);
+    });
+    function insertInTreeOrder(list,node){
+        let low=0,high=list.length;
+        while(low<high){
+            const middle=(low+high)>>1;
+            if(position(list[middle],node)&Node.DOCUMENT_POSITION_PRECEDING)high=middle;
+            else low=middle+1;
+        }
+        list.splice(low,0,node);
+    }
+    check('current order after moving a node',()=>{
+        const parent=document.createElement('div'),a=document.createElement('i'),b=document.createElement('i');
+        parent.append(a,b);if(position(a,b)!==4)return false;
+        parent.append(a);return position(a,b)===2 && position(b,a)===4;
+    });
+    // Test submitted glyph positions independently of computed-style serialization.
+    const x=()=>label.getBoundingClientRect().left;
+    check('logical and middle alignment',()=>{title.align='start';const left=x();title.align='MiDdLe';const middle=x();
+        title.align=' end ';const end=x();title.removeAttribute('align');return middle>left+25 && end>middle+25});
+    check('align geometry',()=>{const left=x();title.setAttribute('align','right');const right=x();
+        title.style.textAlign='left';const author=x();title.style.textAlign='';title.removeAttribute('align');
+        return right>left+50 && Math.abs(author-left)<1 && Math.abs(x()-left)<1});
+    globalThis.__wptResults=checks;globalThis.__wptFinished=true;
+    console.log('REPOINTERFACES '+JSON.stringify(checks));
+    document.getElementById('open').addEventListener('click',()=>{
+        const next=document.createElement('h2');
+        if(!(next instanceof HTMLHeadingElement))return;
+        next.id=crypto.randomUUID();
+        if(next.id.length!==36)return;
+        const ordered=[];
+        const button=document.getElementById('open'),status=document.getElementById('status');
+        for(const node of [status,button,label])insertInTreeOrder(ordered,node);
+        if(ordered[0]!==label || ordered[1]!==button || ordered[2]!==status)return;
+        title.align='right';label.textContent='Issue detail';
+        document.body.className='done';document.getElementById('status').textContent='Opened';
+        console.log('ISSUEFRAME '+JSON.stringify([next.localName,next.id.length,Math.round(x())]));
+    });
+})();
+</script>

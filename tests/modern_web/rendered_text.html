@@ -1,0 +1,44 @@
+<!doctype html>
+<!-- Aster | Rendered text identity and mutation records | 2026-11-26
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Pending</title>
+<article><b>placeholder</b></article>
+<script>
+const box = document.querySelector("article");
+function check(ok, message) { if (!ok) throw new Error(message); }
+const old = box.firstChild;
+const observer = new MutationObserver(() => {});
+observer.observe(box, {childList:true, subtree:true});
+box.innerText = "A\r\n<&\n";
+const records = observer.takeRecords();
+check(records.length === 1 && records[0].target === box, "one child-list replacement");
+check(records[0].removedNodes[0] === old && !old.parentNode, "old placeholder is detached");
+check(records[0].addedNodes.length === 4 && records[0].addedNodes[2].data === "<&", "literal text and breaks");
+check(box.innerText === "A\n<&\n", "rendered hard breaks");
+box.innerText = "";
+check(!box.firstChild && old.textContent === "placeholder", "held child survives clearing");
+const pre = document.createElement("div");
+pre.textContent = " x  y  ";
+check(pre.innerText === " x  y  ", "detached descendant text");
+box.appendChild(pre);
+check(pre.innerText === "x y", "attached CSS whitespace");
+pre.style.whiteSpace = "pre";
+check(pre.innerText === " x  y  ", "current computed style");
+class Piece extends Text {}
+const piece = new Piece("!");
+check(piece instanceof Piece && piece.ownerDocument === document, "Text subclass");
+pre.after(piece);
+const detached = document.createElement("div");
+let exception;
+try { detached.outerText = "x"; } catch (error) { exception = error.name; }
+check(exception === "NoModificationAllowedError", "detached outerText");
+for (const name of ["innerText","outerText"]) {
+    const attribute = Object.getOwnPropertyDescriptor(HTMLElement.prototype,name);
+    check(attribute.enumerable && attribute.configurable, name + " Web IDL descriptor");
+}
+const get = Object.getOwnPropertyDescriptor(HTMLElement.prototype,"innerText").get;
+try { get.call(piece); throw new Error("non-element accepted"); }
+catch (error) { check(error.name === "TypeError", "receiver brand"); }
+observer.disconnect();
+document.title = "Rendered text ready";
+</script>

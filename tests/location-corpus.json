@@ -1,0 +1,101 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "html/browsers/history/the-location-interface/document_location.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/browsers/history/the-location-interface/document_location.html",
+      "git_blob_sha": "3bdb02821219f7314c64931fe7c328965fe5b172",
+      "expected_tests": 4
+    },
+    {
+      "path": "html/browsers/history/the-location-interface/location-non-configurable-toString-valueOf.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/browsers/history/the-location-interface/location-non-configurable-toString-valueOf.html",
+      "git_blob_sha": "80760ac9e44e2513017b583329e1a9cddeccdb60",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/browsers/history/the-location-interface/location-prevent-extensions.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/browsers/history/the-location-interface/location-prevent-extensions.html",
+      "git_blob_sha": "a8c777aded82c384e8106db824b2b175bfe15774",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/browsers/history/the-location-interface/location-symbol-toprimitive.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/browsers/history/the-location-interface/location-symbol-toprimitive.html",
+      "git_blob_sha": "e666a3e70354dde01509b2c61c0971855cc29678",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/browsers/history/the-location-interface/location-tojson.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/browsers/history/the-location-interface/location-tojson.html",
+      "git_blob_sha": "5f20a6e15c4efd727c57a4f4e7792a6ef6e1f412",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/browsers/history/the-location-interface/location-valueof.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/browsers/history/the-location-interface/location-valueof.html",
+      "git_blob_sha": "978bbb63a0b41ae55c0519ca6ebb9ef0d55304da",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/browsers/history/the-location-interface/location_hash_set_empty_string.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/browsers/history/the-location-interface/location_hash_set_empty_string.html",
+      "git_blob_sha": "8eef392e611f5fbe6afa07b4c8ea77a8aef2c440",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/browsers/history/the-location-interface/location_host.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/browsers/history/the-location-interface/location_host.html",
+      "git_blob_sha": "d93bf47e506f131e29f2009e1f4446bc5844aee5",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/browsers/history/the-location-interface/location_hostname.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/browsers/history/the-location-interface/location_hostname.html",
+      "git_blob_sha": "2ffa0e5fc85198ee43bccce8f0a0cacd101a64b3",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/browsers/history/the-location-interface/location_href.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/browsers/history/the-location-interface/location_href.html",
+      "git_blob_sha": "1aa85dcdc87c25eb9725c8203acbdafc022a0217",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/browsers/history/the-location-interface/location_origin.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/browsers/history/the-location-interface/location_origin.html",
+      "git_blob_sha": "2325f4018aa25dedcb25e854fcc3048083eb9b8b",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/browsers/history/the-location-interface/location_pathname.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/browsers/history/the-location-interface/location_pathname.html",
+      "git_blob_sha": "dea05d2f37bcb4525a8fee853b274f52d0fbe1d7",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/browsers/history/the-location-interface/location_port.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/browsers/history/the-location-interface/location_port.html",
+      "git_blob_sha": "fa1308ca5d5f285641774c5cae762ae6abf8a978",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/browsers/history/the-location-interface/location_protocol.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/browsers/history/the-location-interface/location_protocol.html",
+      "git_blob_sha": "d28bd563933cc4d3a5b399ccc80a28020ae0ca64",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/browsers/history/the-location-interface/location_search.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/browsers/history/the-location-interface/location_search.html",
+      "git_blob_sha": "b4148eba101e86550e1b863337b8ce030ffe055d",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/browsers/history/the-location-interface/location-hash-setter-empty-string.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/browsers/history/the-location-interface/location-hash-setter-empty-string.html",
+      "git_blob_sha": "c0dc9b849747905335763043e8d08758d78ca198",
+      "expected_tests": 1
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "generator": "tools/make_jpeg_test_assets.py",
+  "Pillow": "11.3.0",
+  "jpeg_library": "6.2",
+  "oracle_dimensions": [
+    32,
+    24
+  ],
+  "resource_dimensions": [
+    [
+      256,
+      256
+    ],
+    [
+      800,
+      480
+    ]
+  ],
+  "provenance": "Generated geometric pixels, no external image assets",
+  "sha256": {
+    "baseline.jpg": "93bbb92cc1364b97ec3593819e75ad8a0600e432ad1c25a800b4930ad41e9d86",
+    "baseline.rgba": "fc2d564dd781179edde2831623b2306f1cd2c29181aa2c62b78e3f5261084ee5",
+    "cmyk.jpg": "fc82f5fdf2adf07d378c9fddfe68fb3cf8dac4802413be15fe8a24d3685e688f",
+    "cmyk.rgba": "241f98d0f5910e5a7428190c4f852800cab95289ed41c7dc85422d46eab253c1",
+    "gray.jpg": "ed50ede86cc0127eb6b77e8078239d29d66bb910b124935b630e1779f818b4ad",
+    "gray.rgba": "9b312fa5dc06e728195c483823f311f6e5c74ffd4274a30e3e76d4493da4894e",
+    "progressive.jpg": "1d48f6a024c7457b19cdbf834404d43eeda6f329de87a8ab85fbf9e57dbb1f94",
+    "progressive.rgba": "fc2d564dd781179edde2831623b2306f1cd2c29181aa2c62b78e3f5261084ee5",
+    "raster-256-baseline.jpg": "939e30b7013406f440f3fe93d7bd1c2d768ac2d5bed201bf6640a09292474ee2",
+    "raster-256-progressive.jpg": "a7e40b7be987fceeaa51106655e99b75783c456b901ebbb51023f0bb559b21e7",
+    "raster-800-baseline.jpg": "8c0ee473826ac27d35e41ab9195c2e321ae38334caa7e9ab260e230cf9b97d55",
+    "raster-800-progressive.jpg": "b743142a5ee60fc724a234bc2ee83c9fc3c9a2f77a215ead0065d72da13bad95",
+    "subsample420.jpg": "60e991ee91b646bb8fc86586aefdf97469dfe995ca871601cb1f42058e53c5ea",
+    "subsample420.rgba": "cdc97cd09ee0b915b0de11c3530a0107947898bc57886d73313486d8524b3945",
+    "subsample422.jpg": "4714cd9f41a22ff289be259877174bef15f70cbdef26409296cc62e66d003a98",
+    "subsample422.rgba": "a81643e6f6c2ce3bd5e3fec9671e4bedda5825628535bc84f3432ae343de5cea"
+  }
+}

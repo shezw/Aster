@@ -1,0 +1,36 @@
+<!doctype html>
+<!-- Aster | Disclosure interaction and layout | 2026-11-27
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#fff}details{font:16px sans-serif}
+summary,#tail,#extra{height:24px}#heading{display:flex;background:#336699}
+#extra{background:#43a047}#tail{background:#f9a825}
+button{margin:0}
+</style>
+<details id="panel"><div id="extra"><button id="inner">Inside</button></div><summary id="heading"><span>Library</span></summary></details>
+<div id="tail"></div>
+<details id="fallback"><div>Fallback body</div></details>
+<script>
+const panel=document.getElementById('panel'), heading=document.getElementById('heading');
+const inner=document.getElementById('inner'),extra=document.getElementById('extra');
+const tail=document.getElementById('tail'),fallback=document.getElementById('fallback');
+function verify(message,test){if(!test)throw new Error(message)}
+function verifyState(){
+    const h=heading.getBoundingClientRect(), c=extra.getBoundingClientRect(), t=tail.getBoundingClientRect();
+    verify('summary is projected before content',h.y===0 && h.height===24);
+    verify('querying hidden geometry preserves following flow',c.height===24 && c.y===24 && t.y===(panel.open?48:24));
+    verify('private tree',panel.shadowRoot===null && heading.assignedSlot===null && panel.firstElementChild===extra);
+    console.log('DISCLOSURE '+Number(panel.open)+' '+Number(fallback.open));
+}
+window.addEventListener('load',()=>{
+    verify('IDL',panel instanceof HTMLDetailsElement && heading.tabIndex===0);
+    inner.focus();verify('closed subtree focus',document.activeElement!==inner);
+    heading.addEventListener('click',e=>e.preventDefault(),{once:true});
+    heading.click();verify('canceled activation',!panel.open);
+    verify('fallback hit retargeted', document.elementFromPoint(5,52)===fallback);
+    verifyState();
+});
+panel.addEventListener('toggle',verifyState);
+fallback.addEventListener('toggle',verifyState);
+</script>

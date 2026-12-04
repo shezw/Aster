@@ -1,0 +1,65 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "shadow-dom/imperative-slot-api-cross-shadow-root.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/imperative-slot-api-cross-shadow-root.html",
+      "git_blob_sha": "6958d57a7cefe9e8f03504644a05a72bac1b5923",
+      "expected_tests": 2
+    },
+    {
+      "path": "shadow-dom/imperative-slot-api-disconnected.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/imperative-slot-api-disconnected.html",
+      "git_blob_sha": "9a006ad15a99841bfd4cf9cf628a2fb010e646cc",
+      "expected_tests": 1
+    },
+    {
+      "path": "shadow-dom/imperative-slot-api-slotchange.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/imperative-slot-api-slotchange.html",
+      "git_blob_sha": "236aaea18a14dfb4f0f62948a5ea2df38e3ca4f1",
+      "expected_tests": 13
+    },
+    {
+      "path": "shadow-dom/imperative-slot-api.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/imperative-slot-api.html",
+      "git_blob_sha": "bcf052bbab37b4060a3c1f54ed3edf0cb9c2bc45",
+      "expected_tests": 16
+    },
+    {
+      "path": "shadow-dom/imperative-slot-fallback-clear.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/imperative-slot-fallback-clear.html",
+      "git_blob_sha": "5f79b4f2fad79c57d38477a3b4be1e6765127a03",
+      "expected_tests": 2
+    },
+    {
+      "path": "shadow-dom/imperative-slot-initial-fallback.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/imperative-slot-initial-fallback.html",
+      "git_blob_sha": "87b37aa827bd76af6afd95b0b45496ce2b6c858f",
+      "expected_tests": 2
+    },
+    {
+      "path": "shadow-dom/manual-slot-assignment-with-details.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/manual-slot-assignment-with-details.html",
+      "git_blob_sha": "dc0a3c0e60c562d0e625d341d45e9dd459c2a432",
+      "expected_tests": 1
+    }
+  ],
+  "tree_cache": true,
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "resources/testharnessreport.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharnessreport.js",
+      "git_blob_sha": "405a2d8b06f00fe8292e0e9d5b917e193cfd416c"
+    },
+    {
+      "path": "shadow-dom/resources/shadow-dom.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/shadow-dom/resources/shadow-dom.js",
+      "git_blob_sha": "3a4ad39d42a3d444e795aa539637123f16da0e66"
+    }
+  ]
+}

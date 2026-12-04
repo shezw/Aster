@@ -1,0 +1,6 @@
+{
+  "webkit": {
+    "Entries expose untransformed content, border and device pixel boxes": "TypeError: undefined is not an object (evaluating 'e.devicePixelContentBoxSize[0]')",
+    "Self-resize emits a loop error and is delivered next frame": "Error:  length: expected 3, got 2"
+  }
+}

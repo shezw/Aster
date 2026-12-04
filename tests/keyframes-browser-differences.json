@@ -1,0 +1,778 @@
+[
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "animated-current-color",
+      "source": "@keyframes sample{from{color:red;background-color:currentColor}to{color:blue;background-color:currentColor}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "background-color",
+      "progress": 0.125,
+      "easing": "linear"
+    },
+    "native": [
+      0.875,
+      0,
+      0.125,
+      1
+    ],
+    "reference": "rgb(255, 0, 0)",
+    "reason": "Aster samples color before currentColor-dependent properties, following the live dependency rule in Web Animations 1 section 5.3.2; Blink agrees. This WebKit sample switches between the endpoint colors."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "animated-current-color",
+      "source": "@keyframes sample{from{color:red;background-color:currentColor}to{color:blue;background-color:currentColor}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "background-color",
+      "progress": 0.25,
+      "easing": "linear"
+    },
+    "native": [
+      0.75,
+      0,
+      0.25,
+      1
+    ],
+    "reference": "rgb(255, 0, 0)",
+    "reason": "Aster samples color before currentColor-dependent properties, following the live dependency rule in Web Animations 1 section 5.3.2; Blink agrees. This WebKit sample switches between the endpoint colors."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "animated-current-color",
+      "source": "@keyframes sample{from{color:red;background-color:currentColor}to{color:blue;background-color:currentColor}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "background-color",
+      "progress": 0.5,
+      "easing": "linear"
+    },
+    "native": [
+      0.5,
+      0,
+      0.5,
+      1
+    ],
+    "reference": "rgb(0, 0, 255)",
+    "reason": "Aster samples color before currentColor-dependent properties, following the live dependency rule in Web Animations 1 section 5.3.2; Blink agrees. This WebKit sample switches between the endpoint colors."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "animated-current-color",
+      "source": "@keyframes sample{from{color:red;background-color:currentColor}to{color:blue;background-color:currentColor}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "background-color",
+      "progress": 0.75,
+      "easing": "linear"
+    },
+    "native": [
+      0.25,
+      0,
+      0.75,
+      1
+    ],
+    "reference": "rgb(0, 0, 255)",
+    "reason": "Aster samples color before currentColor-dependent properties, following the live dependency rule in Web Animations 1 section 5.3.2; Blink agrees. This WebKit sample switches between the endpoint colors."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "premultiplication",
+      "source": "@keyframes sample{from{color:rgba(255,0,0,.5)}to{color:blue}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "color",
+      "progress": 0.125,
+      "easing": "linear"
+    },
+    "native": [
+      0.777777791,
+      0,
+      0.222222224,
+      0.5625
+    ],
+    "reference": "rgba(199, 0, 56, 0.565)",
+    "reason": "The browser resolves legacy color/alpha through quantized channel values; Aster retains float channels and premultiplies before final pixel quantization. Exact numerical discrepancy retained."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "premultiplication",
+      "source": "@keyframes sample{from{color:rgba(255,0,0,.5)}to{color:blue}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "color",
+      "progress": 0.25,
+      "easing": "linear"
+    },
+    "native": [
+      0.600000024,
+      0,
+      0.400000006,
+      0.625
+    ],
+    "reference": "rgba(153, 0, 102, 0.627)",
+    "reason": "The browser resolves legacy color/alpha through quantized channel values; Aster retains float channels and premultiplies before final pixel quantization. Exact numerical discrepancy retained."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "premultiplication",
+      "source": "@keyframes sample{from{color:rgba(255,0,0,.5)}to{color:blue}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "color",
+      "progress": 0.5,
+      "easing": "linear"
+    },
+    "native": [
+      0.333333343,
+      0,
+      0.666666687,
+      0.75
+    ],
+    "reference": "rgba(85, 0, 170, 0.753)",
+    "reason": "The browser resolves legacy color/alpha through quantized channel values; Aster retains float channels and premultiplies before final pixel quantization. Exact numerical discrepancy retained."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "premultiplication",
+      "source": "@keyframes sample{from{color:rgba(255,0,0,.5)}to{color:blue}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "color",
+      "progress": 0.75,
+      "easing": "linear"
+    },
+    "native": [
+      0.142857149,
+      0,
+      0.857142866,
+      0.875
+    ],
+    "reference": "rgba(37, 0, 218, 0.875)",
+    "reason": "The browser resolves legacy color/alpha through quantized channel values; Aster retains float channels and premultiplies before final pixel quantization. Exact numerical discrepancy retained."
+  },
+  {
+    "browser": "blink",
+    "case": {
+      "label": "segments",
+      "source": "@keyframes sample{from{transform:translateX(0)}50%{transform:translateX(100%)}to{transform:rotate(180deg)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "transform",
+      "progress": 0.75,
+      "easing": "linear"
+    },
+    "native": [
+      6.123233995736766e-17,
+      -1,
+      1,
+      6.123233995736766e-17,
+      100,
+      0
+    ],
+    "reference": [
+      2.22045e-16,
+      1,
+      -1,
+      2.22045e-16,
+      100,
+      0
+    ],
+    "reason": "The exact half-turn matrix-decomposition tie follows the existing WebKit-compatible transform sampler; Blink chooses the opposite rotation direction."
+  },
+  {
+    "browser": "blink",
+    "case": {
+      "label": "segments",
+      "source": "@keyframes sample{from{transform:translateX(0)}50%{transform:translateX(100%)}to{transform:rotate(180deg)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "transform",
+      "progress": 0.999,
+      "easing": "linear"
+    },
+    "native": [
+      -0.9999802608561371,
+      -0.006283143965559127,
+      0.006283143965559127,
+      -0.9999802608561371,
+      0.40000000000000036,
+      0
+    ],
+    "reference": [
+      -0.99998,
+      0.00628314,
+      -0.00628314,
+      -0.99998,
+      0.4,
+      0
+    ],
+    "reason": "The exact half-turn matrix-decomposition tie follows the existing WebKit-compatible transform sampler; Blink chooses the opposite rotation direction."
+  },
+  {
+    "browser": "blink",
+    "case": {
+      "label": "group-order",
+      "source": "@keyframes sample{0%{opacity:.1;animation-timing-function:step-end}0%{opacity:.3}0%{opacity:.6;animation-timing-function:step-end}to{opacity:1}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0,
+      "easing": "linear"
+    },
+    "native": [
+      0.3
+    ],
+    "reference": 0.6,
+    "reason": "CSS Animations 2 section 3.2 groups equal offsets by easing and orders each group by its earliest block. Aster and this WebKit sample agree; Blink differs for interleaved groups."
+  },
+  {
+    "browser": "blink",
+    "case": {
+      "label": "group-order",
+      "source": "@keyframes sample{0%{opacity:.1;animation-timing-function:step-end}0%{opacity:.3}0%{opacity:.6;animation-timing-function:step-end}to{opacity:1}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.125,
+      "easing": "linear"
+    },
+    "native": [
+      0.38749999999999996
+    ],
+    "reference": 0.6,
+    "reason": "CSS Animations 2 section 3.2 groups equal offsets by easing and orders each group by its earliest block. Aster and this WebKit sample agree; Blink differs for interleaved groups."
+  },
+  {
+    "browser": "blink",
+    "case": {
+      "label": "group-order",
+      "source": "@keyframes sample{0%{opacity:.1;animation-timing-function:step-end}0%{opacity:.3}0%{opacity:.6;animation-timing-function:step-end}to{opacity:1}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.25,
+      "easing": "linear"
+    },
+    "native": [
+      0.475
+    ],
+    "reference": 0.6,
+    "reason": "CSS Animations 2 section 3.2 groups equal offsets by easing and orders each group by its earliest block. Aster and this WebKit sample agree; Blink differs for interleaved groups."
+  },
+  {
+    "browser": "blink",
+    "case": {
+      "label": "group-order",
+      "source": "@keyframes sample{0%{opacity:.1;animation-timing-function:step-end}0%{opacity:.3}0%{opacity:.6;animation-timing-function:step-end}to{opacity:1}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.5,
+      "easing": "linear"
+    },
+    "native": [
+      0.6499999999999999
+    ],
+    "reference": 0.6,
+    "reason": "CSS Animations 2 section 3.2 groups equal offsets by easing and orders each group by its earliest block. Aster and this WebKit sample agree; Blink differs for interleaved groups."
+  },
+  {
+    "browser": "blink",
+    "case": {
+      "label": "group-order",
+      "source": "@keyframes sample{0%{opacity:.1;animation-timing-function:step-end}0%{opacity:.3}0%{opacity:.6;animation-timing-function:step-end}to{opacity:1}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.75,
+      "easing": "linear"
+    },
+    "native": [
+      0.825
+    ],
+    "reference": 0.6,
+    "reason": "CSS Animations 2 section 3.2 groups equal offsets by easing and orders each group by its earliest block. Aster and this WebKit sample agree; Blink differs for interleaved groups."
+  },
+  {
+    "browser": "blink",
+    "case": {
+      "label": "group-order",
+      "source": "@keyframes sample{0%{opacity:.1;animation-timing-function:step-end}0%{opacity:.3}0%{opacity:.6;animation-timing-function:step-end}to{opacity:1}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.999,
+      "easing": "linear"
+    },
+    "native": [
+      0.9993
+    ],
+    "reference": 0.6,
+    "reason": "CSS Animations 2 section 3.2 groups equal offsets by easing and orders each group by its earliest block. Aster and this WebKit sample agree; Blink differs for interleaved groups."
+  },
+  {
+    "browser": "blink",
+    "case": {
+      "label": "premultiplication",
+      "source": "@keyframes sample{from{color:rgba(255,0,0,.5)}to{color:blue}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "color",
+      "progress": 0.125,
+      "easing": "linear"
+    },
+    "native": [
+      0.777777791,
+      0,
+      0.222222224,
+      0.5625
+    ],
+    "reference": "rgba(199, 0, 56, 0.565)",
+    "reason": "The browser resolves legacy color/alpha through quantized channel values; Aster retains float channels and premultiplies before final pixel quantization. Exact numerical discrepancy retained."
+  },
+  {
+    "browser": "blink",
+    "case": {
+      "label": "premultiplication",
+      "source": "@keyframes sample{from{color:rgba(255,0,0,.5)}to{color:blue}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "color",
+      "progress": 0.25,
+      "easing": "linear"
+    },
+    "native": [
+      0.600000024,
+      0,
+      0.400000006,
+      0.625
+    ],
+    "reference": "rgba(153, 0, 102, 0.627)",
+    "reason": "The browser resolves legacy color/alpha through quantized channel values; Aster retains float channels and premultiplies before final pixel quantization. Exact numerical discrepancy retained."
+  },
+  {
+    "browser": "blink",
+    "case": {
+      "label": "premultiplication",
+      "source": "@keyframes sample{from{color:rgba(255,0,0,.5)}to{color:blue}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "color",
+      "progress": 0.5,
+      "easing": "linear"
+    },
+    "native": [
+      0.333333343,
+      0,
+      0.666666687,
+      0.75
+    ],
+    "reference": "rgba(85, 0, 170, 0.753)",
+    "reason": "The browser resolves legacy color/alpha through quantized channel values; Aster retains float channels and premultiplies before final pixel quantization. Exact numerical discrepancy retained."
+  },
+  {
+    "browser": "blink",
+    "case": {
+      "label": "premultiplication",
+      "source": "@keyframes sample{from{color:rgba(255,0,0,.5)}to{color:blue}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "color",
+      "progress": 0.75,
+      "easing": "linear"
+    },
+    "native": [
+      0.142857149,
+      0,
+      0.857142866,
+      0.875
+    ],
+    "reference": "rgba(37, 0, 218, 0.875)",
+    "reason": "The browser resolves legacy color/alpha through quantized channel values; Aster retains float channels and premultiplies before final pixel quantization. Exact numerical discrepancy retained."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "keyframe-variables",
+      "source": "@keyframes sample{from{--local:.4;opacity:var(--local)}to{opacity:var(--amount)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.5,
+      "easing": "linear"
+    },
+    "native": [
+      0.8
+    ],
+    "reference": 0.5,
+    "reason": "WebKit freezes var() against each source keyframe; Aster computes ordinary property endpoints against the current discrete custom-property map, as required by Web Animations 1 sections 5.3.2/5.3.3 (live computed keyframes). Blink agrees for this case except the separately documented transitive-alias case."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "keyframe-variables",
+      "source": "@keyframes sample{from{--local:.4;opacity:var(--local)}to{opacity:var(--amount)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.75,
+      "easing": "linear"
+    },
+    "native": [
+      0.7
+    ],
+    "reference": 0.55,
+    "reason": "WebKit freezes var() against each source keyframe; Aster computes ordinary property endpoints against the current discrete custom-property map, as required by Web Animations 1 sections 5.3.2/5.3.3 (live computed keyframes). Blink agrees for this case except the separately documented transitive-alias case."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "keyframe-variables",
+      "source": "@keyframes sample{from{--local:.4;opacity:var(--local)}to{opacity:var(--amount)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.999,
+      "easing": "linear"
+    },
+    "native": [
+      0.6003999999999999
+    ],
+    "reference": 0.5998,
+    "reason": "WebKit freezes var() against each source keyframe; Aster computes ordinary property endpoints against the current discrete custom-property map, as required by Web Animations 1 sections 5.3.2/5.3.3 (live computed keyframes). Blink agrees for this case except the separately documented transitive-alias case."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "keyframe-alias",
+      "source": "@keyframes sample{from{--a:.3;--b:var(--a);opacity:var(--b)}to{--a:.8;--b:var(--a);opacity:var(--b)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.125,
+      "easing": "linear"
+    },
+    "native": [
+      0.3
+    ],
+    "reference": 0.3625,
+    "reason": "WebKit freezes var() against each source keyframe; Aster computes ordinary property endpoints against the current discrete custom-property map, as required by Web Animations 1 sections 5.3.2/5.3.3 (live computed keyframes). Blink agrees for this case except the separately documented transitive-alias case."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "keyframe-alias",
+      "source": "@keyframes sample{from{--a:.3;--b:var(--a);opacity:var(--b)}to{--a:.8;--b:var(--a);opacity:var(--b)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.25,
+      "easing": "linear"
+    },
+    "native": [
+      0.3
+    ],
+    "reference": 0.425,
+    "reason": "WebKit freezes var() against each source keyframe; Aster computes ordinary property endpoints against the current discrete custom-property map, as required by Web Animations 1 sections 5.3.2/5.3.3 (live computed keyframes). Blink agrees for this case except the separately documented transitive-alias case."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "keyframe-alias",
+      "source": "@keyframes sample{from{--a:.3;--b:var(--a);opacity:var(--b)}to{--a:.8;--b:var(--a);opacity:var(--b)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.5,
+      "easing": "linear"
+    },
+    "native": [
+      0.8
+    ],
+    "reference": 0.55,
+    "reason": "WebKit freezes var() against each source keyframe; Aster computes ordinary property endpoints against the current discrete custom-property map, as required by Web Animations 1 sections 5.3.2/5.3.3 (live computed keyframes). Blink agrees for this case except the separately documented transitive-alias case."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "keyframe-alias",
+      "source": "@keyframes sample{from{--a:.3;--b:var(--a);opacity:var(--b)}to{--a:.8;--b:var(--a);opacity:var(--b)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.75,
+      "easing": "linear"
+    },
+    "native": [
+      0.8
+    ],
+    "reference": 0.675,
+    "reason": "WebKit freezes var() against each source keyframe; Aster computes ordinary property endpoints against the current discrete custom-property map, as required by Web Animations 1 sections 5.3.2/5.3.3 (live computed keyframes). Blink agrees for this case except the separately documented transitive-alias case."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "keyframe-alias",
+      "source": "@keyframes sample{from{--a:.3;--b:var(--a);opacity:var(--b)}to{--a:.8;--b:var(--a);opacity:var(--b)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.999,
+      "easing": "linear"
+    },
+    "native": [
+      0.8
+    ],
+    "reference": 0.7995,
+    "reason": "WebKit freezes var() against each source keyframe; Aster computes ordinary property endpoints against the current discrete custom-property map, as required by Web Animations 1 sections 5.3.2/5.3.3 (live computed keyframes). Blink agrees for this case except the separately documented transitive-alias case."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "keyframe-cycle",
+      "source": "@keyframes sample{from{--a:var(--b);--b:var(--a);opacity:var(--a,.7)}to{--a:.4;opacity:var(--a)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.125,
+      "easing": "linear"
+    },
+    "native": [
+      0.7374999999999999
+    ],
+    "reference": 0.6625,
+    "reason": "WebKit freezes var() against each source keyframe; Aster computes ordinary property endpoints against the current discrete custom-property map, as required by Web Animations 1 sections 5.3.2/5.3.3 (live computed keyframes). Blink agrees for this case except the separately documented transitive-alias case."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "keyframe-cycle",
+      "source": "@keyframes sample{from{--a:var(--b);--b:var(--a);opacity:var(--a,.7)}to{--a:.4;opacity:var(--a)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.25,
+      "easing": "linear"
+    },
+    "native": [
+      0.7749999999999999
+    ],
+    "reference": 0.625,
+    "reason": "WebKit freezes var() against each source keyframe; Aster computes ordinary property endpoints against the current discrete custom-property map, as required by Web Animations 1 sections 5.3.2/5.3.3 (live computed keyframes). Blink agrees for this case except the separately documented transitive-alias case."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "keyframe-cycle",
+      "source": "@keyframes sample{from{--a:var(--b);--b:var(--a);opacity:var(--a,.7)}to{--a:.4;opacity:var(--a)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.5,
+      "easing": "linear"
+    },
+    "native": [
+      0.4
+    ],
+    "reference": 0.55,
+    "reason": "WebKit freezes var() against each source keyframe; Aster computes ordinary property endpoints against the current discrete custom-property map, as required by Web Animations 1 sections 5.3.2/5.3.3 (live computed keyframes). Blink agrees for this case except the separately documented transitive-alias case."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "keyframe-cycle",
+      "source": "@keyframes sample{from{--a:var(--b);--b:var(--a);opacity:var(--a,.7)}to{--a:.4;opacity:var(--a)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.75,
+      "easing": "linear"
+    },
+    "native": [
+      0.4
+    ],
+    "reference": 0.475,
+    "reason": "WebKit freezes var() against each source keyframe; Aster computes ordinary property endpoints against the current discrete custom-property map, as required by Web Animations 1 sections 5.3.2/5.3.3 (live computed keyframes). Blink agrees for this case except the separately documented transitive-alias case."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "keyframe-cycle",
+      "source": "@keyframes sample{from{--a:var(--b);--b:var(--a);opacity:var(--a,.7)}to{--a:.4;opacity:var(--a)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.999,
+      "easing": "linear"
+    },
+    "native": [
+      0.4
+    ],
+    "reference": 0.4003,
+    "reason": "WebKit freezes var() against each source keyframe; Aster computes ordinary property endpoints against the current discrete custom-property map, as required by Web Animations 1 sections 5.3.2/5.3.3 (live computed keyframes). Blink agrees for this case except the separately documented transitive-alias case."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "keyframe-variable-transform",
+      "source": "@keyframes sample{from{--a:.4;transform:translateX(calc(var(--a,1)*100px))}to{transform:translateX(200px)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "transform",
+      "progress": 0.5,
+      "easing": "linear"
+    },
+    "native": [
+      1,
+      0,
+      0,
+      1,
+      150,
+      0
+    ],
+    "reference": [
+      1,
+      0,
+      0,
+      1,
+      120,
+      0
+    ],
+    "reason": "WebKit freezes var() against each source keyframe; Aster computes ordinary property endpoints against the current discrete custom-property map, as required by Web Animations 1 sections 5.3.2/5.3.3 (live computed keyframes). Blink agrees for this case except the separately documented transitive-alias case."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "keyframe-variable-transform",
+      "source": "@keyframes sample{from{--a:.4;transform:translateX(calc(var(--a,1)*100px))}to{transform:translateX(200px)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "transform",
+      "progress": 0.75,
+      "easing": "linear"
+    },
+    "native": [
+      1,
+      0,
+      0,
+      1,
+      175,
+      0
+    ],
+    "reference": [
+      1,
+      0,
+      0,
+      1,
+      160,
+      0
+    ],
+    "reason": "WebKit freezes var() against each source keyframe; Aster computes ordinary property endpoints against the current discrete custom-property map, as required by Web Animations 1 sections 5.3.2/5.3.3 (live computed keyframes). Blink agrees for this case except the separately documented transitive-alias case."
+  },
+  {
+    "browser": "webkit",
+    "case": {
+      "label": "keyframe-variable-transform",
+      "source": "@keyframes sample{from{--a:.4;transform:translateX(calc(var(--a,1)*100px))}to{transform:translateX(200px)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "transform",
+      "progress": 0.999,
+      "easing": "linear"
+    },
+    "native": [
+      1,
+      0,
+      0,
+      1,
+      199.9,
+      0
+    ],
+    "reference": [
+      1,
+      0,
+      0,
+      1,
+      199.839996,
+      0
+    ],
+    "reason": "WebKit freezes var() against each source keyframe; Aster computes ordinary property endpoints against the current discrete custom-property map, as required by Web Animations 1 sections 5.3.2/5.3.3 (live computed keyframes). Blink agrees for this case except the separately documented transitive-alias case."
+  },
+  {
+    "browser": "blink",
+    "case": {
+      "label": "keyframe-alias",
+      "source": "@keyframes sample{from{--a:.3;--b:var(--a);opacity:var(--b)}to{--a:.8;--b:var(--a);opacity:var(--b)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.5,
+      "easing": "linear"
+    },
+    "native": [
+      0.8
+    ],
+    "reference": 0.3,
+    "reason": "Blink alias probe: --a becomes .8 at progress .5 while --b:var(--a) and opacity stay .3 even at 1 and on seeking. Aster resolves the selected dependency graph to .8, following Web Animations 1 section 5.3.2 (compute dependencies first) and CSS Variables 1 section 3. This exact engine discrepancy is retained; no general alias-result exclusion."
+  },
+  {
+    "browser": "blink",
+    "case": {
+      "label": "keyframe-alias",
+      "source": "@keyframes sample{from{--a:.3;--b:var(--a);opacity:var(--b)}to{--a:.8;--b:var(--a);opacity:var(--b)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.75,
+      "easing": "linear"
+    },
+    "native": [
+      0.8
+    ],
+    "reference": 0.3,
+    "reason": "Blink alias probe: --a becomes .8 at progress .5 while --b:var(--a) and opacity stay .3 even at 1 and on seeking. Aster resolves the selected dependency graph to .8, following Web Animations 1 section 5.3.2 (compute dependencies first) and CSS Variables 1 section 3. This exact engine discrepancy is retained; no general alias-result exclusion."
+  },
+  {
+    "browser": "blink",
+    "case": {
+      "label": "keyframe-alias",
+      "source": "@keyframes sample{from{--a:.3;--b:var(--a);opacity:var(--b)}to{--a:.8;--b:var(--a);opacity:var(--b)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 0.999,
+      "easing": "linear"
+    },
+    "native": [
+      0.8
+    ],
+    "reference": 0.3,
+    "reason": "Blink alias probe: --a becomes .8 at progress .5 while --b:var(--a) and opacity stay .3 even at 1 and on seeking. Aster resolves the selected dependency graph to .8, following Web Animations 1 section 5.3.2 (compute dependencies first) and CSS Variables 1 section 3. This exact engine discrepancy is retained; no general alias-result exclusion."
+  },
+  {
+    "browser": "blink",
+    "case": {
+      "label": "keyframe-alias",
+      "source": "@keyframes sample{from{--a:.3;--b:var(--a);opacity:var(--b)}to{--a:.8;--b:var(--a);opacity:var(--b)}}",
+      "name": "sample",
+      "base": "font-size:20px;opacity:.2;color:red;transform:none;--amount:.6;",
+      "property": "opacity",
+      "progress": 1,
+      "easing": "linear"
+    },
+    "native": [
+      0.8
+    ],
+    "reference": 0.3,
+    "reason": "Blink alias probe: --a becomes .8 at progress .5 while --b:var(--a) and opacity stay .3 even at 1 and on seeking. Aster resolves the selected dependency graph to .8, following Web Animations 1 section 5.3.2 (compute dependencies first) and CSS Variables 1 section 3. This exact engine discrepancy is retained; no general alias-result exclusion."
+  }
+]

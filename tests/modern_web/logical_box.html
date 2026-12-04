@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<!-- Aster | A S T E R | Logical box sides in the native cascade | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Document attachments</title>
+<style>
+@layer base, overrides;
+@layer base { #badge { padding-inline-start: 8px; margin-right: 17px; } }
+@layer overrides { #badge { padding-left: 21px; padding-inline-start: revert-layer; } }
+body { margin: 0; font: 16px sans-serif }
+#panel { width: 300px; height: 100px; margin-left: 13px; margin-right: 27px }
+#badge { display: inline-block; border-inline-end: 3px solid green }
+#upload::file-selector-button { margin: -6px -12px; margin-inline-end: var(--gap, 12px);
+    border: 0 solid; border-inline-end-width: 1px }
+#indicator { direction: rtl; border: 1px solid black; animation: tint 2s linear -1s paused both }
+@keyframes tint {
+    from { border-inline-start-color: rgb(10, 20, 30) }
+    to { border-inline-start-color: rgb(30, 40, 50) }
+}
+</style>
+<div id="panel"><input id="upload" type="file"><span id="badge">Ready</span></div><div id="indicator"></div>
+<script>
+const panel=document.querySelector('#panel'), badge=document.querySelector('#badge'), file=document.querySelector('#upload');
+const checks=[];
+function check(name,actual,expected) {
+    checks.push([name, actual, expected]);
+}
+function read(element,property,pseudo) {return getComputedStyle(element,pseudo).getPropertyValue(property);}
+check('rolled back physical and logical layer',read(badge,'padding-left'),'8px');
+check('logical button margin',read(file,'margin-right','::file-selector-button'),'12px');
+check('logical button border',read(file,'border-right-width','::file-selector-button'),'1px');
+panel.style.direction='rtl';
+check('inherit parent direction',read(badge,'padding-right'),'8px');
+check('opposite border',read(badge,'border-left-width'),'3px');
+check('pseudo inherits direction',read(file,'margin-left','::file-selector-button'),'12px');
+badge.style.cssText='direction:var(--flow); --flow:ltr; margin-inline-start:4px; margin-left:9px';
+check('variable direction and source order',read(badge,'margin-inline-start'),'9px');
+badge.style.marginInlineStart='5px';
+check('IDL setter after mapped declaration',read(badge,'margin-left'),'5px');
+badge.style.cssText='margin-left:4px; margin-inline-start:11px; margin:2px 3px 4px 5px; --flow:rtl; direction:var(--flow)';
+check('physical shorthand wins right',read(badge,'margin-right'),'3px');
+badge.style.cssText='direction:ltr; margin-top:1px; margin-inline-start:11px; margin-right:2px; margin-bottom:3px; margin-left:4px';
+const css=badge.style.cssText;
+badge.style.cssText=css;
+check('cssText preserves mapped source order',read(badge,'margin-left'),'4px');
+badge.style.cssText='direction:rtl; margin-inline-start: inherit';
+check('opposite direction explicit inheritance',read(badge,'margin-right'),'27px');
+badge.style.cssText='direction:rtl; border-inline: 2px solid blue; border-inline-end-color: red';
+check('asymmetric logical border shorthand',read(badge,'border-inline'),'');
+check('important physical wins',(()=>{badge.style.cssText='margin-right:6px!important; margin-inline-start:7px';return read(badge,'margin-right')})(),'6px');
+badge.style.cssText='position:relative; direction:ltr; inset-inline:10% 20%; inset-block:3px 7px';
+check('both specified offsets resolved',read(badge,'inset-inline'),'30px 60px');
+const before=badge.getBoundingClientRect().top;badge.style.insetBlockStart='9px';
+check('actual offset follows block start',badge.getBoundingClientRect().top-before,6);
+check('animated RTL border maps to right',read(document.querySelector('#indicator'),'border-right-color'),'rgb(20, 30, 40)');
+check('other side of animated border',read(document.querySelector('#indicator'),'border-left-color'),'rgb(0, 0, 0)');
+globalThis.__wptResults=checks;globalThis.__wptFinished=true;
+const failed=checks.filter(([,actual,expected])=>actual!==expected);
+console.log('LOGICAL_BOX '+JSON.stringify({passed:checks.length-failed.length,total:checks.length,failed}));
+if(!failed.length)console.log('LOGICAL_BOX_OK');
+</script>

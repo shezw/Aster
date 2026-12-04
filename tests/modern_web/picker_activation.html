@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Aster | Transient and sticky activation across calls and tasks | 2026-11-27
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Activation lifetime</title>
+<button id="act" style="width:120px;height:40px">Run</button>
+<input id="plain"><input id="color" type="color">
+<div id="container" style="content-visibility:hidden"><select id="menu"><option>One</option></select></div>
+<fieldset disabled><legend><input id="legend"></legend><input id="locked"></fieldset>
+<iframe id="child" srcdoc="<p>Child document</p>"></iframe>
+<script>
+const activation=navigator.userActivation, rows={}, act=document.getElementById('act');
+const byId=id=>document.getElementById(id), state=()=>[activation.isActive,activation.hasBeenActive];
+const attempt=f=>{try{f();return 'ok';}catch(e){return e.name;}};
+const picker=id=>attempt(()=>byId(id).showPicker());
+rows.initial=state();
+rows.identity=activation===navigator.userActivation && activation instanceof UserActivation;
+rows.brand=[attempt(()=>Object.getOwnPropertyDescriptor(UserActivation.prototype,'isActive').get.call({})),
+            attempt(()=>HTMLInputElement.prototype.showPicker.call(byId('menu'))),attempt(()=>new UserActivation())];
+byId('plain').dispatchEvent(new MouseEvent('mousedown',{bubbles:true}));rows.synthetic=state();
+byId('color').click();rows.scriptClick=state();
+let calls=0;
+act.addEventListener('click',()=>{
+    if(++calls===1){
+        rows.disabled=picker('locked');rows.afterDisabled=state();
+        rows.hidden=picker('menu');rows.afterHidden=state();
+        rows.cancelled=0;
+        byId('color').addEventListener('click',e=>{e.preventDefault();rows.cancelled++;},{once:true});
+        byId('color').click();rows.afterCancel=state();
+        rows.legend=picker('legend');rows.consumed=state();rows.reuse=picker('plain');
+    }else{
+        rows.second=state();
+        Promise.resolve().then(()=>{rows.microtask=state();});
+        setTimeout(()=>{
+            rows.expired=state();rows.late=picker('plain');
+            rows.child=[byId('child').contentWindow!==null,byId('child').contentDocument!==null];
+            globalThis.__wptResults=rows;globalThis.__wptFinished=true;
+            console.log('ACTIVATION '+JSON.stringify(rows));
+        },5500);
+    }
+});
+globalThis.__inputReady=true;
+</script>

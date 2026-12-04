@@ -1,0 +1,36 @@
+<!-- Aster | GitHub-style label summary | 2026-11-26
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Issue labels</title>
+<style>
+body { margin: 16px; background: white; color: #193451; font: 18px sans-serif }
+h1 { margin: 0 0 8px; font-size: 23px }
+button { width: 196px; height: 36px; background: #e1edf7; color: #193451 }
+p { margin: 12px 0 }
+.label { background: #d3ebea; color: #123933 }
+</style>
+<h1>Issue labels</h1><button id="switch">Español</button>
+<p id="labels"></p><p id="choice"></p>
+<script>
+const items = ['audio','vídeo','interfaz'];
+let lang = 'en';
+function renderLabels() {
+    const formatter = new Intl.ListFormat(lang,{style:'long',type:'conjunction'});
+    const labels = document.getElementById('labels');
+    labels.textContent = '';
+    for (const part of formatter.formatToParts(items)) {
+        const span = document.createElement('span');
+        span.className = part.type === 'element' ? 'label' : 'separator';
+        span.textContent = part.value;
+        labels.appendChild(span);
+    }
+    const choice = new Intl.ListFormat(lang,{style:'long',type:'disjunction'});
+    document.getElementById('choice').textContent = choice.format(['siete','ocho']);
+    document.getElementById('switch').textContent = lang === 'en' ? 'Español' : 'English';
+}
+document.getElementById('switch').addEventListener('click',() => {
+    lang = lang === 'en' ? 'es' : 'en';
+    renderLabels();
+});
+renderLabels();
+</script></html>

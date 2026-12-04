@@ -1,0 +1,76 @@
+<!doctype html>
+<!-- Aster | Script-created fonts in text and Canvas | 2026-11-25
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Font registration</title>
+<style>
+@font-face{font-family:Reference;src:url('/reference.ttf')}
+html,body{margin:0;background:white}
+.sample{position:absolute;left:16px;display:inline-block;font:48px/64px sans-serif;color:#142236}
+#actual{top:8px;font-family:"Registered Icons",sans-serif}
+#reference{top:88px;font-family:Reference,sans-serif}
+#fallback{top:168px}
+canvas{position:absolute;top:248px;width:160px;height:64px}
+#one{left:16px}#two{left:196px}
+</style>
+<div id="actual" class="sample">home</div><div id="reference" class="sample">home</div>
+<div id="fallback" class="sample">home</div>
+<canvas id="one" width="160" height="64"></canvas><canvas id="two" width="160" height="64"></canvas>
+<script>
+(async()=>{
+    const result={checks:{},widths:{}};
+    const check=(name,value)=>{result.checks[name]=Boolean(value)};
+    const width=id=>document.getElementById(id).getBoundingClientRect().width;
+    const text='48px "Registered Icons"';
+    try{
+        const set=document.fonts;
+        await set.ready;
+        const css=[...set][0];
+        check('stylesheet face identity',set.size===1 && css instanceof FontFace && set.has(css) && css===[...set][0]);
+        check('stylesheet face cannot be removed',set.add(css)===set && set.delete(css)===false);
+        const latin=new FontFace('Registered Icons',"url('/invalid-first.ttf'),url('/delayed.woff2') format('woff2')",
+            {unicodeRange:'U+0000-00FF',display:'swap'});
+        const other=new FontFace('Registered Icons',"url('/unused.ttf')",{unicodeRange:'U+0400-04FF'});
+        check('constructed face starts unloaded',latin.status==='unloaded' && !set.has(latin) && latin.display==='swap');
+        check('registration returns set',set.add(latin)===set && set.add(other)===set && set.add(other)===set);
+        check('unique members and order',set.size===3 && [...set][1]===latin && [...set][2]===other);
+        result.beforeCheck=['home','Ж','文'].map(sample=>set.check(text,sample));
+        check('Unicode ranges select a subset',!result.beforeCheck[0] && !result.beforeCheck[1] && result.beforeCheck[2]);
+        result.widths.waiting=width('actual');result.widths.fallback=width('fallback');
+        const promise=latin.loaded,matched=set.load(text,'home'),active=set.ready;
+        check('stable face promise',latin.load()===promise && latin.loaded===promise);
+        if(!(await fetch('/seen-delayed')).ok)throw Error('No demand for Latin source');
+        result.gated=[latin.status,set.status];
+        check('network waits and fallback is visible',latin.status==='loading' && set.status==='loading' && result.widths.waiting===result.widths.fallback);
+        await fetch('/release');
+        const list=await matched;
+        check('matching load resolves with same face',list.length===1 && list[0]===latin && await promise===latin && latin.status==='loaded');
+        await active;
+        result.widths.after=width('actual');result.widths.reference=width('reference');
+        check('DOM uses loaded glyph',result.widths.after===48 && result.widths.after===result.widths.reference && result.widths.after!==result.widths.fallback);
+        check('unused subset stays unloaded',set.check(text,'home') && !set.check(text,'Ж') && other.status==='unloaded');
+        for(const [id,family] of [['one','Registered Icons'],['two','Reference']]){
+            const c=document.getElementById(id).getContext('2d');c.font='48px "'+family+'"';c.fillStyle='#142236';
+            result.widths[id]=c.measureText('home').width;c.fillText('home',2,49);
+        }
+        check('Canvas uses loaded glyph',result.widths.one===48 && result.widths.two===48);
+        const removed=set.delete(latin);result.widths.removed=width('actual');
+        check('delete removes selection',removed && !set.has(latin) && result.widths.removed===result.widths.fallback);
+        set.clear();check('clear preserves stylesheet face',set.size===1 && set.has(css));
+        set.add(latin);await set.ready;
+        check('readding reuses loaded face',latin.status==='loaded' && width('actual')===48);
+        const bytes=new Uint8Array(await (await fetch('/binary.ttf')).arrayBuffer());
+        const padded=new Uint8Array(bytes.length+13);padded.set(bytes,7);
+        const binary=new FontFace('Memory Face',padded.subarray(7,7+bytes.length));padded.fill(0);
+        check('binary view copied at construction',await binary.loaded===binary && binary.status==='loaded' && !set.has(binary));
+        const broken=new FontFace('Broken',"url('/broken.ttf')");
+        const rejected=broken.load().then(()=>'',err=>err.name);
+        await fetch('/release-broken');
+        check('detached bad URL face rejects',await rejected==='NetworkError' && broken.status==='error');
+        const invalid=new FontFace('syntax','not a source');
+        check('invalid source rejects with SyntaxError',await invalid.loaded.then(()=>false,e=>e.name==='SyntaxError'));
+        const miss=await set.load('12px Missing','');
+        check('empty matches resolve',miss.length===0);
+    }catch(error){result.error=String(error);}
+    globalThis.__wptResults=result;globalThis.__wptFinished=true;console.log('ASTER_FONT_READY='+JSON.stringify(result));
+})();
+</script>

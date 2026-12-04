@@ -1,0 +1,28 @@
+<!-- Aster | A S T E R | 2026-11-25
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<!doctype html>
+<meta charset="utf-8">
+<title>Search task</title>
+<style>
+  body { margin: 0; background: white; }
+  #term, #go { position: absolute; top: 16px; height: 40px; box-sizing: border-box; }
+  #term { left: 12px; width: 180px; }
+  #go { left: 204px; width: 100px; }
+</style>
+<form action="/results" method="get">
+  <input type="hidden" name="lang" value="zh">
+  <input id="term" name="q" aria-label="Search term">
+  <input id="go" type="submit" name="action" value="Search">
+</form>
+<script>
+  for (const type of ['focus', 'input', 'click', 'submit']) {
+    document.addEventListener(type, event => {
+      console.log('SEARCH_EVENT ' + JSON.stringify({
+        type, target: event.target.id || event.target.localName, trusted: event.isTrusted,
+        value: document.getElementById('term').value,
+        submitter: event.submitter ? event.submitter.id : null
+      }));
+    }, true);
+  }
+  globalThis.__inputReady = true;
+</script>

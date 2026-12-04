@@ -1,0 +1,59 @@
+<!-- Aster | Scrollport width and two-axis navigation | 2026-11-27
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<style>
+.lanes {display:flex;gap:8px}
+.lane {width:150px;height:56px;overflow:auto;background:#e3e9eb}
+.lane nav {display:flex;flex-wrap:wrap}
+.lane button {width:72px;height:24px;border:0;background:#bfd5e2;color:#172d3c}
+.lane .second {background:#398068;color:white}
+.tail {height:90px}
+#free, #mixed {scrollbar-width:none}
+#mixed {width:140px;height:48px;overflow:clip auto;position:relative;background:#b5c7d2}
+#strip {width:320px;height:112px;position:relative}
+#open {position:absolute;left:165px;top:8px;width:66px;height:30px;margin:0;border:0;background:#398068;color:white}
+#tools {display:none;position:absolute;left:165px;top:81px;width:73px;height:32px;border:0;background:#2e6d9b;color:white}
+@supports (scrollbar-gutter:stable both-edges) { #tools {display:block} }
+#status {margin:3px 0;font:15px/21px Latin,sans-serif}
+</style>
+<div class="lanes">
+  <div id="normal" class="lane"><nav><button>A</button><button class="second" id="normalB">B</button></nav><div class="tail"></div></div>
+  <div id="free" class="lane"><nav><button>A</button><button class="second" id="freeB">B</button></nav><div class="tail"></div></div>
+</div>
+<div id="status">Read</div>
+<button id="tools">Tools</button>
+<div id="mixed"><div id="strip"><button id="open">Open</button></div></div>
+<script>
+const normal=by('normal'), free=by('free'), mixed=by('mixed');
+function widths(el) {
+  const first=el.querySelector('button').getBoundingClientRect();
+  const second=el.querySelector('.second').getBoundingClientRect();
+  return [el.clientWidth,second.top-first.top];
+}
+function arm(id) {
+  by(id).addEventListener('click',()=>{note('click',id);by('status').textContent=id;});
+}
+for(const id of ['normalB','freeB','open','tools'])arm(id);
+window.addEventListener('load',()=>{
+  note('layout',[widths(normal),widths(free)]);
+  const gutter=[];
+  for(const value of ['auto','stable','both-edges stable','stable both-edges','both-edges','auto both-edges','stable stable']) {
+    normal.style.removeProperty('scrollbar-gutter');
+    normal.style.setProperty('scrollbar-gutter',value);
+    gutter.push([value,CSS.supports('scrollbar-gutter',value),normal.style.getPropertyValue('scrollbar-gutter'),
+      getComputedStyle(normal).getPropertyValue('scrollbar-gutter'),normal.clientWidth]);
+  }
+  note('gutter',gutter);
+  normal.style.removeProperty('scrollbar-gutter');
+  const pairs=[];
+  for(const x of ['visible','clip','hidden','auto','scroll'])
+    for(const y of ['visible','clip','hidden','auto','scroll']) {
+      mixed.style.overflow=x+' '+y;
+      mixed.scrollLeft=0;mixed.scrollTop=0;
+      mixed.scrollLeft=120;mixed.scrollTop=32;
+      const css=getComputedStyle(mixed);
+      pairs.push([x,y,css.overflowX,css.overflowY,mixed.scrollLeft,mixed.scrollTop]);
+    }
+  note('axes',pairs);
+  mixed.style.overflow='clip auto'; mixed.scrollLeft=120; mixed.scrollTop=0;
+});
+</script>

@@ -1,0 +1,24 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "clipboard-apis/clipboard-events-synthetic.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/clipboard-apis/clipboard-events-synthetic.html",
+      "git_blob_sha": "878682975266a3154756361a4e5d87c47482e393",
+      "expected_tests": 9
+    },
+    {
+      "path": "clipboard-apis/dataTransfer-clearData.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/clipboard-apis/dataTransfer-clearData.html",
+      "git_blob_sha": "6db7fa44e23ffde9585bc46682cedf5954159b46",
+      "expected_tests": 1
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    }
+  ]
+}

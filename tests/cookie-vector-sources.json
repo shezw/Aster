@@ -1,0 +1,41 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "cookies/attributes/expires.html",
+      "sha": "28a59482b93cf273740fd16e5a894ebae0bb488f"
+    },
+    {
+      "path": "cookies/attributes/invalid.html",
+      "sha": "6d4a53916d39ba82e83aa2e71a796d52d459813d"
+    },
+    {
+      "path": "cookies/attributes/max-age.html",
+      "sha": "8614ac4828935c0c98c3caf0f9be26d772e634d3"
+    },
+    {
+      "path": "cookies/attributes/path.html",
+      "sha": "81adc08a19d296dd902215cc49861f82f49d73eb"
+    },
+    {
+      "path": "cookies/name/name-ctl.html",
+      "sha": "6ff2305b3a86e209955b43496c490c46fd3d7810"
+    },
+    {
+      "path": "cookies/name/name.html",
+      "sha": "d7fe05560e92a17c86a4a0b922e92caada0fdd2f"
+    },
+    {
+      "path": "cookies/value/value-ctl.html",
+      "sha": "5a24064f43c9a4a79ac37cfa2d1d787f1ab5e3f1"
+    },
+    {
+      "path": "cookies/value/value.html",
+      "sha": "14292cece91eac18fc9f6685069e0c8fb51f19e4"
+    }
+  ],
+  "helper": {
+    "path": "cookies/resources/cookie-test.js",
+    "sha": "76da8077b02eb13e85b5ec7a7aa35c2d3808b3c4"
+  }
+}

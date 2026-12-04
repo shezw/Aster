@@ -1,0 +1,56 @@
+# 统一保留场景与双 CPU 后端（`graphics.h`）
+
+[English](../../../api/graphics/scene-backends.md) | 简体中文
+
+头文件：`include/aster/graphics.h` · CMake 目标：`aster_graphics`
+
+Aster 对外提供统一的 C11 2D 保留场景图，底层可选择 **Cairo/Pixman**（`ASTER_CAIRO`）或 **ThorVG**（`ASTER_THORVG`）。双后端均绘制到宿主提供的本机端序预乘 `0xAARRGGBB` 像素缓冲（`AsterDrawTarget`），并完全受实例预算分配器管控。
+
+## Cairo 与 ThorVG 选型参考
+
+| 维度 | `ASTER_CAIRO`（Cairo + Pixman） | `ASTER_THORVG`（ThorVG CPU） |
+| --- | --- | --- |
+| **优势** | Pixman SIMD 像素合成成熟、裁剪/遮罩一致性高、矩形填充与混合快。 | 体积紧凑、跨帧保留矢量几何复用效率高、MIT 许可证。 |
+| **编译开关** | `-DASTER_BACKEND_CAIRO=ON` | `-DASTER_BACKEND_THORVG=ON` |
+| **运行时查询** | `aster_backend_compiled(ASTER_CAIRO)` | `aster_backend_compiled(ASTER_THORVG)` |
+| **切换方式** | 在 `aster_graphics_create()` / `aster_view_create()` 时选定（不支持单场景热切换）。 | 同左。 |
+
+可在 `Playground/Cairo/` 与 `Playground/ThorVG/` 中直接在目标 CPU 上对两套后端做同场景基准实测。
+
+## 保留场景原语速查（`graphics.h`）
+
+| 分组 | 核心函数 | 说明 |
+| --- | --- | --- |
+| **场景与目标** | `aster_graphics_create`、`aster_graphics_create_offscreen`、`aster_graphics_target`、`aster_graphics_render`、`aster_graphics_render_region`、`aster_graphics_render_over`、`aster_graphics_reset` | 离屏场景共享后端与预算；句柄不可跨场景使用（像素经 `AsterBitmap` 共享）。 |
+| **路径与画刷** | `aster_path_create`、`aster_path_set`、`aster_path_round_rect`、`AsterBrush`（`SOLID`/`LINEAR`/`RADIAL` 支持焦圆与 spread）、`AsterStrokeDash` | 虚线表上限 4,096 项；色标与虚线在调用时深拷贝。 |
+| **图像与阴影** | `aster_image_create/update`、`aster_image_from_bitmap`、`aster_image_load`（PNG/JPEG+EXIF）、`aster_image_round_rect_shadow` | 圆角阴影遮罩支持 `0..1024 px` 模糊半径与 spread。 |
+| **场景树** | `aster_draw_group`、`aster_draw_path`、`aster_draw_image`、`aster_draw_append`、`aster_draw_transform`、`aster_draw_opacity`、`aster_draw_style` | 树深上限 256；仿射矩阵与 CSS 顺序一致（`x'=a*x+c*y+e; y'=b*x+d*y+f`）。 |
+| **区域裁剪** | `aster_draw_clip`、`aster_clip_path`、`aster_clip_combine`（`UNION`/`INTERSECTION`）、`aster_clip_transform`、`aster_draw_clip_region` | 不可变裁剪 DAG，上限 65,536 节点 / 64 层。 |
+
+## 显示密度（HiDPI / DPR）
+
+- 通过 `AsterPlatform.device_pixel_ratio` 或 `AsterViewConfig.device_pixel_ratio` 设定初始像素倍率。
+- 显示器切换或分辨率变化时调用 `aster_view_set_display(view, logical_w, logical_h, dpr)` 原子更新逻辑视口与缩放倍率（实际像素目标尺寸为 `round(logical * dpr)`）。
+
+## 最小直接绘图场景示例
+
+```c
+AsterGraphics *gfx = NULL;
+aster_graphics_create(aster, ASTER_CAIRO, &gfx);
+aster_graphics_target(gfx, (AsterDrawTarget){ pixels, 800, 480, 800 });
+
+AsterPath *card = NULL;
+aster_path_create(gfx, &card);
+aster_path_round_rect(card, 40.f, 40.f, 240.f, 120.f, 16.f);
+
+AsterPathStyle style = {
+    .fill = { .kind = ASTER_BRUSH_SOLID, .color = { 14, 165, 233, 255 } },
+    .rule = ASTER_FILL_NONZERO,
+};
+AsterDrawNode *node = NULL;
+aster_draw_path(gfx, card, &style, &node);
+aster_draw_append(aster_graphics_root(gfx), node);
+
+aster_graphics_render(gfx, (AsterColor){ 15, 23, 42, 255 });
+aster_graphics_destroy(gfx);
+```

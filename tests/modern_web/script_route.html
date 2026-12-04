@@ -1,0 +1,27 @@
+<!doctype html><!-- Aster | On-demand route and ordered script execution | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><base href="./assets/"><title>Player</title>
+<style>
+body{margin:0;background:#fff;color:#fff;font:15px sans-serif}
+button{position:absolute;left:5px;top:5px;width:78px;height:32px}
+#panel{position:absolute;left:5px;top:45px;width:175px;height:37px;background:#555}
+</style>
+<button id="library">Library</button><div id="panel">Player</div>
+<script>
+const trace=[],panel=document.getElementById('panel');
+function check(condition,label){if(!condition)throw Error(label)}
+function start(){
+    const inert=document.createElement('div');
+    inert.innerHTML='<script>trace.push("inert")<\/script>';
+    document.body.append(inert,inert.cloneNode(true));
+    for(const name of ['model','view']){
+        const script=document.createElement('script');
+        script.async=false;
+        script.src=name+'.js';
+        check(script.src.endsWith('/assets/'+name+'.js'),'script URL');
+        document.head.append(script);
+    }
+}
+document.getElementById('library').addEventListener('click',start,{once:true});
+if(location.search==='?auto')addEventListener('load',()=>document.getElementById('library').click());
+</script>

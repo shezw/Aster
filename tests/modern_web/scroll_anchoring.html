@@ -1,0 +1,64 @@
+<!doctype html>
+<!-- Aster | Retained reading position across late layout | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Reading position</title>
+<style>
+* {box-sizing:border-box}
+body {margin:0}
+#late {height:40px}
+#spacer {height:500px}
+#chapter {height:50px;margin:0;scroll-margin-top:24px;background:#2e986a}
+#tail {height:1700px}
+.panel {height:210px;overflow:auto;border:0}
+</style>
+<main id="mount"></main>
+<script>
+const results={}, mount=document.getElementById('mount');
+const settle=()=>new Promise(resolve=>setTimeout(resolve,45));
+const cases=['origin','plain','fragment','explicit','optout','nested','inner-off','outer-off','suppressed','remove','reselect','clamp','paint'];
+async function probe(mode){
+  document.documentElement.style.overflowAnchor='';
+  mount.replaceChildren();scrollTo(0,0);location.hash='';
+  mount.innerHTML='<section><div id="late"></div><div id="spacer"></div><h2 id="chapter">Reading</h2><div id="tail">Following text</div></section>';
+  const section=mount.firstElementChild,late=document.getElementById('late'),chapter=document.getElementById('chapter'),tail=document.getElementById('tail');
+  const nested=['nested','inner-off','outer-off'].includes(mode);
+  const root=nested?section:document.scrollingElement;
+  if(nested)section.className='panel';
+  if(mode==='optout'||mode==='outer-off')document.documentElement.style.overflowAnchor='none';
+  if(mode==='inner-off')section.style.overflowAnchor='none';
+  await settle();
+  if(mode==='fragment')location.hash='chapter';
+  else if(mode!=='origin')root.scrollTop=516;
+  if(mode==='explicit')root.scrollTop+=120;
+  if(mode==='reselect')root.scrollTop=600;
+  await settle();
+  const before=chapter.getBoundingClientRect().top,oldOffset=root.scrollTop;
+  let scrollEvents=0;
+  const target=nested?section:document;
+  const record=()=>++scrollEvents;
+  target.addEventListener('scroll',record);
+  if(mode==='remove')document.getElementById('spacer').remove();
+  else if(mode==='clamp')tail.style.height='10px';
+  else {
+    late.style.height='240px';
+    if(mode==='suppressed')section.style.paddingTop='1px';
+  }
+  const sync=chapter.getBoundingClientRect().top;
+  await settle();await settle();
+  const y=chapter.getBoundingClientRect().top,offset=root.scrollTop;
+  target.removeEventListener('scroll',record);
+  const expect={origin:200,optout:200,'inner-off':200,suppressed:201}[mode] || 0;
+  let ok=Math.abs(y-before-expect)<0.6;
+  if(mode==='remove')ok=Math.abs(y-before)<0.6 && offset===oldOffset-500;
+  if(mode==='clamp')ok=offset===Math.max(0,root.scrollHeight-root.clientHeight) && offset<oldOffset;
+  if(['plain','fragment','explicit','nested','outer-off','reselect','paint'].includes(mode))ok=ok && scrollEvents>0;
+  results[mode]={ok,before,sync,y,oldOffset,offset,scrollEvents};
+}
+(async()=>{
+  const single=new URLSearchParams(location.search).get('case');
+  for(const mode of cases)if(!single || mode===single)await probe(mode);
+  results.property={ok:CSS.supports('overflow-anchor','auto') && CSS.supports('overflow-anchor','none') &&
+      !CSS.supports('overflow-anchor','always') && getComputedStyle(document.body).overflowAnchor==='auto'};
+  globalThis.__wptResults=results;globalThis.__wptFinished=true;console.log('READING_RESULT '+JSON.stringify(results));
+})().catch(error=>{globalThis.__wptResults={error:String(error)};globalThis.__wptFinished=true;console.log('READING_ERROR '+error)});
+</script>

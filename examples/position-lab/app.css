@@ -1,0 +1,17 @@
+/* Aster | A S T E R | 2026-11-17
+ * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
+body { margin:24px; font-family:Test,CJK,Arabic; font-size:16px; color:#243745; background-color:#edf1f4; }
+h1 { font-size:28px; margin:0 0 5px; } h2 { font-size:30px; margin:12px 0 6px; }
+p { margin:0; } .heading { margin-bottom:18px; }
+.actions { display:flex; gap:10px; margin-bottom:16px; }
+button { background-color:white; border:1px solid #a7b6bf; border-radius:6px; padding:10px 16px; font-size:16px; }
+#scene { width:748px; height:250px; overflow:hidden; border:2px solid #b3c1c8; border-radius:10px; background-color:#dbe5e9; }
+#grid { position:relative; width:950px; height:400px; }
+.mark { padding:14px; color:#506873; }
+#card { position:absolute; left:85px; top:56px; width:250px; height:130px; padding:18px; background-color:#f9e9c8; border:1px solid #b69b68; border-radius:12px; }
+.tag { font-size:12px; color:#786138; } .dot { position:absolute; right:16px; top:18px; width:12px; height:12px; border-radius:6px; background-color:#be673a; }
+#note { position:relative; left:500px; top:30px; width:240px; font-size:20px; color:#506873; }
+.floor { position:absolute; left:14px; bottom:12px; color:#506873; }
+#status { margin-top:14px; font-size:15px; }
+#badge { position:fixed; right:24px; top:22px; padding:10px 14px; border-radius:7px; color:white; background-color:#294f5e; font-size:12px; }
+#badge span { margin-left:10px; color:#d1e4e9; }

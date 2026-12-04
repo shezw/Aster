@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Aster | Native placeholder state and floating-label paint
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8">
+<style>
+*{box-sizing:border-box}body{margin:0;background:white}
+input,textarea{position:absolute;left:8px;width:204px;height:42px;border:0;padding:0 4px;font:16px sans-serif;color:#913432}
+#field{top:4px}#area{top:58px;font-size:14px}
+#field::placeholder{background:#e1f6d2;color:#137341;font-size:24px;text-align:right}
+#area::placeholder{color:#1975b9;opacity:.5}
+#field:focus::placeholder{background:transparent;color:transparent}
+#field ~ label{position:absolute;top:30px;left:224px;width:55px;height:10px;background:#135d77}
+#field:focus ~ label,#field:not(:placeholder-shown) ~ label{top:8px}
+#clear-field{position:absolute;left:225px;top:63px;width:80px;height:32px}
+</style>
+<form><input id="field" placeholder="MMMM"><label for="field" aria-label="Name"></label>
+<textarea id="area" placeholder="MMMM"></textarea><button id="clear-field" type="reset">Reset</button></form>
+<script>
+const f=document.querySelector('#field'), a=document.querySelector('#area'), l=document.querySelector('label');
+function shown(n){try{return n.matches(':placeholder-shown')}catch(e){return e.name}}
+function snap(){return [shown(f),l.getBoundingClientRect().top,getComputedStyle(f,'::placeholder').color]}
+const rows=[];
+rows.push(snap());f.value='MMMM';rows.push(snap());
+f.value='';rows.push(snap());
+const types={};
+for(const type of ['text','search','url','tel','email','password','number','date','hidden','checkbox','range','button']){
+  const input=document.createElement('input');input.type=type;input.setAttribute('placeholder','');
+  types[type]=shown(input);
+}
+const area=[shown(a)];a.value='text';area.push(shown(a));a.form.reset();area.push(shown(a));
+f.removeAttribute('placeholder');const missing=shown(f);f.setAttribute('placeholder','MMMM');
+const dynamic=document.createElement('input');dynamic.placeholder='hint';
+dynamic.type='checkbox';const changed=[shown(dynamic)];dynamic.type='text';changed.push(shown(dynamic));
+dynamic.defaultValue='populated';changed.push(shown(dynamic));dynamic.value='';changed.push(shown(dynamic));
+dynamic.readOnly=true;changed.push(shown(dynamic));dynamic.disabled=true;changed.push(shown(dynamic));
+const native=[], record=()=>native.push([f.value,shown(f),document.activeElement===f,l.getBoundingClientRect().top]);
+f.addEventListener('focus',record);f.addEventListener('input',record);
+f.form.addEventListener('reset',()=>setTimeout(()=>{record();console.log('NATIVE '+JSON.stringify(native))},0));
+const results={rows,types,area,missing,changed,size:getComputedStyle(f,'::placeholder').fontSize};
+console.log('PLACEHOLDER '+JSON.stringify(results));
+globalThis.__wptResults=results;globalThis.__wptFinished=true;
+</script>

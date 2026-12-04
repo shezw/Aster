@@ -1,0 +1,14 @@
+{
+  "webkit": {
+    "input: errors and dirty flag on reversed replacement": "Error: : expected abcd, got later",
+    "textarea: errors and dirty flag on reversed replacement": "Error: : expected abcd, got later",
+    "textarea: child text, normalization and intermediate selection clamping": "Error:  [0]: expected 1, got 0",
+    "input: type transitions preserve values and reset dirty state": "Error: : expected AB, got  A\nB "
+  },
+  "blink": {
+    "input: errors and dirty flag on reversed replacement": "Error: : expected abcd, got later",
+    "textarea: errors and dirty flag on reversed replacement": "Error: : expected abcd, got later",
+    "input: type transitions preserve values and reset dirty state": "Error: : expected AB, got  A\nB "
+  },
+  "_review": "See docs/reports/alpha-stage4-editing/REPORT.md: dirty flag ordering, pristine type conversion, textarea range clamp. Raw failures remain in reports."
+}

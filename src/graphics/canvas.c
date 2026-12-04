@@ -1,0 +1,181 @@
+/* Aster | A S T E R | 2026-11-19
+ * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
+#include "gfx_internal.h"
+#include "internal.h"
+#include "../canvas/pattern.h"
+#include <math.h>
+#if ASTER_BACKEND_CAIRO
+#include "cairo_pixels.h"
+#endif
+
+typedef struct {
+    AsterGraphics *graphics;
+    AsterDrawNode *parent;
+    uint64_t clip_id;
+    uint32_t origin_x,origin_y;
+    bool selected;
+} CanvasRenderer;
+static AsterStatus create(Aster *a,void **out)
+{
+    *out=NULL;
+    AsterGraphicsDomain *domain=a->graphics;
+    if(!domain || !domain->contexts)return ASTER_UNSUPPORTED;
+    CanvasRenderer *r=aster_allocate(a,sizeof(*r));if(!r)return ASTER_NOMEM;
+    *r=(CanvasRenderer){0};
+    AsterStatus status=aster_graphics_canvas_context(a,&r->graphics);
+    if(status!=ASTER_OK){aster_free(a,r);return status;}
+    *out=r;return ASTER_OK;
+}
+static void destroy(void *opaque)
+{CanvasRenderer *r=opaque;Aster *a=r->graphics->owner;aster_graphics_destroy(r->graphics);aster_free(a,r);}
+static void reset(void *opaque)
+{CanvasRenderer *r=opaque;aster_graphics_reset(r->graphics);r->parent=NULL;r->selected=false;}
+static AsterStatus select_clip(CanvasRenderer *r,CanvasClipView view)
+{
+    uint64_t id=view.region?view.region->id:0;
+    if(r->selected && r->clip_id==id && r->origin_x==view.origin_x && r->origin_y==view.origin_y)return ASTER_OK;
+    AsterGraphics *g=r->graphics;AsterDrawNode *parent=aster_graphics_root(g);
+    const CanvasClip *stack[CANVAS_CLIP_DEPTH];unsigned count=0;
+    for(const CanvasClip *p=view.region;p;p=p->parent){if(count==CANVAS_CLIP_DEPTH)return ASTER_LIMIT;stack[count++]=p;}
+    while(count){
+        const CanvasClip *c=stack[--count];AsterDrawNode *group=NULL;AsterPath *p=NULL;
+        AsterStatus status=aster_draw_group(g,&group);
+        if(status==ASTER_OK)status=aster_path_create(g,&p);
+        if(status==ASTER_OK && c->rectangle &&
+           (c->left!=floor(c->left) || c->top!=floor(c->top) || c->right!=floor(c->right) || c->bottom!=floor(c->bottom))){
+            /* ThorVG's four-point rectangle clip shortcut rounds to an integer
+             * viewport. An exact collinear split preserves fractional coverage
+             * through the ordinary vector path; integer rectangles stay fast. */
+            AsterPathCommand commands[6];commands[0]=c->commands[0];
+            commands[1]=(AsterPathCommand){ASTER_LINE,{(float)((c->left+c->right)*.5),(float)c->top}};
+            for(unsigned i=1;i<5;++i)commands[i+1]=c->commands[i];
+            status=aster_path_set(p,commands,6);
+        }else if(status==ASTER_OK)status=aster_path_set(p,c->commands,c->count);
+        if(status==ASTER_OK && (view.origin_x || view.origin_y)){
+            AsterClip *clip=NULL,*mapped=NULL;status=aster_clip_path(g,p,c->rule,&clip);
+            if(status==ASTER_OK)status=aster_clip_transform(clip,(AsterTransform){1,0,0,1,-(float)view.origin_x,-(float)view.origin_y},&mapped);
+            if(status==ASTER_OK)status=aster_draw_clip_region(group,mapped);
+        }else if(status==ASTER_OK)status=aster_draw_clip(group,p,c->rule);
+        if(status==ASTER_OK)status=aster_draw_append(parent,group);
+        if(status!=ASTER_OK)return status;
+        parent=group;
+    }
+    /* Only consecutive operations reuse a group. Reusing an older group after
+     * an intervening clip state would move the draw before intervening paint. */
+    r->parent=parent;r->clip_id=id;r->origin_x=view.origin_x;r->origin_y=view.origin_y;r->selected=true;return ASTER_OK;
+}
+static AsterStatus append(CanvasRenderer *r,AsterDrawNode *node,AsterTransform matrix,uint8_t alpha,CanvasClipView clip)
+{
+    AsterStatus status=select_clip(r,clip);
+    if(status==ASTER_OK)status=aster_draw_transform(node,matrix);
+    if(status==ASTER_OK)status=aster_draw_opacity(node,alpha);
+    if(status==ASTER_OK)status=aster_draw_append(r->parent,node);
+    return status;
+}
+static AsterStatus path(void *opaque,const AsterPathCommand *commands,size_t count,
+                        const AsterPathStyle *style,AsterTransform matrix,uint8_t alpha,CanvasClipView clip)
+{
+    CanvasRenderer *r=opaque;AsterGraphics *g=r->graphics;AsterPath *p=NULL;AsterDrawNode *node=NULL;
+    AsterStatus status=aster_path_create(g,&p);
+    if(status==ASTER_OK)status=aster_path_set(p,commands,count);
+    if(status==ASTER_OK)status=aster_draw_path(g,p,style,&node);
+    if(status==ASTER_OK)status=append(r,node,matrix,alpha,clip);
+    /* On error the owner discards the batch, including unattached resources. */
+    return status;
+}
+static AsterStatus source_clip(AsterGraphics *g,AsterDrawNode *node,AsterRect rect)
+{
+    /* A collinear split avoids integer rectangle optimization when a crop
+     * acquires fractional edges through its drawing transform. */
+    float x=rect.x,y=rect.y,w=rect.width,h=rect.height;
+    AsterPathCommand commands[]={{ASTER_MOVE,{x,y}},{ASTER_LINE,{x+w*.5f,y}},
+        {ASTER_LINE,{x+w,y}},{ASTER_LINE,{x+w,y+h}},{ASTER_LINE,{x,y+h}},{ASTER_CLOSE,{0}}};
+    AsterPath *path=NULL;AsterStatus status=aster_path_create(g,&path);
+    if(status==ASTER_OK)status=aster_path_set(path,commands,6);
+    return status==ASTER_OK?aster_draw_clip(node,path,ASTER_FILL_NONZERO):status;
+}
+static AsterStatus image(void *opaque,AsterBitmap *bitmap,AsterRect source,AsterTransform matrix,uint8_t alpha,bool smooth,CanvasClipView clip)
+{
+    CanvasRenderer *r=opaque;AsterGraphics *g=r->graphics;AsterImage *i=NULL;AsterDrawNode *node=NULL;
+    AsterStatus status=aster_image_from_bitmap(g,bitmap,&i);
+    if(status==ASTER_OK)status=aster_draw_image(g,i,&node);
+    if(status==ASTER_OK)status=aster_draw_image_sampling(node,smooth?ASTER_IMAGE_BILINEAR:ASTER_IMAGE_NEAREST);
+    AsterImageSize size=aster_bitmap_size(bitmap);
+    if(status==ASTER_OK && (source.x!=0 || source.y!=0 || source.width!=size.width || source.height!=size.height))status=source_clip(g,node,source);
+    if(status==ASTER_OK)status=append(r,node,matrix,alpha,clip);
+    return status;
+}
+void aster_canvas_vector_provider(AsterGraphics *g,CanvasVectorPainter painter)
+{if(g)g->domain->vector_painter=painter;}
+static AsterStatus vector(void *opaque,void *source,double width,double height,AsterRect crop,AsterTransform matrix,uint8_t alpha,CanvasClipView clip)
+{
+    CanvasRenderer *r=opaque;AsterGraphics *g=r->graphics;AsterDrawNode *group=NULL;
+    if(!g->domain->vector_painter)return ASTER_UNSUPPORTED;
+    AsterStatus status=aster_draw_group(g,&group);
+    if(status==ASTER_OK)status=source_clip(g,group,crop);
+    if(status==ASTER_OK)status=g->domain->vector_painter(source,g,group,width,height);
+    if(status==ASTER_OK)status=append(r,group,matrix,alpha,clip);
+    return status;
+}
+static AsterStatus render(void *opaque,uint32_t *pixels,uint32_t width,uint32_t height)
+{
+    AsterGraphics *g=((CanvasRenderer *)opaque)->graphics;
+    AsterStatus status=aster_graphics_target(g,(AsterDrawTarget){pixels,width,height,width});
+    return status==ASTER_OK?aster_graphics_render_over(g):status;
+}
+static AsterStatus render_region(void *opaque,uint32_t *pixels,uint32_t width,uint32_t height,uint32_t x,uint32_t y)
+{
+    AsterGraphics *g=((CanvasRenderer *)opaque)->graphics;
+    AsterStatus status=aster_draw_transform(aster_graphics_root(g),(AsterTransform){1,0,0,1,-(float)x,-(float)y});
+    return status==ASTER_OK?render(opaque,pixels,width,height):status;
+}
+static bool bounds(void *opaque,double out[4])
+{
+    AsterBounds b=aster_node_local_bounds(aster_graphics_root(((CanvasRenderer *)opaque)->graphics));
+    if(!b.valid)return false;out[0]=b.x1;out[1]=b.y1;out[2]=b.x2;out[3]=b.y2;return true;
+}
+static AsterStatus composite(void *opaque,const CanvasCompositeTile *tile)
+{
+    AsterGraphics *g=((CanvasRenderer *)opaque)->graphics;
+    if(!g->ops->composite)return ASTER_UNSUPPORTED;
+    g->scope.failed=false;
+    AsterVendorScope *previous=aster_vendor_enter(&g->scope);
+    AsterStatus result=g->ops->composite(g,tile);
+    aster_vendor_leave(previous);
+    return g->scope.failed?ASTER_NOMEM:result;
+}
+AsterStatus aster_pixman_pattern(Aster *,const CanvasPattern *,CanvasMatrix,uint8_t,bool,AsterDrawTarget,uint32_t,uint32_t);
+
+static AsterStatus shade_pixman(void *opaque,const CanvasPattern *p,CanvasMatrix m,uint8_t alpha,bool smooth,
+                                AsterDrawTarget target,uint32_t x,uint32_t y)
+{
+    return aster_pixman_pattern(((CanvasRenderer *)opaque)->graphics->owner,p,m,alpha,smooth,target,x,y);
+}
+#if ASTER_BACKEND_CAIRO
+static AsterStatus shade_pattern(void *opaque,const CanvasPattern *p,CanvasMatrix m,uint8_t alpha,bool smooth,
+                                 AsterDrawTarget target,uint32_t x,uint32_t y)
+{
+    return aster_cairo_pattern_shader(((CanvasRenderer *)opaque)->graphics,p,m,alpha,smooth,target,x,y);
+}
+#endif
+static CanvasPatternShader pattern_shader(void *opaque,const CanvasPattern *pattern,CanvasMatrix m,bool smooth)
+{
+#if ASTER_BACKEND_CAIRO
+    if(((CanvasRenderer *)opaque)->graphics->backend==ASTER_CAIRO){
+        /* Finite oblique edges require area coverage of a transformed strip.
+         * Cairo also quantizes bilinear fractions to seven bits in Pixman. */
+        if(pattern->repeat!=(CANVAS_REPEAT_X|CANVAS_REPEAT_Y) && (m.b!=0 || m.c!=0) && (m.a!=0 || m.d!=0))return shade_pixman;
+        AsterImageSize size=aster_bitmap_size(pattern->bitmap);
+        if(size.width!=pattern->width || size.height!=pattern->height)return shade_pixman;
+        if(smooth){
+            double phase[]={64*m.a,64*m.c,64*m.e,64*m.b,64*m.d,64*m.f};
+            for(unsigned i=0;i<6;i++)if(!isfinite(phase[i]) || phase[i]!=floor(phase[i]))return shade_pixman;
+        }
+        return shade_pattern;
+    }
+#else
+    (void)opaque;(void)pattern;(void)m;(void)smooth;
+#endif
+    return shade_pixman;
+}
+const CanvasRendererOps aster_canvas_renderer={create,destroy,reset,path,image,render,vector,render_region,bounds,composite,pattern_shader};

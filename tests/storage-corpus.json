@@ -1,0 +1,119 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "webstorage/defineProperty.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/webstorage/defineProperty.window.js",
+      "git_blob_sha": "d8ab163df68332af6236c25335bb41e5c04fe33c",
+      "expected_tests": 12
+    },
+    {
+      "path": "webstorage/missing_arguments.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/webstorage/missing_arguments.window.js",
+      "git_blob_sha": "2e41a22ec70cedc30bae3bb3b0974572b85ee6c7",
+      "expected_tests": 10
+    },
+    {
+      "path": "webstorage/set.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/webstorage/set.window.js",
+      "git_blob_sha": "8e671d2dedd353793da72bdc9aebed269d0d9d4d",
+      "expected_tests": 20
+    },
+    {
+      "path": "webstorage/storage_builtins.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/webstorage/storage_builtins.window.js",
+      "git_blob_sha": "72bb90db21277098d97d7da0f6aad62044bbfd15",
+      "expected_tests": 2
+    },
+    {
+      "path": "webstorage/storage_clear.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/webstorage/storage_clear.window.js",
+      "git_blob_sha": "6f42bf85f7f1ffe9af58e1817f8686dac1c1b4fe",
+      "expected_tests": 2
+    },
+    {
+      "path": "webstorage/storage_enumerate.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/webstorage/storage_enumerate.window.js",
+      "git_blob_sha": "fcc71e1c9e27a555d4cb85aa93b4ad55f5c1dea1",
+      "expected_tests": 4
+    },
+    {
+      "path": "webstorage/storage_functions_not_overwritten.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/webstorage/storage_functions_not_overwritten.window.js",
+      "git_blob_sha": "693743de9016df023a1224c4f2166aadb1045d86",
+      "expected_tests": 2
+    },
+    {
+      "path": "webstorage/storage_getitem.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/webstorage/storage_getitem.window.js",
+      "git_blob_sha": "8a5896836d2aeb5d01b3a0465bb08e0065b8b8cc",
+      "expected_tests": 8
+    },
+    {
+      "path": "webstorage/storage_in.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/webstorage/storage_in.window.js",
+      "git_blob_sha": "148285a1ebef8b4702092cd18b7d0f02773610e3",
+      "expected_tests": 4
+    },
+    {
+      "path": "webstorage/storage_indexing.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/webstorage/storage_indexing.window.js",
+      "git_blob_sha": "685b6b67fb9fd112747af779abdd49623bf627b1",
+      "expected_tests": 8
+    },
+    {
+      "path": "webstorage/storage_key.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/webstorage/storage_key.window.js",
+      "git_blob_sha": "723f6563d783f000cab0174c36d4f89274286495",
+      "expected_tests": 22
+    },
+    {
+      "path": "webstorage/storage_key_empty_string.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/webstorage/storage_key_empty_string.window.js",
+      "git_blob_sha": "c3d59c42b8011c13fb0cecd60fe179a886eb62dd",
+      "expected_tests": 2
+    },
+    {
+      "path": "webstorage/storage_length.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/webstorage/storage_length.window.js",
+      "git_blob_sha": "9648e48c8d881b40cfcc25dd7ba6ff845336d8ca",
+      "expected_tests": 4
+    },
+    {
+      "path": "webstorage/storage_removeitem.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/webstorage/storage_removeitem.window.js",
+      "git_blob_sha": "be3174a89b3e424cc96f78a96a81d7b8f1a2a7e5",
+      "expected_tests": 8
+    },
+    {
+      "path": "webstorage/storage_set_value_enumerate.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/webstorage/storage_set_value_enumerate.window.js",
+      "git_blob_sha": "09a55ad45480d2e9c7ca3e94984bd5e0aa3846ef",
+      "expected_tests": 2
+    },
+    {
+      "path": "webstorage/storage_setitem.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/webstorage/storage_setitem.window.js",
+      "git_blob_sha": "97817da1d86b50446ae4b4f025777a9ee58fae6e",
+      "expected_tests": 1106
+    },
+    {
+      "path": "webstorage/storage_string_conversion.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/webstorage/storage_string_conversion.window.js",
+      "git_blob_sha": "51b07a3a38b8c81013d7eccad47571cca6a773fe",
+      "expected_tests": 2
+    },
+    {
+      "path": "webstorage/storage_supported_property_names.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/webstorage/storage_supported_property_names.window.js",
+      "git_blob_sha": "08c5d77afc2de733484d138b45048adaa46df5b0",
+      "expected_tests": 4
+    },
+    {
+      "path": "webstorage/symbol-props.window.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/webstorage/symbol-props.window.js",
+      "git_blob_sha": "8f598d7076909d447684de51b81374bf6e0acb11",
+      "expected_tests": 14
+    }
+  ]
+}

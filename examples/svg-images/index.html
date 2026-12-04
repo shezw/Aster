@@ -1,0 +1,17 @@
+<!-- Aster | A S T E R | 2026-11-18
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<!doctype html><html><head><meta charset="utf-8"><title>SVG images</title>
+<style>
+html,body { margin:0; background-color:white; color:red; font-family:Test }
+img { position:absolute; color:lime }
+#large { left:10px; top:10px; width:80px; height:40px }
+#small { left:110px; top:10px; width:40px; height:20px }
+#wide { left:10px; top:60px; width:80px; height:20px }
+#narrow { left:110px; top:60px; width:40px; height:20px }
+#effects { left:10px; top:100px; width:80px; height:40px }
+</style><script>globalThis.imageEvents=[];document.addEventListener('load',e=>{if(e.target.tagName==='IMG')imageEvents.push(['load',e.target.id])},true);document.addEventListener('error',e=>{if(e.target.tagName==='IMG')imageEvents.push(['error',e.target.id])},true)</script>
+</head><body>
+<img id="large" src="badge.svg"><img id="small" src="badge.svg">
+<img id="wide" src="responsive.svg"><img id="narrow" src="responsive.svg">
+<img id="effects" src="effects.svg">
+</body></html>

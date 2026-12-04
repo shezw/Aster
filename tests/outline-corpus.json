@@ -1,0 +1,113 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "scope": "All outline parsing, shorthand and computed-value files in css/css-ui/parsing at the pinned revision.",
+  "files": [
+    {
+      "path": "css/css-ui/parsing/outline-color-computed.html",
+      "git_blob_sha": "c56c2c411b9838edd7a9d836d38a6c3c1e472fff",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-ui/parsing/outline-color-computed.html",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/css-ui/parsing/outline-color-invalid.html",
+      "git_blob_sha": "91823ffca342300060c34ae71f83fd81bdfa1214",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-ui/parsing/outline-color-invalid.html",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/css-ui/parsing/outline-color-valid.html",
+      "git_blob_sha": "ce28fbb4b6081a90cf0a12b4a1119738e437f01c",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-ui/parsing/outline-color-valid.html",
+      "expected_tests": 2
+    },
+    {
+      "path": "css/css-ui/parsing/outline-invalid.html",
+      "git_blob_sha": "1d14e7854f0d811cbbba6200ccb918bd46461578",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-ui/parsing/outline-invalid.html",
+      "expected_tests": 4
+    },
+    {
+      "path": "css/css-ui/parsing/outline-offset-computed.html",
+      "git_blob_sha": "131b7d13393525f039c00bb3774e4e383dc67eb1",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-ui/parsing/outline-offset-computed.html",
+      "expected_tests": 7
+    },
+    {
+      "path": "css/css-ui/parsing/outline-offset-invalid.html",
+      "git_blob_sha": "0bcc96e6e1ee97d24eb8ba3d3838f7aaf279520f",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-ui/parsing/outline-offset-invalid.html",
+      "expected_tests": 5
+    },
+    {
+      "path": "css/css-ui/parsing/outline-offset-valid.html",
+      "git_blob_sha": "4fb8a948ad32a6d528d998a93b6bfa9771989b7c",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-ui/parsing/outline-offset-valid.html",
+      "expected_tests": 5
+    },
+    {
+      "path": "css/css-ui/parsing/outline-shorthand.html",
+      "git_blob_sha": "01239e199e651ff53237c19c4a76a500338e8514",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-ui/parsing/outline-shorthand.html",
+      "expected_tests": 4
+    },
+    {
+      "path": "css/css-ui/parsing/outline-style-computed.html",
+      "git_blob_sha": "3824b8d59815b20206a90e428644942ac220c68c",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-ui/parsing/outline-style-computed.html",
+      "expected_tests": 10
+    },
+    {
+      "path": "css/css-ui/parsing/outline-style-invalid.html",
+      "git_blob_sha": "a659b68a55b596c73348d89533a800fd6bbacf01",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-ui/parsing/outline-style-invalid.html",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/css-ui/parsing/outline-style-valid.html",
+      "git_blob_sha": "dcaa2d5e7dc8158b54d031dfc6595fe53e5ba3fc",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-ui/parsing/outline-style-valid.html",
+      "expected_tests": 10
+    },
+    {
+      "path": "css/css-ui/parsing/outline-valid.html",
+      "git_blob_sha": "dda884d388208d634e11d7af31f7d5d1dc8ff133",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-ui/parsing/outline-valid.html",
+      "expected_tests": 20
+    },
+    {
+      "path": "css/css-ui/parsing/outline-width-computed.html",
+      "git_blob_sha": "4b46faf093a33b6628f757ee11a728174d69917b",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-ui/parsing/outline-width-computed.html",
+      "expected_tests": 9
+    },
+    {
+      "path": "css/css-ui/parsing/outline-width-invalid.html",
+      "git_blob_sha": "6008fffd94b2626ac5984f07cee59fb41588bc46",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-ui/parsing/outline-width-invalid.html",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/css-ui/parsing/outline-width-valid.html",
+      "git_blob_sha": "2415e005dee6f50b4205cde247800bbd85780970",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-ui/parsing/outline-width-valid.html",
+      "expected_tests": 7
+    }
+  ],
+  "resources": [
+    {
+      "path": "css/support/parsing-testcommon.js",
+      "git_blob_sha": "e2adffa46246f763f3fa369257a3d93a1af15aec",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/parsing-testcommon.js"
+    },
+    {
+      "path": "css/support/computed-testcommon.js",
+      "git_blob_sha": "8e746258061009f29f6ccdde164241729cf065b0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/computed-testcommon.js"
+    },
+    {
+      "path": "css/support/shorthand-testcommon.js",
+      "git_blob_sha": "15e7cf8edf567855393e8fba6e2f5efbd735181d",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/shorthand-testcommon.js"
+    }
+  ]
+}

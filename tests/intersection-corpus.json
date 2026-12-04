@@ -1,0 +1,262 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "tree_cache": true,
+  "files": [
+    {
+      "path": "intersection-observer/observer-attributes.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/observer-attributes.html",
+      "git_blob_sha": "9d0b788b331313046045bac564ae18887b02533f",
+      "expected_tests": 9
+    },
+    {
+      "path": "intersection-observer/observer-callback-arguments.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/observer-callback-arguments.html",
+      "git_blob_sha": "6e816969d00641af4da1c86d7b7bafc4a3ffbc3b",
+      "expected_tests": 1
+    },
+    {
+      "path": "intersection-observer/observer-exceptions.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/observer-exceptions.html",
+      "git_blob_sha": "126790f290d9480dcda7eed6e1b2989ffcc6a70f",
+      "expected_tests": 9
+    },
+    {
+      "path": "intersection-observer/text-target.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/text-target.html",
+      "git_blob_sha": "1abe5357c290087f7de1934df03b1ce83874bdfb",
+      "expected_tests": 4
+    },
+    {
+      "path": "intersection-observer/thresholds-frozen-array.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/thresholds-frozen-array.html",
+      "git_blob_sha": "afcbb853516253f7340ca90db40d00cf3dc2d626",
+      "expected_tests": 1
+    },
+    {
+      "path": "intersection-observer/empty-root-margin.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/empty-root-margin.html",
+      "git_blob_sha": "9eaf856e957ec6feb2b743777bef2753f693dfd7",
+      "expected_tests": 1
+    },
+    {
+      "path": "intersection-observer/disconnect.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/disconnect.html",
+      "git_blob_sha": "9c02dafabe89da1df3fff4d6d8bc36c8f13da8ed",
+      "expected_tests": 3
+    },
+    {
+      "path": "intersection-observer/observe-after-unobserve.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/observe-after-unobserve.html",
+      "git_blob_sha": "618e5e52060fd60077edf75439233e27a2abc8b0",
+      "expected_tests": 1
+    },
+    {
+      "path": "intersection-observer/initial-observation-with-threshold.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/initial-observation-with-threshold.html",
+      "git_blob_sha": "b9218b09ea6c8c3a1b12dca8cfdb13531449920b",
+      "expected_tests": 3
+    },
+    {
+      "path": "intersection-observer/edge-inclusive-intersection.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/edge-inclusive-intersection.html",
+      "git_blob_sha": "b73c407a274bde4f4361c6b03bb1d214d86095cf",
+      "expected_tests": 5
+    },
+    {
+      "path": "intersection-observer/same-document-no-root.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/same-document-no-root.html",
+      "git_blob_sha": "63e9f86d9c60533a2b4b193cf4e2860ef712ee4f",
+      "expected_tests": 4
+    },
+    {
+      "path": "intersection-observer/same-document-root.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/same-document-root.html",
+      "git_blob_sha": "bfb9b729aa6ab607c0427050d5b543d51a493c1f",
+      "expected_tests": 7
+    },
+    {
+      "path": "intersection-observer/same-document-with-document-root.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/same-document-with-document-root.html",
+      "git_blob_sha": "15cb7c4cbc278079b15da8af6bfa11a2d6ad3ddc",
+      "expected_tests": 3
+    },
+    {
+      "path": "intersection-observer/same-document-zero-size-target.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/same-document-zero-size-target.html",
+      "git_blob_sha": "20bd11d4beb1e8bdd623eaad96f11788747f0d15",
+      "expected_tests": 4
+    },
+    {
+      "path": "intersection-observer/root-margin.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/root-margin.html",
+      "git_blob_sha": "898454c4f385794d78ef4635612b6754cdd060af",
+      "expected_tests": 5
+    },
+    {
+      "path": "intersection-observer/padding-clip.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/padding-clip.html",
+      "git_blob_sha": "0126304d640f9007f87fb9305f7a535da71696ee",
+      "expected_tests": 1
+    },
+    {
+      "path": "intersection-observer/containing-block.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/containing-block.html",
+      "git_blob_sha": "f7ce6fa7246f006883b39479ad9bdda9ed84978c",
+      "expected_tests": 5
+    },
+    {
+      "path": "intersection-observer/not-in-containing-block-chain.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/not-in-containing-block-chain.html",
+      "git_blob_sha": "4490d0b631ec2e9e95f8d63e1b51df28180d7e99",
+      "expected_tests": 1
+    },
+    {
+      "path": "intersection-observer/isIntersecting-threshold.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/isIntersecting-threshold.html",
+      "git_blob_sha": "842c8e2c9f96deb5e6e167230fae2e32b9d5e779",
+      "expected_tests": 3
+    },
+    {
+      "path": "intersection-observer/isIntersecting-change-events.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/isIntersecting-change-events.html",
+      "git_blob_sha": "99bc65bd60afee82f2ddd6b5380437d94811e30d",
+      "expected_tests": 5
+    },
+    {
+      "path": "intersection-observer/multiple-targets.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/multiple-targets.html",
+      "git_blob_sha": "22353e3aaae08c7af0af9fdb2f1e7aced6c7171c",
+      "expected_tests": 5
+    },
+    {
+      "path": "intersection-observer/multiple-thresholds.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/multiple-thresholds.html",
+      "git_blob_sha": "3599e1f7229a28c07d2500f81e1449e5df0a594f",
+      "expected_tests": 10
+    },
+    {
+      "path": "intersection-observer/target-is-root.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/target-is-root.html",
+      "git_blob_sha": "1fe2ae6e174ffd4477587f9c00db7cf7a312fd8c",
+      "expected_tests": 1
+    },
+    {
+      "path": "intersection-observer/remove-element.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/remove-element.html",
+      "git_blob_sha": "a093b22028c11c3e54db4a6f8fcccaad6a309bfb",
+      "expected_tests": 6
+    },
+    {
+      "path": "intersection-observer/reinsert-element.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/reinsert-element.html",
+      "git_blob_sha": "5261451f98e5a96c1ffd4197bc6b1f7a21e61045",
+      "expected_tests": 1
+    },
+    {
+      "path": "intersection-observer/display-none.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/display-none.html",
+      "git_blob_sha": "6ac085315b5bf24dddafc37da3305f7e950a0cae",
+      "expected_tests": 1
+    },
+    {
+      "path": "intersection-observer/display-contents.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/display-contents.html",
+      "git_blob_sha": "c5eab0aae76d099f1fe51b6a7b96f98b0c3c51ad",
+      "expected_tests": 1
+    },
+    {
+      "path": "intersection-observer/visibility-hidden.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/visibility-hidden.html",
+      "git_blob_sha": "588a42e6ab82eeb5090905926018999b7c67db10",
+      "expected_tests": 3
+    },
+    {
+      "path": "intersection-observer/shadow-content.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/shadow-content.html",
+      "git_blob_sha": "ce9473cb79258fca90321ee26240612c387ac9b9",
+      "expected_tests": 2
+    },
+    {
+      "path": "intersection-observer/slotted-target.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/slotted-target.html",
+      "git_blob_sha": "0e0a940a79c1b3ee21131b697fbe3bd007c9ace6",
+      "expected_tests": 1
+    },
+    {
+      "path": "intersection-observer/observer-without-js-reference.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/observer-without-js-reference.html",
+      "git_blob_sha": "53100c50bb7438b71ebfb52a215169fcab1ac7ea",
+      "expected_tests": 3
+    },
+    {
+      "path": "intersection-observer/scroll-margin.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/scroll-margin.html",
+      "git_blob_sha": "1b8cdd6b39ab37af4fc8ef81db5f70778ed782c1",
+      "expected_tests": 1
+    },
+    {
+      "path": "intersection-observer/scroll-margin-percent.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/scroll-margin-percent.html",
+      "git_blob_sha": "c33cfeae28ad633892f507ba56ceb0f9d51deb43",
+      "expected_tests": 1
+    },
+    {
+      "path": "intersection-observer/scroll-margin-nested.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/scroll-margin-nested.html",
+      "git_blob_sha": "247f5454706b2edadd0b9b275543a0d0de31effc",
+      "expected_tests": 1
+    },
+    {
+      "path": "intersection-observer/scroll-margin-non-scrolling-root.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/scroll-margin-non-scrolling-root.html",
+      "git_blob_sha": "9f567c2896c2723d0aa9f15e0b2f17af76de4722",
+      "expected_tests": 1
+    },
+    {
+      "path": "intersection-observer/root-margin-scroll-margin-units.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/root-margin-scroll-margin-units.html",
+      "git_blob_sha": "083ffa21de942d7413880ccaae008d6a5057b195",
+      "expected_tests": 14
+    },
+    {
+      "path": "intersection-observer/zero-area-element-visible.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/zero-area-element-visible.html",
+      "git_blob_sha": "b012b65c1894b4fcaaf101af95d3d2b7fe7dd1f9",
+      "expected_tests": 2
+    },
+    {
+      "path": "intersection-observer/zero-area-element-hidden.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/zero-area-element-hidden.html",
+      "git_blob_sha": "be57ac698314d1e2a93e0584065f2c90811418d8",
+      "expected_tests": 2
+    },
+    {
+      "path": "intersection-observer/timestamp.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/timestamp.html",
+      "git_blob_sha": "3f573bcd88ff1781e03be03f1adeccfab8e5ba84",
+      "expected_tests": 3
+    }
+  ],
+  "resources": [
+    {
+      "path": "intersection-observer/resources/intersection-observer-test-utils.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/resources/intersection-observer-test-utils.js",
+      "git_blob_sha": "a2edeeafca1c8992398e6ee4b5db432a035e73f1"
+    },
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "resources/testharnessreport.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharnessreport.js",
+      "git_blob_sha": "405a2d8b06f00fe8292e0e9d5b917e193cfd416c"
+    },
+    {
+      "path": "intersection-observer/resources/timestamp-subframe.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/intersection-observer/resources/timestamp-subframe.html",
+      "git_blob_sha": "143e4f6e23a7688949420a07ccd20e3c211a6f6b"
+    }
+  ]
+}

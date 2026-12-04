@@ -1,0 +1,61 @@
+<!doctype html>
+<!-- Aster | Text hit testing and range geometry | 2026-11-26
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8">
+<style>
+body { margin: 20px; font: 24px monospace }
+p { margin: 0 }
+#locked { user-select: none }
+#moving { display: inline-block; transform: translateX(20px) }
+input { width: 160px; height: 40px; font: 24px monospace }
+</style>
+<p><span id="plain">ABCD</span></p><p><span id="locked">ABCD</span></p>
+<p><span id="astral">🎵</span></p><p><span id="moving">ABCD</span></p>
+<input value="abcd"><div id="outer"></div>
+<script>
+function check(condition, message) { if (!condition) throw Error(message); }
+function hit(element, fraction, options) {
+    const r = element.getBoundingClientRect();
+    return document.caretPositionFromPoint(r.left + fraction*r.width, r.top + r.height/2, options);
+}
+function expectTypeError(action) {
+    try { action(); } catch (error) { check(error instanceof TypeError, String(error)); return; }
+    throw Error("expected TypeError");
+}
+const input = document.querySelector('input'), focusBefore = document.activeElement;
+for (const span of [plain, locked, moving]) {
+    for (const [fraction, offset] of [[0.06,0], [0.40,2], [0.95,4]]) {
+        const p = hit(span, fraction);
+        check(p instanceof CaretPosition && p.offsetNode === span.firstChild && p.offset === offset, span.id);
+    }
+}
+check(hit(astral, 0.06).offset === 0 && hit(astral, 0.95).offset === 2, "UTF-16 offsets");
+input.setSelectionRange(1,2);
+const inputHit = hit(input, 0.95);
+check(inputHit.offsetNode === input && inputHit.offset === 4, "input value hit");
+check(input.selectionStart === 1 && input.selectionEnd === 2 && document.activeElement === focusBefore, "query changed selection or focus");
+const held = hit(moving, 0.40), initial = held.getClientRect();
+check(initial instanceof DOMRect && initial.height > 0 && held.getClientRect() !== initial, "caret box");
+moving.style.transform = "translateX(38px)";
+check(Math.abs(held.getClientRect().x - initial.x - 18) < 0.1, "live transform");
+const text = moving.firstChild;
+moving.remove();
+check(held.offsetNode === text && held.offset === 2 && held.getClientRect().height === 0, "detached position");
+const first = outer.attachShadow({mode:"open"}), inner = document.createElement('div');
+first.appendChild(inner);
+const second = inner.attachShadow({mode:"closed"}), label = document.createElement('span');
+label.textContent = "ABCD"; second.appendChild(label);
+const exposed = hit(label, 0.40, {shadowRoots:new Set([second])});
+check(exposed.offsetNode === label.firstChild && exposed.offset === 2, "explicit inner shadow root");
+check(hit(label, 0.40, {shadowRoots:[first]}).offsetNode === first, "inner host retargeting");
+check(hit(label, 0.40).offsetNode === outer.parentNode, "outer host retargeting");
+check(document.caretPositionFromPoint(-2,10) === null, "outside viewport");
+expectTypeError(() => document.caretPositionFromPoint(Infinity,0));
+expectTypeError(() => hit(label,0.40,{shadowRoots:null}));
+expectTypeError(() => CaretPosition.prototype.getClientRect.call({}));
+let closed = false;
+function* roots() { try { yield label; } finally { closed = true; } }
+expectTypeError(() => hit(label,0.40,{shadowRoots:roots()}));
+check(closed, "shadow root iterator was left open");
+console.log("CARET_POSITION_PASS");
+</script>

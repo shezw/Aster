@@ -1,0 +1,9 @@
+{
+  "basis": "Web IDL legacy platform objects: indexed getter without setter rejects index writes; PreventExtensions returns false. https://webidl.spec.whatwg.org/#legacy-platform-objects",
+  "webkit": {
+    "Client rect list remains extensible": "Error: legacy platform object: expected false, got true"
+  },
+  "blink": {
+    "Client rect list index and expando properties": "Error: indexed assignment: expected false, got true"
+  }
+}

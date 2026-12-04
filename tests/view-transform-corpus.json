@@ -1,0 +1,994 @@
+[
+  {
+    "name": "translation",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:translate(30px, 40px)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          50,
+          60,
+          100,
+          60
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        50,
+        60,
+        100,
+        60
+      ]
+    }
+  },
+  {
+    "name": "percent",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:translate(30%, 40%)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          50,
+          44,
+          100,
+          60
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        50,
+        44,
+        100,
+        60
+      ]
+    }
+  },
+  {
+    "name": "x",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:translateX(25%)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          45,
+          20,
+          100,
+          60
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        45,
+        20,
+        100,
+        60
+      ]
+    }
+  },
+  {
+    "name": "y",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:translateY(25%)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          20,
+          35,
+          100,
+          60
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        20,
+        35,
+        100,
+        60
+      ]
+    }
+  },
+  {
+    "name": "scale",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:scale(2)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          -30,
+          -10,
+          200,
+          120
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        -30,
+        -10,
+        200,
+        120
+      ]
+    }
+  },
+  {
+    "name": "scale-axes",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:scale(.5,2)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          45,
+          -10,
+          50,
+          120
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        45,
+        -10,
+        50,
+        120
+      ]
+    }
+  },
+  {
+    "name": "negative",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:scale(-1,1)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          20,
+          20,
+          100,
+          60
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        20,
+        20,
+        100,
+        60
+      ]
+    }
+  },
+  {
+    "name": "singular",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:scale(0)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          70,
+          50,
+          0,
+          0
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        70,
+        50,
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "name": "rotate90",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:rotate(90deg)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          40,
+          0,
+          60,
+          100
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        40,
+        0,
+        60,
+        100
+      ]
+    }
+  },
+  {
+    "name": "rotate45",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:rotate(45deg)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          13.43145751953125,
+          -6.56854248046875,
+          113.1370849609375,
+          113.1370849609375
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        13.43145751953125,
+        -6.56854248046875,
+        113.1370849609375,
+        113.1370849609375
+      ]
+    }
+  },
+  {
+    "name": "rad",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:rotate(1.5707963267948966rad)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          40,
+          0,
+          60,
+          100
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        40,
+        0,
+        60,
+        100
+      ]
+    }
+  },
+  {
+    "name": "turn",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:rotate(.25turn)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          40,
+          0,
+          60,
+          100
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        40,
+        0,
+        60,
+        100
+      ]
+    }
+  },
+  {
+    "name": "skew",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:skew(20deg,10deg)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          9.080892562866211,
+          11.183650970458984,
+          121.83821868896484,
+          77.63270568847656
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        9.080892562866211,
+        11.183650970458984,
+        121.83821868896484,
+        77.63270568847656
+      ]
+    }
+  },
+  {
+    "name": "skewX",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:skewX(45deg)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          -10,
+          20,
+          160,
+          60
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        -10,
+        20,
+        160,
+        60
+      ]
+    }
+  },
+  {
+    "name": "skewY",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:skewY(-45deg)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          20,
+          -30,
+          100,
+          160
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        20,
+        -30,
+        100,
+        160
+      ]
+    }
+  },
+  {
+    "name": "matrix",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:matrix(1, .2, .3, 1, 30, 40)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          41,
+          50,
+          118,
+          80
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        41,
+        50,
+        118,
+        80
+      ]
+    }
+  },
+  {
+    "name": "ordered",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:translate(20px,30px) rotate(90deg) scale(2, .5)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          75,
+          -20,
+          30,
+          200
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        75,
+        -20,
+        30,
+        200
+      ]
+    }
+  },
+  {
+    "name": "calc",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:translate(calc(50% - 10px),calc(1em + 5px)) rotate(calc(45deg + .125turn))}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          80,
+          25,
+          60,
+          100
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        80,
+        25,
+        60,
+        100
+      ]
+    }
+  },
+  {
+    "name": "origin-zero",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:rotate(90deg);transform-origin:0 0}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          -40,
+          20,
+          60,
+          100
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        -40,
+        20,
+        60,
+        100
+      ]
+    }
+  },
+  {
+    "name": "origin-keywords",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:rotate(90deg);transform-origin:right bottom}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          120,
+          -20,
+          60,
+          100
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        120,
+        -20,
+        60,
+        100
+      ]
+    }
+  },
+  {
+    "name": "origin-reversed",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:rotate(90deg);transform-origin:bottom left}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          20,
+          80,
+          60,
+          100
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        20,
+        80,
+        60,
+        100
+      ]
+    }
+  },
+  {
+    "name": "origin-one",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:rotate(90deg);transform-origin:top}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          10,
+          -30,
+          60,
+          100
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        10,
+        -30,
+        60,
+        100
+      ]
+    }
+  },
+  {
+    "name": "origin-outside",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:rotate(90deg);transform-origin:-50% 150%}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          0,
+          160,
+          60,
+          100
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        160,
+        60,
+        100
+      ]
+    }
+  },
+  {
+    "name": "origin-z",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{transform:rotate(90deg);transform-origin:20px 30% 4px}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          -2,
+          18,
+          60,
+          100
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        -2,
+        18,
+        60,
+        100
+      ]
+    }
+  },
+  {
+    "name": "reference-content-box",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{padding:10px;border:5px solid;transform-box:content-box;transform:translate(50%, 50%) rotate(90deg)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          90,
+          30,
+          90,
+          130
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        90,
+        30,
+        90,
+        130
+      ]
+    }
+  },
+  {
+    "name": "reference-border-box",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{padding:10px;border:5px solid;transform-box:border-box;transform:translate(50%, 50%) rotate(90deg)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          105,
+          45,
+          90,
+          130
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        105,
+        45,
+        90,
+        130
+      ]
+    }
+  },
+  {
+    "name": "reference-fill-box",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{padding:10px;border:5px solid;transform-box:fill-box;transform:translate(50%, 50%) rotate(90deg)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          90,
+          30,
+          90,
+          130
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        90,
+        30,
+        90,
+        130
+      ]
+    }
+  },
+  {
+    "name": "reference-stroke-box",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{padding:10px;border:5px solid;transform-box:stroke-box;transform:translate(50%, 50%) rotate(90deg)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          105,
+          45,
+          90,
+          130
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        105,
+        45,
+        90,
+        130
+      ]
+    }
+  },
+  {
+    "name": "reference-view-box",
+    "css": "#a{width:100px;height:60px;margin:20px}#a{padding:10px;border:5px solid;transform-box:view-box;transform:translate(50%, 50%) rotate(90deg)}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          105,
+          45,
+          90,
+          130
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        105,
+        45,
+        90,
+        130
+      ]
+    }
+  },
+  {
+    "name": "inline-ignored",
+    "css": "#a{transform:translate(100px,50px);padding:3px}",
+    "html": "<span id=a>AB CD</span>",
+    "expected": {
+      "a": [
+        [
+          0,
+          -2,
+          64.234375,
+          33
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        -2,
+        64.234375,
+        33
+      ]
+    }
+  },
+  {
+    "name": "inline-block",
+    "css": "#a{display:inline-block;transform:rotate(30deg);padding:3px}",
+    "html": "<span id=a>AB CD</span>",
+    "expected": {
+      "a": [
+        [
+          -4.697112560272217,
+          -13.647050857543945,
+          73.62860107421875,
+          63.294105529785156
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        -4.697112560272217,
+        -13.647050857543945,
+        73.62860107421875,
+        63.294105529785156
+      ]
+    }
+  },
+  {
+    "name": "nested",
+    "css": "#p{margin:40px;width:200px;height:100px;transform:rotate(30deg);transform-origin:0 0}#a{width:100px;height:50px;transform:translate(10px,20px) scale(1.5);transform-origin:0 0}",
+    "html": "<div id=p><div id=a></div></div>",
+    "expected": {
+      "p": [
+        [
+          -10,
+          40,
+          223.205078125,
+          186.6025390625
+        ]
+      ],
+      "a": [
+        [
+          1.1602540016174316,
+          62.32051086425781,
+          167.40382385253906,
+          139.951904296875
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "p": [
+        -10,
+        40,
+        223.205078125,
+        186.6025390625
+      ],
+      "a": [
+        1.1602540016174316,
+        62.32051086425781,
+        167.40382385253906,
+        139.951904296875
+      ]
+    }
+  },
+  {
+    "name": "transformed-absolute-containing-block",
+    "css": "#p{margin:40px;padding:10px;border:5px solid;width:200px;height:100px;transform:scale(1.5);transform-origin:0 0}#a{position:absolute;left:10%;top:20%;width:50%;height:50%}",
+    "html": "<div id=p><div id=a></div></div>",
+    "expected": {
+      "p": [
+        [
+          40,
+          40,
+          345,
+          195
+        ]
+      ],
+      "a": [
+        [
+          80.5,
+          83.5,
+          165,
+          90
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "p": [
+        40,
+        40,
+        345,
+        195
+      ],
+      "a": [
+        80.5,
+        83.5,
+        165,
+        90
+      ]
+    }
+  },
+  {
+    "name": "transformed-fixed-containing-block",
+    "css": "#p{margin:40px;padding:10px;border:5px solid;width:200px;height:100px;transform:scale(1.5);transform-origin:0 0}#a{position:fixed;left:10%;top:20%;width:50%;height:50%}",
+    "html": "<div id=p><div id=a></div></div>",
+    "expected": {
+      "p": [
+        [
+          40,
+          40,
+          345,
+          195
+        ]
+      ],
+      "a": [
+        [
+          80.5,
+          83.5,
+          165,
+          90
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "p": [
+        40,
+        40,
+        345,
+        195
+      ],
+      "a": [
+        80.5,
+        83.5,
+        165,
+        90
+      ]
+    }
+  },
+  {
+    "name": "fixed-skips-positioned",
+    "css": "#p{margin:40px;width:200px;height:100px;transform:translate(20px,30px)}#q{position:relative;margin:20px;width:80px;height:50px}#a{position:fixed;left:0;top:0;width:50%;height:50%}",
+    "html": "<div id=p><div id=q><div id=a></div></div></div>",
+    "expected": {
+      "p": [
+        [
+          60,
+          70,
+          200,
+          100
+        ]
+      ],
+      "q": [
+        [
+          80,
+          70,
+          80,
+          50
+        ]
+      ],
+      "a": [
+        [
+          60,
+          70,
+          100,
+          50
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "p": [
+        60,
+        70,
+        200,
+        100
+      ],
+      "q": [
+        80,
+        70,
+        80,
+        50
+      ],
+      "a": [
+        60,
+        70,
+        100,
+        50
+      ]
+    }
+  },
+  {
+    "name": "nested-transform-containing-block",
+    "css": "#p{margin:40px;width:200px;height:100px;transform:scale(1.5);transform-origin:0 0}#q{margin:10px;width:80px;height:50px;transform:translate(10px,20px)}#a{position:fixed;left:0;top:0;width:50%;height:50%}",
+    "html": "<div id=p><div id=q><div id=a></div></div></div>",
+    "expected": {
+      "p": [
+        [
+          40,
+          40,
+          300,
+          150
+        ]
+      ],
+      "q": [
+        [
+          70,
+          70,
+          120,
+          75
+        ]
+      ],
+      "a": [
+        [
+          70,
+          70,
+          60,
+          37.5
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "p": [
+        40,
+        40,
+        300,
+        150
+      ],
+      "q": [
+        70,
+        70,
+        120,
+        75
+      ],
+      "a": [
+        70,
+        70,
+        60,
+        37.5
+      ]
+    }
+  },
+  {
+    "name": "transformed-body",
+    "css": "body{margin:20px;border:5px solid;padding:10px;width:300px;height:200px;transform:translate(30px,40px)}#a{position:fixed;left:10px;top:20px;width:80px;height:40px}",
+    "html": "<div id=a></div>",
+    "expected": {
+      "a": [
+        [
+          65,
+          85,
+          80,
+          40
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        65,
+        85,
+        80,
+        40
+      ]
+    }
+  },
+  {
+    "name": "rotated-multiline-fragments",
+    "css": "#p{width:80px;margin:50px;transform:rotate(25deg);transform-origin:0 0}#a{padding:1px}",
+    "html": "<div id=p><span id=a>AB CD EF GH IJ</span></div>",
+    "expected": {
+      "p": [
+        [
+          24.64290428161621,
+          50,
+          97.8617172241211,
+          88.18792724609375
+        ]
+      ],
+      "a": [
+        [
+          37.74407196044922,
+          50,
+          65.94050598144531,
+          51.31645202636719
+        ],
+        [
+          25.065523147583008,
+          77.1892318725586,
+          79.80418395996094,
+          57.78119659423828
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "p": [
+        24.64290428161621,
+        50,
+        97.8617172241211,
+        88.18792724609375
+      ],
+      "a": [
+        25.065523147583008,
+        50,
+        79.80418395996094,
+        84.97042846679688
+      ]
+    }
+  }
+]

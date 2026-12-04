@@ -1,0 +1,195 @@
+/*
+ * Aster | A S T E R
+ * Runtime and host contract | 2026-11-16
+ * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com
+ */
+#ifndef ASTER_ASTER_H
+#define ASTER_ASTER_H
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define ASTER_DEFAULT_MEMORY_LIMIT ((size_t)8 * 1024 * 1024)
+#define ASTER_DEFAULT_RESOURCE_LIMIT ((size_t)256 * 1024)
+typedef struct Aster Aster;
+typedef struct AsterResource AsterResource;
+typedef enum {
+    ASTER_OK, ASTER_EOF, ASTER_INVALID, ASTER_NOMEM, ASTER_IO,
+    ASTER_NOT_FOUND, ASTER_CORRUPT, ASTER_UNSUPPORTED, ASTER_DENIED,
+    ASTER_CLOSED, ASTER_BUSY, ASTER_LIMIT, ASTER_CANCELLED, ASTER_TIMEOUT,
+    ASTER_NO_DOCUMENT /* Navigation response leaves the current document active. */
+} AsterStatus;
+
+typedef enum {
+    ASTER_FORM_UNSPECIFIED, ASTER_FORM_DESKTOP, ASTER_FORM_MOBILE, ASTER_FORM_EMBEDDED
+} AsterFormFactor;
+
+/* Target identity for the User-Agent. All fields are optional.
+ * Strings are read only during aster_create. Use printable ASCII excluding
+ * the UA delimiters ( ) ; and backslash. */
+typedef struct {
+    const char *os;
+    const char *architecture;
+    AsterFormFactor form_factor;
+    const char *device_family;
+} AsterPlatformIdentity;
+
+/* Web-exposed screen and work area, in logical CSS pixels. color_depth counts
+ * RGB bits (no alpha or padding); zero selects the Web default of 24. */
+typedef struct {
+    int32_t width, height, avail_width, avail_height;
+    uint32_t color_depth;
+} AsterScreenInfo;
+
+/* Callbacks and context must outlive the instance. File reads may be short;
+ * read_at must report the actual byte count. No POSIX/SDL types cross this API. */
+typedef struct {
+    void *context;
+    void *(*allocate)(void *context, size_t bytes);
+    void (*deallocate)(void *context, void *memory);
+    uint64_t (*now_ns)(void *context);
+    void (*wake)(void *context);
+    AsterStatus (*file_open)(void *context, const char *path,
+                             void **file, uint64_t *size);
+    AsterStatus (*file_read_at)(void *context, void *file, uint64_t offset,
+                                void *buffer, size_t capacity, size_t *read);
+    void (*file_close)(void *context, void *file);
+    /* Optional wall clock and local UTC offset (minutes west of UTC).
+     * Without these callbacks Date uses epoch zero and UTC respectively. */
+    int64_t (*wall_time_ms)(void *context);
+    int (*timezone_offset_minutes)(void *context, int64_t wall_time_ms);
+    /* Optional cryptographically secure random byte provider (uniform, seeded).
+     * TLS requires it for every handshake; XML parsing requires 16 random bytes;
+     * errors propagate without OS calls or a predictable fallback in core. */
+    AsterStatus (*random_bytes)(void *context, void *output, size_t length);
+    /* Optional navigator.platform value. Keep the string immutable and alive
+     * for the lifetime of the instance. */
+    const char *platform_name;
+    /* Device pixels per CSS pixel on the platform's primary surface.
+     * A window-specific measurement overrides this in AsterViewConfig.
+     * Zero preserves the 1:1 default for existing hosts. */
+    double device_pixel_ratio;
+    AsterPlatformIdentity identity;
+    /* Optional host-owned snapshot for this instance's output display. Keep it
+     * alive until destruction and update it on the runtime thread. Without a
+     * positive screen extent the view acts as a virtual full-screen display. */
+    const AsterScreenInfo *screen;
+    /* Optional plain-text clipboard writer. Borrowed, NUL-terminated UTF-8;
+     * length excludes the terminator. Hosts can reject unrepresentable text. */
+    AsterStatus (*clipboard_write_text)(void *context,const char *text,size_t length);
+    /* Optional synchronous fork-join parallel dispatch across host CPU cores.
+     * Splits [0, count) across up to parallel_workers participants (worker_id 0 =
+     * caller, 1..N-1 = worker threads) and returns only after all slices complete.
+     * NULL or parallel_workers <= 1 executes single-threaded on the caller thread. */
+    uint32_t parallel_workers;
+    void (*parallel_for)(void *context, uint32_t count, uint32_t min_grain,
+                         void (*fn)(void *user, uint32_t begin, uint32_t end, uint32_t worker_id),
+                         void *user);
+    /* Optional zero-copy read-only view for embedded/ROM files. Returned
+     * pointer must remain valid until file_close is called on this handle. */
+    const void *(*file_map)(void *context, void *file);
+} AsterPlatform;
+
+typedef struct {
+    bool local_files;
+    bool network;
+    bool remote_resources;
+    bool remote_to_local;
+    bool devices;
+} AsterPolicy;
+
+typedef struct {
+    AsterPlatform platform;
+    size_t memory_limit;
+    /* Deducted from the heap budget; caller accounts for static/stack RAM.
+     * Zero means unmeasured, not proof of zero static/stack usage. */
+    size_t reserved_bytes;
+    AsterPolicy policy;
+    /* Minimum interval between animation-frame callback batches. Zero selects
+     * the default 16 ms; the host still decides when to call pump/present. */
+    uint64_t frame_interval_ns;
+    /* Per-resource default for buffered loading. Zero selects 256 KiB.
+     * HTTP transport limits and the instance heap budget still apply. */
+    size_t resource_limit_bytes;
+    /* Optional preferred BCP 47 language tag for Web content and requests.
+     * Keep the string immutable and alive until destruction. NULL selects "en". */
+    const char *preferred_language;
+    /* Host preferences shared by CSS @media and Window.matchMedia. */
+    bool prefers_dark_color_scheme, prefers_reduced_motion;
+    /* Disable native page-text selection gestures and document selection ink.
+     * Script Selection/Range and text-entry control selections remain available. */
+    bool disable_page_text_selection;
+    /* Persistent network-file cache. Relative paths use the host working directory.
+     * Keep immutable until destroy. NULL or "" disables disk caching. */
+    const char *network_cache_directory;
+    /* Stack allowance for recursive native HTML pattern compilation, measured
+     * from validation entry. Zero selects 64 KiB. Set to available headroom on
+     * a dedicated task stack; an executing JS realm enforces its own guard too. */
+    size_t pattern_stack_limit_bytes;
+} AsterConfig;
+
+typedef struct {
+    size_t limit_bytes, reserved_bytes, live_bytes, peak_bytes, live_blocks;
+    uint64_t allocation_calls, allocation_failures;
+} AsterMemoryStats;
+
+void aster_config_init(AsterConfig *config);
+AsterStatus aster_create(const AsterConfig *config, Aster **instance);
+/* Stable until destroy. NULL for a NULL instance. Up to 127 bytes plus NUL. */
+const char *aster_user_agent(const Aster *instance);
+/* All runtime calls are owner-thread calls. Cross-thread producers must hand
+ * work to their host's owner-thread queue before invoking Aster. */
+void aster_close(Aster *instance);
+/* Cannot destroy inside a callback. close() is allowed there. */
+AsterStatus aster_destroy(Aster *instance);
+const char *aster_status_string(AsterStatus status);
+AsterMemoryStats aster_memory_stats(const Aster *instance);
+void *aster_allocate(Aster *instance, size_t bytes);
+void *aster_reallocate(Aster *instance, void *memory, size_t bytes);
+void aster_free(Aster *instance, void *memory);
+
+/* Instance monotonic clock, also the timestamp domain of queued input. */
+uint64_t aster_now_ns(const Aster *instance);
+
+typedef void (*AsterTask)(Aster *instance, void *context);
+AsterStatus aster_timer_start(Aster *instance, uint64_t delay_ns,
+                              uint64_t interval_ns, AsterTask task,
+                              void *context, uint64_t *id);
+bool aster_timer_cancel(Aster *instance, uint64_t id);
+/* Runs at most max_tasks input/timer/frame callbacks or native event dispatches.
+ * JS listeners and microtasks share the script execution-time guard.
+ * UINT64_MAX next_delay means idle; pending rendering events participate. */
+AsterStatus aster_pump(Aster *instance, size_t max_tasks,
+                       uint64_t *next_delay_ns);
+
+/* Also limit the time spent starting ordinary tasks in this batch. The current
+ * task, microtasks and rendering opportunity run to their usual boundary.
+ * Zero admits at most one ordinary task; UINT64_MAX disables the time limit.
+ * Ready tasks left behind request an immediate next turn via next_delay_ns. */
+AsterStatus aster_pump_for(Aster *instance, size_t max_tasks, uint64_t task_batch_ns,
+                           uint64_t *next_delay_ns);
+
+/* Mount a directory or .astp/.zip file once. Entry verification is performed;
+ * HTML execution is a separate document-layer operation. */
+AsterStatus aster_mount(Aster *instance, const char *path);
+AsterStatus aster_resource_open(Aster *instance, const char *relative_path,
+                                AsterResource **resource);
+uint64_t aster_resource_size(const AsterResource *resource);
+AsterStatus aster_resource_read(AsterResource *resource, void *buffer,
+                                size_t capacity, size_t *read);
+/* Native files and ZIP STORE only. A valid seek clears a latched I/O read
+ * error, allowing retry; integrity errors and DEFLATE streams are not reset. */
+AsterStatus aster_resource_seek(AsterResource *resource, uint64_t offset);
+void aster_resource_close(AsterResource *resource);
+AsterStatus aster_resource_read_all(Aster *instance, const char *path,
+                                    size_t limit, unsigned char **data,
+                                    size_t *size);
+bool aster_network_compiled(void);
+
+#ifdef __cplusplus
+}
+#endif
+#endif

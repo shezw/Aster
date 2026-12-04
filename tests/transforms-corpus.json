@@ -1,0 +1,60 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "scope": "Complete 2D transform origin/reference-box parsing and computed files, plus transform-invalid. transform-valid/computed combine deferred 3D; owned 2D function tests cover Alpha functions. No assertions removed.",
+  "files": [
+    {
+      "path": "css/css-transforms/parsing/transform-origin-valid.html",
+      "git_blob_sha": "d5c952ed0f78f93d1e5fa40c571c3ee1b3d8f958",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-transforms/parsing/transform-origin-valid.html",
+      "expected_tests": 16
+    },
+    {
+      "path": "css/css-transforms/parsing/transform-origin-invalid.html",
+      "git_blob_sha": "5533be4e22e1b67599f0a064ef9d7580736c7b76",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-transforms/parsing/transform-origin-invalid.html",
+      "expected_tests": 10
+    },
+    {
+      "path": "css/css-transforms/parsing/transform-origin-computed.html",
+      "git_blob_sha": "b8648b8a11a707ec06faa0fae7fd4879c0879631",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-transforms/parsing/transform-origin-computed.html",
+      "expected_tests": 23
+    },
+    {
+      "path": "css/css-transforms/parsing/transform-box-valid.html",
+      "git_blob_sha": "df53d327acf72fef155288094df41b4254e2d1b7",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-transforms/parsing/transform-box-valid.html",
+      "expected_tests": 5
+    },
+    {
+      "path": "css/css-transforms/parsing/transform-box-invalid.html",
+      "git_blob_sha": "af07a7e406ca640c8135802f2f0a8742b7b0e747",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-transforms/parsing/transform-box-invalid.html",
+      "expected_tests": 3
+    },
+    {
+      "path": "css/css-transforms/parsing/transform-box-computed.html",
+      "git_blob_sha": "d21beb20813fa66f3a47f03633904d2319441fe6",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-transforms/parsing/transform-box-computed.html",
+      "expected_tests": 5
+    },
+    {
+      "path": "css/css-transforms/parsing/transform-invalid.html",
+      "git_blob_sha": "3891f5e320c3327d5e82ec1659d35aeb1e8be419",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-transforms/parsing/transform-invalid.html",
+      "expected_tests": 20
+    }
+  ],
+  "resources": [
+    {
+      "path": "css/support/parsing-testcommon.js",
+      "git_blob_sha": "e2adffa46246f763f3fa369257a3d93a1af15aec",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/parsing-testcommon.js"
+    },
+    {
+      "path": "css/support/computed-testcommon.js",
+      "git_blob_sha": "8e746258061009f29f6ccdde164241729cf065b0",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/computed-testcommon.js"
+    }
+  ]
+}

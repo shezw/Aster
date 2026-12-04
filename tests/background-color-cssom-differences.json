@@ -1,0 +1,1370 @@
+[
+  {
+    "browser": "webkit",
+    "id": "color-00",
+    "phase": "specified",
+    "property": "background-image",
+    "aster": "linear-gradient(to right, color(srgb none 0.501961 0), blue)",
+    "reference": "linear-gradient(to right, rgb(0, 128, 0), blue)",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-00",
+    "phase": "specified",
+    "property": "background",
+    "aster": "linear-gradient(to right, color(srgb none 0.501961 0), blue)",
+    "reference": "linear-gradient(to right, rgb(0, 128, 0), blue)",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-00",
+    "phase": "computed",
+    "property": "background-image",
+    "aster": "linear-gradient(to right, color(srgb none 0.501961 0), rgb(0, 0, 255))",
+    "reference": "linear-gradient(to right, rgb(0, 128, 0), rgb(0, 0, 255))",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-00",
+    "phase": "computed",
+    "property": "background",
+    "aster": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb none 0.501961 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box",
+    "reference": "rgba(0, 0, 0, 0) linear-gradient(to right, rgb(0, 128, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-01",
+    "phase": "specified",
+    "property": "background-image",
+    "aster": "linear-gradient(to right, color(srgb 1 none 0.5 / none), blue)",
+    "reference": "linear-gradient(to right, rgba(255, 0, 128, 0), blue)",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-01",
+    "phase": "specified",
+    "property": "background",
+    "aster": "linear-gradient(to right, color(srgb 1 none 0.5 / none), blue)",
+    "reference": "linear-gradient(to right, rgba(255, 0, 128, 0), blue)",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-01",
+    "phase": "computed",
+    "property": "background-image",
+    "aster": "linear-gradient(to right, color(srgb 1 none 0.5 / none), rgb(0, 0, 255))",
+    "reference": "linear-gradient(to right, rgba(255, 0, 128, 0), rgb(0, 0, 255))",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-01",
+    "phase": "computed",
+    "property": "background",
+    "aster": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 1 none 0.5 / none), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box",
+    "reference": "rgba(0, 0, 0, 0) linear-gradient(to right, rgba(255, 0, 128, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-02",
+    "phase": "specified",
+    "property": "background-image",
+    "aster": "linear-gradient(to right, color(srgb none none none), blue)",
+    "reference": "linear-gradient(to right, rgb(0, 0, 0), blue)",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-02",
+    "phase": "specified",
+    "property": "background",
+    "aster": "linear-gradient(to right, color(srgb none none none), blue)",
+    "reference": "linear-gradient(to right, rgb(0, 0, 0), blue)",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-02",
+    "phase": "computed",
+    "property": "background-image",
+    "aster": "linear-gradient(to right, color(srgb none none none), rgb(0, 0, 255))",
+    "reference": "linear-gradient(to right, rgb(0, 0, 0), rgb(0, 0, 255))",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-02",
+    "phase": "computed",
+    "property": "background",
+    "aster": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb none none none), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box",
+    "reference": "rgba(0, 0, 0, 0) linear-gradient(to right, rgb(0, 0, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-03",
+    "phase": "specified",
+    "property": "background-image",
+    "aster": "linear-gradient(to right, hsl(none 100% 50%), blue)",
+    "reference": "linear-gradient(to right, rgb(255, 0, 0), blue)",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-03",
+    "phase": "specified",
+    "property": "background",
+    "aster": "linear-gradient(to right, hsl(none 100% 50%), blue)",
+    "reference": "linear-gradient(to right, rgb(255, 0, 0), blue)",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-03",
+    "phase": "computed",
+    "property": "background-image",
+    "aster": "linear-gradient(to right, hsl(none 100% 50%), rgb(0, 0, 255))",
+    "reference": "linear-gradient(to right, rgb(255, 0, 0), rgb(0, 0, 255))",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-03",
+    "phase": "computed",
+    "property": "background",
+    "aster": "rgba(0, 0, 0, 0) linear-gradient(to right, hsl(none 100% 50%), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box",
+    "reference": "rgba(0, 0, 0, 0) linear-gradient(to right, rgb(255, 0, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-04",
+    "phase": "specified",
+    "property": "background-image",
+    "aster": "linear-gradient(to right, hsl(120 none 50%), blue)",
+    "reference": "linear-gradient(to right, rgb(128, 128, 128), blue)",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-04",
+    "phase": "specified",
+    "property": "background",
+    "aster": "linear-gradient(to right, hsl(120 none 50%), blue)",
+    "reference": "linear-gradient(to right, rgb(128, 128, 128), blue)",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-04",
+    "phase": "computed",
+    "property": "background-image",
+    "aster": "linear-gradient(to right, hsl(120 none 50%), rgb(0, 0, 255))",
+    "reference": "linear-gradient(to right, rgb(128, 128, 128), rgb(0, 0, 255))",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-04",
+    "phase": "computed",
+    "property": "background",
+    "aster": "rgba(0, 0, 0, 0) linear-gradient(to right, hsl(120 none 50%), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box",
+    "reference": "rgba(0, 0, 0, 0) linear-gradient(to right, rgb(128, 128, 128), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-05",
+    "phase": "specified",
+    "property": "background-image",
+    "aster": "linear-gradient(to right, hsl(none none none / none), blue)",
+    "reference": "linear-gradient(to right, rgba(0, 0, 0, 0), blue)",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-05",
+    "phase": "specified",
+    "property": "background",
+    "aster": "linear-gradient(to right, hsl(none none none / none), blue)",
+    "reference": "linear-gradient(to right, rgba(0, 0, 0, 0), blue)",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-05",
+    "phase": "computed",
+    "property": "background-image",
+    "aster": "linear-gradient(to right, hsl(none none none / none), rgb(0, 0, 255))",
+    "reference": "linear-gradient(to right, rgba(0, 0, 0, 0), rgb(0, 0, 255))",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-05",
+    "phase": "computed",
+    "property": "background",
+    "aster": "rgba(0, 0, 0, 0) linear-gradient(to right, hsl(none none none / none), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box",
+    "reference": "rgba(0, 0, 0, 0) linear-gradient(to right, rgba(0, 0, 0, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-06",
+    "phase": "specified",
+    "property": "background-image",
+    "aster": "linear-gradient(to right, hwb(20 none 30% / 0.5), blue)",
+    "reference": "linear-gradient(to right, rgba(179, 60, 0, 0.5), blue)",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-06",
+    "phase": "specified",
+    "property": "background",
+    "aster": "linear-gradient(to right, hwb(20 none 30% / 0.5), blue)",
+    "reference": "linear-gradient(to right, rgba(179, 60, 0, 0.5), blue)",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-06",
+    "phase": "computed",
+    "property": "background-image",
+    "aster": "linear-gradient(to right, hwb(20 none 30% / 0.5), rgb(0, 0, 255))",
+    "reference": "linear-gradient(to right, rgba(179, 60, 0, 0.5), rgb(0, 0, 255))",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-06",
+    "phase": "computed",
+    "property": "background",
+    "aster": "rgba(0, 0, 0, 0) linear-gradient(to right, hwb(20 none 30% / 0.5), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box",
+    "reference": "rgba(0, 0, 0, 0) linear-gradient(to right, rgba(179, 60, 0, 0.5), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-07",
+    "phase": "specified",
+    "property": "background-image",
+    "aster": "linear-gradient(to right, hwb(none none none / none), blue)",
+    "reference": "linear-gradient(to right, rgba(255, 0, 0, 0), blue)",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-07",
+    "phase": "specified",
+    "property": "background",
+    "aster": "linear-gradient(to right, hwb(none none none / none), blue)",
+    "reference": "linear-gradient(to right, rgba(255, 0, 0, 0), blue)",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-07",
+    "phase": "computed",
+    "property": "background-image",
+    "aster": "linear-gradient(to right, hwb(none none none / none), rgb(0, 0, 255))",
+    "reference": "linear-gradient(to right, rgba(255, 0, 0, 0), rgb(0, 0, 255))",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-07",
+    "phase": "computed",
+    "property": "background",
+    "aster": "rgba(0, 0, 0, 0) linear-gradient(to right, hwb(none none none / none), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box",
+    "reference": "rgba(0, 0, 0, 0) linear-gradient(to right, rgba(255, 0, 0, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-13",
+    "phase": "specified",
+    "property": "background-image",
+    "aster": "linear-gradient(to right, color(srgb none 1 0 / 0), blue)",
+    "reference": "linear-gradient(to right, rgba(0, 255, 0, 0), blue)",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-13",
+    "phase": "specified",
+    "property": "background",
+    "aster": "linear-gradient(to right, color(srgb none 1 0 / 0), blue)",
+    "reference": "linear-gradient(to right, rgba(0, 255, 0, 0), blue)",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-13",
+    "phase": "computed",
+    "property": "background-image",
+    "aster": "linear-gradient(to right, color(srgb none 1 0 / 0), rgb(0, 0, 255))",
+    "reference": "linear-gradient(to right, rgba(0, 255, 0, 0), rgb(0, 0, 255))",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-13",
+    "phase": "computed",
+    "property": "background",
+    "aster": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb none 1 0 / 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box",
+    "reference": "rgba(0, 0, 0, 0) linear-gradient(to right, rgba(0, 255, 0, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-14",
+    "phase": "specified",
+    "property": "background-image",
+    "aster": "linear-gradient(to right, color(srgb 0 0 0 / none), blue)",
+    "reference": "linear-gradient(to right, rgba(0, 0, 0, 0), blue)",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-14",
+    "phase": "specified",
+    "property": "background",
+    "aster": "linear-gradient(to right, color(srgb 0 0 0 / none), blue)",
+    "reference": "linear-gradient(to right, rgba(0, 0, 0, 0), blue)",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-14",
+    "phase": "computed",
+    "property": "background-image",
+    "aster": "linear-gradient(to right, color(srgb 0 0 0 / none), rgb(0, 0, 255))",
+    "reference": "linear-gradient(to right, rgba(0, 0, 0, 0), rgb(0, 0, 255))",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "webkit",
+    "id": "color-14",
+    "phase": "computed",
+    "property": "background",
+    "aster": "rgba(0, 0, 0, 0) linear-gradient(to right, color(srgb 0 0 0 / none), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box",
+    "reference": "rgba(0, 0, 0, 0) linear-gradient(to right, rgba(0, 0, 0, 0), rgb(0, 0, 255)) repeat scroll 0% 0% / auto padding-box border-box",
+    "reason": "This WebKit build serializes missing components in rgb/hsl/hwb as zero in legacy rgb(a), losing source-space/none semantics. Aster preserves them per CSS Color 4; Blink agrees. Native pixel roundtrip is separately tested."
+  },
+  {
+    "browser": "blink",
+    "id": "color-00",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-00",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-00",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-00",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-00",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-00",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-00",
+    "phase": "specified",
+    "property": "background-color",
+    "aster": "transparent",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-01",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-01",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-01",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-01",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-01",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-01",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-01",
+    "phase": "specified",
+    "property": "background-color",
+    "aster": "transparent",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-02",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-02",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-02",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-02",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-02",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-02",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-02",
+    "phase": "specified",
+    "property": "background-color",
+    "aster": "transparent",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-03",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-03",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-03",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-03",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-03",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-03",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-03",
+    "phase": "specified",
+    "property": "background-color",
+    "aster": "transparent",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-04",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-04",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-04",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-04",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-04",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-04",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-04",
+    "phase": "specified",
+    "property": "background-color",
+    "aster": "transparent",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-05",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-05",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-05",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-05",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-05",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-05",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-05",
+    "phase": "specified",
+    "property": "background-color",
+    "aster": "transparent",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-06",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-06",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-06",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-06",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-06",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-06",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-06",
+    "phase": "specified",
+    "property": "background-color",
+    "aster": "transparent",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-07",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-07",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-07",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-07",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-07",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-07",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-07",
+    "phase": "specified",
+    "property": "background-color",
+    "aster": "transparent",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-08",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-08",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-08",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-08",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-08",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-08",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-08",
+    "phase": "specified",
+    "property": "background-color",
+    "aster": "transparent",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-09",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-09",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-09",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-09",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-09",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-09",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-09",
+    "phase": "specified",
+    "property": "background-color",
+    "aster": "transparent",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-10",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-10",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-10",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-10",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-10",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-10",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-10",
+    "phase": "specified",
+    "property": "background-color",
+    "aster": "transparent",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-11",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-11",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-11",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-11",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-11",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-11",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-11",
+    "phase": "specified",
+    "property": "background-color",
+    "aster": "transparent",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-12",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-12",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-12",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-12",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-12",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-12",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-12",
+    "phase": "specified",
+    "property": "background-color",
+    "aster": "transparent",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-13",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-13",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-13",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-13",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-13",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-13",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-13",
+    "phase": "specified",
+    "property": "background-color",
+    "aster": "transparent",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-14",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-14",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-14",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-14",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-14",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-14",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-14",
+    "phase": "specified",
+    "property": "background-color",
+    "aster": "transparent",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-15",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-15",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-15",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-15",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-15",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-15",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  },
+  {
+    "browser": "blink",
+    "id": "color-15",
+    "phase": "specified",
+    "property": "background-color",
+    "aster": "transparent",
+    "reference": "initial",
+    "reason": "Blink represents an omitted shorthand longhand as implicit initial; Aster and WebKit return its concrete initial value. Computed values match."
+  }
+]

@@ -1,0 +1,112 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "tree_cache": true,
+  "files": [
+    {
+      "path": "css/selectors/focus-visible-001.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/selectors/focus-visible-001.html",
+      "git_blob_sha": "956c91352a5ba07c71a947a54661784d87ddd719",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/selectors/focus-visible-002.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/selectors/focus-visible-002.html",
+      "git_blob_sha": "96182d2d0e83bdd2ec70c5deb4e7d1fea1cad22a",
+      "expected_tests": 14
+    },
+    {
+      "path": "css/selectors/focus-visible-003.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/selectors/focus-visible-003.html",
+      "git_blob_sha": "d246fd27396429466766aa24bebe26e2bc3e3d96",
+      "expected_tests": 12
+    },
+    {
+      "path": "css/selectors/focus-visible-004.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/selectors/focus-visible-004.html",
+      "git_blob_sha": "1bd1f9c3bdcbdb2c2e6c7ccf797bf8fe7fdb9733",
+      "expected_tests": 10
+    },
+    {
+      "path": "css/selectors/focus-visible-005.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/selectors/focus-visible-005.html",
+      "git_blob_sha": "a678261f69a250954ac86d8ce1f962262ec1fbed",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/selectors/focus-visible-006.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/selectors/focus-visible-006.html",
+      "git_blob_sha": "4008755ce2f955ca8c6ef9e1ac2ec48da572040f",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/selectors/focus-visible-007.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/selectors/focus-visible-007.html",
+      "git_blob_sha": "149a6f68fe8c300f5dd172b97d2f2974f5e31210",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/selectors/focus-visible-011.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/selectors/focus-visible-011.html",
+      "git_blob_sha": "b9dc10bee7d0185af38696dfc8eb30fd12cab79d",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/selectors/focus-visible-012.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/selectors/focus-visible-012.html",
+      "git_blob_sha": "fab6cc82b95b331d9debf8382c3bbcc2be11dbd6",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/selectors/focus-visible-013.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/selectors/focus-visible-013.html",
+      "git_blob_sha": "f79b704d397dddd304c2798d6668e4aba016079d",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/selectors/focus-visible-014.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/selectors/focus-visible-014.html",
+      "git_blob_sha": "a67ef1bd197dd874deac72ffbad12ae140698f9f",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/selectors/focus-visible-015.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/selectors/focus-visible-015.html",
+      "git_blob_sha": "323dec3e7ab7c8c6bb2c928ccd585061bbd37d02",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/selectors/focus-visible-016.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/selectors/focus-visible-016.html",
+      "git_blob_sha": "1b8beaa7337bb3cfb727d9a44518b410ccad6db5",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/selectors/focus-visible-021.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/selectors/focus-visible-021.html",
+      "git_blob_sha": "aa2df6a35003890ee0629fd8fc27797cb1013e10",
+      "expected_tests": 2
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "css/support/parsing-testcommon.js",
+      "git_blob_sha": "e2adffa46246f763f3fa369257a3d93a1af15aec",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/support/parsing-testcommon.js"
+    },
+    {
+      "path": "resources/testdriver-actions.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testdriver-actions.js",
+      "git_blob_sha": "616a90b36b1b2783205a69473179aad29a1d9919"
+    },
+    {
+      "path": "resources/testdriver.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testdriver.js",
+      "git_blob_sha": "d7002b0b0914f0eab9fbe23100d5df26eb3cec81"
+    }
+  ]
+}

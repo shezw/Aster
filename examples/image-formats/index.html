@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- Aster | A S T E R | 2026-11-18
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<html><head><meta charset="utf-8"><title>Aster image formats</title><link rel="stylesheet" href="app.css"></head>
+<body><h1>PNG + JPEG</h1><p id="status">Loading image samples…</p>
+<div class="samples">
+<div class="sample"><img id="baseline" src="baseline.jpg"><p>Baseline · 4:4:4</p></div>
+<div class="sample"><img id="progressive" src="progressive.jpg"><p>Progressive</p></div>
+<div class="sample"><img id="subsample" src="subsample420.jpg"><p>4:2:0</p></div>
+<div class="sample"><img id="gray" src="gray.jpg"><p>Grayscale</p></div>
+<div class="sample"><img id="rotated" src="orient-6-le.jpg"><p>EXIF · 90°</p></div>
+<div class="sample"><img id="png" src="image-0.png"><p>PNG retained</p></div>
+</div><button id="swap">Switch JPEG</button><p id="result"></p><script src="app.js"></script></body></html>

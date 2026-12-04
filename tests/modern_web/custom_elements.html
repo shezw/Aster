@@ -1,0 +1,86 @@
+<!doctype html>
+<!-- Aster | Rendered autonomous element lifecycle | 2026-11-25
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8">
+<title>Loading</title>
+<style>
+body { margin:0; background:white; font:18px sans-serif; color:#253630 }
+stock-card { display:block; position:absolute; left:16px; top:18px; width:280px; height:84px;
+             color:white; background:#50655c; }
+stock-card:defined[data-stock="4"] { background:#236c50; }
+stock-card:defined[data-stock="3"] { background:#315d9c; }
+button { position:absolute; top:122px; left:16px; width:160px; height:44px; }
+</style>
+<stock-card data-stock="4">Loading stock</stock-card><button>Reserve one</button>
+<script>
+const card=document.querySelector('stock-card');
+const events=[], checks=[];
+function check(name, condition) {
+    checks.push({name,passed:!!condition});
+    if (!condition) throw Error(name);
+}
+check('undefined style',!card.matches(':defined') && getComputedStyle(card).backgroundColor==='rgb(80, 101, 92)');
+const pending=customElements.whenDefined('stock-card');
+check('pending identity', pending===customElements.whenDefined('stock-card'));
+class Stock extends HTMLElement {
+    static get observedAttributes(){ return ['data-stock']; }
+    constructor(){ super(); events.push('construct'); }
+    connectedCallback(){ events.push('connect'); }
+    disconnectedCallback(){ events.push('disconnect'); }
+    adoptedCallback(oldDoc,newDoc){ events.push(oldDoc===document && this.ownerDocument===newDoc?'adopt-out':'adopt-in'); }
+    attributeChangedCallback(name,old,value,ns){
+        events.push([name,old,value,ns].join('/'));
+        this.textContent=value+' available';
+    }
+}
+customElements.define('stock-card',Stock);
+check('markup upgrades in place',document.querySelector('stock-card')===card && card instanceof Stock);
+check('style invalidated on upgrade',card.matches(':defined') && getComputedStyle(card).backgroundColor==='rgb(35, 108, 80)');
+check('upgrade order',events.join(',')==='construct,data-stock//4/,connect');
+check('constructor lookup',customElements.get('stock-card')===Stock && customElements.getName(Stock)==='stock-card');
+const native=document.createElement('stock-card');
+check('fresh and direct construction',native instanceof Stock && (new Stock()).localName==='stock-card');
+const foreign=document.implementation.createHTMLDocument();
+events.length=0;
+document.body.appendChild(native);
+foreign.adoptNode(native);
+document.body.appendChild(native);
+native.remove();
+check('adoption and connection order',events.join(',')==='connect,disconnect,adopt-out,adopt-in,connect,disconnect');
+const fragment=document.createDocumentFragment();
+const late=document.createElement('stock-detail');
+fragment.appendChild(late);
+class Detail extends HTMLElement {}
+customElements.define('stock-detail',Detail);
+check('detached candidate stays pending',!(late instanceof Detail));
+customElements.upgrade(fragment);
+check('explicit detached upgrade',late instanceof Detail);
+pending.then(ctor=>{
+    check('resolved definition',ctor===Stock);
+    document.title=card.textContent;
+});
+document.querySelector('button').onclick=()=>{
+    card.dataset.stock='3';
+    check('synchronous rendered mutation',card.textContent==='3 available');
+    document.title=card.textContent;
+};
+</script>
+<script>
+const parserEvents=[];
+class StockMarker extends HTMLElement {
+    constructor(){ super();parserEvents.push('construct:'+this.hasAttribute('title')); }
+    connectedCallback(){ parserEvents.push('connect:'+this.childNodes.length); }
+    static get observedAttributes(){return ['title'];}
+    attributeChangedCallback(){parserEvents.push('attribute');}
+}
+customElements.define('stock-marker',StockMarker);
+</script>
+<stock-marker title="stamp"><span></span></stock-marker>
+<script>
+check('parser constructs before attributes and children',parserEvents.join(',')==='construct:false,attribute,connect:0');
+if(location.hash==='#reference') setTimeout(()=>{
+    document.querySelector('button').click();
+    check('stock color',getComputedStyle(card).backgroundColor==='rgb(49, 93, 156)');
+    globalThis.__wptResults=checks;globalThis.__wptFinished=true;
+},0);
+</script>

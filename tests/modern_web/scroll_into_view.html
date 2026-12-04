@@ -1,0 +1,72 @@
+<!-- Aster | Element.scrollIntoView geometry, events and painted target | 2026-11-26
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<!doctype html><meta charset="utf-8"><style>
+*{margin:0;padding:0;border:0} body{padding:20px 10px}
+#outer,#inner{height:140px;width:300px;overflow:auto}
+#outer{scroll-padding-top:4px} #inner{height:100px}
+.space{height:300px} #target{height:50px;background:#2e986a}
+</style>
+<div id="outer"><div class="space"></div><div id="inner"><div class="space"></div><div id="target"></div><div class="space"></div></div><div class="space"></div></div>
+<script>
+const outer=document.getElementById('outer'),inner=document.getElementById('inner'),target=document.getElementById('target');
+const results={};
+const record=(name,ok,detail)=>results[name]={ok,detail};
+const instant={behavior:'instant'};
+const reset=()=>{inner.scrollTo({...instant,top:0});outer.scrollTo({...instant,top:0});};
+const pair=()=>[inner.scrollTop,outer.scrollTop];
+const at=(a,b)=>inner.scrollTop===a && outer.scrollTop===b;
+const frame=()=>new Promise(r=>requestAnimationFrame(r));
+(async()=>{
+    const reads=[];
+    const options=new Proxy({container:'nearest'},{get(o,k){reads.push(k);return o[k];}});
+    const near=await target.scrollIntoView(options);
+    record('nearest-port',at(300,0),pair());
+    record('dictionary-order',reads.join(',')==='behavior,block,container,inline',reads);
+    record('result',near && near.interrupted===false,near);
+    reset();await target.scrollIntoView(false);
+    record('boolean-end',at(250,260),pair());
+    reset();await target.scrollIntoView({block:'center'});
+    record('center',at(275,278),pair());
+    reset();await target.scrollIntoView({block:'nearest'});
+    record('nearest-edge',at(250,260),pair());
+    const before=pair();await target.scrollIntoView({block:'nearest'});
+    record('already-visible',at(...before),pair());
+    const hidden=document.createElement('div');
+    hidden.style.display='none';inner.appendChild(hidden);
+    const noBox=await hidden.scrollIntoView();hidden.remove();
+    const detached=await hidden.scrollIntoView();
+    record('no-box',at(...before) && noBox.interrupted===false && detached.interrupted===false,pair());
+    let invalid=false,brand=false;
+    try{await target.scrollIntoView({block:'typo'});}catch(e){invalid=e instanceof TypeError;}
+    try{await Element.prototype.scrollIntoView.call({});}catch(e){brand=e instanceof TypeError;}
+    record('conversion',invalid && brand && Element.prototype.scrollIntoView.length===0,[invalid,brand]);
+    reset();
+    const pending=target.scrollIntoView({behavior:'smooth'});
+    const startsAtOrigin=at(0,0);
+    const smooth=await pending;
+    record('nested-smooth',startsAtOrigin && at(300,296) && !smooth.interrupted,pair());
+    reset();
+    const interrupted=target.scrollIntoView({behavior:'smooth'});
+    inner.scrollTo({...instant,top:50});
+    const stopped=await interrupted;
+    record('one-interrupted',stopped.interrupted && at(50,296),pair());
+    reset();inner.style.scrollBehavior='smooth';
+    const mixed=target.scrollIntoView();
+    const starting=pair();
+    const mixedResult=await mixed;
+    record('css-per-container',starting[0]===0 && starting[1]===296 && at(300,296) && !mixedResult.interrupted,starting);
+    inner.scrollTop=150;
+    const setterStart=inner.scrollTop;
+    for(let n=0;n<60 && inner.scrollTop!==150;n++)await frame();
+    record('css-scroll-property',setterStart===300 && inner.scrollTop===150,[setterStart,inner.scrollTop]);
+    inner.style.scrollBehavior='auto';
+    reset();await frame();await frame();
+    const counts=[0,0];
+    inner.addEventListener('scroll',()=>++counts[0]);outer.addEventListener('scroll',()=>++counts[1]);
+    await target.scrollIntoView();await frame();await frame();
+    const y=target.getBoundingClientRect().top;
+    record('paint-hit-events',y===24 && document.elementFromPoint(230,40)===target && counts.every(n=>n>0),[y,...counts]);
+    console.log('READING_RESULT '+JSON.stringify(results));
+    globalThis.__wptResults=results;globalThis.__wptFinished=true;
+})().catch(e=>console.log('SCROLL_INTO_ERROR '+e.stack));
+</script>

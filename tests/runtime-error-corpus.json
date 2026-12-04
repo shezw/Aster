@@ -1,0 +1,182 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "scope": "Top-level Window runtime script errors, including inline, external, data URL, content handlers and string timers. Two-origin script behavior is exercised separately. Child realm dispatch remains on the iframe track.",
+  "files": [
+    {
+      "path": "html/webappapis/scripting/processing-model-2/addEventListener.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/addEventListener.html",
+      "git_blob_sha": "dbb1cdd5a90171f86eb25da035402b1d23467107",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/body-onerror-compile-error-data-url.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/body-onerror-compile-error-data-url.html",
+      "git_blob_sha": "66e1dfed4dd182ab33a68d79881d6096fd13ba67",
+      "expected_tests": 2,
+      "expected_exception_messages": [
+        "SyntaxError: unexpected token in expression: ')'\n    at data:text/javascript,for(;){}:1:6\n"
+      ]
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/body-onerror-compile-error.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/body-onerror-compile-error.html",
+      "git_blob_sha": "0f65f73999172bebf4157e3fddc7313293fba06e",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/body-onerror-runtime-error.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/body-onerror-runtime-error.html",
+      "git_blob_sha": "faaddd9ed9541766576e084a76a762007dd9a2cb",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/compile-error-data-url.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/compile-error-data-url.html",
+      "git_blob_sha": "08ce2f348f1949965cee533937a02507a8bc7515",
+      "expected_tests": 2,
+      "expected_exception_messages": [
+        "SyntaxError: unexpected token in expression: ')'\n    at data:text/javascript,for(;){}:1:6\n"
+      ]
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/compile-error-in-attribute.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/compile-error-in-attribute.html",
+      "git_blob_sha": "864d09fc1e958ab20e25d90da349d377fd8a0403",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/compile-error-in-body-onerror.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/compile-error-in-body-onerror.html",
+      "git_blob_sha": "0b094e71c358fdb7dee9d24c699b999b6a5d91fc",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/compile-error-in-setInterval.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/compile-error-in-setInterval.html",
+      "git_blob_sha": "79ca7d524a23e6053bdfd2d2d2e18f461fb2b1d7",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/compile-error-in-setTimeout.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/compile-error-in-setTimeout.html",
+      "git_blob_sha": "1bb730e13418540985edabe6be49ac97d29246b8",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/compile-error-same-origin-with-hash.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/compile-error-same-origin-with-hash.html",
+      "git_blob_sha": "c367e6cb2f01a6061b72ba7eb888f20f2f9b2ffc",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/compile-error-same-origin.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/compile-error-same-origin.html",
+      "git_blob_sha": "71c28b584d662d71385f5f5cb4f0fb67ae81ee3e",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/compile-error.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/compile-error.html",
+      "git_blob_sha": "a4bdfd9c471548f26e943e34e44e8bca7736fede",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/runtime-error-data-url.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/runtime-error-data-url.html",
+      "git_blob_sha": "485ce90aa6047b9b7d0f2c5dc5b8667f6d28f662",
+      "expected_tests": 2,
+      "expected_exception_messages": [
+        "ReferenceError: 'undefined_variable' is not defined\n    at <eval> (data:text/javascript,undefined_variable;:1:1)\n"
+      ]
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/runtime-error-in-attribute.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/runtime-error-in-attribute.html",
+      "git_blob_sha": "b4f69da7a2236a2b78bf0b7da0eb89bdbe771143",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/runtime-error-in-body-onerror.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/runtime-error-in-body-onerror.html",
+      "git_blob_sha": "e0fd1dcbd54803778ef05a019d86f10756320504",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/runtime-error-in-setInterval.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/runtime-error-in-setInterval.html",
+      "git_blob_sha": "090e1dd78e03d942cebb44bded4f0d79ab051c6a",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/runtime-error-in-setTimeout.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/runtime-error-in-setTimeout.html",
+      "git_blob_sha": "cebcd4346ceedec493ce91a396886e9fab68f465",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/runtime-error-in-window-onerror.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/runtime-error-in-window-onerror.html",
+      "git_blob_sha": "150a793b79ea99abe5d1ec71fdb517bc8140bd81",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/runtime-error-same-origin-with-hash.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/runtime-error-same-origin-with-hash.html",
+      "git_blob_sha": "dc6ec059a5a77243b33a341ebb284b28dd7d483d",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/runtime-error-same-origin.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/runtime-error-same-origin.html",
+      "git_blob_sha": "8f3cfb70b2adfee91e0d06b6be42553bc3a70bcf",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/runtime-error.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/runtime-error.html",
+      "git_blob_sha": "7907494aa6685c8f3b5579dfbc1d4dc2e6d16700",
+      "expected_tests": 2
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/window-onerror-event-throw-null.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/window-onerror-event-throw-null.html",
+      "git_blob_sha": "566b2919c286e41bde6777b095cd44f4eba761db",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/window-onerror-parse-error.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/window-onerror-parse-error.html",
+      "git_blob_sha": "3c21df49c94f0bedca4902a19cc92724c6031bf9",
+      "expected_tests": 3
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/window-onerror-runtime-error-throw.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/window-onerror-runtime-error-throw.html",
+      "git_blob_sha": "4b2bc1f22cb071b5340c0cf3e41345ca8bf9b9d9",
+      "expected_tests": 3
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/window-onerror-runtime-error.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/window-onerror-runtime-error.html",
+      "git_blob_sha": "1fdab521ae6f63d72faa707eea593ffa16331d13",
+      "expected_tests": 3
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/support/syntax-error.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/support/syntax-error.js",
+      "git_blob_sha": "0f74a6fca63abdec0e7ed36c71ac7cf1fca5a02d"
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/support/undefined-variable.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/support/undefined-variable.js",
+      "git_blob_sha": "e73a62ceda3c31228d1557cb4cfdafb156d740aa"
+    }
+  ]
+}

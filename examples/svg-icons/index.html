@@ -1,0 +1,42 @@
+<!doctype html>
+<!-- Aster | A S T E R | 2026-11-18
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<html lang="zh-CN"><head><meta charset="utf-8"><title>Aster SVG icons</title>
+<style>
+body{margin:24px;background-color:#f3f5f9;color:#234b76;font-size:20px}
+h1{font-size:28px;margin:0 0 20px}.icons{display:flex;gap:24px;margin-bottom:24px}
+.icons svg{width:80px;height:80px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+button{padding:10px 18px;margin-right:12px;font-size:18px;background-color:white;border:1px solid #8394a8;border-radius:8px}
+#detail{margin-top:20px}#indicator{transition:opacity 400ms linear}
+.swatches{display:flex;gap:24px;margin-bottom:16px}.swatches svg{width:200px;height:72px}
+body.dim #indicator{opacity:.2}
+</style></head><body>
+<h1>SVG 图标与页面共用主题</h1>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="icon-home" viewBox="0 0 24 24"><path d="M3 11L12 3L21 11M5 10V21H19V10M9 21V14H15V21"/></symbol>
+<symbol id="icon-calendar" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="15" rx="2"/><path d="M3 11H21M8 3V8M16 3V8"/><circle cx="8" cy="16" r="1" fill="currentColor" stroke="none"/></symbol>
+<symbol id="icon-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path id="hand" d="M12 6V12L16 15"/></symbol>
+<symbol id="icon-wlan" viewBox="0 0 24 24"><path d="M3 9Q12 1 21 9M6 13Q12 7 18 13M9 17Q12 14 15 17"/><circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/></symbol>
+</defs></svg>
+<div class="icons">
+<svg viewBox="0 0 24 24"><use href="#icon-home"/></svg>
+<svg viewBox="0 0 24 24"><use href="#icon-calendar"/></svg>
+<svg viewBox="0 0 24 24"><use href="#icon-clock"/></svg>
+<svg id="indicator" viewBox="0 0 24 24"><use href="#icon-wlan"/></svg>
+<svg viewBox="0 0 24 24" style="color:#9b375c"><use href="#icon-clock"/></svg>
+</div>
+<div class="swatches">
+<svg viewBox="0 0 200 72"><defs><linearGradient id="tone"><stop offset="0" stop-color="currentColor"/><stop id="accent" offset="1" stop-color="#37b7bd"/></linearGradient></defs><rect x="2" y="2" width="196" height="68" rx="10" fill="url(#tone)"/></svg>
+<svg viewBox="0 0 200 72"><defs><radialGradient id="glow" fx=".35" fy=".45" fr=".1"><stop offset="0" stop-color="#ffe3a3"/><stop offset="1" stop-color="currentColor"/></radialGradient></defs><rect x="2" y="2" width="196" height="68" rx="10" fill="url(#glow)"/></svg>
+<svg viewBox="0 0 200 72"><defs><clipPath id="cut"><rect id="clip-window" x="24" y="8" width="152" height="56" rx="12"/><circle cx="24" cy="36" r="20"/></clipPath></defs><rect x="2" y="2" width="196" height="68" fill="url(#tone)" clip-path="url(#cut)"/></svg>
+</div>
+<button id="theme">切换主题色</button><button id="clock">修改路径</button><button id="opacity">透明度动效</button><button id="gradient">渐变方向</button><button id="clipping">修改裁剪</button>
+<p id="detail">共享图标、渐变和组合裁剪。修改主题、色标与裁剪轮廓后直接重绘。</p>
+<script>
+let dark=false,changed=false,dim=false,rotated=false,clipped=false;
+document.getElementById('theme').addEventListener('click',()=>{dark=!dark;document.body.style.color=dark?'#9b375c':'#234b76'});
+document.getElementById('clock').addEventListener('click',()=>{changed=!changed;document.getElementById('hand').setAttribute('d',changed?'M7 12H12L15 7':'M12 6V12L16 15')});
+document.getElementById('opacity').addEventListener('click',()=>{dim=!dim;document.body.className=dim?'dim':''});
+document.getElementById('gradient').addEventListener('click',()=>{rotated=!rotated;document.getElementById('tone').setAttribute('gradientTransform',rotated?'rotate(90 .5 .5)':'rotate(0)');document.getElementById('accent').setAttribute('stop-color',rotated?'#e99b42':'#37b7bd')});
+document.getElementById('clipping').addEventListener('click',()=>{clipped=!clipped;document.getElementById('clip-window').setAttribute('width',clipped?'70':'152')});
+</script></body></html>

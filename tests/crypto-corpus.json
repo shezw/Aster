@@ -1,0 +1,22 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "harness": [
+    "wpt_quota_error.js"
+  ],
+  "files": [
+    {
+      "path": "WebCryptoAPI/getRandomValues.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/WebCryptoAPI/getRandomValues.any.js",
+      "git_blob_sha": "8fd18a81deff398f10e3f84ea6aa806f38debf81",
+      "global": "window",
+      "expected_tests": 39
+    },
+    {
+      "path": "WebCryptoAPI/randomUUID.https.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/WebCryptoAPI/randomUUID.https.any.js",
+      "git_blob_sha": "600a9728f0b1474c4443f5d0406af5aad4b43d52",
+      "global": "window",
+      "expected_tests": 3
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- Aster | A S T E R | 2026-11-20
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Batch inspection</title>
+<h1>Batch inspection</h1>
+<p><label for="batch">Units inspected</label> <progress id="batch" max="4"></progress></p>
+<p id="status">Waiting for the next batch.</p>
+<button id="receive">Receive four units</button>
+<button id="inspect" disabled>Mark one inspected</button>
+<script>
+const batch = document.getElementById('batch');
+const statusLine = document.getElementById('status');
+const receive = document.getElementById('receive');
+const inspect = document.getElementById('inspect');
+receive.onclick = () => {
+    batch.value = 0;
+    receive.disabled = true;
+    inspect.disabled = false;
+    statusLine.textContent = '0 of 4 inspected';
+};
+inspect.onclick = () => {
+    batch.value += 1;
+    statusLine.textContent = batch.value + ' of ' + batch.max + ' inspected';
+    if (batch.position === 1) {
+        inspect.disabled = true;
+        receive.disabled = false;
+    }
+};
+</script>
+</html>

@@ -1,0 +1,578 @@
+[
+  {
+    "browser": "webkit",
+    "id": "lists-0",
+    "phase": "specified",
+    "property": "background",
+    "aster": "",
+    "reference": "url(\"a\") no-repeat, url(\"b\")",
+    "reason": "CSSOM 6.7.2 requires an empty shorthand when independent list lengths cannot be represented exactly. Both reference engines return text that changes longhands on round trip; lists-0 changes the second layer repeat behavior."
+  },
+  {
+    "browser": "webkit",
+    "id": "lists-1",
+    "phase": "specified",
+    "property": "background",
+    "aster": "",
+    "reference": "url(\"a\") no-repeat, space",
+    "reason": "CSSOM 6.7.2 requires an empty shorthand when independent list lengths cannot be represented exactly. Both reference engines return text that changes longhands on round trip; lists-0 changes the second layer repeat behavior."
+  },
+  {
+    "browser": "webkit",
+    "id": "lists-2",
+    "phase": "specified",
+    "property": "background",
+    "aster": "",
+    "reference": "url(\"a\") 0% 0% / 10px auto, url(\"b\") 0% 0% / 20px auto, 0% 0% / 30px auto",
+    "reason": "CSSOM 6.7.2 requires an empty shorthand when independent list lengths cannot be represented exactly. Both reference engines return text that changes longhands on round trip; lists-0 changes the second layer repeat behavior."
+  },
+  {
+    "browser": "webkit",
+    "id": "lists-3",
+    "phase": "specified",
+    "property": "background",
+    "aster": "",
+    "reference": "url(\"a\") 0% 0% / 10px auto, url(\"b\") 0% 0% / 20px auto",
+    "reason": "CSSOM 6.7.2 requires an empty shorthand when independent list lengths cannot be represented exactly. Both reference engines return text that changes longhands on round trip; lists-0 changes the second layer repeat behavior."
+  },
+  {
+    "browser": "blink",
+    "id": "shorthand-0",
+    "phase": "specified",
+    "property": "background-image",
+    "aster": "none",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "shorthand-0",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "shorthand-0",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "shorthand-0",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "shorthand-0",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "shorthand-0",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "shorthand-0",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "shorthand-1",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%, 0% 0%",
+    "reference": "",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "shorthand-1",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto, auto",
+    "reference": "initial, initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "shorthand-1",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "no-repeat, repeat",
+    "reference": "no-repeat, initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "shorthand-1",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll, scroll",
+    "reference": "initial, initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "shorthand-1",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box, padding-box",
+    "reference": "initial, initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "shorthand-1",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box, border-box",
+    "reference": "initial, initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "shorthand-2",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "shorthand-2",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "shorthand-2",
+    "phase": "specified",
+    "property": "background",
+    "aster": "url(\"a\") left center / contain red",
+    "reference": "url(\"a\") left center / contain padding-box border-box red",
+    "reason": "Blink retains explicitly authored initial origin/clip values; Aster and WebKit omit those redundant components. The longhands and computed rendering values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "shorthand-3",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "shorthand-3",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "shorthand-3",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-0",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-0",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-0",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-0",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-0",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-0",
+    "phase": "specified",
+    "property": "background-color",
+    "aster": "transparent",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-0",
+    "phase": "specified",
+    "property": "background",
+    "aster": "",
+    "reference": "url(\"a\") no-repeat, url(\"b\")",
+    "reason": "CSSOM 6.7.2 requires an empty shorthand when independent list lengths cannot be represented exactly. Both reference engines return text that changes longhands on round trip; lists-0 changes the second layer repeat behavior."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-1",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-1",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-1",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-1",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-1",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-1",
+    "phase": "specified",
+    "property": "background-color",
+    "aster": "transparent",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-1",
+    "phase": "specified",
+    "property": "background",
+    "aster": "",
+    "reference": "url(\"a\") no-repeat, space",
+    "reason": "CSSOM 6.7.2 requires an empty shorthand when independent list lengths cannot be represented exactly. Both reference engines return text that changes longhands on round trip; lists-0 changes the second layer repeat behavior."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-2",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-2",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-2",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-2",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-2",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-2",
+    "phase": "specified",
+    "property": "background-color",
+    "aster": "transparent",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-2",
+    "phase": "specified",
+    "property": "background",
+    "aster": "",
+    "reference": "url(\"a\") 0% 0% / 10px auto, url(\"b\") 0% 0% / 20px auto,  0% 0% / 30px auto",
+    "reason": "CSSOM 6.7.2 requires an empty shorthand when independent list lengths cannot be represented exactly. Both reference engines return text that changes longhands on round trip; lists-0 changes the second layer repeat behavior."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-3",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-3",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-3",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-3",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-3",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-3",
+    "phase": "specified",
+    "property": "background-color",
+    "aster": "transparent",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-3",
+    "phase": "specified",
+    "property": "background",
+    "aster": "",
+    "reference": "url(\"a\") 0% 0% / 10px auto, url(\"b\") 0% 0% / 20px auto",
+    "reason": "CSSOM 6.7.2 requires an empty shorthand when independent list lengths cannot be represented exactly. Both reference engines return text that changes longhands on round trip; lists-0 changes the second layer repeat behavior."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-4",
+    "phase": "specified",
+    "property": "background-image",
+    "aster": "none",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-4",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-4",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-4",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-4",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-4",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-4",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-5",
+    "phase": "specified",
+    "property": "background-position",
+    "aster": "0% 0%",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-5",
+    "phase": "specified",
+    "property": "background-size",
+    "aster": "auto",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-5",
+    "phase": "specified",
+    "property": "background-repeat",
+    "aster": "repeat",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-5",
+    "phase": "specified",
+    "property": "background-attachment",
+    "aster": "scroll",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-5",
+    "phase": "specified",
+    "property": "background-origin",
+    "aster": "padding-box",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  },
+  {
+    "browser": "blink",
+    "id": "lists-5",
+    "phase": "specified",
+    "property": "background-clip",
+    "aster": "border-box",
+    "reference": "initial",
+    "reason": "Blink exposes implicit initial markers (or empty position) from shorthand expansion. Aster and WebKit expose the concrete initial longhand values; all resolved values agree."
+  }
+]

@@ -1,0 +1,2351 @@
+[
+  {
+    "name": "row natural",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;\"><div id=\"b\" style=\"width:80px;height:20px\"></div><div id=\"c\" style=\"width:100px;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        40
+      ],
+      "b": [
+        0,
+        0,
+        80,
+        20
+      ],
+      "c": [
+        80,
+        0,
+        100,
+        40
+      ]
+    }
+  },
+  {
+    "name": "grow equal",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;\"><div id=\"b\" style=\"flex:1;height:20px\"></div><div id=\"c\" style=\"flex:1;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        40
+      ],
+      "b": [
+        0,
+        0,
+        150,
+        20
+      ],
+      "c": [
+        150,
+        0,
+        150,
+        40
+      ]
+    }
+  },
+  {
+    "name": "grow weighted",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;\"><div id=\"b\" style=\"flex:1 1 30px;height:20px\"></div><div id=\"c\" style=\"flex:2 1 30px;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        40
+      ],
+      "b": [
+        0,
+        0,
+        110,
+        20
+      ],
+      "c": [
+        110,
+        0,
+        190,
+        40
+      ]
+    }
+  },
+  {
+    "name": "fractional grow sum",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;\"><div id=\"b\" style=\"flex:.2 0 50px;height:20px\"></div><div id=\"c\" style=\"flex:.3 0 50px;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        40
+      ],
+      "b": [
+        0,
+        0,
+        90,
+        20
+      ],
+      "c": [
+        90,
+        0,
+        110,
+        40
+      ]
+    }
+  },
+  {
+    "name": "freeze maximum",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;\"><div id=\"b\" style=\"flex:1;max-width:60px;height:20px\"></div><div id=\"c\" style=\"flex:1;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        40
+      ],
+      "b": [
+        0,
+        0,
+        60,
+        20
+      ],
+      "c": [
+        60,
+        0,
+        240,
+        40
+      ]
+    }
+  },
+  {
+    "name": "freeze minimum",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;\"><div id=\"b\" style=\"flex:1;min-width:220px;height:20px\"></div><div id=\"c\" style=\"flex:1;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        40
+      ],
+      "b": [
+        0,
+        0,
+        220,
+        20
+      ],
+      "c": [
+        220,
+        0,
+        80,
+        40
+      ]
+    }
+  },
+  {
+    "name": "weighted shrink",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;width:150px\"><div id=\"b\" style=\"flex:0 1 100px;min-width:0;height:20px\"></div><div id=\"c\" style=\"flex:0 1 200px;min-width:0;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        150,
+        40
+      ],
+      "b": [
+        0,
+        0,
+        50,
+        20
+      ],
+      "c": [
+        50,
+        0,
+        100,
+        40
+      ]
+    }
+  },
+  {
+    "name": "frozen shrink minimum",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;width:150px\"><div id=\"b\" style=\"flex:0 1 100px;min-width:80px;height:20px\"></div><div id=\"c\" style=\"flex:0 1 200px;min-width:0;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        150,
+        40
+      ],
+      "b": [
+        0,
+        0,
+        80,
+        20
+      ],
+      "c": [
+        80,
+        0,
+        70,
+        40
+      ]
+    }
+  },
+  {
+    "name": "min wins max",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;\"><div id=\"b\" style=\"flex:1;min-width:200px;max-width:50px;height:20px\"></div><div id=\"c\" style=\"flex:1;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        40
+      ],
+      "b": [
+        0,
+        0,
+        200,
+        20
+      ],
+      "c": [
+        200,
+        0,
+        100,
+        40
+      ]
+    }
+  },
+  {
+    "name": "padding border basis",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;gap:10px;padding:10px;border:2px solid\"><div id=\"b\" style=\"flex:1 1 40px;padding:10px;border:2px solid;height:20px\"></div><div id=\"c\" style=\"flex:1 1 40px;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        324,
+        68
+      ],
+      "b": [
+        12,
+        12,
+        157,
+        44
+      ],
+      "c": [
+        179,
+        12,
+        133,
+        40
+      ]
+    }
+  },
+  {
+    "name": "negative inner flex basis",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;\"><div id=\"b\" style=\"box-sizing:border-box;flex:1 1 0px;padding:20px;border:5px solid;height:60px\"></div><div id=\"c\" style=\"flex:1 1 0px;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        60
+      ],
+      "b": [
+        0,
+        0,
+        150,
+        60
+      ],
+      "c": [
+        150,
+        0,
+        150,
+        40
+      ]
+    },
+    "blink_expected": {
+      "a": [
+        0,
+        0,
+        300,
+        60
+      ],
+      "b": [
+        0,
+        0,
+        175,
+        60
+      ],
+      "c": [
+        175,
+        0,
+        125,
+        40
+      ]
+    },
+    "browser_difference": "CSS Flexbox 9.2 ignores the content-size zero floor while computing flex base size. Aster retains the negative inner base, matching WebKit; this Blink build floors it before distributing space."
+  },
+  {
+    "name": "row reverse",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;flex-direction:row-reverse;gap:10px\"><div id=\"b\" style=\"width:80px;height:20px\"></div><div id=\"c\" style=\"width:100px;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        40
+      ],
+      "b": [
+        220,
+        0,
+        80,
+        20
+      ],
+      "c": [
+        110,
+        0,
+        100,
+        40
+      ]
+    }
+  },
+  {
+    "name": "row rtl",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;direction:rtl;gap:10px\"><div id=\"b\" style=\"width:80px;height:20px\"></div><div id=\"c\" style=\"width:100px;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        40
+      ],
+      "b": [
+        220,
+        0,
+        80,
+        20
+      ],
+      "c": [
+        110,
+        0,
+        100,
+        40
+      ]
+    }
+  },
+  {
+    "name": "reverse rtl",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;direction:rtl;flex-direction:row-reverse;gap:10px\"><div id=\"b\" style=\"width:80px;height:20px\"></div><div id=\"c\" style=\"width:100px;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        40
+      ],
+      "b": [
+        0,
+        0,
+        80,
+        20
+      ],
+      "c": [
+        90,
+        0,
+        100,
+        40
+      ]
+    }
+  },
+  {
+    "name": "order stable",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;gap:10px\"><div id=\"b\" style=\"order:2;width:50px;height:20px\"></div><div id=\"c\" style=\"order:-1;width:60px;height:30px\"></div><div id=\"d\" style=\"order:2;width:70px;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        40
+      ],
+      "b": [
+        70,
+        0,
+        50,
+        20
+      ],
+      "c": [
+        0,
+        0,
+        60,
+        30
+      ],
+      "d": [
+        130,
+        0,
+        70,
+        40
+      ]
+    }
+  },
+  {
+    "name": "justify center",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;justify-content:center;gap:10px\"><div id=\"b\" style=\"width:50px;height:20px\"></div><div id=\"c\" style=\"width:60px;height:30px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        30
+      ],
+      "b": [
+        90,
+        0,
+        50,
+        20
+      ],
+      "c": [
+        150,
+        0,
+        60,
+        30
+      ]
+    }
+  },
+  {
+    "name": "justify flex-end",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;justify-content:flex-end;gap:10px\"><div id=\"b\" style=\"width:50px;height:20px\"></div><div id=\"c\" style=\"width:60px;height:30px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        30
+      ],
+      "b": [
+        180,
+        0,
+        50,
+        20
+      ],
+      "c": [
+        240,
+        0,
+        60,
+        30
+      ]
+    }
+  },
+  {
+    "name": "justify space-between",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;justify-content:space-between;gap:10px\"><div id=\"b\" style=\"width:50px;height:20px\"></div><div id=\"c\" style=\"width:60px;height:30px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        30
+      ],
+      "b": [
+        0,
+        0,
+        50,
+        20
+      ],
+      "c": [
+        240,
+        0,
+        60,
+        30
+      ]
+    }
+  },
+  {
+    "name": "justify space-around",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;justify-content:space-around;gap:10px\"><div id=\"b\" style=\"width:50px;height:20px\"></div><div id=\"c\" style=\"width:60px;height:30px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        30
+      ],
+      "b": [
+        45,
+        0,
+        50,
+        20
+      ],
+      "c": [
+        195,
+        0,
+        60,
+        30
+      ]
+    }
+  },
+  {
+    "name": "justify space-evenly",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;justify-content:space-evenly;gap:10px\"><div id=\"b\" style=\"width:50px;height:20px\"></div><div id=\"c\" style=\"width:60px;height:30px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        30
+      ],
+      "b": [
+        60,
+        0,
+        50,
+        20
+      ],
+      "c": [
+        180,
+        0,
+        60,
+        30
+      ]
+    }
+  },
+  {
+    "name": "auto main margins",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;\"><div id=\"b\" style=\"width:50px;height:20px;margin-left:auto\"></div><div id=\"c\" style=\"width:60px;height:30px;margin:0 auto\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        30
+      ],
+      "b": [
+        63.328125,
+        0,
+        50,
+        20
+      ],
+      "c": [
+        176.671875,
+        0,
+        60,
+        30
+      ]
+    }
+  },
+  {
+    "name": "cross stretch",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;height:100px;align-items:stretch\"><div id=\"b\" style=\"width:80px\"></div><div id=\"c\" style=\"width:100px;height:30px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        100
+      ],
+      "b": [
+        0,
+        0,
+        80,
+        100
+      ],
+      "c": [
+        80,
+        0,
+        100,
+        30
+      ]
+    }
+  },
+  {
+    "name": "cross center",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;height:100px;align-items:center\"><div id=\"b\" style=\"width:80px\"></div><div id=\"c\" style=\"width:100px;height:30px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        100
+      ],
+      "b": [
+        0,
+        50,
+        80,
+        0
+      ],
+      "c": [
+        80,
+        35,
+        100,
+        30
+      ]
+    }
+  },
+  {
+    "name": "cross flex-end",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;height:100px;align-items:flex-end\"><div id=\"b\" style=\"width:80px\"></div><div id=\"c\" style=\"width:100px;height:30px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        100
+      ],
+      "b": [
+        0,
+        100,
+        80,
+        0
+      ],
+      "c": [
+        80,
+        70,
+        100,
+        30
+      ]
+    }
+  },
+  {
+    "name": "cross flex-start",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;height:100px;align-items:flex-start\"><div id=\"b\" style=\"width:80px\"></div><div id=\"c\" style=\"width:100px;height:30px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        100
+      ],
+      "b": [
+        0,
+        0,
+        80,
+        0
+      ],
+      "c": [
+        80,
+        0,
+        100,
+        30
+      ]
+    }
+  },
+  {
+    "name": "self alignment",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;height:100px;align-items:center\"><div id=\"b\" style=\"width:80px;height:20px;align-self:flex-end\"></div><div id=\"c\" style=\"width:100px;height:30px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        100
+      ],
+      "b": [
+        0,
+        80,
+        80,
+        20
+      ],
+      "c": [
+        80,
+        35,
+        100,
+        30
+      ]
+    }
+  },
+  {
+    "name": "auto cross margins",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;height:100px\"><div id=\"b\" style=\"width:80px;height:20px;margin-top:auto\"></div><div id=\"c\" style=\"width:100px;height:30px;margin:auto 0\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        100
+      ],
+      "b": [
+        0,
+        80,
+        80,
+        20
+      ],
+      "c": [
+        80,
+        35,
+        100,
+        30
+      ]
+    }
+  },
+  {
+    "name": "stretch min max",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;height:100px\"><div id=\"b\" style=\"width:80px;max-height:40px\"></div><div id=\"c\" style=\"width:100px;min-height:130px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        100
+      ],
+      "b": [
+        0,
+        0,
+        80,
+        40
+      ],
+      "c": [
+        80,
+        0,
+        100,
+        130
+      ]
+    }
+  },
+  {
+    "name": "wrap natural",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;width:200px;flex-wrap:wrap;gap:10px\"><div id=\"b\" style=\"width:80px;height:20px\"></div><div id=\"c\" style=\"width:80px;height:40px\"></div><div id=\"d\" style=\"width:80px;height:30px\"></div><div id=\"e\" style=\"width:80px;height:50px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        200,
+        100
+      ],
+      "b": [
+        0,
+        0,
+        80,
+        20
+      ],
+      "c": [
+        90,
+        0,
+        80,
+        40
+      ],
+      "d": [
+        0,
+        50,
+        80,
+        30
+      ],
+      "e": [
+        90,
+        50,
+        80,
+        50
+      ]
+    }
+  },
+  {
+    "name": "wrap align stretch",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;width:200px;height:200px;flex-wrap:wrap;gap:10px;align-content:stretch\"><div id=\"b\" style=\"width:80px;height:20px\"></div><div id=\"c\" style=\"width:80px;height:40px\"></div><div id=\"d\" style=\"width:80px;height:30px\"></div><div id=\"e\" style=\"width:80px;height:50px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        200,
+        200
+      ],
+      "b": [
+        0,
+        0,
+        80,
+        20
+      ],
+      "c": [
+        90,
+        0,
+        80,
+        40
+      ],
+      "d": [
+        0,
+        100,
+        80,
+        30
+      ],
+      "e": [
+        90,
+        100,
+        80,
+        50
+      ]
+    }
+  },
+  {
+    "name": "wrap align center",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;width:200px;height:200px;flex-wrap:wrap;gap:10px;align-content:center\"><div id=\"b\" style=\"width:80px;height:20px\"></div><div id=\"c\" style=\"width:80px;height:40px\"></div><div id=\"d\" style=\"width:80px;height:30px\"></div><div id=\"e\" style=\"width:80px;height:50px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        200,
+        200
+      ],
+      "b": [
+        0,
+        50,
+        80,
+        20
+      ],
+      "c": [
+        90,
+        50,
+        80,
+        40
+      ],
+      "d": [
+        0,
+        100,
+        80,
+        30
+      ],
+      "e": [
+        90,
+        100,
+        80,
+        50
+      ]
+    }
+  },
+  {
+    "name": "wrap align space-between",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;width:200px;height:200px;flex-wrap:wrap;gap:10px;align-content:space-between\"><div id=\"b\" style=\"width:80px;height:20px\"></div><div id=\"c\" style=\"width:80px;height:40px\"></div><div id=\"d\" style=\"width:80px;height:30px\"></div><div id=\"e\" style=\"width:80px;height:50px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        200,
+        200
+      ],
+      "b": [
+        0,
+        0,
+        80,
+        20
+      ],
+      "c": [
+        90,
+        0,
+        80,
+        40
+      ],
+      "d": [
+        0,
+        150,
+        80,
+        30
+      ],
+      "e": [
+        90,
+        150,
+        80,
+        50
+      ]
+    }
+  },
+  {
+    "name": "wrap align space-around",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;width:200px;height:200px;flex-wrap:wrap;gap:10px;align-content:space-around\"><div id=\"b\" style=\"width:80px;height:20px\"></div><div id=\"c\" style=\"width:80px;height:40px\"></div><div id=\"d\" style=\"width:80px;height:30px\"></div><div id=\"e\" style=\"width:80px;height:50px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        200,
+        200
+      ],
+      "b": [
+        0,
+        25,
+        80,
+        20
+      ],
+      "c": [
+        90,
+        25,
+        80,
+        40
+      ],
+      "d": [
+        0,
+        125,
+        80,
+        30
+      ],
+      "e": [
+        90,
+        125,
+        80,
+        50
+      ]
+    }
+  },
+  {
+    "name": "wrap align space-evenly",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;width:200px;height:200px;flex-wrap:wrap;gap:10px;align-content:space-evenly\"><div id=\"b\" style=\"width:80px;height:20px\"></div><div id=\"c\" style=\"width:80px;height:40px\"></div><div id=\"d\" style=\"width:80px;height:30px\"></div><div id=\"e\" style=\"width:80px;height:50px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        200,
+        200
+      ],
+      "b": [
+        0,
+        33.328125,
+        80,
+        20
+      ],
+      "c": [
+        90,
+        33.328125,
+        80,
+        40
+      ],
+      "d": [
+        0,
+        116.65625,
+        80,
+        30
+      ],
+      "e": [
+        90,
+        116.65625,
+        80,
+        50
+      ]
+    }
+  },
+  {
+    "name": "wrap align flex-end",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;width:200px;height:200px;flex-wrap:wrap;gap:10px;align-content:flex-end\"><div id=\"b\" style=\"width:80px;height:20px\"></div><div id=\"c\" style=\"width:80px;height:40px\"></div><div id=\"d\" style=\"width:80px;height:30px\"></div><div id=\"e\" style=\"width:80px;height:50px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        200,
+        200
+      ],
+      "b": [
+        0,
+        100,
+        80,
+        20
+      ],
+      "c": [
+        90,
+        100,
+        80,
+        40
+      ],
+      "d": [
+        0,
+        150,
+        80,
+        30
+      ],
+      "e": [
+        90,
+        150,
+        80,
+        50
+      ]
+    }
+  },
+  {
+    "name": "wrap reverse",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;width:200px;height:200px;flex-wrap:wrap-reverse;gap:10px;align-content:space-between;align-items:flex-start\"><div id=\"b\" style=\"width:80px;height:20px\"></div><div id=\"c\" style=\"width:80px;height:40px\"></div><div id=\"d\" style=\"width:80px;height:30px\"></div><div id=\"e\" style=\"width:80px;height:50px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        200,
+        200
+      ],
+      "b": [
+        0,
+        180,
+        80,
+        20
+      ],
+      "c": [
+        90,
+        160,
+        80,
+        40
+      ],
+      "d": [
+        0,
+        20,
+        80,
+        30
+      ],
+      "e": [
+        90,
+        0,
+        80,
+        50
+      ]
+    }
+  },
+  {
+    "name": "column auto",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;flex-direction:column;gap:10px\"><div id=\"b\" style=\"height:20px\"></div><div id=\"c\" style=\"height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        70
+      ],
+      "b": [
+        0,
+        0,
+        300,
+        20
+      ],
+      "c": [
+        0,
+        30,
+        300,
+        40
+      ]
+    }
+  },
+  {
+    "name": "column grow",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;flex-direction:column;height:200px;gap:10px\"><div id=\"b\" style=\"flex:1 1 20px\"></div><div id=\"c\" style=\"flex:2 1 40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        200
+      ],
+      "b": [
+        0,
+        0,
+        300,
+        63.328125
+      ],
+      "c": [
+        0,
+        73.328125,
+        300,
+        126.671875
+      ]
+    }
+  },
+  {
+    "name": "column shrink",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;flex-direction:column;height:100px\"><div id=\"b\" style=\"height:80px\"></div><div id=\"c\" style=\"height:120px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        100
+      ],
+      "b": [
+        0,
+        0,
+        300,
+        40
+      ],
+      "c": [
+        0,
+        40,
+        300,
+        60
+      ]
+    }
+  },
+  {
+    "name": "column reverse",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;flex-direction:column-reverse;height:200px;gap:10px\"><div id=\"b\" style=\"height:20px\"></div><div id=\"c\" style=\"height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        200
+      ],
+      "b": [
+        0,
+        180,
+        300,
+        20
+      ],
+      "c": [
+        0,
+        130,
+        300,
+        40
+      ]
+    }
+  },
+  {
+    "name": "column rtl",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;flex-direction:column;height:200px;direction:rtl;align-items:flex-start\"><div id=\"b\" style=\"width:80px;height:20px\"></div><div id=\"c\" style=\"width:100px;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        200
+      ],
+      "b": [
+        220,
+        0,
+        80,
+        20
+      ],
+      "c": [
+        200,
+        20,
+        100,
+        40
+      ]
+    }
+  },
+  {
+    "name": "column min height grow",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;flex-direction:column;min-height:200px\"><div id=\"b\" style=\"flex:1 1 20px\"></div><div id=\"c\" style=\"flex:1 1 40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        200
+      ],
+      "b": [
+        0,
+        0,
+        300,
+        90
+      ],
+      "c": [
+        0,
+        90,
+        300,
+        110
+      ]
+    }
+  },
+  {
+    "name": "column max height wrap",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;flex-direction:column;max-height:100px;flex-wrap:wrap;gap:10px;align-content:flex-start\"><div id=\"b\" style=\"width:80px;height:60px\"></div><div id=\"c\" style=\"width:100px;height:60px\"></div><div id=\"d\" style=\"width:60px;height:30px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        100
+      ],
+      "b": [
+        0,
+        0,
+        80,
+        60
+      ],
+      "c": [
+        90,
+        0,
+        100,
+        60
+      ],
+      "d": [
+        90,
+        70,
+        60,
+        30
+      ]
+    }
+  },
+  {
+    "name": "column wrap",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;flex-direction:column;height:100px;flex-wrap:wrap;gap:10px;align-content:space-between\"><div id=\"b\" style=\"width:80px;height:60px\"></div><div id=\"c\" style=\"width:100px;height:60px\"></div><div id=\"d\" style=\"width:60px;height:30px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        100
+      ],
+      "b": [
+        0,
+        0,
+        80,
+        60
+      ],
+      "c": [
+        200,
+        0,
+        100,
+        60
+      ],
+      "d": [
+        200,
+        70,
+        60,
+        30
+      ]
+    }
+  },
+  {
+    "name": "percentage main gap",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;column-gap:10%\"><div id=\"b\" style=\"flex:1;height:20px\"></div><div id=\"c\" style=\"flex:1;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        40
+      ],
+      "b": [
+        0,
+        0,
+        135,
+        20
+      ],
+      "c": [
+        165,
+        0,
+        135,
+        40
+      ]
+    }
+  },
+  {
+    "name": "percentage margins",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;\"><div id=\"b\" style=\"flex:1;margin:5%;padding:5%;height:20px\"></div><div id=\"c\" style=\"flex:1;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        80
+      ],
+      "b": [
+        15,
+        15,
+        150,
+        50
+      ],
+      "c": [
+        180,
+        0,
+        120,
+        40
+      ]
+    }
+  },
+  {
+    "name": "stretch percentage child",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;height:100px\"><div id=\"b\" style=\"width:100px\"><div id=\"d\" style=\"height:50%;width:50%\"></div></div><div id=\"c\" style=\"width:100px;height:30px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        100
+      ],
+      "b": [
+        0,
+        0,
+        100,
+        100
+      ],
+      "d": [
+        0,
+        0,
+        50,
+        50
+      ],
+      "c": [
+        100,
+        0,
+        100,
+        30
+      ]
+    }
+  },
+  {
+    "name": "grow percentage child",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;flex-direction:column;height:200px\"><div id=\"b\" style=\"flex:1\"><div id=\"d\" style=\"height:50%;width:50%\"></div></div><div id=\"c\" style=\"flex:1\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        200
+      ],
+      "b": [
+        0,
+        0,
+        300,
+        100
+      ],
+      "d": [
+        0,
+        0,
+        150,
+        50
+      ],
+      "c": [
+        0,
+        100,
+        300,
+        100
+      ]
+    }
+  },
+  {
+    "name": "content automatic minimum",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;width:100px\"><div id=\"b\" style=\"\">Longword</div><div id=\"c\" style=\"\">anotherword</div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        100,
+        30
+      ],
+      "b": [
+        0,
+        0,
+        95.234375,
+        30
+      ],
+      "c": [
+        95.234375,
+        0,
+        122.78125,
+        30
+      ]
+    }
+  },
+  {
+    "name": "zero automatic minimum",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;width:100px\"><div id=\"b\" style=\"min-width:0\">Longword</div><div id=\"c\" style=\"min-width:0\">anotherword</div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        100,
+        30
+      ],
+      "b": [
+        0,
+        0,
+        43.6875,
+        30
+      ],
+      "c": [
+        43.6875,
+        0,
+        56.3125,
+        30
+      ]
+    }
+  },
+  {
+    "name": "overflow automatic minimum",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;width:100px\"><div id=\"b\" style=\"overflow:hidden\">Longword</div><div id=\"c\" style=\"overflow:auto\">anotherword</div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        100,
+        30
+      ],
+      "b": [
+        0,
+        0,
+        43.6875,
+        30
+      ],
+      "c": [
+        43.6875,
+        0,
+        56.3125,
+        30
+      ]
+    }
+  },
+  {
+    "name": "anonymous text item",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;width:300px;gap:10px\">  Alpha beta <div id=\"b\" style=\"width:70px;height:40px\"></div> gamma </div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        40
+      ],
+      "b": [
+        111.046875,
+        0,
+        70,
+        40
+      ]
+    }
+  },
+  {
+    "name": "anonymous whitespace ignored",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;gap:10px\"> \n\t<div id=\"b\" style=\"width:70px;height:40px\"></div> \n<div id=\"c\" style=\"width:90px;height:20px\"></div> \t</div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        40
+      ],
+      "b": [
+        0,
+        0,
+        70,
+        40
+      ],
+      "c": [
+        80,
+        0,
+        90,
+        20
+      ]
+    }
+  },
+  {
+    "name": "row baseline",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;align-items:baseline\"><div id=\"b\" style=\"font-size:16px;line-height:24px\">Alpha</div><div id=\"c\" style=\"font-size:32px;line-height:44px\">Beta</div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        44
+      ],
+      "b": [
+        0,
+        16,
+        43.0625,
+        24
+      ],
+      "c": [
+        43.0625,
+        0,
+        68.359375,
+        44
+      ]
+    }
+  },
+  {
+    "name": "row baseline margins",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;align-items:baseline;padding:10px\"><div id=\"b\" style=\"margin-top:10px;font-size:16px;line-height:24px\">Alpha</div><div id=\"c\" style=\"font-size:32px;line-height:44px\">Beta</div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        320,
+        64
+      ],
+      "b": [
+        10,
+        26,
+        43.0625,
+        24
+      ],
+      "c": [
+        53.0625,
+        10,
+        68.359375,
+        44
+      ]
+    }
+  },
+  {
+    "name": "row synthetic baseline",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;align-items:baseline\"><div id=\"b\" style=\"width:70px;height:40px\"></div><div id=\"c\" style=\"font-size:20px;line-height:30px\">Beta</div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        48
+      ],
+      "b": [
+        0,
+        0,
+        70,
+        40
+      ],
+      "c": [
+        70,
+        18,
+        42.734375,
+        30
+      ]
+    }
+  },
+  {
+    "name": "nested flex",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;height:120px;gap:10px\"><div id=\"b\" style=\"display:flex;flex:1;flex-direction:column\"><div id=\"d\" style=\"flex:1\"></div><div id=\"e\" style=\"flex:2\"></div></div><div id=\"c\" style=\"flex:1\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        120
+      ],
+      "b": [
+        0,
+        0,
+        145,
+        120
+      ],
+      "d": [
+        0,
+        0,
+        145,
+        40
+      ],
+      "e": [
+        0,
+        40,
+        145,
+        80
+      ],
+      "c": [
+        155,
+        0,
+        145,
+        120
+      ]
+    }
+  },
+  {
+    "name": "inline-flex intrinsic",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;display:inline-flex;width:max-content;gap:10px\"><div id=\"b\" style=\"width:70px;height:20px\"></div><div id=\"c\" style=\"width:90px;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        2,
+        170,
+        40
+      ],
+      "b": [
+        0,
+        2,
+        70,
+        20
+      ],
+      "c": [
+        80,
+        2,
+        90,
+        40
+      ]
+    }
+  },
+  {
+    "name": "flex intrinsic",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;display:flex;width:max-content;gap:10px\"><div id=\"b\" style=\"width:70px;height:20px\"></div><div id=\"c\" style=\"width:90px;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        170,
+        40
+      ],
+      "b": [
+        0,
+        0,
+        70,
+        20
+      ],
+      "c": [
+        80,
+        0,
+        90,
+        40
+      ]
+    }
+  },
+  {
+    "name": "edge minimum intrinsic cross height",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;height:20px\"><div id=\"b\" style=\"flex:1;min-height:min-content\">one<br>two</div><div id=\"c\" style=\"flex:1\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        20
+      ],
+      "b": [
+        0,
+        0,
+        150,
+        60
+      ],
+      "c": [
+        150,
+        0,
+        150,
+        20
+      ]
+    },
+    "webkit_expected": {
+      "a": [
+        0,
+        0,
+        300,
+        20
+      ],
+      "b": [
+        0,
+        0,
+        150,
+        20
+      ],
+      "c": [
+        150,
+        0,
+        150,
+        20
+      ]
+    },
+    "browser_difference": "CSS Sizing intrinsic min-height constrains stretched height to content height; Blink resolves 60px, this WebKit build stretches to 20px. Aster follows the content minimum."
+  },
+  {
+    "name": "edge maximum intrinsic cross height",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;height:100px\"><div id=\"b\" style=\"flex:1;max-height:min-content\">one<br>two</div><div id=\"c\" style=\"flex:1\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        100
+      ],
+      "b": [
+        0,
+        0,
+        150,
+        60
+      ],
+      "c": [
+        150,
+        0,
+        150,
+        100
+      ]
+    }
+  },
+  {
+    "name": "edge cross overflow auto margins",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;height:20px\"><div id=\"b\" style=\"width:60px;height:60px;margin-top:auto;margin-bottom:auto\"></div><div id=\"c\" style=\"width:60px;height:40px;margin-bottom:auto\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        20
+      ],
+      "b": [
+        0,
+        0,
+        60,
+        60
+      ],
+      "c": [
+        60,
+        0,
+        60,
+        40
+      ]
+    }
+  },
+  {
+    "name": "edge cross reverse overflow auto margins",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;height:20px;flex-wrap:wrap-reverse\"><div id=\"b\" style=\"width:60px;height:60px;margin-top:auto;margin-bottom:auto\"></div><div id=\"c\" style=\"width:60px;height:40px;margin-bottom:auto\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        20
+      ],
+      "b": [
+        0,
+        -40,
+        60,
+        60
+      ],
+      "c": [
+        60,
+        -40,
+        60,
+        40
+      ]
+    }
+  },
+  {
+    "name": "edge safe center overflow",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;height:20px;align-items:safe center;justify-content:safe center\"><div id=\"b\" style=\"flex:none;width:400px;height:60px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        20
+      ],
+      "b": [
+        0,
+        0,
+        400,
+        60
+      ]
+    }
+  },
+  {
+    "name": "edge reverse start alignment",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;flex-direction:row-reverse;justify-content:start;height:60px\"><div id=\"b\" style=\"width:40px;height:20px\"></div><div id=\"c\" style=\"width:60px;height:30px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        60
+      ],
+      "b": [
+        60,
+        0,
+        40,
+        20
+      ],
+      "c": [
+        0,
+        0,
+        60,
+        30
+      ]
+    }
+  },
+  {
+    "name": "edge reverse end alignment",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;flex-direction:row-reverse;justify-content:end;height:60px\"><div id=\"b\" style=\"width:40px;height:20px\"></div><div id=\"c\" style=\"width:60px;height:30px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        60
+      ],
+      "b": [
+        260,
+        0,
+        40,
+        20
+      ],
+      "c": [
+        200,
+        0,
+        60,
+        30
+      ]
+    }
+  },
+  {
+    "name": "edge mixed baseline groups",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;height:120px;align-items:baseline\"><div id=\"b\" style=\"width:90px\">one<br>two</div><div id=\"c\" style=\"width:90px;align-self:last baseline\">one<br>two<br>three</div><div id=\"d\" style=\"width:90px;align-self:last baseline\">one</div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        120
+      ],
+      "b": [
+        0,
+        0,
+        90,
+        60
+      ],
+      "c": [
+        90,
+        30,
+        90,
+        90
+      ],
+      "d": [
+        180,
+        90,
+        90,
+        30
+      ]
+    }
+  },
+  {
+    "name": "edge last baseline group",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;height:120px;align-items:last baseline\"><div id=\"b\" style=\"width:90px\">one<br>two</div><div id=\"c\" style=\"width:90px\">one</div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        120
+      ],
+      "b": [
+        0,
+        60,
+        90,
+        60
+      ],
+      "c": [
+        90,
+        90,
+        90,
+        30
+      ]
+    }
+  },
+  {
+    "name": "edge intrinsic flex factor",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;width:max-content\"><div id=\"b\" style=\"flex:1 0 50px\"><div style=\"width:120px;height:20px\"></div></div><div id=\"c\" style=\"flex:2 0 50px\"><div style=\"width:70px;height:20px\"></div></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        190,
+        20
+      ],
+      "b": [
+        0,
+        0,
+        120,
+        20
+      ],
+      "c": [
+        120,
+        0,
+        70,
+        20
+      ]
+    }
+  },
+  {
+    "name": "edge intrinsic column wrap",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;display:inline-flex;width:auto;height:60px;flex-flow:column wrap;align-content:flex-start\"><div id=\"b\" style=\"flex:none;width:40px;height:40px\"></div><div id=\"c\" style=\"flex:none;width:60px;height:40px\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        100,
+        60
+      ],
+      "b": [
+        0,
+        0,
+        40,
+        40
+      ],
+      "c": [
+        40,
+        0,
+        60,
+        40
+      ]
+    },
+    "webkit_expected": {
+      "a": [
+        0,
+        0,
+        60,
+        60
+      ],
+      "b": [
+        0,
+        0,
+        40,
+        40
+      ],
+      "c": [
+        40,
+        0,
+        60,
+        40
+      ]
+    },
+    "browser_difference": "CSS Flexbox 9.9.2 sums cross sizes of the wrapped columns under an intrinsic constraint. Blink gives 100px; this WebKit build only uses the largest individual contribution (60px). Aster follows the sum."
+  },
+  {
+    "name": "edge column reverse wrap auto margin",
+    "html": "<div id=\"a\" style=\"display:flex;width:300px;width:100px;height:200px;flex-flow:column-reverse wrap;align-content:flex-start\"><div id=\"b\" style=\"height:25%;margin-bottom:auto\"><div style=\"width:20px;height:10px\"></div></div><div id=\"c\" style=\"width:60px;height:25%\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        100,
+        200
+      ],
+      "b": [
+        0,
+        50,
+        60,
+        50
+      ],
+      "c": [
+        0,
+        0,
+        60,
+        50
+      ]
+    }
+  },
+  {
+    "name": "edge reverse baseline groups",
+    "html": "<div id=a style=\"display:flex;width:300px;height:120px;flex-wrap:wrap-reverse;align-items:last baseline\"><div id=b style=\"width:90px\">one<br>two</div><div id=c style=\"width:90px\">one</div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        120
+      ],
+      "b": [
+        0,
+        0,
+        90,
+        60
+      ],
+      "c": [
+        90,
+        30,
+        90,
+        30
+      ]
+    }
+  },
+  {
+    "name": "edge overflow last baseline",
+    "html": "<div id=a style=\"display:flex;width:300px;height:120px;height:20px;align-items:last baseline\"><div id=b style=\"width:90px\">one<br>two</div><div id=c style=\"width:90px\">one</div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        300,
+        20
+      ],
+      "b": [
+        0,
+        -40,
+        90,
+        60
+      ],
+      "c": [
+        90,
+        -10,
+        90,
+        30
+      ]
+    }
+  },
+  {
+    "name": "many stable order ties",
+    "html": "<div id=a style=\"display:flex;width:800px\"><div id=n0 style=\"flex:none;width:10px;height:20px;order:-4\"></div><div id=n1 style=\"flex:none;width:10px;height:20px;order:4\"></div><div id=n2 style=\"flex:none;width:10px;height:20px;order:3\"></div><div id=n3 style=\"flex:none;width:10px;height:20px;order:2\"></div><div id=n4 style=\"flex:none;width:10px;height:20px;order:1\"></div><div id=n5 style=\"flex:none;width:10px;height:20px;order:0\"></div><div id=n6 style=\"flex:none;width:10px;height:20px;order:-1\"></div><div id=n7 style=\"flex:none;width:10px;height:20px;order:-2\"></div><div id=n8 style=\"flex:none;width:10px;height:20px;order:-3\"></div><div id=n9 style=\"flex:none;width:10px;height:20px;order:-4\"></div><div id=n10 style=\"flex:none;width:10px;height:20px;order:4\"></div><div id=n11 style=\"flex:none;width:10px;height:20px;order:3\"></div><div id=n12 style=\"flex:none;width:10px;height:20px;order:2\"></div><div id=n13 style=\"flex:none;width:10px;height:20px;order:1\"></div><div id=n14 style=\"flex:none;width:10px;height:20px;order:0\"></div><div id=n15 style=\"flex:none;width:10px;height:20px;order:-1\"></div><div id=n16 style=\"flex:none;width:10px;height:20px;order:-2\"></div><div id=n17 style=\"flex:none;width:10px;height:20px;order:-3\"></div><div id=n18 style=\"flex:none;width:10px;height:20px;order:-4\"></div><div id=n19 style=\"flex:none;width:10px;height:20px;order:4\"></div><div id=n20 style=\"flex:none;width:10px;height:20px;order:3\"></div><div id=n21 style=\"flex:none;width:10px;height:20px;order:2\"></div><div id=n22 style=\"flex:none;width:10px;height:20px;order:1\"></div><div id=n23 style=\"flex:none;width:10px;height:20px;order:0\"></div><div id=n24 style=\"flex:none;width:10px;height:20px;order:-1\"></div><div id=n25 style=\"flex:none;width:10px;height:20px;order:-2\"></div><div id=n26 style=\"flex:none;width:10px;height:20px;order:-3\"></div><div id=n27 style=\"flex:none;width:10px;height:20px;order:-4\"></div><div id=n28 style=\"flex:none;width:10px;height:20px;order:4\"></div><div id=n29 style=\"flex:none;width:10px;height:20px;order:3\"></div><div id=n30 style=\"flex:none;width:10px;height:20px;order:2\"></div><div id=n31 style=\"flex:none;width:10px;height:20px;order:1\"></div><div id=n32 style=\"flex:none;width:10px;height:20px;order:0\"></div><div id=n33 style=\"flex:none;width:10px;height:20px;order:-1\"></div><div id=n34 style=\"flex:none;width:10px;height:20px;order:-2\"></div><div id=n35 style=\"flex:none;width:10px;height:20px;order:-3\"></div><div id=n36 style=\"flex:none;width:10px;height:20px;order:-4\"></div><div id=n37 style=\"flex:none;width:10px;height:20px;order:4\"></div><div id=n38 style=\"flex:none;width:10px;height:20px;order:3\"></div><div id=n39 style=\"flex:none;width:10px;height:20px;order:2\"></div><div id=n40 style=\"flex:none;width:10px;height:20px;order:1\"></div><div id=n41 style=\"flex:none;width:10px;height:20px;order:0\"></div><div id=n42 style=\"flex:none;width:10px;height:20px;order:-1\"></div><div id=n43 style=\"flex:none;width:10px;height:20px;order:-2\"></div><div id=n44 style=\"flex:none;width:10px;height:20px;order:-3\"></div><div id=n45 style=\"flex:none;width:10px;height:20px;order:-4\"></div><div id=n46 style=\"flex:none;width:10px;height:20px;order:4\"></div><div id=n47 style=\"flex:none;width:10px;height:20px;order:3\"></div><div id=n48 style=\"flex:none;width:10px;height:20px;order:2\"></div><div id=n49 style=\"flex:none;width:10px;height:20px;order:1\"></div><div id=n50 style=\"flex:none;width:10px;height:20px;order:0\"></div><div id=n51 style=\"flex:none;width:10px;height:20px;order:-1\"></div><div id=n52 style=\"flex:none;width:10px;height:20px;order:-2\"></div><div id=n53 style=\"flex:none;width:10px;height:20px;order:-3\"></div><div id=n54 style=\"flex:none;width:10px;height:20px;order:-4\"></div><div id=n55 style=\"flex:none;width:10px;height:20px;order:4\"></div><div id=n56 style=\"flex:none;width:10px;height:20px;order:3\"></div><div id=n57 style=\"flex:none;width:10px;height:20px;order:2\"></div><div id=n58 style=\"flex:none;width:10px;height:20px;order:1\"></div><div id=n59 style=\"flex:none;width:10px;height:20px;order:0\"></div><div id=n60 style=\"flex:none;width:10px;height:20px;order:-1\"></div><div id=n61 style=\"flex:none;width:10px;height:20px;order:-2\"></div><div id=n62 style=\"flex:none;width:10px;height:20px;order:-3\"></div><div id=n63 style=\"flex:none;width:10px;height:20px;order:-4\"></div><div id=n64 style=\"flex:none;width:10px;height:20px;order:4\"></div></div>",
+    "expected": {
+      "a": [
+        0,
+        0,
+        800,
+        20
+      ],
+      "n0": [
+        0,
+        0,
+        10,
+        20
+      ],
+      "n1": [
+        570,
+        0,
+        10,
+        20
+      ],
+      "n2": [
+        500,
+        0,
+        10,
+        20
+      ],
+      "n3": [
+        430,
+        0,
+        10,
+        20
+      ],
+      "n4": [
+        360,
+        0,
+        10,
+        20
+      ],
+      "n5": [
+        290,
+        0,
+        10,
+        20
+      ],
+      "n6": [
+        220,
+        0,
+        10,
+        20
+      ],
+      "n7": [
+        150,
+        0,
+        10,
+        20
+      ],
+      "n8": [
+        80,
+        0,
+        10,
+        20
+      ],
+      "n9": [
+        10,
+        0,
+        10,
+        20
+      ],
+      "n10": [
+        580,
+        0,
+        10,
+        20
+      ],
+      "n11": [
+        510,
+        0,
+        10,
+        20
+      ],
+      "n12": [
+        440,
+        0,
+        10,
+        20
+      ],
+      "n13": [
+        370,
+        0,
+        10,
+        20
+      ],
+      "n14": [
+        300,
+        0,
+        10,
+        20
+      ],
+      "n15": [
+        230,
+        0,
+        10,
+        20
+      ],
+      "n16": [
+        160,
+        0,
+        10,
+        20
+      ],
+      "n17": [
+        90,
+        0,
+        10,
+        20
+      ],
+      "n18": [
+        20,
+        0,
+        10,
+        20
+      ],
+      "n19": [
+        590,
+        0,
+        10,
+        20
+      ],
+      "n20": [
+        520,
+        0,
+        10,
+        20
+      ],
+      "n21": [
+        450,
+        0,
+        10,
+        20
+      ],
+      "n22": [
+        380,
+        0,
+        10,
+        20
+      ],
+      "n23": [
+        310,
+        0,
+        10,
+        20
+      ],
+      "n24": [
+        240,
+        0,
+        10,
+        20
+      ],
+      "n25": [
+        170,
+        0,
+        10,
+        20
+      ],
+      "n26": [
+        100,
+        0,
+        10,
+        20
+      ],
+      "n27": [
+        30,
+        0,
+        10,
+        20
+      ],
+      "n28": [
+        600,
+        0,
+        10,
+        20
+      ],
+      "n29": [
+        530,
+        0,
+        10,
+        20
+      ],
+      "n30": [
+        460,
+        0,
+        10,
+        20
+      ],
+      "n31": [
+        390,
+        0,
+        10,
+        20
+      ],
+      "n32": [
+        320,
+        0,
+        10,
+        20
+      ],
+      "n33": [
+        250,
+        0,
+        10,
+        20
+      ],
+      "n34": [
+        180,
+        0,
+        10,
+        20
+      ],
+      "n35": [
+        110,
+        0,
+        10,
+        20
+      ],
+      "n36": [
+        40,
+        0,
+        10,
+        20
+      ],
+      "n37": [
+        610,
+        0,
+        10,
+        20
+      ],
+      "n38": [
+        540,
+        0,
+        10,
+        20
+      ],
+      "n39": [
+        470,
+        0,
+        10,
+        20
+      ],
+      "n40": [
+        400,
+        0,
+        10,
+        20
+      ],
+      "n41": [
+        330,
+        0,
+        10,
+        20
+      ],
+      "n42": [
+        260,
+        0,
+        10,
+        20
+      ],
+      "n43": [
+        190,
+        0,
+        10,
+        20
+      ],
+      "n44": [
+        120,
+        0,
+        10,
+        20
+      ],
+      "n45": [
+        50,
+        0,
+        10,
+        20
+      ],
+      "n46": [
+        620,
+        0,
+        10,
+        20
+      ],
+      "n47": [
+        550,
+        0,
+        10,
+        20
+      ],
+      "n48": [
+        480,
+        0,
+        10,
+        20
+      ],
+      "n49": [
+        410,
+        0,
+        10,
+        20
+      ],
+      "n50": [
+        340,
+        0,
+        10,
+        20
+      ],
+      "n51": [
+        270,
+        0,
+        10,
+        20
+      ],
+      "n52": [
+        200,
+        0,
+        10,
+        20
+      ],
+      "n53": [
+        130,
+        0,
+        10,
+        20
+      ],
+      "n54": [
+        60,
+        0,
+        10,
+        20
+      ],
+      "n55": [
+        630,
+        0,
+        10,
+        20
+      ],
+      "n56": [
+        560,
+        0,
+        10,
+        20
+      ],
+      "n57": [
+        490,
+        0,
+        10,
+        20
+      ],
+      "n58": [
+        420,
+        0,
+        10,
+        20
+      ],
+      "n59": [
+        350,
+        0,
+        10,
+        20
+      ],
+      "n60": [
+        280,
+        0,
+        10,
+        20
+      ],
+      "n61": [
+        210,
+        0,
+        10,
+        20
+      ],
+      "n62": [
+        140,
+        0,
+        10,
+        20
+      ],
+      "n63": [
+        70,
+        0,
+        10,
+        20
+      ],
+      "n64": [
+        640,
+        0,
+        10,
+        20
+      ]
+    }
+  }
+]

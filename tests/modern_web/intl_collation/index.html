@@ -1,0 +1,36 @@
+<!-- Aster | Issue label sorting fixture | 2026-11-26
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Issue labels</title>
+<style>
+body { margin: 16px; background: #fff; color: #172c45; font: 16px sans-serif }
+h1 { margin: 0 0 8px; font-size: 22px }
+button { width: 216px; height: 36px; margin: 0; background: #d8eafa; color: #172c45 }
+ol { margin: 12px 0; padding-left: 32px }
+li { height: 25px }
+</style>
+<h1>Issue labels</h1>
+<button id="language">Switch to Swedish</button>
+<ol id="issues"></ol>
+<script>
+const labels = ['Örn 10','Zebra 2','Älg 2','Issue 10','Örn 2','Issue 2','Ål 1'];
+let locale = 'de';
+function update() {
+    const compare = new Intl.Collator(locale,{numeric:true,sensitivity:'base'}).compare;
+    const sorted = labels.slice().sort(compare);
+    const list = document.getElementById('issues');
+    list.textContent = '';
+    for (const label of sorted) {
+        const item = document.createElement('li');
+        item.textContent = label;
+        list.appendChild(item);
+    }
+    document.getElementById('language').textContent = locale === 'de' ? 'Switch to Swedish' : 'Switch to German';
+    console.log('ISSUE_SORT '+JSON.stringify([locale,sorted]));
+}
+document.getElementById('language').addEventListener('click',() => {
+    locale = locale === 'de' ? 'sv' : 'de';
+    update();
+});
+update();
+</script></html>

@@ -1,0 +1,70 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/promise-rejection-event-constructor.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/promise-rejection-event-constructor.html",
+      "git_blob_sha": "4319deee7b50163a68e556ee7f401373fab7495b",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/promise-rejection-events-attached-in-event.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/promise-rejection-events-attached-in-event.html",
+      "git_blob_sha": "b151bd812f9b92a5398923624d6e4601552de095",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/promise-resolution-order.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/promise-resolution-order.html",
+      "git_blob_sha": "314063025f888effde42daedd4b2e24bfae45beb",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/promise-rejection-events.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/promise-rejection-events.html",
+      "git_blob_sha": "2fdfe260251462a2e712fc215c8569b0dfea376e",
+      "expected_tests": 43
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/promise-rejection-events-many-promises.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/promise-rejection-events-many-promises.html",
+      "git_blob_sha": "f8ba7d9e760f01897adde36750921409eab4f309",
+      "expected_tests": 6
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/promise-rejection-event-during-parse.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/promise-rejection-event-during-parse.html",
+      "git_blob_sha": "160dad9b36bd38de015c9dc82fd2410c5276cc8d",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/promise-rejection-events-onerror.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/promise-rejection-events-onerror.html",
+      "git_blob_sha": "b6c02d27c9ef67418210e808eb92256606c273c7",
+      "expected_tests": 1
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/promise-rejection-events-iframe.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/promise-rejection-events-iframe.html",
+      "git_blob_sha": "c749eadef4bafa1e2b99fd036e51c45840e019b3",
+      "expected_tests": 3
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/support/promise-rejection-events.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/support/promise-rejection-events.js",
+      "git_blob_sha": "036e1784dbb79e07cd533256cd391583191f4aa8"
+    },
+    {
+      "path": "html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/support/promise-rejection-events-many-promises.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/support/promise-rejection-events-many-promises.js",
+      "git_blob_sha": "af8cd9332eee0eda01a94986a362caa18a1dc234"
+    }
+  ]
+}

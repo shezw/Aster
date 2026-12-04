@@ -1,0 +1,87 @@
+<!doctype html>
+<!-- Aster | Inline-level alignment, wrapping and live updates | 2026-11-25
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Alignment pending</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/20px sans-serif;color:#111}
+#catalog{width:240px}.panel{display:inline-block;vertical-align:top}
+#picture{width:140px;height:104px;background:#176847}#info{width:100px;padding-left:8px}
+#price{background:#ffcc00;height:26px}
+.row{width:260px;line-height:20px}.box{display:inline-block;width:20px}
+.t{vertical-align:top}.b{vertical-align:bottom}
+#tall{height:72px;margin:3px 0 5px}#short{height:13px;margin:2px 0 4px}
+#child{height:34px}#low{height:8px}
+#wrap{width:65px}.wrapbox{display:inline-block;width:40px;height:32px}
+#many{height:50px}#many .box{height:3px;width:1px}
+#continued{width:44px;font:10px/10px sans-serif}#continued .t{font:18px/40px sans-serif}#continued i{display:inline-block;width:40px;height:8px;font:8px/8px sans-serif}
+.mid{vertical-align:middle}.probe{display:inline-block;width:1ex;height:0}.atom{display:inline-block;width:12px;height:24px}
+#relative .atom{margin:2px 0 6px}#relative,#parents{line-height:40px}#parents .outer{font-size:30px;line-height:42px}
+#midwrap{width:55px}#midwrap .atom{width:38px}#lineEdge{line-height:54px}
+</style>
+<div id="catalog"><div id="picture" class="panel">Photo</div><div id="info" class="panel"><div>Name</div><div id="price">59.99</div></div></div>
+<div class="row" id="mixed"><i id="tall" class="box t"></i><i id="short" class="box b"></i></div>
+<div class="row" id="nested"><i class="box" style="height:80px"></i><span class="t" id="outer"><i id="child" class="box"></i><i class="b box" id="low"></i><span id="tail">Z</span></span></div>
+<div class="row" id="wrap"><span class="b" id="wrapped"><i class="wrapbox"></i><wbr><i class="wrapbox"></i></span></div>
+<div class="row" id="many"></div>
+<div id="continued"><span class="t"><i></i><wbr><i></i><wbr><i></i></span></div>
+<div id="relative"><i class="probe"></i><i class="mid atom"></i></div>
+<div id="parents"><i class="probe"></i><span class="mid outer"><i class="probe"></i><i class="mid atom"></i></span></div>
+<div id="lineEdge"><span class="b"><i class="probe"></i><i class="mid atom"></i></span><i class="t atom" style="height:70px"></i></div>
+<div id="midwrap"><span class="mid"><i class="probe"></i><i class="mid atom"></i><br><i class="probe"></i><i class="mid atom"></i></span></div>
+<script>
+function run(){
+ const get=id=>document.getElementById(id),rect=e=>e.getBoundingClientRect(),checks=[];
+ function near(name,a,b){checks.push({name,passed:Math.abs(a-b)<0.55,got:a,want:b});}
+ function eq(name,a,b){checks.push({name,passed:a===b,got:a,want:b});}
+ const picture=get('picture'),info=get('info'),price=get('price'),mixed=get('mixed');
+ near('top of two independent columns',rect(info).top,rect(picture).top);
+ near('second column inline start',rect(info).left,140);
+ near('catalog line height',rect(get('catalog')).height,104);
+ near('inner price position',rect(price).top,20);
+ eq('price pointer hit',document.elementFromPoint(180,30).id,'price');
+ near('top includes margin',rect(get('tall')).top,rect(mixed).top+3);
+ near('bottom includes margin',rect(get('short')).bottom,rect(mixed).bottom-4);
+ near('minimal mixed line height',rect(mixed).height,80);
+ const nested=get('nested'),tail=get('tail');
+ near('nested baseline object in top subtree',rect(get('child')).top,rect(nested).top);
+ near('independent nested bottom subtree',rect(get('low')).bottom,rect(nested).bottom);
+ eq('text geometry follows its aligned subtree',rect(tail).bottom<rect(nested).top+48,true);
+ near('inline fragment follows aligned text',tail.getClientRects()[0].top,rect(tail).top);
+ const range=document.createRange();range.selectNodeContents(tail);
+ console.log('RANGE_ALIGNMENT '+JSON.stringify(typeof range.getBoundingClientRect==='function'?
+     {available:true,top:range.getBoundingClientRect().top,elementTop:rect(tail).top}:{available:false}));
+ const boxes=get('wrapped').querySelectorAll('i');
+ eq('wrapped aligned subtree has two lines',rect(boxes[1]).top>rect(boxes[0]).bottom-1,true);
+ const many=get('many');
+ for(let i=0;i<64;i++){const e=document.createElement('i');e.className='box '+(i%2?'t':'b');many.appendChild(e);}
+ near('group after 63 others',rect(many.lastElementChild).top,rect(many).top);
+ const continued=get('continued'), small=continued.querySelectorAll('i');
+ near('continued inline preserves three line struts',rect(continued).height,120);
+ near('middle line retains the parent strut',rect(small[2]).top-rect(small[1]).top,40);
+ info.style.verticalAlign='bottom';
+ eq('computed bottom',getComputedStyle(info).verticalAlign,'bottom');
+ near('immediate layout after update',rect(info).bottom,rect(picture).bottom);
+ info.style.verticalAlign='top';
+ near('restore top',rect(info).top,0);
+ function aligned(label,baseline,atom,mt=0,mb=0){
+    const marker=rect(baseline),box=rect(atom);
+    // The zero-height inline-block marks the parent baseline; its width is one x-height.
+    near(label,(box.top-mt+box.bottom+mb)/2,marker.top-marker.width/2);
+ }
+ const rel=get('relative'),p=get('parents'),wrap=get('midwrap'),edge=get('lineEdge');
+ eq('computed middle',getComputedStyle(rel.lastElementChild).verticalAlign,'middle');
+ aligned('atomic margin box on parent x-height',rel.firstElementChild,rel.lastElementChild,2,6);
+ aligned('nested middle uses immediate parent x-height',p.querySelector('.outer .probe'),p.querySelector('.atom'));
+ aligned('middle inside line-bottom group',edge.querySelector('.probe'),edge.querySelector('.mid'));
+ const markers=wrap.querySelectorAll('.probe'),atoms=wrap.querySelectorAll('.atom');
+ aligned('wrapped middle on first line',markers[0],atoms[0]);
+ aligned('wrapped middle on next line',markers[1],atoms[1]);
+ eq('middle inline continues on a second line',rect(atoms[1]).top>rect(atoms[0]).bottom-1,true);
+ rel.lastElementChild.style.verticalAlign='baseline';
+ near('live return to baseline',rect(rel.lastElementChild).bottom+6,rect(rel.firstElementChild).top);
+ globalThis.__wptResults=checks;globalThis.__wptFinished=true;
+ console.log('LINE_ALIGNMENT '+JSON.stringify(checks));
+ document.title=checks.every(c=>c.passed)?'Aligned':'Mismatch';
+}
+setTimeout(run,0);
+</script>

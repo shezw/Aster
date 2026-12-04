@@ -1,0 +1,32 @@
+<!doctype html>
+<!-- Aster | Number field editing and submission
+     @link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8">
+<style>
+body{margin:0;background:white;font:16px sans-serif}input,button{position:absolute;box-sizing:border-box}
+input{left:8px;top:8px;width:200px;height:36px;font:20px sans-serif;color:#123f76;border:2px solid #176248;padding:3px 7px}
+input:invalid{border-color:#af2832}input::placeholder{color:#6f7881}
+button{top:52px;height:32px;width:88px}#submit{left:8px}#clear{left:108px}
+</style>
+<form><input id="qty" name="quantity" type="number" step=".5" min="-200" max="200" placeholder="Quantity">
+<button id="submit" type="submit">Apply</button><button id="clear" type="reset">Reset</button></form>
+<input style="top:96px" value="-" readonly tabindex="-1">
+<input style="top:140px" value="-1." readonly tabindex="-1">
+<input style="top:184px" value="-149.5" readonly tabindex="-1">
+<script>
+const field=document.querySelector('#qty'),form=field.form,rows=[];
+function record(event){
+    rows.push([event,field.value,field.valueAsNumber,field.validity.badInput,field.validity.stepMismatch,
+               field.matches(':placeholder-shown'),field.validity.valid,field.selectionStart]);
+}
+field.addEventListener('input',()=>record('input'));
+field.addEventListener('change',()=>record('change'));
+field.addEventListener('invalid',e=>{e.preventDefault();record('invalid')});
+form.addEventListener('submit',e=>{e.preventDefault();record('submit:'+new FormData(form).get('quantity'))});
+form.addEventListener('reset',()=>setTimeout(()=>record('reset'),0));
+document.addEventListener('keyup',e=>{if(e.key==='ArrowUp')record('key:'+e.key)});
+record('initial');
+globalThis.__wptFinished=globalThis.__inputReady=true;
+globalThis.__wptResults=rows;
+window.addEventListener('load',()=>setTimeout(()=>console.log('NUMBER '+JSON.stringify(rows)),1650));
+</script>

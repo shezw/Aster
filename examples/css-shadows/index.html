@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- Aster | A S T E R | 2026-11-19
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<html><head><meta charset="utf-8"><title>Aster CSS shadows</title>
+<style>
+body{margin:0;background-color:#e8edf2;color:#203040;font-family:Test;font-size:16px}
+h1{position:absolute;left:24px;top:8px;margin:0;font-size:22px}
+.card{position:absolute;width:240px;height:164px;background-color:white;border-radius:12px}
+.label{position:absolute;left:16px;top:12px;font-size:14px}
+.sample{position:absolute;left:72px;top:52px;width:90px;height:64px;border-radius:12px;background-color:#82b5d9}
+#controls{position:absolute;left:0;top:414px;width:800px;height:66px;background-color:#d6e0e8}
+#blur{position:absolute;left:24px;top:27px;width:240px;height:24px}
+#mode{position:absolute;left:300px;top:21px;width:134px;height:32px;background-color:white;color:#203040;border:1px solid #789;border-radius:6px}
+#status{position:absolute;left:460px;top:27px}
+</style></head><body>
+<h1>CSS box-shadow</h1>
+<div class="card" style="left:24px;top:54px"><span class="label">Interactive shadow</span><div class="sample" id="target"></div></div>
+<div class="card" style="left:280px;top:54px"><span class="label">Multiple / first on top</span><div class="sample" style="box-shadow:8px 5px 6px #d68,18px 10px 10px #68b"></div></div>
+<div class="card" style="left:536px;top:54px"><span class="label">Inset / padding edge</span><div class="sample" style="border:4px solid #468;box-shadow:8px 5px 8px 2px #245 inset"></div></div>
+<div class="card" style="left:24px;top:234px"><span class="label">Elliptical corners</span><div class="sample" style="border-radius:5px 30px / 20px 10px;box-shadow:6px 5px 6px 4px #789"></div></div>
+<div class="card" style="left:280px;top:234px"><span class="label">Negative spread</span><div class="sample" style="box-shadow:12px 10px 6px -5px #346"></div></div>
+<div class="card" style="left:536px;top:234px"><span class="label">Transformed / opacity</span><div class="sample" style="transform:rotate(12deg);opacity:.7;box-shadow:8px 6px 6px #357"></div></div>
+<div id="controls"><span style="position:absolute;left:24px;top:4px">Blur radius</span><input id="blur" type="range" min="0" max="20" value="10"><button id="mode">Toggle inset</button><span id="status"></span></div>
+<script src="app.js"></script></body></html>

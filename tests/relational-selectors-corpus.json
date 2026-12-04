@@ -1,0 +1,54 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "tree_cache": true,
+  "files": [
+    {
+      "path": "css/selectors/has-argument-with-explicit-scope.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/selectors/has-argument-with-explicit-scope.html",
+      "git_blob_sha": "b5773988cc1981d5b4c8ef49d9eb435ca5aaea04",
+      "expected_tests": 13
+    },
+    {
+      "path": "css/selectors/has-basic.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/selectors/has-basic.html",
+      "git_blob_sha": "3a73edd184128ea764a8547cf38911377ee12368",
+      "expected_tests": 18
+    },
+    {
+      "path": "css/selectors/has-matches-to-uninserted-elements.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/selectors/has-matches-to-uninserted-elements.html",
+      "git_blob_sha": "4d6c8cf2e35f4421b1232b2720184a61a26cb9f9",
+      "expected_tests": 12
+    },
+    {
+      "path": "css/selectors/has-relative-argument.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/selectors/has-relative-argument.html",
+      "git_blob_sha": "aad7436884c6798ee5ba5b48f0b778a3802e09fb",
+      "expected_tests": 35
+    },
+    {
+      "path": "css/selectors/has-specificity.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/selectors/has-specificity.html",
+      "git_blob_sha": "69fcb5b1fbe5b1256192d70e7d3262baa03661e5",
+      "expected_tests": 8
+    },
+    {
+      "path": "css/selectors/has-where-computed.html",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/selectors/has-where-computed.html",
+      "git_blob_sha": "9a10e49b732a65c720aa7e236b0998970647fca2",
+      "expected_tests": 1
+    }
+  ],
+  "resources": [
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    },
+    {
+      "path": "resources/testharnessreport.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharnessreport.js",
+      "git_blob_sha": "405a2d8b06f00fe8292e0e9d5b917e193cfd416c"
+    }
+  ]
+}

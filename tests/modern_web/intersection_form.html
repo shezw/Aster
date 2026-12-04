@@ -1,0 +1,47 @@
+<!doctype html><!-- Aster | Clipped intersection triggering multipart delivery | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Waiting</title>
+<style>
+body{margin:0;background:white}
+button{position:absolute;left:4px;top:4px;width:62px;height:29px}
+#port{position:absolute;left:6px;top:52px;width:55px;height:30px;overflow:auto}
+#space{height:120px}#target{height:30px;background:#575757}
+.swatch{position:absolute;left:74px;width:110px;height:29px;background:#cccccc}
+#a{top:4px}#b{top:41px}
+</style>
+<button id="reveal">Show</button><div id="port"><div id="space"></div><div id="target"></div></div>
+<div id="a" class="swatch"></div><div id="b" class="swatch"></div>
+<form id="fields" hidden><input name="q" value="grid"></form>
+<script>
+const id=x=>document.getElementById(x),port=id('port'),target=id('target'),form=id('fields');
+let requested=false,hiddenObserved=false;
+const log=[];
+form.addEventListener('formdata',event=>event.formData.append('event','ok'));
+const make=()=>{
+    const data=new FormData(form);
+    data.append('q','second');data.append('n"\nx','a\rb\nc\r\nd');
+    data.append('file',new File([new Uint8Array([0,255,13,10])],'f"\rx.bin',{type:'application/octet-stream'}));
+    return data;
+};
+function xhr(){
+    return new Promise((resolve,reject)=>{
+        const request=new XMLHttpRequest();
+        request.open('POST','/xhr');request.onload=()=>request.status===200?resolve():reject(Error('XHR status'));
+        request.onerror=reject;request.send(make());
+    });
+}
+const observer=new IntersectionObserver(async entries=>{
+    for(const e of entries){
+        log.push([e.isIntersecting,e.intersectionRatio]);
+        if(!e.isIntersecting){hiddenObserved=true;continue;}
+        if(requested || e.intersectionRatio<1)continue;
+        requested=true;
+        if(!hiddenObserved)throw Error('First hidden observation missing');
+        const response=await fetch('/fetch',{method:'POST',body:make()});if(!response.ok)throw Error('fetch status');
+        await xhr();id('a').style.background='#b93d2c';id('b').style.background='#2a8436';
+        document.title='Delivered';console.log('IO_FORM '+JSON.stringify(log));
+    }
+},{root:port,threshold:[0,.5,1]});
+observer.observe(target);
+id('reveal').addEventListener('click',()=>{port.scrollTop=120;});
+</script>

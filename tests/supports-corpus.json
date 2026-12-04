@@ -1,0 +1,30 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "scope": "Complete upstream L3/L4, selector validity, and CSS.supports/IDL consistency files; all failures retained.",
+  "files": [
+    {
+      "path": "css/css-conditional/js/CSS-supports-L3.html",
+      "git_blob_sha": "f94933422a31d8db9bf3c84c7fd1717887519796",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-conditional/js/CSS-supports-L3.html",
+      "expected_tests": 17
+    },
+    {
+      "path": "css/css-conditional/js/CSS-supports-L4.html",
+      "git_blob_sha": "2250e2be749465f57482ffe21167fe626e493391",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-conditional/js/CSS-supports-L4.html",
+      "expected_tests": 18
+    },
+    {
+      "path": "css/css-conditional/js/CSS-supports-selector-detecting-invalid-in-logical-combinations.html",
+      "git_blob_sha": "3adcd7ae2e62bd76130b3ecf2b903e1401b23c77",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-conditional/js/CSS-supports-selector-detecting-invalid-in-logical-combinations.html",
+      "expected_tests": 5
+    },
+    {
+      "path": "css/css-conditional/js/CSS-supports-CSSStyleDeclaration.html",
+      "git_blob_sha": "4c18c31b8f95c52ee88ac25b839a5153285e0403",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/css-conditional/js/CSS-supports-CSSStyleDeclaration.html",
+      "expected_tests": 1495
+    }
+  ]
+}

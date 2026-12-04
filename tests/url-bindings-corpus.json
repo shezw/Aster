@@ -1,0 +1,156 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "files": [
+    {
+      "path": "url/url-searchparams.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/url-searchparams.any.js",
+      "git_blob_sha": "9bba12e89cefd1aa3a79e6de601cd37120f2297a",
+      "global": "window",
+      "expected_tests": 4
+    },
+    {
+      "path": "url/url-setters-lone-surrogates.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/url-setters-lone-surrogates.any.js",
+      "git_blob_sha": "1a81723d9466f7ca7a3ddaca0b127ba8f880de7f",
+      "global": "window",
+      "expected_tests": 5
+    },
+    {
+      "path": "url/url-setters-stripping.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/url-setters-stripping.any.js",
+      "git_blob_sha": "ff91aea8725290a2e66634ffd477cadcd6232c59",
+      "global": "window",
+      "expected_tests": 320
+    },
+    {
+      "path": "url/url-statics-canparse.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/url-statics-canparse.any.js",
+      "git_blob_sha": "9b352029d8569bf5f2bbc66ff8a1ad9d273b7c94",
+      "global": "window",
+      "expected_tests": 8
+    },
+    {
+      "path": "url/url-statics-parse.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/url-statics-parse.any.js",
+      "git_blob_sha": "0822e9da07af6a69c2c5e5cc747d312891afbef2",
+      "global": "window",
+      "expected_tests": 8
+    },
+    {
+      "path": "url/url-tojson.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/url-tojson.any.js",
+      "git_blob_sha": "65165f96c572d9b01fe6a5e27339882c387260dd",
+      "global": "window",
+      "expected_tests": 1
+    },
+    {
+      "path": "url/urlsearchparams-append.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/urlsearchparams-append.any.js",
+      "git_blob_sha": "5a7376144d0637e52cd470491f88779220b43b99",
+      "global": "window",
+      "expected_tests": 4
+    },
+    {
+      "path": "url/urlsearchparams-constructor.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/urlsearchparams-constructor.any.js",
+      "git_blob_sha": "ecd341a431e43b4e93d521ad5203baf419f7ab10",
+      "global": "window",
+      "expected_tests": 32
+    },
+    {
+      "path": "url/urlsearchparams-delete.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/urlsearchparams-delete.any.js",
+      "git_blob_sha": "09a5dccb6487338bc69d6fb924472b1dc8b7899d",
+      "global": "window",
+      "expected_tests": 8
+    },
+    {
+      "path": "url/urlsearchparams-foreach.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/urlsearchparams-foreach.any.js",
+      "git_blob_sha": "ff19643ac220d123be45f01af45fedde8d2d05c1",
+      "global": "window",
+      "expected_tests": 6
+    },
+    {
+      "path": "url/urlsearchparams-get.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/urlsearchparams-get.any.js",
+      "git_blob_sha": "a2610fc933a772b36157e04e90877e48b632327e",
+      "global": "window",
+      "expected_tests": 2
+    },
+    {
+      "path": "url/urlsearchparams-getall.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/urlsearchparams-getall.any.js",
+      "git_blob_sha": "5d1a35352acf2c7c35f372a6c0462e98948c6569",
+      "global": "window",
+      "expected_tests": 2
+    },
+    {
+      "path": "url/urlsearchparams-has.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/urlsearchparams-has.any.js",
+      "git_blob_sha": "2133a5da2f8b91cbb070436f74be9a2b84f32699",
+      "global": "window",
+      "expected_tests": 4
+    },
+    {
+      "path": "url/urlsearchparams-set.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/urlsearchparams-set.any.js",
+      "git_blob_sha": "eb24cac87b6dca1d3dd3bb2ed083745be3e1ca36",
+      "global": "window",
+      "expected_tests": 2
+    },
+    {
+      "path": "url/urlsearchparams-size.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/urlsearchparams-size.any.js",
+      "git_blob_sha": "7b3abc7c0b421cdb327921712a965aaaa03278b2",
+      "global": "window",
+      "expected_tests": 4
+    },
+    {
+      "path": "url/urlsearchparams-sort.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/urlsearchparams-sort.any.js",
+      "git_blob_sha": "4fd8cef69239d26eb6241df180453aedf00cc050",
+      "global": "window",
+      "expected_tests": 17
+    },
+    {
+      "path": "url/urlsearchparams-stringifier.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/urlsearchparams-stringifier.any.js",
+      "git_blob_sha": "6187db64b1747d294a18cf0d2182b2f045d29a7b",
+      "global": "window",
+      "expected_tests": 14
+    }
+  ],
+  "resources": [
+    {
+      "path": "url/resources/urltestdata.json",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/resources/urltestdata.json",
+      "git_blob_sha": "950569a802479c5610c06b138f6ac9ab0510472c"
+    },
+    {
+      "path": "url/resources/urltestdata-javascript-only.json",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/resources/urltestdata-javascript-only.json",
+      "git_blob_sha": "01b37526b99e96c020e631c3ea7d33d53967e89e"
+    },
+    {
+      "path": "url/resources/setters_tests.json",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/resources/setters_tests.json",
+      "git_blob_sha": "94d2dcd78d4a42eba442bbfd43378043b403bd34"
+    },
+    {
+      "path": "url/resources/IdnaTestV2-removed.json",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/resources/IdnaTestV2-removed.json",
+      "git_blob_sha": "523dac3bfa1fec68789c99a6dd78e20d9b246d53"
+    },
+    {
+      "path": "url/resources/IdnaTestV2.json",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/resources/IdnaTestV2.json",
+      "git_blob_sha": "be363124a6ad044e3f5594280d6037f62ea82554"
+    },
+    {
+      "path": "url/resources/toascii.json",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/url/resources/toascii.json",
+      "git_blob_sha": "14a48d0ad13fec1b461eb1a1c23c48e4fd6ced9b"
+    }
+  ]
+}

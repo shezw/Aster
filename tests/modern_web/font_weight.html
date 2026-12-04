@@ -1,0 +1,24 @@
+<!-- Aster | A S T E R | 2026-11-25
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<!doctype html><meta charset="utf-8"><title>Same text with supplied regular and bold faces</title>
+<style>
+@font-face{font-family:Single;src:url(regular.ttf);font-weight:400}
+@font-face{font-family:Pair;src:url(regular.ttf);font-weight:400}
+@font-face{font-family:Pair;src:url(bold.ttf);font-weight:700}
+*{margin:0;padding:0}
+body{background:white;color:black}
+div{height:48px;font:400 24px/48px Single,sans-serif}
+.heavy{font-weight:700}
+.no{font-synthesis:none}
+.pair{font-family:Pair,sans-serif}
+</style>
+<div>Fieldtone Blue</div><div class="heavy">Fieldtone Blue</div><div class="heavy no">Fieldtone Blue</div>
+<div class="pair">Fieldtone Blue</div><div class="pair heavy">Fieldtone Blue</div>
+<script>
+window.addEventListener("load",function(){
+  if(!document.fonts)return;
+  document.fonts.ready.then(function(){
+    globalThis.__wptResults={ready:true};globalThis.__wptFinished=true;
+  });
+});
+</script>

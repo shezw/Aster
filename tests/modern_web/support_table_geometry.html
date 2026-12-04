@@ -1,0 +1,39 @@
+<!doctype html><!-- Aster | Geometry and CSSOM used by shadow support tables | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><style>
+body {margin:0}
+.wrap {width:100px;text-align:center;overflow:auto}
+.grid {display:inline-grid;width:160px;height:12px}
+.small {width:60px}
+.indent {width:100px;text-indent:25%}
+.marker {display:inline-block;width:10px;height:10px}
+</style>
+<div class="wrap"><i class="grid"></i></div>
+<div class="wrap" dir="rtl"><i class="grid"></i></div>
+<div class="wrap"><i class="grid small"></i></div>
+<div class="indent"><i class="marker"></i><br><i class="marker"></i></div>
+<div class="indent" dir="rtl"><i class="marker"></i></div>
+<div class="indent" style="text-indent:-20px"><i class="marker"></i></div>
+<div id="host"><em slot="not-assigned"></em><b slot="assigned"></b></div>
+<script>
+const host=document.getElementById('host');
+const root=host.attachShadow({mode:'open'});
+root.innerHTML='<style>span{position:absolute;text-indent:-99999px}</style><span></span><slot name="assigned"><i></i></slot>';
+requestAnimationFrame(()=>{
+    const checks=[];
+    function check(name,actual,expected) {
+        const pass=typeof expected==='number'?Math.abs(actual-expected)<.01:actual===expected;
+        checks.push([name,pass?0:1,actual,expected]);
+    }
+    const positions=document.querySelectorAll('.grid,.marker');
+    [0,-60,20,25,0,65,-20].forEach((x,index)=>check('inline box '+index,positions[index].getBoundingClientRect().left,x));
+    const style=getComputedStyle(root.querySelector('span'));
+    check('shadow position',style.position,'absolute');
+    check('shadow indentation',style.textIndent,'-99999px');
+    check('unassigned child',getComputedStyle(host.firstElementChild).position,'');
+    check('suppressed slot fallback',getComputedStyle(root.querySelector('i')).position,'');
+    host.remove();check('live style after detach',style.position,'');
+    globalThis.__wptResults={tests:checks};globalThis.__wptFinished=true;
+    console.log('SUPPORT_GEOMETRY '+JSON.stringify(checks));
+});
+</script>

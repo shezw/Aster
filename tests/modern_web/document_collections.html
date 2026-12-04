@@ -1,0 +1,121 @@
+<!doctype html>
+<!-- Aster | Document collections and an interactive issue index | 2026-11-26
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Issue index</title>
+<style>
+body{margin:0;background:#273c55;color:white;font:16px sans-serif}
+#open{position:absolute;left:8px;top:8px;width:120px;height:32px}
+#list,#reader{position:absolute;top:48px;left:8px;width:280px}
+#list button{display:block;width:280px;height:32px;text-align:left;color:white;border:0}
+#list button:first-child{background:#286449}#list button:nth-child(2){background:#674086}
+#reader{height:72px;background:#99531e}#reader p{margin:6px}
+#imageSubmit{position:absolute;left:296px;top:8px}
+</style>
+<button id="open">Open issues</button><div id="list"></div><section id="reader" hidden></section>
+<form id="imageForm"><input id="imageSubmit" name="pos" alt="Send" width="18" height="18" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGOQWLUVAAJVAXhrnHgYAAAAAElFTkSuQmCC" type="image"></form>
+<div hidden id="source"><a id="one" href="/issues/1">Parser order</a><a id="draft">Unpublished</a>
+<map><area id="area" href=""></map><a id="two" href="/issues/2">Selection after navigation</a></div>
+<script>
+const $=id=>document.getElementById(id), ns='http://www.w3.org/1999/xhtml';
+const result={};
+function check(label,condition){result[label]=!!condition}
+function verify(){
+    const d=document.implementation.createHTMLDocument(''), body=d.body;
+    const add=(tag,id)=>{const n=d.createElement(tag);n.id=id;body.appendChild(n);return n};
+    const a=add('a','first'), b=add('area','second'), empty=add('a','empty');
+    const links=d.links, desc=Object.getOwnPropertyDescriptor(Document.prototype,'links');
+    check('descriptor and identity',desc.enumerable && desc.configurable && !desc.set && links===d.links && links instanceof HTMLCollection);
+    let invalid=false;try{desc.get.call({})}catch(e){invalid=e instanceof TypeError}
+    check('IDL receiver',invalid);
+    check('starts empty',links.length===0 && links.item(0)===null && links[0]===undefined);
+    a.setAttribute('href','');b.setAttribute('href','#x');empty.setAttributeNS('urn:test','t:href','');
+    const foreign=d.createElementNS('http://www.w3.org/2000/svg','a');foreign.setAttribute('href','/');body.appendChild(foreign);
+    const linkTag=add('link','stylesheet');linkTag.setAttribute('href','/style.css');
+    check('qualified membership',links.length===2 && links[0]===a && links[1]===b);
+    a.setAttribute('name','shared');b.id='shared';
+    check('first name or id in tree order',links.shared===a && links.namedItem('shared')===a);
+    body.insertBefore(b,a);
+    check('reorder',links.shared===b && links[1]===a);
+    a.setAttribute('name','item');
+    check('prototype collision',typeof links.item==='function' && links.namedItem('item')===a);
+    b.setAttribute('name','visible');
+    check('named property descriptor',Object.getOwnPropertyDescriptor(links,'visible').enumerable===false &&
+        Object.keys(links).join(',')==='0,1' && Reflect.ownKeys(links).includes('visible'));
+    a.removeAttribute('href');
+    check('attribute removal',links.length===1 && !('first' in links) && links[0]===b);
+    empty.setAttribute('href','');empty.removeAttributeNS('urn:test','href');
+    check('empty href',links.length===2 && links[1]===empty);
+    const it=links[Symbol.iterator]();const first=it.next().value;
+    empty.remove();a.setAttribute('href','new');
+    check('live iterator',first===b && it.next().value===a && it.next().done);
+    a.setAttribute('name','x');links.item=()=>null;
+    check('iterator uses indexed properties',Array.from(links)[1]===a);
+    delete links.item;
+    const template=add('template','template');template.innerHTML='<a href="/template">T</a>';
+    const shadow=add('div','host').attachShadow({mode:'open'});shadow.innerHTML='<a href="/shadow">S</a>';
+    check('tree boundaries',links.length===2);
+    const next=document.implementation.createHTMLDocument(''), adopted=next.adoptNode(a);
+    check('adoption',adopted===a && links.length===1 && next.links.length===0);
+    next.body.appendChild(a);check('new owner',next.links.length===1 && next.links[0]===a);
+    const old=links[0];body.replaceChildren();check('cleared collection',old===b && links.length===0 && links.namedItem('shared')===null);
+    const e=add('embed','plugin'), img=add('img','image'), f=add('form','form');add('script','script');
+    check('sibling collections',d.embeds===d.plugins && d.embeds[0]===e && d.images.image===img && d.forms[0]===f && d.scripts.length===1);
+    const xml=document.implementation.createDocument(null,'root',null), xr=xml.documentElement;
+    const xa=xml.createElementNS(ns,'h:a'), upper=xml.createElementNS(ns,'h:A'), no=xml.createElementNS(null,'a');
+    for(const el of [xa,upper,no]){el.setAttribute('href','x');xr.appendChild(el)}
+    const by=xml.getElementsByTagNameNS(ns,'a'), all=xr.getElementsByTagNameNS('*','a');
+    check('XML and qualified names',xml.links.length===1 && xml.links[0]===xa && by.length===1 && by[0]===xa && all.length===2);
+    check('namespace null and empty',xml.getElementsByTagNameNS(null,'a')[0]===no && xr.getElementsByTagNameNS('','a')[0]===no);
+    xa.remove();check('namespace collection liveness',by.length===0 && all.length===1 && all[0]===no);
+    let missing=false;try{xr.getElementsByTagNameNS(ns)}catch(e){missing=e instanceof TypeError}
+    check('namespace method arguments',missing);
+    const button=d.createElement('input');
+    button.width=23;button.height=17;button.alt='Search';button.src='data:image/png,';
+    check('image input reflected attributes',button.getAttribute('src')===button.src && button.getAttribute('alt')==='Search' &&
+        button.getAttribute('width')==='23' && button.getAttribute('height')==='17' && button.width===0 && button.height===0);
+    button.type='image';
+    check('detached image button dimensions',button.width===23 && button.height===17);
+    let wrongReceiver=false;try{Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'src').get.call(img)}catch(e){wrongReceiver=e instanceof TypeError}
+    check('image button IDL brand',wrongReceiver);
+    const conversions=[];xr.getElementsByTagNameNS({toString(){conversions.push(1);return ns}},
+        {toString(){conversions.push(2);return 'a'}});
+    check('conversion order',conversions.join(',')==='1,2');
+}
+try{verify()}catch(e){result.exception=String(e)}
+const titles=[];
+function openIndex(){
+    const list=$('list');list.replaceChildren();
+    for(const link of document.links){
+        if(!(link instanceof HTMLAnchorElement))continue;
+        const row=document.createElement('button');row.textContent=link.textContent;
+        row.onclick=()=>{
+            const reader=$('reader');reader.hidden=false;list.hidden=true;
+            const text=document.createElement('p');text.textContent=link.textContent;reader.appendChild(text);
+            console.log('ISSUEREAD '+text.textContent);
+        };
+        titles.push(row.textContent);list.appendChild(row);
+    }
+    console.log('ISSUEINDEX '+JSON.stringify(titles));
+}
+$('open').onclick=openIndex;
+// Replace a pending image request and switch state from inside its load handler.
+const probe=document.createElement('input'), lifecycle=[];
+probe.type='image';probe.src='data:image/png,invalid';probe.type='button';
+probe.addEventListener('error',()=>lifecycle.push('stale error'));
+probe.addEventListener('load',()=>{
+    lifecycle.push('load');
+    probe.type='IMAGE';probe.type='button';
+    console.log('IMAGESTATE '+JSON.stringify([lifecycle,probe.width,probe.height]));
+});
+probe.src=$('imageSubmit').getAttribute('src');probe.type='image';
+$('imageSubmit').addEventListener('load',()=>{
+    console.log('IMAGELOAD '+$('imageSubmit').getBoundingClientRect().width);
+});
+$('imageForm').onsubmit=e=>{
+    e.preventDefault();
+    const payload=new FormData(e.target,e.submitter);
+    console.log('IMAGECLICK '+JSON.stringify([e.submitter.id,payload.get('pos.x'),payload.get('pos.y')]));
+};
+globalThis.__wptResults=result;globalThis.__wptFinished=true;
+console.log('LINKCHECK '+JSON.stringify(result));
+</script>

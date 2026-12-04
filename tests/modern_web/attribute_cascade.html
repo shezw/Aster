@@ -1,0 +1,90 @@
+<!doctype html>
+<!-- Aster | Synchronous style and layout after scoped attribute writes | 2026-11-25
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Stock pending</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px sans-serif}
+header{padding:8px}section{display:block}.item{width:80px;height:32px;background:#777}
+.flag ~ .item{width:120px}.flag + .item b{color:rgb(31,112,79)}
+.flag ~ :nth-child(2 of .item){width:144px}
+[data-stock="ready"] .badge{position:relative}
+#offer.ready .item{background:rgb(31,112,79)}
+</style>
+<header id="bar">Availability</header>
+<section id="offer"><i id="switch"></i><div class="item" id="first"><b class="badge">Stock</b></div><div class="item" id="second"></div></section>
+<aside id="other"><b id="label">Warehouse</b></aside>
+<script>
+const checks=[];
+function expect(name,got,want){checks.push({name,passed:got===want,got,want});}
+function checkShadowStyles(){
+    const host=document.createElement('div');
+    host.id='panel';
+    const light=document.createElement('span');
+    host.appendChild(light);
+    document.body.appendChild(host);
+    const root=host.attachShadow({mode:'open'});
+    root.innerHTML='<style>:host{position:absolute;left:4px;top:140px}'+
+        '.dot{display:block;width:20px;height:12px;background:rgb(120,12,20)}'+
+        ':host([style]) .dot{background:rgb(14,98,211)}'+
+        ':host([style]) slot{color:rgb(25,65,91)}'+
+        ':host([style])::after{content:"!";color:rgb(101,22,81)}'+
+        ':host([style]) .dot::before{content:"";display:block;width:5px;height:5px;background:rgb(185,90,28)}'+
+        '</style><div class="dot"></div><slot></slot>';
+    const dot=root.querySelector('.dot');
+    const color=()=>getComputedStyle(dot).backgroundColor;
+    expect('host selector before edit',color(),'rgb(120, 12, 20)');
+    // The host's z-index is noninherited. Descendant matches still depend on [style].
+    host.setAttribute('style','z-index:1');
+    expect('host selector after edit',color(),'rgb(14, 98, 211)');
+    expect('generated pseudo of shadow host',getComputedStyle(host,'::after').color,'rgb(101, 22, 81)');
+    expect('pseudo inside shadow root',getComputedStyle(dot,'::before').backgroundColor,'rgb(185, 90, 28)');
+    expect('slot rule inherited by assigned child',getComputedStyle(light).color,'rgb(25, 65, 91)');
+    host.removeAttribute('style');
+    expect('removed host attribute',color(),'rgb(120, 12, 20)');
+    host.setAttribute('style','z-index:2');
+    document.querySelector('#bar').style.opacity='.9';
+    expect('multiple light-DOM edits',color(),'rgb(14, 98, 211)');
+}
+function run(){
+    const el=id=>document.getElementById(id);
+    const sheet=document.createElement('style');
+    const filler=Array.from({length:63},(_,i)=>'.f'+i+'{color:red}').join('');
+    sheet.textContent=filler+' .item, #label::before {margin-left:3px}'+
+        ' @media (min-width:1px){#label::before,.item::after{content:"A";margin-left:5px}}'+
+        filler+' #label::before{margin-left:7px}';
+    document.head.appendChild(sheet);
+    const trigger=el('switch'),list=el('offer'),first=el('first'),second=el('second');
+    const outside=el('label'),badge=first.firstElementChild;
+    const live=getComputedStyle(first),before=getComputedStyle(outside,'::before');
+    expect('normal member of mixed selector',live.marginLeft,'3px');
+    expect('pseudo source order across blocks',before.marginLeft,'7px');
+    expect('default width',first.getBoundingClientRect().width,80);
+    trigger.className='flag';
+    expect('adjacent sibling descendant',getComputedStyle(badge).color,'rgb(31, 112, 79)');
+    expect('general sibling geometry',first.getBoundingClientRect().width,120);
+    expect('filtered nth sibling geometry',second.getBoundingClientRect().width,144);
+    trigger.removeAttribute('class');
+    expect('live computed value after removal',live.width,'80px');
+    expect('unrelated generated style',before.marginLeft,'7px');
+    list.setAttribute('data-stock','ready');
+    expect('descendant position',getComputedStyle(badge).position,'relative');
+    first.style.color='rgb(22, 44, 66)';
+    outside.style.color='rgb(55, 66, 77)';
+    expect('two changed parents',getComputedStyle(badge).color,'rgb(22, 44, 66)');
+    expect('second inherited input',getComputedStyle(outside,'::before').color,'rgb(55, 66, 77)');
+    trigger.className='flag';first.remove();list.appendChild(first);
+    expect('reordered adjacent subject',getComputedStyle(badge).color,'rgb(22, 44, 66)');
+    expect('reordered filtered nth',first.getBoundingClientRect().width,144);
+    sheet.textContent+='#label::before{margin-left:11px}';
+    expect('source replacement',before.marginLeft,'11px');
+    list.className='ready';trigger.className='';
+    expect('restored width',live.width,'80px');
+    expect('normal style after source replacement',live.backgroundColor,'rgb(31, 112, 79)');
+    checkShadowStyles();
+    globalThis.__wptResults=checks;globalThis.__wptFinished=true;
+    console.log('ATTRIBUTE_RESULT '+JSON.stringify(checks));
+    if(checks.some(c=>!c.passed))throw Error('Scoped CSSOM mismatch');
+    document.title='Stock ready';
+}
+setTimeout(run,0);
+</script>

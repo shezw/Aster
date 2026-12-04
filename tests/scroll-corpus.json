@@ -1,0 +1,42 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "scope": "Complete pinned synchronous scroll-property and overflow-extent files. Includes unsupported writing modes/Grid and scroll() witnesses; retain every failure. Not a claim of all scroll behavior.",
+  "files": [
+    {
+      "path": "css/cssom-view/scrollWidthHeight-negative-margin-001.html",
+      "git_blob_sha": "057854d98e7e66fadce236edac44ec099a05a8af",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom-view/scrollWidthHeight-negative-margin-001.html",
+      "expected_tests": 4
+    },
+    {
+      "path": "css/cssom-view/scrollWidthHeight-negative-margin-002.html",
+      "git_blob_sha": "d084f4b396e85f56b9c63d9f028fcae58010a343",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom-view/scrollWidthHeight-negative-margin-002.html",
+      "expected_tests": 200
+    },
+    {
+      "path": "css/cssom-view/scrollWidthHeight-overflow-visible-margin-collapsing.html",
+      "git_blob_sha": "322c91afc0838c17ddf9a23f2597017fa8a999fe",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom-view/scrollWidthHeight-overflow-visible-margin-collapsing.html",
+      "expected_tests": 140
+    },
+    {
+      "path": "css/cssom-view/scrollWidthHeight-overflow-visible-negative-margins.html",
+      "git_blob_sha": "26eb41466e4f97d408f966eb8ea116e9e0467a30",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom-view/scrollWidthHeight-overflow-visible-negative-margins.html",
+      "expected_tests": 50
+    },
+    {
+      "path": "css/cssom-view/scroll-no-layout-box.html",
+      "git_blob_sha": "cc67ce76ed9d432656b37c9c81a20e86d1bafc8d",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom-view/scroll-no-layout-box.html",
+      "expected_tests": 1
+    },
+    {
+      "path": "css/cssom-view/scrollLeftTop.html",
+      "git_blob_sha": "0f8b3745ce04e8692296f5756fb2d7503408a9ad",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/css/cssom-view/scrollLeftTop.html",
+      "expected_tests": 6
+    }
+  ]
+}

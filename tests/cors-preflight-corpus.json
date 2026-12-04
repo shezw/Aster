@@ -1,0 +1,141 @@
+{
+  "commit": "049a18c650baf0c98541fa043188514f7452c08b",
+  "tree_cache": true,
+  "files": [
+    {
+      "path": "fetch/api/cors/cors-no-preflight.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/cors/cors-no-preflight.any.js",
+      "git_blob_sha": "7a0269aae4ec3dd19026e7c9d0db6ae1232ab597",
+      "expected_tests": 15
+    },
+    {
+      "path": "fetch/api/cors/cors-preflight-cache-tainted.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/cors/cors-preflight-cache-tainted.any.js",
+      "git_blob_sha": "7f1f5cf487bde9843891629a12abe6e81c2fa546",
+      "expected_tests": 2
+    },
+    {
+      "path": "fetch/api/cors/cors-preflight-cache.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/cors/cors-preflight-cache.any.js",
+      "git_blob_sha": "1e4b8ebc9dbe6db38d042acbe24bdf50661b7930",
+      "expected_tests": 3
+    },
+    {
+      "path": "fetch/api/cors/cors-preflight-not-cors-safelisted.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/cors/cors-preflight-not-cors-safelisted.any.js",
+      "git_blob_sha": "b2747ccd5bc09e4174aa4c59244e386c80527b51",
+      "expected_tests": 12
+    },
+    {
+      "path": "fetch/api/cors/cors-preflight-redirect.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/cors/cors-preflight-redirect.any.js",
+      "git_blob_sha": "8bed409eb881401aedb81c29c7a2edd53f65ebee",
+      "expected_tests": 10
+    },
+    {
+      "path": "fetch/api/cors/cors-preflight-referrer.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/cors/cors-preflight-referrer.any.js",
+      "git_blob_sha": "5df9fcf1429a7ae0c4b6020cfcb669c7ae60b92b",
+      "expected_tests": 12
+    },
+    {
+      "path": "fetch/api/cors/cors-preflight-response-validation.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/cors/cors-preflight-response-validation.any.js",
+      "git_blob_sha": "718e351c1d3f09aa41cc2ea7f7b071f4a7c48b2a",
+      "expected_tests": 2
+    },
+    {
+      "path": "fetch/api/cors/cors-preflight-safelist-value-size.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/cors/cors-preflight-safelist-value-size.any.js",
+      "git_blob_sha": "5b5a4a3e758a1a30e9b53273dcd8cd454104f3c3",
+      "expected_tests": 5
+    },
+    {
+      "path": "fetch/api/cors/cors-preflight-star.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/cors/cors-preflight-star.any.js",
+      "git_blob_sha": "f9fb20469cffa3642f38afe4febb11c702e4a35b",
+      "expected_tests": 34
+    },
+    {
+      "path": "fetch/api/cors/cors-preflight-status.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/cors/cors-preflight-status.any.js",
+      "git_blob_sha": "a4467a6087b0a31f2e7cfbbc2da2952faf19b21c",
+      "expected_tests": 27
+    },
+    {
+      "path": "fetch/api/cors/cors-preflight-unterminated-body.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/cors/cors-preflight-unterminated-body.any.js",
+      "git_blob_sha": "31ef52bdf90853a8b6921e32dac3c19a16998351",
+      "expected_tests": 1
+    },
+    {
+      "path": "fetch/api/cors/cors-preflight.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/cors/cors-preflight.any.js",
+      "git_blob_sha": "045422f40b1cdb37775bd7a2b83ea35081b59d1a",
+      "expected_tests": 22
+    },
+    {
+      "path": "fetch/api/cors/cors-redirect-preflight.any.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/cors/cors-redirect-preflight.any.js",
+      "git_blob_sha": "50848170d0d4158ecb8b833fa18650a5546e9e06",
+      "expected_tests": 30
+    }
+  ],
+  "resources": [
+    {
+      "path": "fetch/api/resources/preflight.py",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/resources/preflight.py",
+      "git_blob_sha": "6adf3d8f17bbf24226328de30502ca72ee9a5b02"
+    },
+    {
+      "path": "fetch/api/resources/preflight-unterminated-body.py",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/resources/preflight-unterminated-body.py",
+      "git_blob_sha": "85f67240c5f1a9368aafbce4594832dd8914bd23"
+    },
+    {
+      "path": "fetch/api/resources/clean-stash.py",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/resources/clean-stash.py",
+      "git_blob_sha": "ee8c69ac446ea979f63c0f82afd3061610b4b523"
+    },
+    {
+      "path": "fetch/api/resources/utils.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/resources/utils.js",
+      "git_blob_sha": "3721d9bf9cc7cf6d01709aa5e22de2eb9bd4bda7"
+    },
+    {
+      "path": "common/utils.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/common/utils.js",
+      "git_blob_sha": "d410b0753582e061572302f3ce9118e95635c6b1"
+    },
+    {
+      "path": "common/get-host-info.sub.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/common/get-host-info.sub.js",
+      "git_blob_sha": "c9b805c1107198437ceb52aef9363e14b950b400"
+    },
+    {
+      "path": "fetch/api/cors/resources/corspreflight.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/cors/resources/corspreflight.js",
+      "git_blob_sha": "18b8f6dfa28a84dc0c825231d8f9e02126c363df"
+    },
+    {
+      "path": "fetch/api/resources/redirect.py",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/resources/redirect.py",
+      "git_blob_sha": "d52ab5f3eee7570e39cf5c7d1864a22d8b1feb27"
+    },
+    {
+      "path": "fetch/api/resources/inspect-headers.py",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/resources/inspect-headers.py",
+      "git_blob_sha": "9ed566e607b0e07d70ac6a183c0a9a025bcade5f"
+    },
+    {
+      "path": "fetch/api/cors/resources/not-cors-safelisted.json",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/fetch/api/cors/resources/not-cors-safelisted.json",
+      "git_blob_sha": "945dc0f93ba4a304bdfa63268073b084c657e023"
+    },
+    {
+      "path": "resources/testharness.js",
+      "url": "https://raw.githubusercontent.com/web-platform-tests/wpt/049a18c650baf0c98541fa043188514f7452c08b/resources/testharness.js",
+      "git_blob_sha": "dd841a084662637b32b7f064b1816ab0b35f89d1"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "webkit": {
+    "Supported longhand enumeration is lexicographical": "Error:  [0]: expected -apple-pay-button-style, got accent-color",
+    "Documents without browsing contexts have empty computed declarations": "Error: : expected 0, got 419",
+    "Guaranteed-invalid custom property omitted: --bad": "Error: --bad: expected false, got true",
+    "Guaranteed-invalid custom property omitted: --cycle": "Error: --cycle: expected false, got true",
+    "Guaranteed-invalid custom property omitted: --hidden": "Error: --hidden: expected false, got true",
+    "Resolved font-style: font-style:oblique 14deg": "Error: : expected oblique 14deg, got oblique"
+  },
+  "blink": {
+    "Supported longhand enumeration is lexicographical": "Error:  [0]: expected -webkit-border-horizontal-spacing, got accent-color",
+    "Guaranteed-invalid custom property omitted: --bad": "Error: --bad: expected false, got true",
+    "Guaranteed-invalid custom property omitted: --cycle": "Error: --cycle: expected false, got true",
+    "Guaranteed-invalid custom property omitted: --hidden": "Error: --hidden: expected false, got true"
+  }
+}

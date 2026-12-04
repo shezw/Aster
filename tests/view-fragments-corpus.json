@@ -1,0 +1,1937 @@
+[
+  {
+    "name": "block and inline-block border boxes",
+    "html": "<div id=a style='width:100px;height:20px;padding:3px;border:2px solid'><span id=b style='display:inline-block;width:30px;height:10px'></span></div>",
+    "expected": {
+      "a": [
+        [
+          0,
+          0,
+          110,
+          30
+        ]
+      ],
+      "b": [
+        [
+          5,
+          17,
+          30,
+          10
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        0,
+        110,
+        30
+      ],
+      "b": [
+        5,
+        17,
+        30,
+        10
+      ]
+    }
+  },
+  {
+    "name": "hidden and zero boxes",
+    "html": "<div id=a style='display:none'>x</div><div id=b></div><span id=c style='display:inline-block'></span>",
+    "expected": {
+      "a": [],
+      "b": [
+        [
+          0,
+          0,
+          800,
+          0
+        ]
+      ],
+      "c": [
+        [
+          0,
+          22,
+          0,
+          0
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "b": [
+        0,
+        0,
+        800,
+        0
+      ],
+      "c": [
+        0,
+        22,
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "name": "wrapped inline",
+    "html": "<div style='width:100px'><span id=a>Hello world hello world</span></div>",
+    "expected": {
+      "a": [
+        [
+          0,
+          1,
+          48.53125,
+          27
+        ],
+        [
+          0,
+          31,
+          53.546875,
+          27
+        ],
+        [
+          0,
+          61,
+          46.0625,
+          27
+        ],
+        [
+          0,
+          91,
+          53.546875,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        1,
+        53.546875,
+        117
+      ]
+    }
+  },
+  {
+    "name": "nested mixed fonts",
+    "html": "<span id=a>A<span id=b style='font-size:40px'>B</span>C</span>",
+    "expected": {
+      "a": [
+        [
+          0,
+          9,
+          51.421875,
+          27
+        ]
+      ],
+      "b": [
+        [
+          12.78125,
+          -13,
+          26,
+          55
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        9,
+        51.421875,
+        27
+      ],
+      "b": [
+        12.78125,
+        -13,
+        26,
+        55
+      ]
+    }
+  },
+  {
+    "name": "inline around atomic",
+    "html": "<span id=a>A<span id=b style='display:inline-block;width:40px;height:50px'></span>B</span>",
+    "expected": {
+      "a": [
+        [
+          0,
+          29,
+          65.78125,
+          27
+        ]
+      ],
+      "b": [
+        [
+          12.78125,
+          0,
+          40,
+          50
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        29,
+        65.78125,
+        27
+      ],
+      "b": [
+        12.78125,
+        0,
+        40,
+        50
+      ]
+    }
+  },
+  {
+    "name": "empty inline alone",
+    "html": "<div id=a><span id=b></span></div><div id=c>next</div>",
+    "expected": {
+      "a": [
+        [
+          0,
+          0,
+          800,
+          0
+        ]
+      ],
+      "b": [
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "c": [
+        [
+          0,
+          0,
+          800,
+          30
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        0,
+        800,
+        0
+      ],
+      "b": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "c": [
+        0,
+        0,
+        800,
+        30
+      ]
+    }
+  },
+  {
+    "name": "empty inline after text",
+    "html": "<span id=a>hello<span id=b></span>world</span>",
+    "reference_engine": "blink",
+    "reference_note": "Preserve Blink fragments at empty inline boundaries and bidi level changes; retain WebKit coalescing as an explicit browser difference. Shaping keeps context across DOM boundaries, including kerning and ligatures; a ligature belongs to its first cluster span.",
+    "expected": {
+      "a": [
+        [
+          0,
+          1,
+          45.671875,
+          27
+        ],
+        [
+          45.671875,
+          1,
+          0,
+          27
+        ],
+        [
+          45.671875,
+          1,
+          53.546875,
+          27
+        ]
+      ],
+      "b": [
+        [
+          45.671875,
+          1,
+          0,
+          27
+        ]
+      ]
+    },
+    "webkit_expected": {
+      "a": [
+        [
+          0,
+          1,
+          99.5999984741211,
+          27
+        ]
+      ],
+      "b": [
+        [
+          46.05999755859375,
+          1,
+          0,
+          27
+        ]
+      ]
+    },
+    "blink_expected": {
+      "a": [
+        [
+          0,
+          1,
+          45.671875,
+          27
+        ],
+        [
+          45.671875,
+          1,
+          0,
+          27
+        ],
+        [
+          45.671875,
+          1,
+          53.546875,
+          27
+        ]
+      ],
+      "b": [
+        [
+          45.671875,
+          1,
+          0,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        1,
+        99.21875,
+        27
+      ],
+      "b": [
+        45.671875,
+        1,
+        0,
+        27
+      ]
+    }
+  },
+  {
+    "name": "empty inline pending space",
+    "html": "<span id=a>hello <span id=b></span> world</span>",
+    "reference_engine": "blink",
+    "reference_note": "Preserve Blink fragments at empty inline boundaries and bidi level changes; retain WebKit coalescing as an explicit browser difference. Shaping keeps context across DOM boundaries, including kerning and ligatures; a ligature belongs to its first cluster span.",
+    "expected": {
+      "a": [
+        [
+          0,
+          1,
+          51.265625,
+          27
+        ],
+        [
+          51.265625,
+          1,
+          0,
+          27
+        ],
+        [
+          51.265625,
+          1,
+          53.546875,
+          27
+        ]
+      ],
+      "b": [
+        [
+          51.265625,
+          1,
+          0,
+          27
+        ]
+      ]
+    },
+    "webkit_expected": {
+      "a": [
+        [
+          0,
+          1,
+          104.80000305175781,
+          27
+        ]
+      ],
+      "b": [
+        [
+          51.2599983215332,
+          1,
+          0,
+          27
+        ]
+      ]
+    },
+    "blink_expected": {
+      "a": [
+        [
+          0,
+          1,
+          51.265625,
+          27
+        ],
+        [
+          51.265625,
+          1,
+          0,
+          27
+        ],
+        [
+          51.265625,
+          1,
+          53.546875,
+          27
+        ]
+      ],
+      "b": [
+        [
+          51.265625,
+          1,
+          0,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        1,
+        104.8125,
+        27
+      ],
+      "b": [
+        51.265625,
+        1,
+        0,
+        27
+      ]
+    }
+  },
+  {
+    "name": "nested empty inline",
+    "html": "<span id=a><span id=b></span></span>",
+    "reference_engine": "blink",
+    "reference_note": "Preserve Blink fragments at empty inline boundaries and bidi level changes; retain WebKit coalescing as an explicit browser difference. Shaping keeps context across DOM boundaries, including kerning and ligatures; a ligature belongs to its first cluster span.",
+    "expected": {
+      "a": [
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "b": [
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "webkit_expected": {
+      "a": [
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "b": [
+        [
+          0,
+          21,
+          0,
+          0
+        ]
+      ]
+    },
+    "blink_expected": {
+      "a": [
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ],
+      "b": [
+        [
+          0,
+          0,
+          0,
+          0
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "b": [
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "name": "forced and consecutive breaks",
+    "html": "<span id=a>hello<br id=b><br id=c>world</span>",
+    "reference_engine": "blink",
+    "reference_note": "Preserve Blink fragments at empty inline boundaries and bidi level changes; retain WebKit coalescing as an explicit browser difference. Shaping keeps context across DOM boundaries, including kerning and ligatures; a ligature belongs to its first cluster span.",
+    "expected": {
+      "a": [
+        [
+          0,
+          1,
+          46.0625,
+          27
+        ],
+        [
+          46.0625,
+          1,
+          0,
+          27
+        ],
+        [
+          0,
+          31,
+          0,
+          27
+        ],
+        [
+          0,
+          61,
+          53.546875,
+          27
+        ]
+      ],
+      "b": [
+        [
+          46.0625,
+          1,
+          0,
+          27
+        ]
+      ],
+      "c": [
+        [
+          0,
+          31,
+          0,
+          27
+        ]
+      ]
+    },
+    "webkit_expected": {
+      "a": [
+        [
+          0,
+          1,
+          46.05999755859375,
+          27
+        ],
+        [
+          0,
+          31,
+          0,
+          27
+        ],
+        [
+          0,
+          61,
+          53.540000915527344,
+          27
+        ]
+      ],
+      "b": [
+        [
+          46.05999755859375,
+          1,
+          0,
+          27
+        ]
+      ],
+      "c": [
+        [
+          0,
+          31,
+          0,
+          27
+        ]
+      ]
+    },
+    "blink_expected": {
+      "a": [
+        [
+          0,
+          1,
+          46.0625,
+          27
+        ],
+        [
+          46.0625,
+          1,
+          0,
+          27
+        ],
+        [
+          0,
+          31,
+          0,
+          27
+        ],
+        [
+          0,
+          61,
+          53.546875,
+          27
+        ]
+      ],
+      "b": [
+        [
+          46.0625,
+          1,
+          0,
+          27
+        ]
+      ],
+      "c": [
+        [
+          0,
+          31,
+          0,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        1,
+        53.546875,
+        87
+      ],
+      "b": [
+        46.0625,
+        1,
+        0,
+        27
+      ],
+      "c": [
+        0,
+        31,
+        0,
+        27
+      ]
+    }
+  },
+  {
+    "name": "trailing break",
+    "html": "<span id=a>hello<br id=b></span><span id=c></span>",
+    "reference_engine": "blink",
+    "reference_note": "Preserve Blink fragments at empty inline boundaries and bidi level changes; retain WebKit coalescing as an explicit browser difference. Shaping keeps context across DOM boundaries, including kerning and ligatures; a ligature belongs to its first cluster span.",
+    "expected": {
+      "a": [
+        [
+          0,
+          1,
+          46.0625,
+          27
+        ],
+        [
+          46.0625,
+          1,
+          0,
+          27
+        ]
+      ],
+      "b": [
+        [
+          46.0625,
+          1,
+          0,
+          27
+        ]
+      ],
+      "c": [
+        [
+          0,
+          30,
+          0,
+          0
+        ]
+      ]
+    },
+    "webkit_expected": {
+      "a": [
+        [
+          0,
+          1,
+          46.05999755859375,
+          27
+        ]
+      ],
+      "b": [
+        [
+          46.05999755859375,
+          1,
+          0,
+          27
+        ]
+      ],
+      "c": [
+        [
+          0,
+          30,
+          0,
+          0
+        ]
+      ]
+    },
+    "blink_expected": {
+      "a": [
+        [
+          0,
+          1,
+          46.0625,
+          27
+        ],
+        [
+          46.0625,
+          1,
+          0,
+          27
+        ]
+      ],
+      "b": [
+        [
+          46.0625,
+          1,
+          0,
+          27
+        ]
+      ],
+      "c": [
+        [
+          0,
+          30,
+          0,
+          0
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        1,
+        46.0625,
+        27
+      ],
+      "b": [
+        46.0625,
+        1,
+        0,
+        27
+      ],
+      "c": [
+        0,
+        30,
+        0,
+        0
+      ]
+    }
+  },
+  {
+    "name": "empty break parent",
+    "html": "<span id=a><br id=b></span>",
+    "expected": {
+      "a": [
+        [
+          0,
+          1,
+          0,
+          27
+        ]
+      ],
+      "b": [
+        [
+          0,
+          1,
+          0,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        1,
+        0,
+        27
+      ],
+      "b": [
+        0,
+        1,
+        0,
+        27
+      ]
+    }
+  },
+  {
+    "name": "mixed direction text",
+    "html": "<span id=a>ABC مرحبا XYZ</span>",
+    "reference_engine": "blink",
+    "reference_note": "Preserve Blink fragments at empty inline boundaries and bidi level changes; retain WebKit coalescing as an explicit browser difference. Shaping keeps context across DOM boundaries, including kerning and ligatures; a ligature belongs to its first cluster span.",
+    "expected": {
+      "a": [
+        [
+          0,
+          1,
+          43.625,
+          27
+        ],
+        [
+          43.625,
+          1,
+          40.828125,
+          27
+        ],
+        [
+          84.453125,
+          1,
+          39.6875,
+          27
+        ]
+      ]
+    },
+    "webkit_expected": {
+      "a": [
+        [
+          0,
+          1,
+          124.12000274658203,
+          27
+        ]
+      ]
+    },
+    "blink_expected": {
+      "a": [
+        [
+          0,
+          1,
+          43.625,
+          27
+        ],
+        [
+          43.625,
+          1,
+          40.828125,
+          27
+        ],
+        [
+          84.453125,
+          1,
+          39.6875,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        1,
+        124.140625,
+        27
+      ]
+    }
+  },
+  {
+    "name": "RTL paragraph",
+    "html": "<div dir=rtl style='width:180px'><span id=a>مرحبا ABC عالم</span><span id=b></span></div>",
+    "reference_engine": "blink",
+    "reference_note": "Preserve Blink fragments at empty inline boundaries and bidi level changes; retain WebKit coalescing as an explicit browser difference. Shaping keeps context across DOM boundaries, including kerning and ligatures; a ligature belongs to its first cluster span.",
+    "expected": {
+      "a": [
+        [
+          60.375,
+          1,
+          35.171875,
+          27
+        ],
+        [
+          95.546875,
+          1,
+          38.421875,
+          27
+        ],
+        [
+          133.96875,
+          1,
+          46.03125,
+          27
+        ]
+      ],
+      "b": [
+        [
+          60.375,
+          1,
+          0,
+          27
+        ]
+      ]
+    },
+    "webkit_expected": {
+      "a": [
+        [
+          60.399993896484375,
+          1,
+          119.60000610351562,
+          27
+        ]
+      ],
+      "b": [
+        [
+          60.399993896484375,
+          1,
+          0,
+          27
+        ]
+      ]
+    },
+    "blink_expected": {
+      "a": [
+        [
+          60.375,
+          1,
+          35.171875,
+          27
+        ],
+        [
+          95.546875,
+          1,
+          38.421875,
+          27
+        ],
+        [
+          133.96875,
+          1,
+          46.03125,
+          27
+        ]
+      ],
+      "b": [
+        [
+          60.375,
+          1,
+          0,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        60.375,
+        1,
+        119.625,
+        27
+      ],
+      "b": [
+        60.375,
+        1,
+        0,
+        27
+      ]
+    }
+  },
+  {
+    "name": "cross element ligature",
+    "html": "<span id=a>of<span id=b>fi</span>ce</span>",
+    "reference_engine": "blink",
+    "reference_note": "Preserve Blink fragments at empty inline boundaries and bidi level changes; retain WebKit coalescing as an explicit browser difference. Shaping keeps context across DOM boundaries, including kerning and ligatures; a ligature belongs to its first cluster span.",
+    "expected": {
+      "a": [
+        [
+          0,
+          1,
+          31.03125,
+          27
+        ],
+        [
+          31.03125,
+          1,
+          0,
+          27
+        ],
+        [
+          31.03125,
+          1,
+          20.890625,
+          27
+        ]
+      ],
+      "b": [
+        [
+          31.03125,
+          1,
+          0,
+          27
+        ]
+      ]
+    },
+    "webkit_expected": {
+      "a": [
+        [
+          0,
+          1,
+          51.900001525878906,
+          27
+        ]
+      ],
+      "b": [
+        [
+          18.979999542236328,
+          1,
+          12.040000915527344,
+          27
+        ]
+      ]
+    },
+    "blink_expected": {
+      "a": [
+        [
+          0,
+          1,
+          31.03125,
+          27
+        ],
+        [
+          31.03125,
+          1,
+          0,
+          27
+        ],
+        [
+          31.03125,
+          1,
+          20.890625,
+          27
+        ]
+      ],
+      "b": [
+        [
+          31.03125,
+          1,
+          0,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        1,
+        51.921875,
+        27
+      ],
+      "b": [
+        31.03125,
+        1,
+        0,
+        27
+      ]
+    }
+  },
+  {
+    "name": "inline padding and border",
+    "html": "<div style='width:100px'><span id=a style='padding:2px 3px;border:1px solid'>hello world hello</span></div>",
+    "expected": {
+      "a": [
+        [
+          0,
+          -2,
+          50.0625,
+          33
+        ],
+        [
+          0,
+          28,
+          53.546875,
+          33
+        ],
+        [
+          0,
+          58,
+          50.0625,
+          33
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        -2,
+        53.546875,
+        93
+      ]
+    }
+  },
+  {
+    "name": "block in inline",
+    "html": "<span id=a>before<div id=b style='height:20px'>block</div>after</span>",
+    "expected": {
+      "a": [
+        [
+          0,
+          1,
+          61.703125,
+          27
+        ],
+        [
+          0,
+          30,
+          800,
+          20
+        ],
+        [
+          0,
+          51,
+          44.875,
+          27
+        ]
+      ],
+      "b": [
+        [
+          0,
+          30,
+          800,
+          20
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        1,
+        800,
+        77
+      ],
+      "b": [
+        0,
+        30,
+        800,
+        20
+      ]
+    }
+  },
+  {
+    "name": "nonempty then empty line bounds",
+    "html": "<span id=a>hello<br><br></span>",
+    "reference_engine": "blink",
+    "reference_note": "Fragment sequence follows Blink. Bounding rectangles follow CSSOM View steps 3/4: first fragment when all are empty, otherwise union fragments with nonzero width OR height. Both browser witnesses are retained even where their bounding algorithms differ. https://www.w3.org/TR/cssom-view-1/#dom-element-getboundingclientrect",
+    "expected": {
+      "a": [
+        [
+          0,
+          1,
+          46.0625,
+          27
+        ],
+        [
+          46.0625,
+          1,
+          0,
+          27
+        ],
+        [
+          0,
+          31,
+          0,
+          27
+        ]
+      ]
+    },
+    "webkit_expected": {
+      "a": [
+        [
+          0,
+          1,
+          46.05999755859375,
+          27
+        ],
+        [
+          0,
+          31,
+          0,
+          27
+        ]
+      ]
+    },
+    "blink_expected": {
+      "a": [
+        [
+          0,
+          1,
+          46.0625,
+          27
+        ],
+        [
+          46.0625,
+          1,
+          0,
+          27
+        ],
+        [
+          0,
+          31,
+          0,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        1,
+        46.0625,
+        57
+      ]
+    },
+    "bounds_rule": "cssom"
+  },
+  {
+    "name": "zero height block in inline bounds",
+    "html": "<span id=a>before<div id=b style='height:0'></div>after</span>",
+    "reference_engine": "blink",
+    "bounds_rule": "cssom",
+    "reference_note": "Fragment sequence follows Blink. Bounding rectangles follow CSSOM View steps 3/4: first fragment when all are empty, otherwise union fragments with nonzero width OR height. Both browser witnesses are retained even where their bounding algorithms differ. https://www.w3.org/TR/cssom-view-1/#dom-element-getboundingclientrect",
+    "expected": {
+      "a": [
+        [
+          0,
+          1,
+          61.703125,
+          27
+        ],
+        [
+          0,
+          30,
+          800,
+          0
+        ],
+        [
+          0,
+          31,
+          44.875,
+          27
+        ]
+      ],
+      "b": [
+        [
+          0,
+          30,
+          800,
+          0
+        ]
+      ]
+    },
+    "webkit_expected": {
+      "a": [
+        [
+          0,
+          1,
+          61.69999694824219,
+          27
+        ],
+        [
+          0,
+          31,
+          44.86000061035156,
+          27
+        ]
+      ],
+      "b": [
+        [
+          0,
+          30,
+          800,
+          0
+        ]
+      ]
+    },
+    "blink_expected": {
+      "a": [
+        [
+          0,
+          1,
+          61.703125,
+          27
+        ],
+        [
+          0,
+          30,
+          800,
+          0
+        ],
+        [
+          0,
+          31,
+          44.875,
+          27
+        ]
+      ],
+      "b": [
+        [
+          0,
+          30,
+          800,
+          0
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        1,
+        800,
+        57
+      ],
+      "b": [
+        0,
+        30,
+        800,
+        0
+      ]
+    }
+  },
+  {
+    "name": "all empty lines bounds",
+    "html": "<span id=a><br><br></span>",
+    "reference_engine": "blink",
+    "reference_note": "Fragment sequence follows Blink. Bounding rectangles follow CSSOM View steps 3/4: first fragment when all are empty, otherwise union fragments with nonzero width OR height. Both browser witnesses are retained even where their bounding algorithms differ. https://www.w3.org/TR/cssom-view-1/#dom-element-getboundingclientrect",
+    "expected": {
+      "a": [
+        [
+          0,
+          1,
+          0,
+          27
+        ],
+        [
+          0,
+          31,
+          0,
+          27
+        ]
+      ]
+    },
+    "webkit_expected": {
+      "a": [
+        [
+          0,
+          1,
+          0,
+          27
+        ],
+        [
+          0,
+          31,
+          0,
+          27
+        ]
+      ]
+    },
+    "blink_expected": {
+      "a": [
+        [
+          0,
+          1,
+          0,
+          27
+        ],
+        [
+          0,
+          31,
+          0,
+          27
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "a": [
+        0,
+        1,
+        0,
+        27
+      ]
+    },
+    "bounds_rule": "cssom"
+  },
+  {
+    "name": "anonymous continuation fixed child",
+    "html": "<div id=p style='width:200px'><span id=a>before<div id=b style='width:100px;height:20px'></div>after</span></div>",
+    "expected": {
+      "p": [
+        [
+          0,
+          0,
+          200,
+          80
+        ]
+      ],
+      "a": [
+        [
+          0,
+          1,
+          61.703125,
+          27
+        ],
+        [
+          0,
+          30,
+          200,
+          20
+        ],
+        [
+          0,
+          51,
+          44.875,
+          27
+        ]
+      ],
+      "b": [
+        [
+          0,
+          30,
+          100,
+          20
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "p": [
+        0,
+        0,
+        200,
+        80
+      ],
+      "a": [
+        0,
+        1,
+        200,
+        77
+      ],
+      "b": [
+        0,
+        30,
+        100,
+        20
+      ]
+    }
+  },
+  {
+    "name": "anonymous continuation child margins",
+    "html": "<div id=p style='width:200px'><span id=a>before<div id=b style='width:100px;height:20px;margin:10px'></div>after</span></div>",
+    "expected": {
+      "p": [
+        [
+          0,
+          0,
+          200,
+          100
+        ]
+      ],
+      "a": [
+        [
+          0,
+          1,
+          61.703125,
+          27
+        ],
+        [
+          0,
+          40,
+          200,
+          20
+        ],
+        [
+          0,
+          71,
+          44.875,
+          27
+        ]
+      ],
+      "b": [
+        [
+          10,
+          40,
+          100,
+          20
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "p": [
+        0,
+        0,
+        200,
+        100
+      ],
+      "a": [
+        0,
+        1,
+        200,
+        97
+      ],
+      "b": [
+        10,
+        40,
+        100,
+        20
+      ]
+    }
+  },
+  {
+    "name": "anonymous consecutive blocks",
+    "html": "<div id=p style='width:200px'><span id=a>before<div id=b style='width:100px;height:20px;margin:10px'></div><div id=c style='width:60px;height:15px;margin:15px'></div>after</span></div>",
+    "reference_engine": "blink",
+    "reference_note": "Consecutive block children share one anonymous continuation in Blink; WebKit exposes one continuation per child. Preserve both raw fragment lists.",
+    "expected": {
+      "p": [
+        [
+          0,
+          0,
+          200,
+          135
+        ]
+      ],
+      "a": [
+        [
+          0,
+          1,
+          61.703125,
+          27
+        ],
+        [
+          0,
+          40,
+          200,
+          50
+        ],
+        [
+          0,
+          106,
+          44.875,
+          27
+        ]
+      ],
+      "b": [
+        [
+          10,
+          40,
+          100,
+          20
+        ]
+      ],
+      "c": [
+        [
+          15,
+          75,
+          60,
+          15
+        ]
+      ]
+    },
+    "webkit_expected": {
+      "p": [
+        [
+          0,
+          0,
+          200,
+          135
+        ]
+      ],
+      "a": [
+        [
+          0,
+          1,
+          61.69999694824219,
+          27
+        ],
+        [
+          0,
+          40,
+          200,
+          20
+        ],
+        [
+          0,
+          75,
+          200,
+          15
+        ],
+        [
+          0,
+          106,
+          44.86000061035156,
+          27
+        ]
+      ],
+      "b": [
+        [
+          10,
+          40,
+          100,
+          20
+        ]
+      ],
+      "c": [
+        [
+          15,
+          75,
+          60,
+          15
+        ]
+      ]
+    },
+    "blink_expected": {
+      "p": [
+        [
+          0,
+          0,
+          200,
+          135
+        ]
+      ],
+      "a": [
+        [
+          0,
+          1,
+          61.703125,
+          27
+        ],
+        [
+          0,
+          40,
+          200,
+          50
+        ],
+        [
+          0,
+          106,
+          44.875,
+          27
+        ]
+      ],
+      "b": [
+        [
+          10,
+          40,
+          100,
+          20
+        ]
+      ],
+      "c": [
+        [
+          15,
+          75,
+          60,
+          15
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "p": [
+        0,
+        0,
+        200,
+        135
+      ],
+      "a": [
+        0,
+        1,
+        200,
+        132
+      ],
+      "b": [
+        10,
+        40,
+        100,
+        20
+      ],
+      "c": [
+        15,
+        75,
+        60,
+        15
+      ]
+    }
+  },
+  {
+    "name": "anonymous nested inline continuation",
+    "html": "<div id=p style='width:200px'><span id=a>before<span id=b><div id=c style='width:100px;height:20px;margin:10px'></div></span>after</span></div>",
+    "reference_engine": "blink",
+    "bounds_rule": "cssom",
+    "reference_note": "Blink preserves empty inline continuations around the nested block and avoids WebKit double-counting the child top margin. Bounding union separately follows CSSOM View nonzero width OR height, retaining both engines raw bounds.",
+    "expected": {
+      "p": [
+        [
+          0,
+          0,
+          200,
+          100
+        ]
+      ],
+      "a": [
+        [
+          0,
+          1,
+          61.703125,
+          27
+        ],
+        [
+          61.703125,
+          1,
+          0,
+          27
+        ],
+        [
+          0,
+          40,
+          200,
+          20
+        ],
+        [
+          0,
+          71,
+          0,
+          27
+        ],
+        [
+          0,
+          71,
+          44.875,
+          27
+        ]
+      ],
+      "b": [
+        [
+          61.703125,
+          1,
+          0,
+          27
+        ],
+        [
+          0,
+          40,
+          200,
+          20
+        ],
+        [
+          0,
+          71,
+          0,
+          27
+        ]
+      ],
+      "c": [
+        [
+          10,
+          40,
+          100,
+          20
+        ]
+      ]
+    },
+    "webkit_expected": {
+      "p": [
+        [
+          0,
+          0,
+          200,
+          100
+        ]
+      ],
+      "a": [
+        [
+          0,
+          1,
+          61.69999694824219,
+          27
+        ],
+        [
+          0,
+          40,
+          200,
+          20
+        ],
+        [
+          0,
+          71,
+          44.86000061035156,
+          27
+        ]
+      ],
+      "b": [
+        [
+          61.69999694824219,
+          1,
+          0,
+          27
+        ],
+        [
+          0,
+          50,
+          200,
+          20
+        ],
+        [
+          0,
+          71,
+          0,
+          27
+        ]
+      ],
+      "c": [
+        [
+          10,
+          40,
+          100,
+          20
+        ]
+      ]
+    },
+    "blink_expected": {
+      "p": [
+        [
+          0,
+          0,
+          200,
+          100
+        ]
+      ],
+      "a": [
+        [
+          0,
+          1,
+          61.703125,
+          27
+        ],
+        [
+          61.703125,
+          1,
+          0,
+          27
+        ],
+        [
+          0,
+          40,
+          200,
+          20
+        ],
+        [
+          0,
+          71,
+          0,
+          27
+        ],
+        [
+          0,
+          71,
+          44.875,
+          27
+        ]
+      ],
+      "b": [
+        [
+          61.703125,
+          1,
+          0,
+          27
+        ],
+        [
+          0,
+          40,
+          200,
+          20
+        ],
+        [
+          0,
+          71,
+          0,
+          27
+        ]
+      ],
+      "c": [
+        [
+          10,
+          40,
+          100,
+          20
+        ]
+      ]
+    },
+    "expected_bounds": {
+      "p": [
+        0,
+        0,
+        200,
+        100
+      ],
+      "a": [
+        0,
+        1,
+        200,
+        97
+      ],
+      "b": [
+        0,
+        1,
+        200,
+        97
+      ],
+      "c": [
+        10,
+        40,
+        100,
+        20
+      ]
+    }
+  }
+]

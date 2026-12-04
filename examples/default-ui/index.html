@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- Aster | A S T E R | 2026-11-21
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Device maintenance</title>
+<style>
+body{margin:40px;max-width:600px;color:#213342;background:#f5f7f8;font:16px/1.5 Test}
+h1{font-size:26px}button{margin:0 10px 10px 0;padding:8px 14px}#output{color:#21568c}
+</style>
+<h1>Device maintenance</h1>
+<button id="rename">Rename device</button><button id="transfer">Send diagnostics</button>
+<button id="reset">Reset counter</button><p id="output">Ready</p>
+<script>
+const output=document.getElementById('output');
+document.getElementById('rename').onclick=async()=>{
+    const name=await aster.ui.prompt('Device name','Panel');
+    if(name!==null)output.textContent=name;
+};
+document.getElementById('reset').onclick=()=>{
+    if(confirm('Reset the sample counter?'))output.textContent='Counter reset';
+};
+document.getElementById('transfer').onclick=async()=>{
+    if(!await aster.ui.confirm('Send diagnostic samples?'))return;
+    let count=0;
+    const job=aster.ui.progress({message:'Sending diagnostics',max:10,value:0,cancellable:true});
+    const timer=setInterval(()=>{job.update(++count);if(count===10)job.close();},180);
+    const reason=await job.closed;clearInterval(timer);
+    output.textContent=reason==='cancelled'?'Transfer cancelled':'Diagnostics sent';
+    aster.ui.toast(output.textContent);
+};
+</script>

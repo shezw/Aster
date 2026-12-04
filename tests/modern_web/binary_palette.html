@@ -1,0 +1,47 @@
+<!doctype html>
+<!-- Aster | Window binary strings to Canvas pixels | 2026-11-25
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8"><title>Loading palette</title>
+<style>body{margin:0;background:#faf9f4}canvas{position:absolute;top:8px;left:8px}</style>
+<canvas width="192" height="64"></canvas>
+<script>
+const checks=[];
+function check(name,passed){checks.push({name,passed});}
+function caught(fn){try{fn()}catch(e){return e}}
+const palette='AP+A/9AgAP8QYP//', bytes=atob(palette);
+const colors=[0,255,128,255,208,32,0,255,16,96,255,255];
+check('binary bytes',bytes.length===colors.length && colors.every((c,i)=>bytes.charCodeAt(i)===c));
+check('binary string round trip',btoa(bytes)===palette);
+for(const fn of [atob,btoa]){
+    const desc=Object.getOwnPropertyDescriptor(window,fn.name);
+    check(fn.name+' Web IDL descriptor',desc.enumerable && desc.configurable && desc.writable && fn.length===1);
+    const marker={};
+    const input={toString(){throw marker}};
+    check(fn.name+' receiver first',caught(()=>fn.call(document,input)) instanceof TypeError);
+    check(fn.name+' input exception identity',caught(()=>fn(input))===marker);
+    check(fn.name+' requires an argument',caught(()=>fn()) instanceof TypeError);
+    check(fn.name+' symbol conversion',caught(()=>fn(Symbol())) instanceof TypeError);
+    check(fn.name+' detached receiver',fn.call(null,'YQ')===fn.call(undefined,'YQ'));
+}
+const original=window.DOMException;
+window.DOMException=function(){throw new Error('Read the replaced constructor')};
+const error=caught(()=>atob('YQ='));
+window.DOMException=original;
+check('realm exception',error instanceof original && error.name==='InvalidCharacterError' && error.code===5);
+let rope='';
+for(let i=0;i<256;++i)rope+=String.fromCharCode(i);
+check('rope with all byte values',atob(btoa(rope))===rope);
+const context=document.querySelector('canvas').getContext('2d');
+const tile=context.createImageData(192,64);
+for(let i=0;i<192*64;++i){
+    const offset=Math.floor(i%192/64)*4;
+    for(let channel=0;channel<4;++channel)tile.data[4*i+channel]=bytes.charCodeAt(offset+channel);
+}
+context.putImageData(tile,0,0);
+for(let i=0;i<3;++i){
+    const rgba=context.getImageData(i*64+32,32,1,1).data;
+    check('rendered swatch '+i,colors.slice(i*4,i*4+4).every((byte,ch)=>byte===rgba[ch]));
+}
+document.title=checks.every(x=>x.passed)?'Palette ready':'Failure '+checks.filter(x=>!x.passed).map(x=>x.name).join(',');
+globalThis.__wptResults=checks;globalThis.__wptFinished=true;
+</script>
