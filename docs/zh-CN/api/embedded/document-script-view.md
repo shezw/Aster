@@ -22,7 +22,8 @@
 - `aster_script_hotpath_enable/reset/snapshot` — 采集 `AsterHotpathStats`（DOM 变更次数/耗时、事件派发、包装对象数量、QuickJS 堆统计）。
 
 ### 视图与增量绘制（`view.h`）
-- `AsterViewConfig`：`backend`（`ASTER_CAIRO` / `ASTER_THORVG`）、`width`/`height`、`fonts`/`font_count`、`glyph_cache_bytes`、`compositor_cache_bytes`（`ASTER_VIEW_CACHE_AUTO` 或 `0` 关闭）、`device_pixel_ratio`、`font_cache_tier`、`wait_dialog`。
+- `AsterViewConfig`：`backend`（`ASTER_CAIRO` / `ASTER_THORVG`）、`width`/`height`、`fonts`/`font_count`、`glyph_cache_bytes`、`compositor_cache_bytes`（`ASTER_VIEW_CACHE_AUTO` 或 `0` 关闭）、`device_pixel_ratio`、`font_cache_tier`、`transparent_background`（为 `true` 时根画布清为 `(0,0,0,0)`，用于透明叠加浮层）、`wait_dialog`。
+- `aster_view_share_presentation(member, source)` — 将主视图的图形、文字与硬件加速域共享给辅助 `Aster` 实例（例如多标签页或浮层视图）；须在 `aster_view_create()` 前调用，且 `source` 生命周期必须覆盖所有共享成员。
 - `aster_view_set_display(view, w, h, dpr)` — 原子更新逻辑视口尺寸与 HiDPI 像素倍率。
 - `aster_view_render_changes(view, target, lost, &dirty_union)` — 在持久预乘 `0xAARRGGBB` 目标上仅重绘变化区域；表面重建后传 `lost = true`。
 - `aster_view_present_regions(view, &rects)` — 获取最多 `ASTER_VIEW_MAX_PRESENT_REGIONS`（8 个）待提交局部矩形区域。

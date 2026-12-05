@@ -260,6 +260,14 @@ void view_share_presentation(Aster *member,AsterView *source)
 {
     member->presentation_owner=source->owner->presentation_owner?source->owner->presentation_owner:source->owner;
 }
+AsterStatus aster_view_share_presentation(Aster *member,AsterView *source)
+{
+    if (!member || !source || !source->owner) return ASTER_INVALID;
+    if (member->closed || source->owner->closed) return ASTER_CLOSED;
+    if (member->text || member->graphics) return ASTER_BUSY;
+    view_share_presentation(member, source);
+    return ASTER_OK;
+}
 static bool backing_size(uint32_t width,uint32_t height,double ratio,uint32_t *pw,uint32_t *ph)
 {
     double w=round(width*ratio),h=round(height*ratio);
@@ -280,7 +288,7 @@ AsterStatus aster_view_create(AsterDocument *document,const AsterViewConfig *con
     if (!backing_size(config->width,config->height,ratio,&pw,&ph)) return ASTER_INVALID;
     if (document->view || a->text) return ASTER_BUSY;
     AsterView *v=aster_allocate(a,sizeof(*v)); if (!v) return ASTER_NOMEM;
-    *v=(AsterView){.owner=a,.document=document,.width=config->width,.height=config->height,.pixel_width=pw,.pixel_height=ph,.pixel_ratio=ratio,.dirty=true,.keyboard_focus=true,.window_focused=true,.next_pointer=2};
+    *v=(AsterView){.owner=a,.document=document,.width=config->width,.height=config->height,.pixel_width=pw,.pixel_height=ph,.pixel_ratio=ratio,.dirty=true,.keyboard_focus=true,.window_focused=true,.next_pointer=2,.transparent_background=config->transparent_background};
     ++a->callback_depth;
     v->reported_visual_width=v->reported_width=v->width;v->reported_visual_height=v->reported_height=v->height;
     v->compositor.owner=a;v->compositor.document=document;v->compositor.configured_limit=config->compositor_cache_bytes;

@@ -39,6 +39,8 @@ typedef struct {
     size_t raster_resource_bytes;
     /* Shared FreeType font stream page cache tier (DEFAULT = medium, low on MCU_OPTIMIZE). */
     AsterFontCacheTier font_cache_tier;
+    /* Clear root canvas to transparent (0,0,0,0) instead of opaque white for overlay views. */
+    bool transparent_background;
 } AsterViewConfig;
 typedef struct {
     size_t live_bytes,peak_bytes;
@@ -79,6 +81,10 @@ AsterStatus aster_view_config_font_cache_tier(AsterViewConfig *,const char *tier
 /* One view per instance/document. Owns its graphics and text resources; fonts
  * are local resources and config strings are borrowed only during creation.
  * Document/instance destruction also destroys its view. */
+/* Share a host window's graphics, text, and accelerator domain with an auxiliary
+ * Aster instance (e.g. sibling browser tabs or overlay views). The source view
+ * must outlive every member sharing its presentation domain. */
+AsterStatus aster_view_share_presentation(Aster *member,AsterView *source);
 AsterStatus aster_view_create(AsterDocument *,const AsterViewConfig *,AsterView **);
 /* Optional native shortcut action. Called after an uncancelled host keydown
  * and outside IME composition, before built-in editing/scrolling. Set handled

@@ -258,6 +258,7 @@ struct AsterView {
     bool dirty,busy,paint_dirty,canvas_dirty,dispatching,motion_clip,paint_clipped;
     bool has_owned_styles,has_user_scrollable,scroll_layout_dirty,has_hidden_layout_dirty,has_deferred_card_layout;
     bool document_highlight;
+    bool transparent_background;
     ViewParagraph *selection_hit; /* Owns the one reusable document caret map. */
     unsigned frame_phase;
     bool window_resize_checked;

@@ -37,6 +37,7 @@ cfg.policy = (AsterPolicy){
     .devices = true,
 };
 cfg.disable_page_text_selection = true;  /* 适合触摸屏 HMI 禁用误拖选 */
+cfg.user_agent_override = NULL;          /* 可选可打印 ASCII UA 覆盖（<= 255 B） */
 ```
 
 ## 核心生命周期、事件循环与资源读取
@@ -50,7 +51,7 @@ cfg.disable_page_text_selection = true;  /* 适合触摸屏 HMI 禁用误拖选 
 | `aster_pump` / `aster_pump_for` | 最多运行 `max_tasks` 个任务（及可选 `task_batch_ns` 时间片），清空微任务与动画帧，并通过 `next_delay_ns` 返回下次唤醒等待（`UINT64_MAX` 表示空闲）。 |
 | `aster_mount` | 挂载本地目录或 `.astp`/`.zip` 应用包（每实例一次）。 |
 | `aster_resource_open` / `read` / `seek` / `size` / `close` | 随机读取资源（原生文件与 ZIP `STORE` 条目支持 `seek`）。 |
-| `aster_user_agent` / `aster_status_string` | 获取稳定的 UA 字符串（≤ 127 B）及可读状态名。 |
+| `aster_user_agent` / `aster_status_string` | 获取稳定的 UA 字符串（≤ 255 B；默认 `Aster/<ver>`，可通过 `AsterConfig.user_agent_override` 覆盖）及可读状态名。 |
 
 ## 最小宿主主循环示例
 

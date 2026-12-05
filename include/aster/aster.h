@@ -129,6 +129,9 @@ typedef struct {
      * from validation entry. Zero selects 64 KiB. Set to available headroom on
      * a dedicated task stack; an executing JS realm enforces its own guard too. */
     size_t pattern_stack_limit_bytes;
+    /* Optional full User-Agent override for desktop web compatibility (printable
+     * ASCII, up to 255 bytes). NULL preserves the default Aster/<ver> UA. */
+    const char *user_agent_override;
 } AsterConfig;
 
 typedef struct {

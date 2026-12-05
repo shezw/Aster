@@ -37,6 +37,7 @@ cfg.policy = (AsterPolicy){
     .devices = true,
 };
 cfg.disable_page_text_selection = true;  /* Ideal for touchscreen HMIs */
+cfg.user_agent_override = NULL;          /* Optional printable ASCII UA override (<= 255 B) */
 ```
 
 ## Core Lifecycle, Event Loop & Resource Streaming
@@ -50,7 +51,7 @@ cfg.disable_page_text_selection = true;  /* Ideal for touchscreen HMIs */
 | `aster_pump` / `aster_pump_for` | Runs up to `max_tasks` (and optional `task_batch_ns` budget), drains microtasks and frame callbacks, and writes `next_delay_ns` (`UINT64_MAX` = idle). |
 | `aster_mount` | Mounts a local directory or `.astp`/`.zip` package once per instance. |
 | `aster_resource_open` / `read` / `seek` / `size` / `close` | Random-access resource reader (`seek` works on native files and ZIP `STORE` entries). |
-| `aster_user_agent` / `aster_status_string` | Stable UA string (≤ 127 B) and human-readable `AsterStatus` names. |
+| `aster_user_agent` / `aster_status_string` | Stable UA string (≤ 255 B; defaults to `Aster/<ver>` or `AsterConfig.user_agent_override`) and human-readable `AsterStatus` names. |
 
 ## Minimal Host Loop Example
 

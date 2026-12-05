@@ -1695,7 +1695,7 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
     *handled = false;
     if (!v || !v->graphics || !v->count) return ASTER_OK;
     ViewCompositor *c = &v->compositor;
-    if (v->filters || v->backdrop_painted || v->ui || v->overscan_ready) return ASTER_OK;
+    if (v->filters || v->backdrop_painted || v->ui || v->overscan_ready || v->transparent_background) return ASTER_OK;
     if (c->configured_limit == 0) return ASTER_OK;
     ViewLayerCompState *st = ensure_state(c);
     if (!st || st->active_rendering) return ASTER_OK;

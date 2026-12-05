@@ -258,10 +258,10 @@ static bool capture(AsterView *v,const ViewScrollDraw *record,uint64_t revision,
     if(status!=ASTER_OK){drop(c,&c->groups);return false;}
     ++c->stats.group_captures;return true;
 }
-static AsterStatus submit(AsterGraphics *g,AsterPixelRect r)
+static AsterStatus submit(AsterView *v,AsterGraphics *g,AsterPixelRect r)
 {
-    const AsterColor white={255,255,255,255};
-    return r.width?aster_graphics_render_region(g,white,r):aster_graphics_render(g,white);
+    const AsterColor clear=v->transparent_background?(AsterColor){0,0,0,0}:(AsterColor){255,255,255,255};
+    return r.width?aster_graphics_render_region(g,clear,r):aster_graphics_render(g,clear);
 }
 AsterStatus view_compositor_draw(AsterView *v,AsterPixelRect r)
 {
@@ -318,7 +318,7 @@ AsterStatus view_compositor_draw(AsterView *v,AsterPixelRect r)
     view_layers_prepare(v);
     view_aster_cache_prepare(v,r);
     view_paint_cache_prepare(v,r);
-    AsterStatus status=submit(g,r);
+    AsterStatus status=submit(v,g,r);
     view_paint_cache_restore(v);
     view_aster_cache_restore(v);
     view_layers_restore(v);
@@ -328,7 +328,7 @@ AsterStatus view_compositor_draw(AsterView *v,AsterPixelRect r)
         aster_draw_invalidate_bounds(b->group);
     }
     if((c->groups || c->layers || c->paint_first || c->aster_first || c->layer_comp) && status==ASTER_NOMEM){
-        view_group_forget(c);view_layers_trim(c);view_paint_cache_clear(c);view_aster_cache_clear(c);view_layer_comp_trim(c);status=submit(g,r);
+        view_group_forget(c);view_layers_trim(c);view_paint_cache_clear(c);view_aster_cache_clear(c);view_layer_comp_trim(c);status=submit(v,g,r);
     }
     c->locked=false;return status;
 }

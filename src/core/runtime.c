@@ -26,6 +26,20 @@ static bool language_shape(const char *tag)
     return n!=0;
 }
 
+static AsterStatus set_user_agent_override(Aster *a, const char *ua)
+{
+    size_t len = 0;
+    for (const char *p = ua; *p; ++p) {
+        unsigned char ch = (unsigned char)*p;
+        if (ch < 0x20 || ch > 0x7e) return ASTER_INVALID;
+        if (len + 1 >= sizeof(a->user_agent)) return ASTER_LIMIT;
+        a->user_agent[len++] = (char)ch;
+    }
+    if (len == 0) return ASTER_INVALID;
+    a->user_agent[len] = '\0';
+    return ASTER_OK;
+}
+
 static AsterStatus format_user_agent(Aster *a, const AsterPlatformIdentity *id)
 {
     static const char product[] = "Aster/" ASTER_RUNTIME_VERSION;
@@ -77,14 +91,17 @@ AsterStatus aster_create(const AsterConfig *c, Aster **out)
     Aster *a = c->platform.allocate(c->platform.context, sizeof(*a));
     if (!a) return ASTER_NOMEM;
     memset(a, 0, sizeof(*a));
-    AsterStatus status = format_user_agent(a, &c->platform.identity);
+    AsterStatus status = (c->user_agent_override && *c->user_agent_override)
+        ? set_user_agent_override(a, c->user_agent_override)
+        : format_user_agent(a, &c->platform.identity);
     if (status != ASTER_OK) {
         c->platform.deallocate(c->platform.context, a);
         return status;
     }
     a->config = *c;
-    /* The platform may release the supplied identity strings after creation. */
+    /* The platform may release the supplied identity/override strings after creation. */
     a->config.platform.identity = (AsterPlatformIdentity){0};
+    a->config.user_agent_override = NULL;
     if (!a->config.platform.device_pixel_ratio) a->config.platform.device_pixel_ratio=1;
     if (!a->config.preferred_language) a->config.preferred_language="en";
     if (!a->config.resource_limit_bytes) a->config.resource_limit_bytes = ASTER_DEFAULT_RESOURCE_LIMIT;

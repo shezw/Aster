@@ -22,7 +22,8 @@ Headers: `include/aster/document.h`, `script.h`, `view.h`, `input.h` · CMake ta
 - `aster_script_hotpath_enable/reset/snapshot` — Read `AsterHotpathStats` (DOM mutations, selector/event timing, wrapper counts, QuickJS object stats).
 
 ### View & Incremental Rendering (`view.h`)
-- `AsterViewConfig`: `backend` (`ASTER_CAIRO` / `ASTER_THORVG`), `width`, `height`, `fonts`/`font_count`, `glyph_cache_bytes`, `compositor_cache_bytes` (`ASTER_VIEW_CACHE_AUTO` or `0` to disable), `device_pixel_ratio`, `font_cache_tier`, `wait_dialog`.
+- `AsterViewConfig`: `backend` (`ASTER_CAIRO` / `ASTER_THORVG`), `width`, `height`, `fonts`/`font_count`, `glyph_cache_bytes`, `compositor_cache_bytes` (`ASTER_VIEW_CACHE_AUTO` or `0` to disable), `device_pixel_ratio`, `font_cache_tier`, `transparent_background` (`true` clears root canvas to `(0,0,0,0)` for composited overlays), `wait_dialog`.
+- `aster_view_share_presentation(member, source)` — Shares a primary view's graphics, text, and accelerator domain with an auxiliary `Aster` instance (such as sibling browser tabs or overlay views); call before `aster_view_create()`. `source` must outlive every member.
 - `aster_view_set_display(view, w, h, dpr)` — Atomically updates logical viewport and backing HiDPI ratio.
 - `aster_view_render_changes(view, target, lost, &dirty_union)` — Paints only dirty areas onto a persistent premultiplied `0xAARRGGBB` target. Pass `lost = true` after surface reallocation.
 - `aster_view_present_regions(view, &rects)` — Returns up to `ASTER_VIEW_MAX_PRESENT_REGIONS` (8) pending dirty rectangles for partial scanout.

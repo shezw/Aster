@@ -328,7 +328,7 @@ AsterStatus aster_view_modal_frame(AsterView *v,AsterDrawTarget target,bool *pen
             target.pixels[(size_t)y*target.stride_pixels+x]=0xffffffff;
     } else {
         status=aster_graphics_target(v->graphics,target);
-        if (status==ASTER_OK) status=aster_graphics_render(v->graphics,(AsterColor){255,255,255,255});
+        if (status==ASTER_OK) status=aster_graphics_render(v->graphics,v->transparent_background?(AsterColor){0,0,0,0}:(AsterColor){255,255,255,255});
     }
     if (status==ASTER_OK) status=view_ui_paint(v,target);
     *pending=status==ASTER_OK;return status;

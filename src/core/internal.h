@@ -54,7 +54,7 @@ struct Aster {
     void (*storage_close)(Aster *);
     Aster *presentation_owner; /* Only the single-window host's nested context stack. */
     AsterConfig config;
-    char user_agent[128];
+    char user_agent[256];
     AsterMemoryStats memory;
     AsterAllocation *allocations;
     AsterTimer *timers, *executing_timer;
