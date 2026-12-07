@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-16
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "touch_pan.h"
+#include "scroll_physics.h"
 #include "ui.h"
 static ViewScrollEvent *queued(ViewScrollEvent *head,AsterNode *node,bool end)
 { for (;head;head=head->next) if (head->node==node && head->end==end) return head; return NULL; }
@@ -178,9 +179,10 @@ AsterStatus view_scroll_pump(void *opaque,unsigned phase,size_t *remaining,bool 
         bool resized;
         status=deliver_resize(v,remaining,&resized);
         if(status!=ASTER_OK || !resized || v->owner->closed)goto done;
-        for (ViewScroll *s=v->scrolls;s;s=s->next) if (s->motion) {
+        for (ViewScroll *s=v->scrolls;s;s=s->next) if (s->motion || view_scroll_physics_active(s)) {
             status=aster_view_update(v);
             if (status==ASTER_OK)status=view_scroll_advance(v);
+            if (status==ASTER_OK)status=view_scroll_physics_advance(v);
             break;
         }
         if(status==ASTER_OK && !v->scroll_batch)status=settle_anchor_events(v);
@@ -214,7 +216,12 @@ uint64_t view_scroll_delay(void *opaque)
     if(viewport_resized(v) || v->window_resize_checked || css_document_style_events_pending(v->styles))return 0;
     if (v->dirty || v->revision!=v->document->revision || v->scroll_events || v->scroll_batch) return 0;
     if(css_document_style_motion_active(v->styles) && hover>UINT64_C(16000000))hover=UINT64_C(16000000);
-    for (ViewScroll *s=v->scrolls;s;s=s->next) if (s->motion && hover>UINT64_C(16000000))hover=UINT64_C(16000000);
+    uint64_t now_d = aster_now_ns(v->owner);
+    for (ViewScroll *s=v->scrolls;s;s=s->next) {
+        if (s->motion && hover>UINT64_C(16000000)) hover=UINT64_C(16000000);
+        uint64_t pd = view_scroll_physics_delay(v, s, now_d);
+        if (pd < hover) hover = pd;
+    }
     uint64_t ui=view_ui_delay(v);
     return ui<hover?ui:hover;
 }

@@ -98,6 +98,13 @@ enum {
     ASTER_HINT_INVALID = 1u << 1,
     ASTER_HINT_SCROLL_POLICY_EXPLICIT = 1u << 2
 };
+typedef enum {
+    ASTER_SCROLL_EFFECT_NONE = 0,
+    ASTER_SCROLL_EFFECT_PARALLAX = 1,
+    ASTER_SCROLL_EFFECT_FADE_IN = 2,
+    ASTER_SCROLL_EFFECT_SCALE_IN = 3,
+    ASTER_SCROLL_EFFECT_SHRINK = 4
+} CssAsterScrollEffect;
 typedef struct {
     uint8_t container;
     uint8_t item;
@@ -109,7 +116,12 @@ typedef struct {
     uint8_t flags;
     uint8_t scroll_policy;  /* CssAsterScrollPolicy */
     uint8_t layer;          /* CssAsterLayerPolicy */
+    uint8_t scroll_trailing; /* 0=off, 1=auto/on, 2=subtle, 3=strong */
+    uint8_t scroll_effect;   /* CssAsterScrollEffect */
     float overscan;         /* px when PX, item count when ITEMS */
+    float trailing_stiffness; /* 0 = default (180) */
+    float trailing_damping;   /* 0 = default (22) */
+    float scroll_effect_factor; /* parallax speed / shrink amount */
     uint32_t cache_budget;  /* item count when ITEMS, byte size when BYTES */
 } CssAsterHints;
 #if SVG_ENABLE

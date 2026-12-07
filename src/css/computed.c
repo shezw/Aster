@@ -291,6 +291,37 @@ AsterStatus css_value_convert(Aster *a,CssProperty p,const CssSyntax *s,CssRange
         html_buffer_free(a,&text);
         return st;
     }
+    case CSS_GRAMMAR_SCROLL_SNAP_TYPE:{
+        if(!css_property_value_valid(p,s,r))return ASTER_INVALID;
+        unsigned axis=CSS_SNAP_AXIS_NONE,strict=CSS_SNAP_STRICT_PROXIMITY;
+        for(uint32_t i=r.begin;i<r.end;i=css_skip(s,i)){
+            if(s->tokens[i].kind!=CSS_IDENT)continue;
+            if(css_equal(s,s->tokens[i].text,"x",true))axis=CSS_SNAP_AXIS_X;
+            else if(css_equal(s,s->tokens[i].text,"y",true))axis=CSS_SNAP_AXIS_Y;
+            else if(css_equal(s,s->tokens[i].text,"block",true))axis=CSS_SNAP_AXIS_BLOCK;
+            else if(css_equal(s,s->tokens[i].text,"inline",true))axis=CSS_SNAP_AXIS_INLINE;
+            else if(css_equal(s,s->tokens[i].text,"both",true))axis=CSS_SNAP_AXIS_BOTH;
+            else if(css_equal(s,s->tokens[i].text,"mandatory",true))strict=CSS_SNAP_STRICT_MANDATORY;
+            else if(css_equal(s,s->tokens[i].text,"proximity",true))strict=CSS_SNAP_STRICT_PROXIMITY;
+        }
+        *out=(CssComputedValue){.kind=CSS_COMPUTED_KEYWORD,.keyword=0,.modifier=(uint16_t)(axis | (strict<<4))};
+        return ASTER_OK;
+    }
+    case CSS_GRAMMAR_SCROLL_SNAP_ALIGN:{
+        if(!css_property_value_valid(p,s,r))return ASTER_INVALID;
+        unsigned vals[2]={0,0},n=0;
+        for(uint32_t i=r.begin;i<r.end && n<2;i=css_skip(s,i)){
+            if(s->tokens[i].kind!=CSS_IDENT)continue;
+            unsigned v=CSS_SNAP_ALIGN_NONE;
+            if(css_equal(s,s->tokens[i].text,"start",true))v=CSS_SNAP_ALIGN_START;
+            else if(css_equal(s,s->tokens[i].text,"end",true))v=CSS_SNAP_ALIGN_END;
+            else if(css_equal(s,s->tokens[i].text,"center",true))v=CSS_SNAP_ALIGN_CENTER;
+            vals[n++]=v;
+        }
+        if(n==1)vals[1]=vals[0];
+        *out=(CssComputedValue){.kind=CSS_COMPUTED_KEYWORD,.keyword=0,.modifier=(uint16_t)(vals[0] | (vals[1]<<4))};
+        return ASTER_OK;
+    }
     case CSS_GRAMMAR_OBJECT_FIT:{
         CssObjectFit fit;
         if(!css_object_fit_pair(s,r,&fit))return ASTER_INVALID;
@@ -933,6 +964,52 @@ static void parse_aster_hints(const CssVariables *vars,const CssNumericContext *
                 else if(css_equal(val,tok->text,"cpu",true))out->surface=ASTER_SURFACE_CPU;
                 else out->flags|=ASTER_HINT_INVALID;
             }else if(val)out->flags|=ASTER_HINT_INVALID;
+        }else if(aster_sv_eq(name,"--aster-scroll-trailing")){
+            if(tok && tok->kind==CSS_IDENT){
+                if(css_equal(val,tok->text,"none",true) || css_equal(val,tok->text,"off",true))out->scroll_trailing=0;
+                else if(css_equal(val,tok->text,"auto",true) || css_equal(val,tok->text,"on",true) || css_equal(val,tok->text,"spring",true)){
+                    out->scroll_trailing=1;out->trailing_stiffness=180.0f;out->trailing_damping=22.0f;
+                }else if(css_equal(val,tok->text,"subtle",true)){
+                    out->scroll_trailing=2;out->trailing_stiffness=280.0f;out->trailing_damping=28.0f;
+                }else if(css_equal(val,tok->text,"strong",true) || css_equal(val,tok->text,"bouncy",true)){
+                    out->scroll_trailing=3;out->trailing_stiffness=120.0f;out->trailing_damping=15.0f;
+                }
+            }else if(tok && tok->kind==CSS_NUMBER && isfinite(tok->number) && tok->number>0.0){
+                out->scroll_trailing=1;
+                out->trailing_stiffness=(float)fmax(30.0,fmin(1000.0,tok->number));
+                out->trailing_damping=(float)(1.6*sqrt((double)out->trailing_stiffness));
+            }
+        }else if(aster_sv_eq(name,"--aster-scroll-effect")){
+            if(tok && tok->kind==CSS_IDENT){
+                if(css_equal(val,tok->text,"none",true))out->scroll_effect=ASTER_SCROLL_EFFECT_NONE;
+                else if(css_equal(val,tok->text,"parallax",true)){out->scroll_effect=ASTER_SCROLL_EFFECT_PARALLAX;out->scroll_effect_factor=0.35f;}
+                else if(css_equal(val,tok->text,"fade-in",true)){out->scroll_effect=ASTER_SCROLL_EFFECT_FADE_IN;out->scroll_effect_factor=1.0f;}
+                else if(css_equal(val,tok->text,"scale-in",true)){out->scroll_effect=ASTER_SCROLL_EFFECT_SCALE_IN;out->scroll_effect_factor=0.88f;}
+                else if(css_equal(val,tok->text,"shrink",true)){out->scroll_effect=ASTER_SCROLL_EFFECT_SHRINK;out->scroll_effect_factor=0.72f;}
+            }else if(val){
+                /* Support parallax(0.4) / scale-in(0.85) / shrink(0.7) function syntax. */
+                uint32_t at=css_space(val,0,val->count?val->count-1:0);
+                if(at<val->count && val->tokens[at].kind==CSS_FUNCTION){
+                    const CssToken *fn=&val->tokens[at];
+                    uint32_t arg=css_space(val,at+1,fn->match);
+                    double num=0.35;
+                    if(arg<fn->match && val->tokens[arg].kind==CSS_NUMBER && isfinite(val->tokens[arg].number))
+                        num=val->tokens[arg].number;
+                    if(css_equal(val,fn->text,"parallax",true)){
+                        out->scroll_effect=ASTER_SCROLL_EFFECT_PARALLAX;
+                        out->scroll_effect_factor=(float)fmax(-2.0,fmin(2.0,num));
+                    }else if(css_equal(val,fn->text,"scale-in",true)){
+                        out->scroll_effect=ASTER_SCROLL_EFFECT_SCALE_IN;
+                        out->scroll_effect_factor=(float)fmax(0.1,fmin(2.0,num));
+                    }else if(css_equal(val,fn->text,"shrink",true)){
+                        out->scroll_effect=ASTER_SCROLL_EFFECT_SHRINK;
+                        out->scroll_effect_factor=(float)fmax(0.2,fmin(1.0,num));
+                    }else if(css_equal(val,fn->text,"fade-in",true)){
+                        out->scroll_effect=ASTER_SCROLL_EFFECT_FADE_IN;
+                        out->scroll_effect_factor=(float)fmax(0.0,fmin(1.0,num));
+                    }
+                }
+            }
         }
     }
     if(out->container==ASTER_CONTAINER_BOUNDARY && !(out->flags&ASTER_HINT_ISOLATION_EXPLICIT))

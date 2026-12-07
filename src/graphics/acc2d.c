@@ -521,6 +521,39 @@ bool aster_acc2d_try_fill(AsterGraphics *g,
     return true;
 }
 
+bool aster_acc2d_try_fill_blend(AsterGraphics *g,
+                                Aster2DSurface *dst,
+                                AsterPixelRect rect,
+                                const AsterPixelRect *clip,
+                                AsterColor color,
+                                Aster2DBlendMode blend)
+{
+    if (blend == ASTER_2D_BLEND_SRC)
+        return aster_acc2d_try_fill(g, dst, rect, clip, color, true);
+    if (blend == ASTER_2D_BLEND_SRC_OVER_PREMUL || blend == ASTER_2D_BLEND_SRC_OVER_STRAIGHT)
+        return aster_acc2d_try_fill(g, dst, rect, clip, color, false);
+    if (!g || !g->domain || !g->domain->acc2d_active || !dst) return false;
+    AsterGraphicsDomain *d = g->domain;
+    const Aster2DCaps *c = &d->acc2d_caps;
+    if (!d->acc2d.fill_rect || !(c->op_caps & ASTER_2D_CAP_BLEND_MODES_EXT)) return false;
+    if (!(c->dst_formats & (uint32_t)dst->format)) return false;
+    if (clip && !(c->op_caps & ASTER_2D_CAP_CLIP_RECT)) return false;
+    if (!dims_in_range(rect.width, rect.height, c->min_width, c->min_height,
+                       c->max_dst_width, c->max_dst_height)) return false;
+    if (!rect_aligned(c, rect) || (clip && !rect_aligned(c, *clip))) return false;
+    if (ensure_hw(d, dst, &rect) != ASTER_OK) return false;
+    if (begin_batch_if_needed(d) != ASTER_OK) return false;
+    Aster2DFillOp op = { .dst = dst, .rect = rect, .clip = clip, .color = color, .blend = blend };
+    if (d->acc2d.fill_rect(d->acc2d.context, &op) != ASTER_OK) {
+        d->acc2d_stats.cpu_fallbacks++;
+        return false;
+    }
+    dst->domain = ASTER_2D_DOMAIN_HW_DIRTY;
+    d->acc2d_pending_hw = true;
+    d->acc2d_stats.hw_fills++;
+    return true;
+}
+
 bool aster_acc2d_clear_staging(AsterGraphics *g, Aster2DSurface *dst, AsterPixelRect rect)
 {
     if (!g || !g->domain || !g->domain->acc2d_active || !dst) return false;
@@ -675,6 +708,246 @@ bool aster_acc2d_try_blit(AsterGraphics *g,
     return true;
 }
 
+bool aster_acc2d_try_blit_blend(AsterGraphics *g,
+                                Aster2DSurface *src,
+                                AsterPixelRect src_rect,
+                                Aster2DSurface *dst,
+                                AsterPixelRect dst_rect,
+                                const AsterPixelRect *clip,
+                                bool src_opaque,
+                                uint8_t global_alpha,
+                                AsterImageSampling sampling,
+                                uint32_t transform_flags,
+                                Aster2DBlendMode blend)
+{
+    if (blend == ASTER_2D_BLEND_SRC || blend == ASTER_2D_BLEND_SRC_OVER_PREMUL ||
+        blend == ASTER_2D_BLEND_SRC_OVER_STRAIGHT) {
+        return aster_acc2d_try_blit(g, src, src_rect, dst, dst_rect, clip,
+                                    blend == ASTER_2D_BLEND_SRC ? true : src_opaque,
+                                    global_alpha, sampling, transform_flags);
+    }
+    if (!g || !g->domain || !g->domain->acc2d_active || !src || !dst) return false;
+    AsterGraphicsDomain *d = g->domain;
+    const Aster2DCaps *c = &d->acc2d_caps;
+    if (!d->acc2d.blit || !(c->op_caps & ASTER_2D_CAP_BLEND_MODES_EXT)) return false;
+    if (!(c->src_formats & (uint32_t)src->format) || !(c->dst_formats & (uint32_t)dst->format))
+        return false;
+    if (clip && !(c->op_caps & ASTER_2D_CAP_CLIP_RECT)) return false;
+    if (!dims_in_range(src_rect.width, src_rect.height, c->min_width, c->min_height,
+                       c->max_src_width, c->max_src_height)) return false;
+    if (!dims_in_range(dst_rect.width, dst_rect.height, c->min_width, c->min_height,
+                       c->max_dst_width, c->max_dst_height)) return false;
+    if (!rect_aligned(c, src_rect) || !rect_aligned(c, dst_rect)) return false;
+    if (clip && !rect_aligned(c, *clip)) return false;
+    if (ensure_hw(d, src, &src_rect) != ASTER_OK) return false;
+    if (ensure_hw(d, dst, &dst_rect) != ASTER_OK) return false;
+    if (begin_batch_if_needed(d) != ASTER_OK) return false;
+    Aster2DBlitOp op = {
+        .src = src, .src_rect = src_rect,
+        .dst = dst, .dst_rect = dst_rect,
+        .clip = clip, .blend = blend,
+        .global_alpha = global_alpha, .sampling = sampling,
+        .transform_flags = transform_flags, .affine = ASTER_TRANSFORM_IDENTITY,
+    };
+    if (d->acc2d.blit(d->acc2d.context, &op) != ASTER_OK) {
+        d->acc2d_stats.cpu_fallbacks++;
+        return false;
+    }
+    dst->domain = ASTER_2D_DOMAIN_HW_DIRTY;
+    d->acc2d_pending_hw = true;
+    d->acc2d_stats.hw_blits++;
+    return true;
+}
+
+bool aster_acc2d_try_blur(AsterGraphics *g,
+                          Aster2DSurface *src,
+                          AsterPixelRect src_rect,
+                          Aster2DSurface *dst,
+                          AsterPixelRect dst_rect,
+                          float radius_x,
+                          float radius_y)
+{
+    if (!g || !g->domain || !g->domain->acc2d_active || !src || !dst) return false;
+    AsterGraphicsDomain *d = g->domain;
+    const Aster2DCaps *c = &d->acc2d_caps;
+    if (!d->acc2d.blur || !(c->op_caps & ASTER_2D_CAP_GAUSSIAN_BLUR)) return false;
+    if (!(c->src_formats & (uint32_t)src->format) || !(c->dst_formats & (uint32_t)dst->format))
+        return false;
+    if (!src_rect.width || !src_rect.height || !dst_rect.width || !dst_rect.height)
+        return false;
+    if (!dims_in_range(src_rect.width, src_rect.height, c->min_width, c->min_height,
+                       c->max_src_width, c->max_src_height)) return false;
+    if (!dims_in_range(dst_rect.width, dst_rect.height, c->min_width, c->min_height,
+                       c->max_dst_width, c->max_dst_height)) return false;
+    if (!rect_aligned(c, src_rect) || !rect_aligned(c, dst_rect)) return false;
+    if (ensure_hw(d, src, &src_rect) != ASTER_OK) return false;
+    if (ensure_hw(d, dst, &dst_rect) != ASTER_OK) return false;
+    if (begin_batch_if_needed(d) != ASTER_OK) return false;
+    Aster2DBlurOp op = {
+        .src = src, .src_rect = src_rect,
+        .dst = dst, .dst_rect = dst_rect,
+        .radius_x = radius_x, .radius_y = radius_y,
+    };
+    if (d->acc2d.blur(d->acc2d.context, &op) != ASTER_OK) {
+        d->acc2d_stats.cpu_fallbacks++;
+        return false;
+    }
+    dst->domain = ASTER_2D_DOMAIN_HW_DIRTY;
+    d->acc2d_pending_hw = true;
+    d->acc2d_stats.hw_blurs++;
+    return true;
+}
+
+bool aster_acc2d_try_mask_blit(AsterGraphics *g,
+                               Aster2DSurface *src,
+                               AsterPixelRect src_rect,
+                               Aster2DSurface *mask,
+                               AsterPixelRect mask_rect,
+                               Aster2DSurface *dst,
+                               AsterPixelRect dst_rect,
+                               const AsterPixelRect *clip,
+                               Aster2DBlendMode blend,
+                               uint8_t global_alpha,
+                               AsterImageSampling sampling)
+{
+    if (!g || !g->domain || !g->domain->acc2d_active || !src || !mask || !dst) return false;
+    AsterGraphicsDomain *d = g->domain;
+    const Aster2DCaps *c = &d->acc2d_caps;
+    if (!d->acc2d.mask_blit || !(c->op_caps & ASTER_2D_CAP_MASK_BLIT)) return false;
+    if (mask->format != ASTER_2D_FMT_A8) return false;
+    if (!(c->src_formats & (uint32_t)src->format) || !(c->dst_formats & (uint32_t)dst->format))
+        return false;
+    if (clip && !(c->op_caps & ASTER_2D_CAP_CLIP_RECT)) return false;
+    if (ensure_hw(d, src, &src_rect) != ASTER_OK) return false;
+    if (ensure_hw(d, mask, &mask_rect) != ASTER_OK) return false;
+    if (ensure_hw(d, dst, &dst_rect) != ASTER_OK) return false;
+    if (begin_batch_if_needed(d) != ASTER_OK) return false;
+    Aster2DMaskBlitOp op = {
+        .src = src, .src_rect = src_rect,
+        .mask = mask, .mask_rect = mask_rect,
+        .dst = dst, .dst_rect = dst_rect,
+        .clip = clip, .blend = blend,
+        .global_alpha = global_alpha, .sampling = sampling,
+    };
+    if (d->acc2d.mask_blit(d->acc2d.context, &op) != ASTER_OK) {
+        d->acc2d_stats.cpu_fallbacks++;
+        return false;
+    }
+    dst->domain = ASTER_2D_DOMAIN_HW_DIRTY;
+    d->acc2d_pending_hw = true;
+    d->acc2d_stats.hw_mask_blits++;
+    return true;
+}
+
+bool aster_acc2d_try_color_matrix(AsterGraphics *g,
+                                  Aster2DSurface *src,
+                                  AsterPixelRect src_rect,
+                                  Aster2DSurface *dst,
+                                  AsterPixelRect dst_rect,
+                                  const float matrix[20])
+{
+    if (!g || !g->domain || !g->domain->acc2d_active || !src || !dst || !matrix) return false;
+    AsterGraphicsDomain *d = g->domain;
+    const Aster2DCaps *c = &d->acc2d_caps;
+    if (!d->acc2d.color_matrix || !(c->op_caps & ASTER_2D_CAP_COLOR_MATRIX)) return false;
+    if (!(c->src_formats & (uint32_t)src->format) || !(c->dst_formats & (uint32_t)dst->format))
+        return false;
+    if (ensure_hw(d, src, &src_rect) != ASTER_OK) return false;
+    if (ensure_hw(d, dst, &dst_rect) != ASTER_OK) return false;
+    if (begin_batch_if_needed(d) != ASTER_OK) return false;
+    Aster2DColorMatrixOp op = {
+        .src = src, .src_rect = src_rect,
+        .dst = dst, .dst_rect = dst_rect,
+    };
+    memcpy(op.matrix, matrix, sizeof(op.matrix));
+    if (d->acc2d.color_matrix(d->acc2d.context, &op) != ASTER_OK) {
+        d->acc2d_stats.cpu_fallbacks++;
+        return false;
+    }
+    dst->domain = ASTER_2D_DOMAIN_HW_DIRTY;
+    d->acc2d_pending_hw = true;
+    d->acc2d_stats.hw_color_matrices++;
+    return true;
+}
+
+bool aster_acc2d_try_persp_blit(AsterGraphics *g,
+                                Aster2DSurface *src,
+                                AsterPixelRect src_rect,
+                                Aster2DSurface *dst,
+                                const float dst_xy[8],
+                                const float dst_w[4],
+                                const AsterPixelRect *clip,
+                                Aster2DBlendMode blend,
+                                uint8_t global_alpha,
+                                AsterImageSampling sampling)
+{
+    if (!g || !g->domain || !g->domain->acc2d_active || !src || !dst || !dst_xy || !dst_w)
+        return false;
+    AsterGraphicsDomain *d = g->domain;
+    const Aster2DCaps *c = &d->acc2d_caps;
+    if (!d->acc2d.persp_blit || !(c->op_caps & ASTER_2D_CAP_PERSPECTIVE)) return false;
+    if (!(c->src_formats & (uint32_t)src->format) || !(c->dst_formats & (uint32_t)dst->format))
+        return false;
+    if (clip && !(c->op_caps & ASTER_2D_CAP_CLIP_RECT)) return false;
+    if (ensure_hw(d, src, &src_rect) != ASTER_OK) return false;
+    if (ensure_hw(d, dst, NULL) != ASTER_OK) return false;
+    if (begin_batch_if_needed(d) != ASTER_OK) return false;
+    Aster2DPerspBlitOp op = {
+        .src = src, .src_rect = src_rect,
+        .dst = dst, .clip = clip, .blend = blend,
+        .global_alpha = global_alpha, .sampling = sampling,
+    };
+    memcpy(op.dst_xy, dst_xy, sizeof(op.dst_xy));
+    memcpy(op.dst_w, dst_w, sizeof(op.dst_w));
+    if (d->acc2d.persp_blit(d->acc2d.context, &op) != ASTER_OK) {
+        d->acc2d_stats.cpu_fallbacks++;
+        return false;
+    }
+    dst->domain = ASTER_2D_DOMAIN_HW_DIRTY;
+    d->acc2d_pending_hw = true;
+    d->acc2d_stats.hw_persp_blits++;
+    return true;
+}
+
+bool aster_acc2d_alloc_a8_surface(AsterGraphics *g,
+                                  uint32_t width,
+                                  uint32_t height,
+                                  AsterAcc2DOwnedSurface **out_owned)
+{
+    if (!out_owned) return false;
+    *out_owned = NULL;
+    if (!g || !g->domain || !g->domain->acc2d_active || !width || !height) return false;
+    AsterGraphicsDomain *d = g->domain;
+    if (!(d->acc2d_caps.mem_caps & ASTER_2D_MEM_ALLOC_SURFACE) ||
+        !(d->acc2d_caps.src_formats & ASTER_2D_FMT_A8) ||
+        !d->acc2d.alloc_surface || !d->acc2d.free_surface)
+        return false;
+    AsterAcc2DOwnedSurface *owned = aster_allocate(g->owner, sizeof(*owned));
+    if (!owned) return false;
+    memset(owned, 0, sizeof(*owned));
+    AsterStatus st = d->acc2d.alloc_surface(d->acc2d.context, width, height,
+                                            ASTER_2D_FMT_A8, ASTER_2D_USAGE_MASK,
+                                            &owned->surface);
+    if (st != ASTER_OK || !owned->surface.vaddr) {
+        aster_free(g->owner, owned);
+        return false;
+    }
+    owned->owner = g->owner;
+    owned->domain = d;
+    owned->free_surface = d->acc2d.free_surface;
+    owned->driver_context = d->acc2d.context;
+    owned->surface.domain = ASTER_2D_DOMAIN_CPU_DIRTY;
+    owned->next = d->acc2d_owned_surfaces;
+    if (d->acc2d_owned_surfaces) d->acc2d_owned_surfaces->prev = owned;
+    d->acc2d_owned_surfaces = owned;
+    d->acc2d_stats.hw_surface_allocs++;
+    d->acc2d_stats.hw_surface_live_bytes += owned->surface.size_bytes;
+    if (d->acc2d_stats.hw_surface_live_bytes > d->acc2d_stats.hw_surface_peak_bytes)
+        d->acc2d_stats.hw_surface_peak_bytes = d->acc2d_stats.hw_surface_live_bytes;
+    *out_owned = owned;
+    return true;
+}
+
 AsterStatus aster_graphics_set_accelerator(AsterGraphics *g, const Aster2DAccelerator *acc)
 {
     if (!g || !g->domain) return ASTER_INVALID;
@@ -684,8 +957,9 @@ AsterStatus aster_graphics_set_accelerator(AsterGraphics *g, const Aster2DAccele
         aster_acc2d_detach_domain(d);
         return ASTER_OK;
     }
+    size_t min_acc_size = offsetof(Aster2DAccelerator, mask_blit);
     if (acc->abi_version != ASTER_ACC2D_ABI_VERSION ||
-        acc->struct_size != sizeof(*acc) || !acc->query_caps)
+        acc->struct_size < min_acc_size || acc->struct_size > sizeof(*acc) || !acc->query_caps)
         return ASTER_INVALID;
 
     Aster2DCaps caps = {0};
@@ -697,7 +971,8 @@ AsterStatus aster_graphics_set_accelerator(AsterGraphics *g, const Aster2DAccele
         return ASTER_INVALID;
 
     if (d->acc2d_active) aster_acc2d_detach_domain(d);
-    d->acc2d = *acc;
+    memset(&d->acc2d, 0, sizeof(d->acc2d));
+    memcpy(&d->acc2d, acc, acc->struct_size);
     d->acc2d_caps = caps;
     d->acc2d_active = true;
     d->acc2d_in_batch = false;

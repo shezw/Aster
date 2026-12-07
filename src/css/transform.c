@@ -5,7 +5,7 @@
 #include "length_blend.h"
 #include "internal.h"
 #include <math.h>
-typedef enum { MATRIX,TRANSLATE,TRANSLATE_X,TRANSLATE_Y,SCALE,SCALE_X,SCALE_Y,ROTATE,SKEW,SKEW_X,SKEW_Y,ORIGIN } Operation;
+typedef enum { MATRIX,TRANSLATE,TRANSLATE_X,TRANSLATE_Y,SCALE,SCALE_X,SCALE_Y,ROTATE,SKEW,SKEW_X,SKEW_Y,ROTATE_X,ROTATE_Y,PERSPECTIVE_FN,ORIGIN } Operation;
 typedef CssLengthValue Argument;
 typedef struct { uint32_t first;uint8_t kind,count; } Function;
 /* Zero functions identifies the live payload. Authored/materialized values
@@ -16,8 +16,8 @@ static Function *list_functions(const CssTransformList *list) { return (Function
 static LiveTransform *live(const CssTransformList *list) { return (LiveTransform *)(list+1); }
 bool css_transform_is_live(const CssTransformList *list) { return list && !list->count; }
 static Argument *arguments(const CssTransformList *list) { return (Argument *)(list_functions(list)+list->count); }
-static const char *const names[]={"matrix","translate","translateX","translateY","scale","scaleX","scaleY","rotate","skew","skewX","skewY"};
-static const char *const lookup[]={"matrix","translate","translatex","translatey","scale","scalex","scaley","rotate","skew","skewx","skewy"};
+static const char *const names[]={"matrix","translate","translateX","translateY","scale","scaleX","scaleY","rotate","skew","skewX","skewY","rotateX","rotateY","perspective"};
+static const char *const lookup[]={"matrix","translate","translatex","translatey","scale","scalex","scaley","rotate","skew","skewx","skewy","rotatex","rotatey","perspective"};
 static uint32_t skip(const CssSyntax *s,uint32_t at,uint32_t end)
 { uint32_t next=css_skip(s,at);return next>end && s->tokens[at].match==end && s->tokens[end].kind==CSS_EOF ? end : next; }
 static CssRange trim(const CssSyntax *s,CssRange r)
@@ -56,6 +56,17 @@ static AsterStatus function(Aster *a,const CssSyntax *s,CssRange r,Operation *op
     }
     unsigned min=kind==MATRIX?6:1,max=kind==MATRIX?6:kind==TRANSLATE||kind==SCALE||kind==SKEW?2:1;
     if(used<min||used>max)return ASTER_INVALID;
+    if(kind==PERSPECTIVE_FN){
+        CssRange arg0=trim(s,ranges[0]);
+        if(word(s,arg0,"none")){
+            if(out)out[0]=(Argument){.kind=CSS_LENGTH_PX,.data.number=0.0};
+        }else{
+            AsterStatus status=argument(a,s,ranges[0],CSS_LENGTH_VALUE,false,false,context,out?&out[0]:NULL);
+            if(status!=ASTER_OK)return status;
+            if(out && out[0].data.number<0.0)return ASTER_INVALID;
+        }
+        *op=(Operation)kind;*count=1;return ASTER_OK;
+    }
     CssNumericType type=kind>=TRANSLATE && kind<=TRANSLATE_Y ? CSS_LENGTH_VALUE : kind>=ROTATE ? CSS_ANGLE_VALUE : kind>=SCALE ? CSS_NUMBER_OR_PERCENTAGE_VALUE : CSS_NUMBER_VALUE;
     bool percentage=(kind>=TRANSLATE && kind<=SCALE_Y);
     for(unsigned i=0;i<used;++i){AsterStatus status=argument(a,s,ranges[i],type,percentage,type==CSS_LENGTH_VALUE,context,out?&out[i]:NULL);if(status!=ASTER_OK)return status;}
@@ -232,6 +243,9 @@ static CssAffine operation_matrix(Operation kind,const double v[6])
     case SKEW:m.c=tan(remainder(v[0],180)*radians);m.b=tan(remainder(v[1],180)*radians);break;
     case SKEW_X:m.c=tan(remainder(v[0],180)*radians);break;
     case SKEW_Y:m.b=tan(remainder(v[0],180)*radians);break;
+    case ROTATE_X:m.d=cos(remainder(v[0],360)*radians);break;
+    case ROTATE_Y:m.a=cos(remainder(v[0],360)*radians);break;
+    case PERSPECTIVE_FN:break;
     default:break;
     }
     return m;
@@ -278,6 +292,112 @@ static CssAffine matrix_tail(const CssTransformList *list,uint32_t start,double 
 }
 CssAffine css_transform_matrix(const CssTransformList *list,double width,double height)
 { return css_transform_is_live(list) ? css_transform_sample(live(list)->from,live(list)->to,live(list)->progress,width,height) : matrix_tail(list,0,width,height); }
+
+static void mat4_identity(double m[16])
+{
+    memset(m,0,16*sizeof(double));
+    m[0]=m[5]=m[10]=m[15]=1.0;
+}
+static void mat4_mul(double out[16],const double a[16],const double b[16])
+{
+    double r[16]={0};
+    for(int row=0;row<4;++row)
+        for(int col=0;col<4;++col)
+            r[row*4+col]=a[row*4+0]*b[0*4+col]+a[row*4+1]*b[1*4+col]+a[row*4+2]*b[2*4+col]+a[row*4+3]*b[3*4+col];
+    memcpy(out,r,sizeof(r));
+}
+static void mat4_apply_op(double m[16],Operation kind,const double v[6])
+{
+    const double rad=3.14159265358979323846/180.0;
+    double op[16];mat4_identity(op);
+    switch(kind){
+    case MATRIX:
+        op[0]=v[0];op[1]=v[2];op[3]=v[4];
+        op[4]=v[1];op[5]=v[3];op[7]=v[5];
+        break;
+    case TRANSLATE: op[3]=v[0];op[7]=v[1]; break;
+    case SCALE: op[0]=v[0];op[5]=v[1]; break;
+    case ROTATE:{double a=remainder(v[0],360)*rad,c=cos(a),s=sin(a);op[0]=c;op[1]=-s;op[4]=s;op[5]=c;break;}
+    case SKEW: op[1]=tan(remainder(v[0],180)*rad);op[4]=tan(remainder(v[1],180)*rad); break;
+    case SKEW_X: op[1]=tan(remainder(v[0],180)*rad); break;
+    case SKEW_Y: op[4]=tan(remainder(v[0],180)*rad); break;
+    case ROTATE_X:{double a=remainder(v[0],360)*rad,c=cos(a),s=sin(a);op[5]=c;op[6]=-s;op[9]=s;op[10]=c;break;}
+    case ROTATE_Y:{double a=remainder(v[0],360)*rad,c=cos(a),s=sin(a);op[0]=c;op[2]=s;op[8]=-s;op[10]=c;break;}
+    case PERSPECTIVE_FN:
+        if(v[0]>1e-3)op[14]=-1.0/v[0];
+        break;
+    default: break;
+    }
+    mat4_mul(m,m,op);
+}
+static bool list_has_3d_raw(const CssTransformList *list)
+{
+    if(!list)return false;
+    for(uint32_t i=0;i<list->count;++i){
+        Operation op=(Operation)list_functions(list)[i].kind;
+        if(op==ROTATE_X || op==ROTATE_Y || op==PERSPECTIVE_FN)return true;
+    }
+    return false;
+}
+bool css_transform_has_3d(const CssTransformList *list)
+{
+    if(!list)return false;
+    if(css_transform_is_live(list))
+        return list_has_3d_raw(live(list)->from) || list_has_3d_raw(live(list)->to);
+    return list_has_3d_raw(list);
+}
+bool css_transform_homography(const CssTransformList *list,double width,double height,
+                              double origin_x,double origin_y,double parent_perspective,
+                              double out_h[9])
+{
+    if(!list || !out_h || !css_transform_has_3d(list))return false;
+    double m[16];mat4_identity(m);
+    double t_pos[16],t_neg[16];mat4_identity(t_pos);mat4_identity(t_neg);
+    t_pos[3]=origin_x;t_pos[7]=origin_y;
+    t_neg[3]=-origin_x;t_neg[7]=-origin_y;
+    mat4_mul(m,m,t_pos);
+    if(parent_perspective>1e-3){
+        double pm[16];mat4_identity(pm);pm[14]=-1.0/parent_perspective;
+        mat4_mul(m,m,pm);
+    }
+    if(css_transform_is_live(list)){
+        const LiveTransform *lv=live(list);
+        uint32_t nf=lv->from?lv->from->count:0,nt=lv->to?lv->to->count:0,cnt=nf>nt?nf:nt;
+        for(uint32_t i=0;i<cnt;++i){
+            Operation a=primitive((Operation)(i<nf?list_functions(lv->from)[i].kind:list_functions(lv->to)[i].kind));
+            Operation b=primitive((Operation)(i<nt?list_functions(lv->to)[i].kind:list_functions(lv->from)[i].kind));
+            if(a!=b)break;
+            double va[6],vb[6];
+            components(lv->from,i,a,width,height,va);
+            components(lv->to,i,b,width,height,vb);
+            if(a==PERSPECTIVE_FN){
+                double ia=va[0]>1e-3?1.0/va[0]:0.0,ib=vb[0]>1e-3?1.0/vb[0]:0.0;
+                double ic=ia+(ib-ia)*lv->progress;
+                va[0]=ic>1e-6?1.0/ic:0.0;
+            }else{
+                for(unsigned k=0;k<6;++k)va[k]=va[k]+(vb[k]-va[k])*lv->progress;
+            }
+            mat4_apply_op(m,a,va);
+        }
+    }else{
+        for(uint32_t i=0;i<list->count;++i){
+            Operation kind=primitive((Operation)list_functions(list)[i].kind);
+            double v[6];components(list,i,kind,width,height,v);
+            mat4_apply_op(m,kind,v);
+        }
+    }
+    mat4_mul(m,m,t_neg);
+    /* Planar z=0 homography: columns 0, 1, 3 of rows 0, 1, 3. */
+    out_h[0]=m[0];  out_h[1]=m[1];  out_h[2]=m[3];
+    out_h[3]=m[4];  out_h[4]=m[5];  out_h[5]=m[7];
+    out_h[6]=m[12]; out_h[7]=m[13]; out_h[8]=m[15];
+    if(fabs(out_h[8])<1e-9)return false;
+    if(fabs(out_h[8]-1.0)>1e-12){
+        double inv=1.0/out_h[8];
+        for(int i=0;i<9;++i)out_h[i]*=inv;
+    }
+    return true;
+}
 typedef struct { CssAffine remainder;double sx,sy,angle; } Decomposed;
 static bool decompose(CssAffine m,Decomposed *out)
 {
@@ -488,8 +608,8 @@ AsterStatus css_transform_serialize(Aster *a,const CssTransformList *list,bool i
 static AsterStatus specified_argument(Aster *a,const CssSyntax *s,CssRange r,Operation op,HtmlBuffer *out)
 {
     const CssToken *t=&s->tokens[r.begin];
-    if(r.end==r.begin+1 && t->kind==CSS_NUMBER && t->number==0 && (op==ORIGIN || (op>=TRANSLATE && op<=TRANSLATE_Y) || op>=ROTATE))
-        return put(a,out,op>=ROTATE && op!=ORIGIN?"0deg":"0px");
+    if(r.end==r.begin+1 && t->kind==CSS_NUMBER && t->number==0 && (op==ORIGIN || op==PERSPECTIVE_FN || (op>=TRANSLATE && op<=TRANSLATE_Y) || op>=ROTATE))
+        return put(a,out,(op>=ROTATE && op!=ORIGIN && op!=PERSPECTIVE_FN)?"0deg":"0px");
     if(r.end==r.begin+1 && t->kind==CSS_PERCENTAGE && op>=SCALE && op<=SCALE_Y)
         return css_serialize_number(a,t->number/100,out);
     return css_serialize_tokens(a,s,r,true,false,out);

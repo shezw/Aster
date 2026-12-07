@@ -55,7 +55,10 @@ AsterBounds aster_node_local_bounds(const AsterDrawNode *n)
     }
     if (n->kind==ASTER_NODE_IMAGE) b=(AsterBounds){0,0,n->image->width,n->image->height,true};
     else if (n->kind==ASTER_NODE_RASTER) b=path_bounds(n->path);
-    else if (n->kind==ASTER_NODE_PATH) {
+    else if (n->kind==ASTER_NODE_BACKDROP && n->backdrop) {
+        AsterRect r=n->backdrop->bounds;
+        if (r.width>0 && r.height>0) b=(AsterBounds){r.x,r.y,r.x+r.width,r.y+r.height,true};
+    } else if (n->kind==ASTER_NODE_PATH) {
         if (n->style.fill.kind==ASTER_BRUSH_NONE && n->style.stroke.kind==ASTER_BRUSH_NONE) {
             AsterDrawNode *mut=(AsterDrawNode *)n;
             mut->cached_bounds=b; mut->cached_bounds_path_epoch=n->graphics->path_epoch; mut->bounds_valid=true;
@@ -83,6 +86,24 @@ AsterBounds aster_node_local_bounds(const AsterDrawNode *n)
             b.x1=fmax(b.x1,mask.x1);b.y1=fmax(b.y1,mask.y1);
             b.x2=fmin(b.x2,mask.x2);b.y2=fmin(b.y2,mask.y2);
             if(b.x1>=b.x2 || b.y1>=b.y2)b.valid=false;
+        }
+    }
+    if (n->persp && n->persp->bounds.width > 0.0 && n->persp->bounds.height > 0.0) {
+        const AsterPerspPayload *pp = n->persp;
+        AsterBounds pb = {0};
+        double lx[2] = { pp->bounds.x, pp->bounds.x + pp->bounds.width };
+        double ly[2] = { pp->bounds.y, pp->bounds.y + pp->bounds.height };
+        bool ok = true;
+        for (int a = 0; a < 2 && ok; ++a) for (int c = 0; c < 2 && ok; ++c) {
+            double pw = pp->h[6]*lx[a] + pp->h[7]*ly[c] + pp->h[8];
+            if (pw <= 1e-4) { ok = false; break; }
+            double px = (pp->h[0]*lx[a] + pp->h[1]*ly[c] + pp->h[2]) / pw;
+            double py = (pp->h[3]*lx[a] + pp->h[4]*ly[c] + pp->h[5]) / pw;
+            point(&pb, px, py);
+        }
+        if (ok && pb.valid) {
+            pb.x1 -= 2.0; pb.y1 -= 2.0; pb.x2 += 2.0; pb.y2 += 2.0;
+            b = pb;
         }
     }
     if (b.valid && n->clip) {

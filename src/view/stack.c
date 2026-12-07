@@ -15,13 +15,17 @@ static bool context(const AsterView *v,uint32_t i)
 {
     const ViewNode *n=&v->nodes[i];if(!i)return true;if(n->kind==VIEW_TEXT)return false;
     const CssComputed *s=n->style;
-    if(!n->parent || view_has_transform(n) || view_has_filter(n) || view_fixed(n) || n->sticky_slot ||
+    if(!n->parent || view_has_transform(n) || view_has_filter(n) || view_has_backdrop(n) ||
+       view_fixed(n) || n->sticky_slot ||
        s->values[CSS_OPACITY].data.number<1 || (s->animation_active&1))return true;
     if(s->values[CSS_CONTENT_VISIBILITY].keyword!=CSS_CONTENT_VISIBLE)return true;
     if(s->sparse){
-        if(view_contains_contents(n) || view_has_mask(s) || view_has_backdrop(n) ||
-           css_computed_keyword(s,CSS_ISOLATION,"isolate"))return true;
+        if(view_contains_contents(n) || view_has_mask(s) ||
+           css_computed_keyword(s,CSS_ISOLATION,"isolate") ||
+           !css_computed_keyword(s,CSS_MIX_BLEND_MODE,"normal"))return true;
     }
+    if(s->aster.scroll_effect)return true;
+    if(n->parent!=UINT32_MAX && v->nodes[n->parent].style && v->nodes[n->parent].style->aster.scroll_trailing)return true;
     if(view_aster_z_wrap(s))return true;
     return (positioned(n)||flex_item(v,i)) && !view_kw_is(s,CSS_Z_INDEX,0);
 }

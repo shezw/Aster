@@ -275,6 +275,20 @@ static bool container_name_valid(const CssSyntax *s,CssRange r)
     }
     return count>0;
 }
+static bool scroll_snap_type_valid(const CssSyntax *s,CssRange r)
+{
+    CssRange parts[3]; size_t count=components(s,r,parts,3);
+    if(!count || count>2)return false;
+    if(!keyword(s,parts[0],"x y block inline both"))return false;
+    return count==1 || keyword(s,parts[1],"mandatory proximity");
+}
+static bool scroll_snap_align_valid(const CssSyntax *s,CssRange r)
+{
+    CssRange parts[3]; size_t count=components(s,r,parts,3);
+    if(!count || count>2)return false;
+    for(size_t i=0;i<count;++i)if(!keyword(s,parts[i],"none start end center"))return false;
+    return true;
+}
 static bool valid(CssProperty id,const CssSyntax *s,CssRange r)
 {
     const CssPropertyInfo *p=&properties[id]; r=trim(s,r);
@@ -287,6 +301,8 @@ static bool valid(CssProperty id,const CssSyntax *s,CssRange r)
     case CSS_GRAMMAR_CONTAIN:return contain_valid(s,r);
     case CSS_GRAMMAR_COLOR_SCHEME:return color_scheme_valid(s,r);
     case CSS_GRAMMAR_CONTAINER_NAME:return container_name_valid(s,r);
+    case CSS_GRAMMAR_SCROLL_SNAP_TYPE:return scroll_snap_type_valid(s,r);
+    case CSS_GRAMMAR_SCROLL_SNAP_ALIGN:return scroll_snap_align_valid(s,r);
     case CSS_GRAMMAR_SCROLLBAR_GUTTER:
         count=components(s,r,parts,2);
         return count==2 && ((ident(s,parts[0],"stable") && ident(s,parts[1],"both-edges")) ||

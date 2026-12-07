@@ -190,9 +190,21 @@ AsterStatus css_transition_reconcile(Aster *a,CssTransition **slot,CssProperty p
         .pending_present=params->delay>=0,.created_pump=a->pumping?a->pump_epoch:0};
     css_transition_value_retain(&r->reversing_start);next->run=r;
     if(reverse){
-        r->shortening=fmax(0,fmin(1,fabs(progress(old->run,time)*old->run->shortening+1-old->run->shortening)));
+        double old_p=progress(old->run,time);
+        r->shortening=fmax(0,fmin(1,fabs(old_p*old->run->shortening+1-old->run->shortening)));
         r->timing.duration*=r->shortening;if(r->timing.delay<0)r->timing.delay*=r->shortening;
         css_transition_value_release(&r->reversing_start);r->reversing_start=old->end;css_transition_value_retain(&r->reversing_start);
+        /* Preserve instantaneous physical momentum when retargeting spring transitions. */
+        if(r->easing.kind==CSS_EASE_SPRING && old->run->timing.duration>0){
+            double dp_dt=css_easing_derivative(&old->run->easing,time.progress)/(old->run->timing.duration/1e9);
+            double span=fmax(0.05,fabs(old_p));
+            double v0=-dp_dt/span;
+            r->easing.data.spring.velocity=fmax(-60.0,fmin(60.0,v0));
+        }
+    }else if(running && r->easing.kind==CSS_EASE_SPRING && old->run->timing.duration>0){
+        /* Forward/retarget interruption: carry velocity forward into spring oscillator. */
+        double dp_dt=css_easing_derivative(&old->run->easing,time.progress)/(old->run->timing.duration/1e9);
+        r->easing.data.spring.velocity=fmax(-60.0,fmin(60.0,dp_dt));
     }
     if(property==CSS_TRANSFORM || property==CSS_TRANSLATE)status=css_transform_live_create(a,transform(&r->from),transform(&next->end),&r->live);
     if(status!=ASTER_OK){css_transition_destroy(next);return status;}

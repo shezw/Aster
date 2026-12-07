@@ -17,6 +17,10 @@ AsterStatus css_transform_compute(Aster *,const CssSyntax *,CssRange,bool,const 
 void css_transform_retain(CssTransformList *);
 void css_transform_release(CssTransformList *);
 CssAffine css_transform_matrix(const CssTransformList *,double width,double height);
+bool css_transform_has_3d(const CssTransformList *);
+bool css_transform_homography(const CssTransformList *,double width,double height,
+                              double origin_x,double origin_y,double parent_perspective,
+                              double out_h[9]);
 /* Resolve percentages against the current box, interpolate matching primitives
  * (preserving rotation turns), and decompose only mismatched matrix tails.
  * Endpoints must be materialized lists (snapshot live values first).

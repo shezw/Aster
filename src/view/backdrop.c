@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-20
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "backdrop.h"
+#include "background_paint.h"
 #include "../graphics/gfx_internal.h"
 #include <limits.h>
 #include <math.h>
@@ -117,7 +118,7 @@ static AsterStatus capture(BackdropSource *s,const AsterFilterOp *ops,size_t cou
     return status;
 }
 
-AsterStatus view_backdrop(AsterView *v,uint32_t i,AsterDrawNode *scope,AsterDrawNode *coordinates,AsterDrawNode *destination)
+AsterStatus view_backdrop(AsterView *v,uint32_t i,AsterDrawNode *scope,AsterDrawNode *coordinates,AsterDrawNode *destination,bool from_parent_group)
 {
     const ViewNode *n=&v->nodes[i];
     if (!css_computed_keyword(n->style,CSS_VISIBILITY,"visible")) return ASTER_OK;
@@ -136,22 +137,53 @@ AsterStatus view_backdrop(AsterView *v,uint32_t i,AsterDrawNode *scope,AsterDraw
     double l=floor(n->x*scale),t=floor(n->y*scale),r=ceil((n->x+w)*scale),b=ceil((n->y+h)*scale);
     if (fmax(fmax(fabs(l),fabs(t)),fmax(fabs(r),fabs(b)))>0x1p50) return ASTER_LIMIT;
     view_effect_bounds(v,i,(AsterRect){n->x,n->y,w,h});
+    const CssFilterList *list=n->style->values[CSS_BACKDROP_FILTER].data.filter;
+    AsterFilterOp *storage=NULL;const AsterFilterOp *ops=NULL;
+    AsterStatus status=view_filter_ops(v,i,list,scale,&ops,&storage);
+    if (status!=ASTER_OK) return status;
+
+    /* Render-time region compositing path on Cairo (both acc2d GPU and pure-CPU):
+     * avoids prepare-time behind-scene re-rendering by sampling directly from
+     * the active compositing surface when the backdrop node is drawn. */
+    if (!v->filter_root && destination->graphics == scope->graphics && !view_has_mask(n->style) &&
+        destination->graphics && destination->graphics->ops == &aster_cairo_backend) {
+        unsigned halo = 0;
+        status = aster_filter_halo(ops, list->count, &halo);
+        if (status == ASTER_OK) {
+            AsterPath *path = NULL;
+            AsterDrawNode *bd = NULL;
+            double radii[4][2];
+            view_corner_radii(n, radii);
+            AsterPathCommand commands[10];
+            size_t len = view_round_rect(commands, n->x, n->y, w, h, radii);
+            status = aster_path_create(destination->graphics, &path);
+            if (status == ASTER_OK) status = aster_path_set(path, commands, len);
+            if (status == ASTER_OK) {
+                status = aster_draw_backdrop(destination->graphics, (AsterRect){n->x, n->y, w, h},
+                                             path, ops, list->count, scale, (uint32_t)halo, &bd);
+            }
+            if (status == ASTER_OK && bd && bd->backdrop) {
+                bd->backdrop->use_parent_surface = from_parent_group;
+                status = aster_draw_append(destination, bd);
+            }
+            aster_free(v->owner, storage);
+            return status;
+        }
+    }
+
     BackdropSource s={.scene=scope->graphics,.scope=scope,.to_local=inverse,.scale=scale,
         .left=(int64_t)l,.top=(int64_t)t,.right=(int64_t)r,.bottom=(int64_t)b};
     if (!v->filter_root) {
         CssAffine client;
-        if (!css_affine_inverse(view_client_matrix(v,i),&client)) return ASTER_OK;
+        if (!css_affine_inverse(view_client_matrix(v,i),&client)) { aster_free(v->owner,storage); return ASTER_OK; }
         AsterRect rect=view_matrix_rect(client,(AsterRect){0,0,v->width,v->height});
         l=fmax(l,floor(rect.x*scale)-1);t=fmax(t,floor(rect.y*scale)-1);
         r=fmin(r,ceil((rect.x+rect.width)*scale)+1);b=fmin(b,ceil((rect.y+rect.height)*scale)+1);
     }
-    if (l>=r || t>=b) return ASTER_OK;
-    if (r-l>INT_MAX/4 || b-t>INT_MAX) return ASTER_LIMIT;
-    const CssFilterList *list=n->style->values[CSS_BACKDROP_FILTER].data.filter;
-    AsterFilterOp *storage=NULL;const AsterFilterOp *ops=NULL;
-    AsterStatus status=view_filter_ops(v,i,list,scale,&ops,&storage);
+    if (l>=r || t>=b) { aster_free(v->owner,storage); return ASTER_OK; }
+    if (r-l>INT_MAX/4 || b-t>INT_MAX) { aster_free(v->owner,storage); return ASTER_LIMIT; }
     AsterImage *image=NULL;
-    if (status==ASTER_OK) status=aster_image_create(destination->graphics,(uint32_t)(r-l),(uint32_t)(b-t),&image);
+    status=aster_image_create(destination->graphics,(uint32_t)(r-l),(uint32_t)(b-t),&image);
     if (status==ASTER_OK) status=capture(&s,ops,list->count,l,t,image);
     aster_free(v->owner,storage);
     if (status!=ASTER_OK) return status;

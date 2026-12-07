@@ -282,6 +282,99 @@
         Object.defineProperty(ctor.prototype,Symbol.toStringTag,{value:ctor.name,configurable:true});
         Object.defineProperty(globalThis,ctor.name,{value:ctor,writable:true,configurable:true});
     }
+    /* View Transitions API (shared-element Hero FLIP powered by native compositor spring animations). */
+    class ViewTransition {
+        constructor(s) {
+            if (s !== secret) throw new TypeError('Illegal constructor');
+            this._anims = [];
+            this._skipped = false;
+            this.updateCallbackDone = new Promise((res, rej) => { this._resUpdate = res; this._rejUpdate = rej; });
+            this.ready = new Promise((res, rej) => { this._resReady = res; this._rejReady = rej; });
+            this.finished = new Promise((res, rej) => { this._resFinished = res; this._rejFinished = rej; });
+        }
+        skipTransition() {
+            if (this._skipped) return;
+            this._skipped = true;
+            for (const a of this._anims) { try { a.cancel(); } catch (_) {} }
+            this._anims.length = 0;
+            this._resFinished();
+        }
+    }
+    Object.defineProperty(ViewTransition.prototype, Symbol.toStringTag, { value: 'ViewTransition', configurable: true });
+    Object.defineProperty(globalThis, 'ViewTransition', { value: ViewTransition, writable: true, configurable: true });
+    function collectNamed(doc) {
+        const map = new Map();
+        const root = doc.documentElement;
+        if (!root) return map;
+        const stack = [root];
+        while (stack.length) {
+            const el = stack.pop();
+            if (el.nodeType === 1) {
+                const cs = globalThis.getComputedStyle ? globalThis.getComputedStyle(el) : null;
+                const name = cs ? cs.getPropertyValue('view-transition-name') : '';
+                if (name && name !== 'none') {
+                    const r = el.getBoundingClientRect();
+                    if (r.width > 0 && r.height > 0) map.set(name, { el, rect: r });
+                }
+                for (let c = el.lastElementChild; c; c = c.previousElementSibling) stack.push(c);
+            }
+        }
+        return map;
+    }
+    Object.defineProperty(Document.prototype, 'startViewTransition', {
+        enumerable: true, configurable: true, writable: true,
+        value: function startViewTransition(callbackOrOptions) {
+            const cb = typeof callbackOrOptions === 'function'
+                ? callbackOrOptions
+                : (callbackOrOptions && typeof callbackOrOptions.update === 'function' ? callbackOrOptions.update : null);
+            const opts = (callbackOrOptions && typeof callbackOrOptions === 'object') ? callbackOrOptions : {};
+            const duration = typeof opts.duration === 'number' && opts.duration > 0 ? opts.duration : 420;
+            const easing = typeof opts.easing === 'string' && opts.easing ? opts.easing : 'spring(240, 26, 1, 0)';
+            const vt = new ViewTransition(secret);
+            const before = collectNamed(this);
+            Promise.resolve().then(() => cb ? cb() : undefined).then(() => {
+                vt._resUpdate();
+                if (vt._skipped) { vt._resReady(); vt._resFinished(); return; }
+                const after = collectNamed(this);
+                const waits = [];
+                for (const [name, entry] of after) {
+                    const el = entry.el;
+                    const prev = before.get(name);
+                    if (prev) {
+                        const nr = entry.rect, pr = prev.rect;
+                        const dx = pr.left - nr.left;
+                        const dy = pr.top - nr.top;
+                        const sx = nr.width > 0 ? pr.width / nr.width : 1;
+                        const sy = nr.height > 0 ? pr.height / nr.height : 1;
+                        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5 || Math.abs(sx - 1) > 0.01 || Math.abs(sy - 1) > 0.01) {
+                            const prevOrigin = el.style.transformOrigin;
+                            el.style.transformOrigin = '0px 0px';
+                            const anim = el.animate([
+                                { transform: `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})` },
+                                { transform: 'translate(0px, 0px) scale(1, 1)' }
+                            ], { duration, easing, fill: 'none' });
+                            vt._anims.push(anim);
+                            waits.push(anim.finished.catch(() => {}).then(() => { el.style.transformOrigin = prevOrigin; }));
+                        }
+                    } else {
+                        const anim = el.animate([
+                            { opacity: 0, transform: 'scale(0.94)' },
+                            { opacity: 1, transform: 'scale(1)' }
+                        ], { duration: Math.min(duration, 300), easing: 'ease-out', fill: 'none' });
+                        vt._anims.push(anim);
+                        waits.push(anim.finished.catch(() => {}));
+                    }
+                }
+                vt._resReady();
+                Promise.all(waits).then(() => vt._resFinished());
+            }, (err) => {
+                vt._rejUpdate(err);
+                vt._rejReady(err);
+                vt._rejFinished(err);
+            });
+            return vt;
+        }
+    });
     return (animation,kind,currentTime,timelineTime)=>{
         const a=data(animation);
         if(kind===0 && a.promise && !a.settled){a.resolve(animation);a.settled=true;}

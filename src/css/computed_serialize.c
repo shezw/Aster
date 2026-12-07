@@ -84,6 +84,23 @@ AsterStatus css_value_serialize(const CssComputed *s,CssProperty p,const CssComp
             return status;
         }
         if(p==CSS_GRID_AUTO_FLOW && v->modifier)return put(a,out,"column dense");
+        if(p==CSS_SCROLL_SNAP_TYPE && v->modifier){
+            static const char *const axes[]={"none","x","y","block","inline","both"};
+            unsigned axis=v->modifier&0xFu,strict=(v->modifier>>4)&0xFu;
+            status=put(a,out,axis<6?axes[axis]:"none");
+            if(status==ASTER_OK && axis && strict==CSS_SNAP_STRICT_MANDATORY)status=put(a,out," mandatory");
+            return status;
+        }
+        if(p==CSS_SCROLL_SNAP_ALIGN && v->modifier){
+            static const char *const aligns[]={"none","start","end","center"};
+            unsigned b=v->modifier&0xFu,inl=(v->modifier>>4)&0xFu;
+            status=put(a,out,b<4?aligns[b]:"none");
+            if(status==ASTER_OK && inl!=b){
+                status=put(a,out," ");
+                if(status==ASTER_OK)status=put(a,out,inl<4?aligns[inl]:"none");
+            }
+            return status;
+        }
         if (p==CSS_WORD_SPACING) return put(a,out,"0px");
         const char *word=info->keywords;
         for (uint16_t i=0;i<v->keyword && *word;++i) { const char *end=strchr(word,' '); word=end ? end+1 : word+strlen(word); }

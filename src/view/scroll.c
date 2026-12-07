@@ -2,6 +2,7 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "control.h"
 #include "scrollbar.h"
+#include "scroll_physics.h"
 #include <math.h>
 AsterRect view_padding_rect(const ViewNode *n)
 {
@@ -121,9 +122,10 @@ void view_scroll_clear(AsterView *v)
 {
     view_fragment_cancel(v);
     v->document->anchor_style_changed=NULL;
+    for (size_t i=0;i<v->count;++i) v->nodes[i].scroll=NULL;
     while (v->scrolls) {
         ViewScroll *s=v->scrolls; v->scrolls=s->next;
-        end_motion(v,s,true); aster_node_release(s->anchor); aster_node_release(s->node); aster_free(v->owner,s);
+        end_motion(v,s,true); view_scroll_physics_free(v,s); aster_node_release(s->anchor); aster_node_release(s->node); aster_free(v->owner,s);
     }
 }
 void view_scroll_detach(void *opaque,AsterNode *root)
@@ -137,7 +139,7 @@ void view_scroll_detach(void *opaque,AsterNode *root)
         while (n && n!=root) n=n->parent;
         if (!n) { link=&s->next; continue; }
         for (size_t i=0;i<v->count;++i) if (v->nodes[i].scroll==s) v->nodes[i].scroll=NULL;
-        *link=s->next; end_motion(v,s,true); aster_node_release(s->anchor); aster_node_release(s->node); aster_free(v->owner,s);
+        *link=s->next; end_motion(v,s,true); view_scroll_physics_free(v,s); aster_node_release(s->anchor); aster_node_release(s->node); aster_free(v->owner,s);
     }
     if(!v->scrolls)v->document->anchor_style_changed=NULL;
 }
@@ -289,7 +291,11 @@ AsterStatus view_scroll_layout(AsterView *v)
             end_motion(v,s,true);
         }
         AsterNode *root=s->node; while (root->parent) root=root->parent;
-        if (root!=v->document->root || (!s->x && !s->y && !s->motion)) { *link=s->next; end_motion(v,s,true); aster_node_release(s->anchor); aster_node_release(s->node); aster_free(v->owner,s); }
+        if (root!=v->document->root || (!s->x && !s->y && !s->motion && !view_scroll_physics_active(s))) {
+            if (i<v->count && v->nodes[i].scroll==s) v->nodes[i].scroll=NULL;
+            for (size_t k=0;k<v->count;++k) if (v->nodes[k].scroll==s) v->nodes[k].scroll=NULL;
+            *link=s->next; end_motion(v,s,true); view_scroll_physics_free(v,s); aster_node_release(s->anchor); aster_node_release(s->node); aster_free(v->owner,s);
+        }
         else { if (i<v->count) v->nodes[i].scroll=s; link=&s->next; }
     }
     if(!v->scrolls)v->document->anchor_style_changed=NULL;
@@ -366,9 +372,9 @@ AsterStatus aster_view_scroll_metrics(AsterView *v,AsterNode *element,AsterScrol
 }
 static void remove_zero(AsterView *v,ViewNode *n)
 {
-    ViewScroll *s=n->scroll; if (!s || s->x || s->y || s->motion) return;
+    ViewScroll *s=n->scroll; if (!s || s->x || s->y || s->motion || view_scroll_physics_active(s)) return;
     ViewScroll **link=&v->scrolls; while (*link!=s) link=&(*link)->next;
-    *link=s->next; n->scroll=NULL; aster_node_release(s->anchor); aster_node_release(s->node); aster_free(v->owner,s);
+    *link=s->next; n->scroll=NULL; view_scroll_physics_free(v,s); aster_node_release(s->anchor); aster_node_release(s->node); aster_free(v->owner,s);
     if(!v->scrolls)v->document->anchor_style_changed=NULL;
 }
 static AsterStatus move(AsterView *v,uint32_t i,double x,double y,bool complete)
@@ -382,6 +388,7 @@ static AsterStatus move(AsterView *v,uint32_t i,double x,double y,bool complete)
     if (s) { s->x=x; s->y=y; if (s->motion && changed) s->motion->moved=true; }
     if(changed&&n->control)v->paint_dirty=true;
     if(changed)view_window_scrolled(v,i);
+    if(changed)(void)view_scroll_physics_on_scroll(v,i,x,y);
     if (changed) status=view_paint_scroll(v,i);
     return status;
 }
@@ -441,6 +448,14 @@ static AsterStatus scroll_box(AsterView *v,uint32_t i,double x,double y,AsterScr
         aster_free(v->owner,motion); return status;
     }
     if(source!=SCROLL_FRAGMENT && v->loading_fragment && (!i || view_ancestor(n->node,v->loading_fragment)))view_fragment_cancel(v);
+    if (source != SCROLL_PAN && s && s->physics) {
+        s->physics->mode = VIEW_SCROLL_PHYS_IDLE;
+        s->physics->vel_x = s->physics->vel_y = 0.0;
+        s->physics->overscroll_x = s->physics->overscroll_y = 0.0;
+        s->physics->over_vel_x = s->physics->over_vel_y = 0.0;
+        s->physics->pull_x = s->physics->pull_y = 0.0;
+        s->physics->has_snap_target = false;
+    }
     if (fresh) { fresh->next=v->scrolls; v->scrolls=fresh; n->scroll=fresh; }
     view_node_assign(&s->anchor,NULL);
     end_motion(v,s,true); s->motion=motion;
@@ -448,6 +463,7 @@ static AsterStatus scroll_box(AsterView *v,uint32_t i,double x,double y,AsterScr
         if(x!=old_x && v->has_ellipsis && css_computed_keyword(n->style,CSS_TEXT_OVERFLOW,"ellipsis"))v->paint_dirty=true;
         s->x=x; s->y=y;if(n->control)v->paint_dirty=true;
         view_window_scrolled(v,i);
+        (void)view_scroll_physics_on_scroll(v,i,x,y);
         status=view_paint_scroll(v,i);
         remove_zero(v,n);
         if (status==ASTER_OK) complete(completion,false,false);
@@ -497,6 +513,8 @@ static bool pan_delta(const AsterView *v,uint32_t i,double dx,double dy,double *
 
 AsterNode *view_pan_container(const AsterView *v,AsterNode *hit,double dx,double dy,unsigned *axis)
 {
+    AsterNode *bounce_fallback = NULL;
+    unsigned bounce_axis = 0;
     for (uint32_t i=view_scroll_hit_box(v,hit); i!=UINT32_MAX; i=view_scroll_chain_parent(v,i)) {
         double x,y;
         if (!pan_delta(v,i,dx,dy,&x,&y)) continue;
@@ -510,6 +528,18 @@ AsterNode *view_pan_container(const AsterView *v,AsterNode *hit,double dx,double
             *axis=direction;
             return v->nodes[i].node;
         }
+        if (!bounce_fallback && view_user_scrollable(v,i,direction) && view_scroll_allows_bounce(v,i,direction)) {
+            AsterRect port = view_padding_rect(&v->nodes[i]);
+            double limit = extent(v,i,direction) - (direction ? port.height : port.width);
+            if (limit > 0.5) {
+                bounce_fallback = v->nodes[i].node;
+                bounce_axis = direction;
+            }
+        }
+    }
+    if (bounce_fallback) {
+        *axis = bounce_axis;
+        return bounce_fallback;
     }
     return NULL;
 }
@@ -526,9 +556,35 @@ AsterStatus view_pan_scroll(AsterView *v,AsterNode *container,unsigned axis,doub
     if (!pan_delta(v,i,dx,dy,&x,&y)) return ASTER_OK;
     view_scroll_offset(v,i,&left,&top);
     double old=axis?top:left;
-    double at=clamp(v,i,axis,old+(axis?y:x));
-    if (at==old) return ASTER_OK;
-    status=scroll_box(v,scroll_box_index(v,i),axis?left:at,axis?at:top,ASTER_SCROLL_INSTANT,(DomScrollCompletion){0},SCROLL_PAN);
+    double delta=axis?y:x;
+    uint32_t sidx=scroll_box_index(v,i);
+    ViewScroll *sc=(sidx!=UINT32_MAX)?v->nodes[sidx].scroll:NULL;
+    /* If already rubber-band overscrolled, drain overscroll pull before moving logical scroll. */
+    if (sc && sc->physics && ((axis ? sc->physics->pull_y : sc->physics->pull_x) != 0.0)) {
+        double prev_pull = axis ? sc->physics->pull_y : sc->physics->pull_x;
+        if ((prev_pull > 0.0 && delta > 0.0) || (prev_pull < 0.0 && delta < 0.0) || fabs(delta) <= fabs(prev_pull)) {
+            status = view_scroll_overscroll_pull(v, sidx, axis, delta);
+            *moved = true;
+            return status;
+        }
+        /* Crossed back past zero overscroll: zero out pull and apply remainder normally. */
+        delta += prev_pull;
+        if (axis) { sc->physics->pull_y = 0.0; sc->physics->overscroll_y = 0.0; }
+        else { sc->physics->pull_x = 0.0; sc->physics->overscroll_x = 0.0; }
+    }
+    double at=clamp(v,i,axis,old+delta);
+    if (at==old) {
+        if (delta != 0.0 && sidx != UINT32_MAX && view_scroll_allows_bounce(v, sidx, axis)) {
+            status = view_scroll_overscroll_pull(v, sidx, axis, delta);
+            *moved = true;
+        }
+        return status;
+    }
+    status=scroll_box(v,sidx,axis?left:at,axis?at:top,ASTER_SCROLL_INSTANT,(DomScrollCompletion){0},SCROLL_PAN);
+    double rem = (old + delta) - at;
+    if (status==ASTER_OK && fabs(rem) > 0.5 && sidx != UINT32_MAX && view_scroll_allows_bounce(v, sidx, axis)) {
+        status = view_scroll_overscroll_pull(v, sidx, axis, rem);
+    }
     /* Paint can fail after the logical offset has been committed. Retrying
      * this input must not apply the same delta a second time. */
     view_scroll_offset(v,i,&left,&top);

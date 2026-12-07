@@ -6,13 +6,39 @@
 #include "acc2d_internal.h"
 #include "raster.h"
 #include "blur.h"
+#include "filter.h"
 #include "vendor_memory.h"
 #ifdef __cplusplus
 extern "C" {
 #endif
-typedef enum { ASTER_NODE_GROUP, ASTER_NODE_PATH, ASTER_NODE_IMAGE, ASTER_NODE_RASTER } AsterNodeKind;
+typedef enum { ASTER_NODE_GROUP, ASTER_NODE_PATH, ASTER_NODE_IMAGE, ASTER_NODE_RASTER, ASTER_NODE_BACKDROP } AsterNodeKind;
+typedef enum {
+    ASTER_BLEND_NORMAL = 0,
+    ASTER_BLEND_MULTIPLY = 1,
+    ASTER_BLEND_SCREEN = 2,
+    ASTER_BLEND_OVERLAY = 3,
+    ASTER_BLEND_DARKEN = 4,
+    ASTER_BLEND_LIGHTEN = 5,
+    ASTER_BLEND_PLUS_LIGHTER = 6
+} AsterBlendMode;
+typedef struct AsterBackdropPayload {
+    AsterRect bounds;
+    double filter_scale;
+    uint32_t halo_px;
+    bool use_parent_surface;
+    size_t op_count;
+    AsterFilterOp ops[1]; /* Flexible trailing array */
+} AsterBackdropPayload;
+typedef struct AsterPerspPayload {
+    /* 3x3 projective homography in local coordinates + reference bounds. */
+    double h[9];
+    AsterRect bounds;
+} AsterPerspPayload;
 typedef struct { double x1,y1,x2,y2; bool valid; } AsterBounds;
 AsterStatus aster_draw_mask_group(AsterGraphics *,AsterDrawNode *parent,AsterDrawNode **coverage,AsterDrawNode **content);
+AsterStatus aster_draw_backdrop(AsterGraphics *,AsterRect bounds,AsterPath *clip_path,const AsterFilterOp *ops,size_t op_count,double filter_scale,uint32_t halo_px,AsterDrawNode **out);
+AsterStatus aster_draw_blend_mode(AsterDrawNode *,AsterBlendMode);
+AsterStatus aster_draw_perspective(AsterDrawNode *,const double h[9],AsterRect bounds);
 AsterBounds aster_node_local_bounds(const AsterDrawNode *node);
 void aster_draw_invalidate_bounds(AsterDrawNode *node);
 void aster_draw_destroy_detached(AsterDrawNode *node);
@@ -65,11 +91,13 @@ struct AsterDrawNode {
     AsterClip *clip_region;
     AsterImage *image;
     AsterPathStyle style;
-    union {AsterColorStop *stops;AsterRasterSource *raster;};
+    union {AsterColorStop *stops;AsterRasterSource *raster;AsterBackdropPayload *backdrop;};
+    AsterPerspPayload *persp;
     AsterTransform transform;
     AsterFillRule clip_rule;
     uint8_t opacity;
     uint8_t image_sampling;
+    uint8_t blend_mode;
     bool mask_source; /* First child of a private identity group, consumed as coverage. */
     bool cache_subtree; /* Static vector/SVG subtree eligible for software-paint bitmap caching. */
     bool bounds_valid;

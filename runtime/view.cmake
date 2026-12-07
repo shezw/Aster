@@ -10,7 +10,7 @@ add_library(aster_view STATIC
   "${aster_root}/src/view/outline.c"
   "${aster_root}/src/view/border.c"
   "${aster_root}/src/view/text_shadow.c"
-  "${aster_root}/src/view/touch_pan.c"
+  "${aster_root}/src/view/touch_pan.c" "${aster_root}/src/view/scroll_physics.c"
   "${aster_root}/src/view/scrollbar.c" "${aster_root}/src/view/ui.c" "${aster_root}/src/view/ui_paint.c"
   "${aster_root}/src/view/filter_layer.c"
   "${aster_root}/src/view/float_layout.c"
@@ -1790,6 +1790,15 @@ foreach(backend cairo thorvg)
     add_test(NAME aster_view_aster_hints_${backend} COMMAND aster_view_aster_hints_test "${aster_text_fixtures}/app" "${backend}")
   endif()
 endforeach()
+
+add_executable(aster_view_effects_test "${aster_root}/tests/view_effects_test.c")
+target_link_libraries(aster_view_effects_test PRIVATE aster_view aster_script aster_posix)
+target_include_directories(aster_view_effects_test PRIVATE "${aster_root}/src/view" "${aster_root}/src/css" "${aster_root}/src/dom" "${aster_root}/src/html" "${aster_root}/src/core")
+target_compile_options(aster_view_effects_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_dependencies(aster_view_effects_test aster_text_fixtures)
+if(ASTER_BACKEND_CAIRO)
+  add_test(NAME aster_view_effects_cairo COMMAND aster_view_effects_test "${aster_text_fixtures}/app")
+endif()
 
 if(TARGET aster_document_view)
   add_test(NAME aster_shadow_part_cascade COMMAND "${Python3_EXECUTABLE}"

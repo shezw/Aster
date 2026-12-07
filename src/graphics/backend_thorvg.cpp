@@ -177,7 +177,8 @@ static Tvg_Paint update_node(AsterDrawNode *n, unsigned depth)
     Tvg_Paint p = static_cast<Tvg_Paint>(n->backend_data);
     bool fresh = !p;
     if (fresh) {
-        p = n->kind == ASTER_NODE_GROUP ? tvg_scene_new() : n->kind != ASTER_NODE_IMAGE ? tvg_shape_new() : tvg_picture_new();
+        p = (n->kind == ASTER_NODE_GROUP || n->kind == ASTER_NODE_BACKDROP) ? tvg_scene_new()
+            : n->kind != ASTER_NODE_IMAGE ? tvg_shape_new() : tvg_picture_new();
         if (!p) throw AsterTvgOutOfMemory{};
         n->backend_data = p;
     }

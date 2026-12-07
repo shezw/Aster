@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-20
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "touch_pan.h"
+#include "scroll_physics.h"
 #include <math.h>
 
 /* Each directional touch-action is expressed in that element's local axes.
@@ -20,9 +21,55 @@ static void clear_constraints(AsterView *view,ViewPan *pan)
     }
 }
 
+static void record_pan_sample(AsterView *view, ViewPan *pan, float x, float y, uint64_t ts)
+{
+    uint64_t t = ts ? ts : aster_render_now_ns(view->owner);
+    pan->samples[pan->sample_head] = (ViewPanSample){ .x = (double)x, .y = (double)y, .time_ns = t };
+    pan->sample_head = (pan->sample_head + 1u) % VIEW_PAN_SAMPLES;
+    if (pan->sample_count < VIEW_PAN_SAMPLES) ++pan->sample_count;
+}
+
+static void compute_pan_velocity(AsterView *view, const ViewPan *pan, double *out_vx, double *out_vy)
+{
+    *out_vx = 0.0;
+    *out_vy = 0.0;
+    if (pan->sample_count < 2u) return;
+    unsigned latest = (pan->sample_head + VIEW_PAN_SAMPLES - 1u) % VIEW_PAN_SAMPLES;
+    const ViewPanSample *end = &pan->samples[latest];
+    uint64_t now = aster_render_now_ns(view->owner);
+    /* Ignore stale gesture if finger paused > 120ms before lifting. */
+    if (now > end->time_ns && (now - end->time_ns) > UINT64_C(120000000)) return;
+    const ViewPanSample *first = end;
+    for (unsigned k = 1u; k < pan->sample_count; ++k) {
+        unsigned idx = (latest + VIEW_PAN_SAMPLES - k) % VIEW_PAN_SAMPLES;
+        const ViewPanSample *s = &pan->samples[idx];
+        if (end->time_ns >= s->time_ns && (end->time_ns - s->time_ns) <= UINT64_C(100000000))
+            first = s;
+        else
+            break;
+    }
+    if (first == end || end->time_ns <= first->time_ns) return;
+    uint64_t dt_ns = end->time_ns - first->time_ns;
+    /* Require >= 12ms gesture span so 1ms-step synthetic tests don't spuriously fling,
+     * while all real 60-120Hz touch swipes (16ms-100ms window) fling smoothly. */
+    if (dt_ns < UINT64_C(12000000)) return;
+    double dt_s = (double)dt_ns / 1e9;
+    /* Dragging finger up (negative dy) scrolls content forward (positive scroll velocity). */
+    double vx = (first->x - end->x) / dt_s;
+    double vy = (first->y - end->y) / dt_s;
+    const double cap = 6000.0;
+    if (vx > cap) vx = cap;
+    if (vx < -cap) vx = -cap;
+    if (vy > cap) vy = cap;
+    if (vy < -cap) vy = -cap;
+    *out_vx = vx;
+    *out_vy = vy;
+}
+
 void view_pan_finish(AsterView *view,ViewPan *pan,bool notify)
 {
     clear_constraints(view,pan);
+    bool defer_end = false;
     if (notify && pan->moved) {
         /* A script can start smooth scrolling while the finger is down. In
          * that case the animation delivers the single end event. */
@@ -34,11 +81,26 @@ void view_pan_finish(AsterView *view,ViewPan *pan,bool notify)
                 break;
             }
         }
+        if (notify && pan->container) {
+            uint32_t idx = (pan->container == view->document->root) ? 0u : UINT32_MAX;
+            if (idx == UINT32_MAX) {
+                for (uint32_t i = 1; i < view->count; ++i)
+                    if (view_node_real(&view->nodes[i]) && view->nodes[i].node == pan->container) { idx = i; break; }
+            }
+            if (idx != UINT32_MAX) {
+                double vx = 0.0, vy = 0.0;
+                compute_pan_velocity(view, pan, &vx, &vy);
+                (void)view_scroll_pan_release(view, idx, pan->axis, vx, vy, &defer_end);
+                if (defer_end) notify = false;
+            }
+        }
     }
     view_scroll_release_end(view,&pan->end,notify && pan->moved);
     view_node_assign(&pan->container,NULL);
     pan->armed=false;
     pan->moved=false;
+    pan->sample_head=0;
+    pan->sample_count=0;
 }
 
 static bool pan_rule(const CssComputed *style,bool *vertical)
@@ -62,6 +124,7 @@ AsterStatus view_pan_prepare(AsterView *view,ViewPan *pan,AsterNode *hit,const A
 {
     view_pan_finish(view,pan,false);
     *pan=(ViewPan){.start_x=input->x,.start_y=input->y,.last_x=input->x,.last_y=input->y};
+    record_pan_sample(view, pan, input->x, input->y, input->timestamp_ns);
     uint32_t index=view_scroll_hit_box(view,hit);
     if (index==UINT32_MAX) return ASTER_OK;
     pan->armed=true;
@@ -130,6 +193,7 @@ AsterStatus view_pan_drag(AsterView *view,ViewPan *pan,const AsterInput *input)
         pan->last_x=input->x;
         pan->last_y=input->y;
         pan->moved|=moved;
+        record_pan_sample(view, pan, input->x, input->y, input->timestamp_ns);
     }
     return status;
 }

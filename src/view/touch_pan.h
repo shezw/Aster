@@ -6,12 +6,19 @@
 
 typedef struct ViewPanConstraint ViewPanConstraint;
 typedef struct {
+    double x,y;
+    uint64_t time_ns;
+} ViewPanSample;
+enum { VIEW_PAN_SAMPLES = 8 };
+typedef struct {
     ViewPanConstraint *constraints;
     AsterNode *container;
     ViewScrollEvent *end;
     float start_x,start_y,last_x,last_y;
     unsigned axis;
     bool armed,claimed,moved;
+    ViewPanSample samples[VIEW_PAN_SAMPLES];
+    unsigned sample_head,sample_count;
 } ViewPan;
 
 ViewPan *view_input_pan_owner(AsterView *,AsterNode *);

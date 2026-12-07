@@ -116,6 +116,10 @@ typedef uint64_t Aster2DOpCaps;
 #define ASTER_2D_CAP_GAUSSIAN_BLUR          (1ull << 19) /* Hardware Gaussian blur (e.g. RK3506 RGA2-Lite2). */
 #define ASTER_2D_CAP_ASYNC_BATCH            (1ull << 20) /* Async command queue / display list / fence execution. */
 #define ASTER_2D_CAP_PRESENT                (1ull << 21) /* Hardware scanout copy / flip via present(). */
+#define ASTER_2D_CAP_BLEND_MODES_EXT        (1ull << 22) /* Extended blend modes: PLUS_LIGHTER, SCREEN, MULTIPLY. */
+#define ASTER_2D_CAP_COLOR_MATRIX           (1ull << 23) /* 4x5 RGBA color matrix filter via color_matrix(). */
+#define ASTER_2D_CAP_MASK_BLIT              (1ull << 24) /* Source image modulated by A8 mask via mask_blit(). */
+#define ASTER_2D_CAP_PERSPECTIVE            (1ull << 25) /* 2.5D projective quad blit via persp_blit(). */
 
 /* Static capability & hardware constraint descriptor queried once at attach time. */
 typedef struct {
@@ -159,7 +163,10 @@ typedef enum {
     ASTER_2D_BLEND_SRC_OVER_STRAIGHT = 2, /* out = src * src_a + dst * (1 - src_a). */
     ASTER_2D_BLEND_CLEAR             = 3, /* out = 0. */
     ASTER_2D_BLEND_SRC_IN            = 4, /* out = src * dst_a. */
-    ASTER_2D_BLEND_DST_OVER_PREMUL   = 5  /* out = dst + src * (1 - dst_a). */
+    ASTER_2D_BLEND_DST_OVER_PREMUL   = 5, /* out = dst + src * (1 - dst_a). */
+    ASTER_2D_BLEND_PLUS_LIGHTER      = 6, /* out = clamp(src + dst, 0, 1). */
+    ASTER_2D_BLEND_SCREEN            = 7, /* out = src + dst - src * dst (premul). */
+    ASTER_2D_BLEND_MULTIPLY          = 8  /* out = src * dst + dst * (1 - src_a) (premul). */
 } Aster2DBlendMode;
 
 typedef enum {
@@ -211,6 +218,42 @@ typedef struct {
     float radius_x;              /* CSS blur-radius in device pixels. */
     float radius_y;
 } Aster2DBlurOp;
+
+typedef struct {
+    const Aster2DSurface *src;
+    AsterPixelRect src_rect;
+    const Aster2DSurface *mask;  /* Must be ASTER_2D_FMT_A8. */
+    AsterPixelRect mask_rect;
+    Aster2DSurface *dst;
+    AsterPixelRect dst_rect;
+    const AsterPixelRect *clip;  /* Optional destination scissor rect. */
+    Aster2DBlendMode blend;
+    uint8_t global_alpha;
+    AsterImageSampling sampling;
+} Aster2DMaskBlitOp;
+
+typedef struct {
+    const Aster2DSurface *src;
+    AsterPixelRect src_rect;
+    Aster2DSurface *dst;
+    AsterPixelRect dst_rect;
+    /* Row-major 4x5 RGBA color matrix on straight [0..1] RGBA:
+     * out[r] = m[r*5+0]*R + m[r*5+1]*G + m[r*5+2]*B + m[r*5+3]*A + m[r*5+4]. */
+    float matrix[20];
+} Aster2DColorMatrixOp;
+
+typedef struct {
+    const Aster2DSurface *src;
+    AsterPixelRect src_rect;
+    Aster2DSurface *dst;
+    /* Destination quad corners in device pixels (TL, TR, BL, BR) + projective w. */
+    float dst_xy[8];
+    float dst_w[4];
+    const AsterPixelRect *clip;
+    Aster2DBlendMode blend;
+    uint8_t global_alpha;
+    AsterImageSampling sampling;
+} Aster2DPerspBlitOp;
 
 typedef struct {
     const Aster2DSurface *src;         /* Completed render target surface. */
@@ -287,6 +330,10 @@ typedef struct {
     AsterStatus (*mask_fill)(void *context, const Aster2DMaskFillOp *op);
     AsterStatus (*blur)(void *context, const Aster2DBlurOp *op);
     AsterStatus (*present)(void *context, const Aster2DPresentOp *op);
+    /* Optional extended effect primitives (trailing for v1 struct_size prefix compatibility). */
+    AsterStatus (*mask_blit)(void *context, const Aster2DMaskBlitOp *op);
+    AsterStatus (*color_matrix)(void *context, const Aster2DColorMatrixOp *op);
+    AsterStatus (*persp_blit)(void *context, const Aster2DPerspBlitOp *op);
 } Aster2DAccelerator;
 
 /* Diagnostic counters for verifying HW offload coverage vs CPU fallback. */
@@ -296,6 +343,9 @@ typedef struct {
     uint64_t hw_scaled_blits;
     uint64_t hw_mask_fills;
     uint64_t hw_blurs;
+    uint64_t hw_mask_blits;
+    uint64_t hw_color_matrices;
+    uint64_t hw_persp_blits;
     uint64_t cpu_fallbacks;
     uint64_t sync_for_hw_calls;
     uint64_t sync_for_cpu_calls;

@@ -43,6 +43,8 @@ typedef struct {
     uint32_t *raster_pixels;
     Aster2DSurface *active_hw_dst;
     cairo_surface_t *active_cairo_surface;
+    Aster2DSurface *parent_hw_dst;
+    cairo_surface_t *parent_cairo_surface;
     DeviceRoundClip round_clips[MAX_ROUND_CLIPS];
     unsigned round_clip_count;
     bool non_round_clip;
@@ -1648,6 +1650,592 @@ static bool try_hw_image_blit(AsterGraphics *g, CairoState *state, cairo_t *cr,
 static void draw_node_alpha(cairo_t *cr, AsterDrawNode *n, unsigned depth, CairoState *state, double inherited_alpha,
                             AsterTransform parent_world, bool has_region, double rx1, double ry1, double rx2, double ry2);
 
+static cairo_operator_t cairo_blend_op(uint8_t mode)
+{
+    switch ((AsterBlendMode)mode) {
+    case ASTER_BLEND_MULTIPLY: return CAIRO_OPERATOR_MULTIPLY;
+    case ASTER_BLEND_SCREEN: return CAIRO_OPERATOR_SCREEN;
+    case ASTER_BLEND_OVERLAY: return CAIRO_OPERATOR_OVERLAY;
+    case ASTER_BLEND_DARKEN: return CAIRO_OPERATOR_DARKEN;
+    case ASTER_BLEND_LIGHTEN: return CAIRO_OPERATOR_LIGHTEN;
+    case ASTER_BLEND_PLUS_LIGHTER: return CAIRO_OPERATOR_ADD;
+    default: return CAIRO_OPERATOR_OVER;
+    }
+}
+
+static bool acc2d_blend_for_mode(AsterGraphics *g, uint8_t mode, Aster2DBlendMode *out)
+{
+    if (mode == ASTER_BLEND_NORMAL) {
+        *out = ASTER_2D_BLEND_SRC_OVER_PREMUL;
+        return true;
+    }
+    if (!g || !g->domain || !g->domain->acc2d_active ||
+        !(g->domain->acc2d_caps.op_caps & ASTER_2D_CAP_BLEND_MODES_EXT))
+        return false;
+    switch ((AsterBlendMode)mode) {
+    case ASTER_BLEND_PLUS_LIGHTER: *out = ASTER_2D_BLEND_PLUS_LIGHTER; return true;
+    case ASTER_BLEND_SCREEN:       *out = ASTER_2D_BLEND_SCREEN; return true;
+    case ASTER_BLEND_MULTIPLY:     *out = ASTER_2D_BLEND_MULTIPLY; return true;
+    default: return false;
+    }
+}
+
+/* Analytical anti-aliased signed-distance rasterizer for a single device-space
+ * rounded rectangle into an A8 surface (used for GPU mask_blit on rounded frosted glass). */
+static void rasterize_round_clip_a8(uint8_t *dst, uint32_t stride, uint32_t w, uint32_t h,
+                                    double dx, double dy, const DeviceRoundClip *rc)
+{
+    double cx = 0.5 * (rc->ox1 + rc->ox2);
+    double cy = 0.5 * (rc->oy1 + rc->oy2);
+    double hx = 0.5 * (rc->ox2 - rc->ox1);
+    double hy = 0.5 * (rc->oy2 - rc->oy1);
+    double r = fmin(fmin(rc->rx, rc->ry), fmin(hx, hy));
+    if (r < 0.0) r = 0.0;
+    double ix = hx - r, iy = hy - r;
+    for (uint32_t y = 0; y < h; ++y) {
+        uint8_t *row = dst + (size_t)y * stride;
+        double py = fabs((dy + (double)y + 0.5) - cy) - iy;
+        double qy = py > 0.0 ? py : 0.0;
+        for (uint32_t x = 0; x < w; ++x) {
+            double px = fabs((dx + (double)x + 0.5) - cx) - ix;
+            double qx = px > 0.0 ? px : 0.0;
+            double outside = hypot(qx, qy);
+            double inside = fmin(fmax(px, py), 0.0);
+            double sdf = outside + inside - r;
+            double cov = fmax(0.0, fmin(1.0, 0.5 - sdf));
+            row[x] = (uint8_t)llround(cov * 255.0);
+        }
+    }
+}
+
+typedef struct {
+    const uint32_t *pixels;
+    uint32_t stride_px;
+    int32_t surf_w, surf_h;
+    int32_t dox, doy;
+    int32_t left, top, right, bottom;
+} BackdropCpuSrc;
+
+static int32_t bd_mirror(int32_t p, int32_t lo, int32_t hi)
+{
+    int32_t sz = hi - lo;
+    if (sz <= 1) return lo;
+    int32_t period = sz * 2;
+    int32_t off = (p - lo) % period;
+    if (off < 0) off += period;
+    return lo + (off < sz ? off : period - 1 - off);
+}
+
+static AsterStatus bd_cpu_read(void *ctx, double x, double y, uint32_t w, uint32_t h, uint32_t *out)
+{
+    const BackdropCpuSrc *s = (const BackdropCpuSrc *)ctx;
+    int32_t x0 = (int32_t)floor(x), y0 = (int32_t)floor(y);
+    for (uint32_t row = 0; row < h; ++row) {
+        int32_t sy = y0 + (int32_t)row + s->doy;
+        uint32_t *dst = out + (size_t)row * w;
+        if (sy < 0 || sy >= s->surf_h) {
+            memset(dst, 0, (size_t)w * 4u);
+            continue;
+        }
+        const uint32_t *src = s->pixels + (size_t)sy * s->stride_px;
+        for (uint32_t col = 0; col < w; ++col) {
+            int32_t sx = x0 + (int32_t)col + s->dox;
+            dst[col] = (sx >= 0 && sx < s->surf_w) ? src[sx] : 0u;
+        }
+    }
+    return ASTER_OK;
+}
+
+static AsterStatus bd_cpu_edge(void *ctx, AsterFilterRead read, void *prefix, bool mirror,
+                               double x, double y, uint32_t w, uint32_t h, uint32_t *out)
+{
+    (void)read; (void)prefix;
+    const BackdropCpuSrc *s = (const BackdropCpuSrc *)ctx;
+    int32_t x0 = (int32_t)floor(x), y0 = (int32_t)floor(y);
+    if (!mirror) {
+        for (uint32_t row = 0; row < h; ++row) {
+            int32_t dy = y0 + (int32_t)row;
+            uint32_t *dst = out + (size_t)row * w;
+            if (dy < s->top || dy >= s->bottom) {
+                memset(dst, 0, (size_t)w * 4u);
+                continue;
+            }
+            int32_t sy = dy + s->doy;
+            if (sy < 0 || sy >= s->surf_h) {
+                memset(dst, 0, (size_t)w * 4u);
+                continue;
+            }
+            const uint32_t *src = s->pixels + (size_t)sy * s->stride_px;
+            for (uint32_t col = 0; col < w; ++col) {
+                int32_t dx = x0 + (int32_t)col;
+                if (dx < s->left || dx >= s->right) { dst[col] = 0u; continue; }
+                int32_t sx = dx + s->dox;
+                dst[col] = (sx >= 0 && sx < s->surf_w) ? src[sx] : 0u;
+            }
+        }
+        return ASTER_OK;
+    }
+    for (uint32_t row = 0; row < h; ++row) {
+        int32_t my = bd_mirror(y0 + (int32_t)row, s->top, s->bottom);
+        int32_t sy = my + s->doy;
+        uint32_t *dst = out + (size_t)row * w;
+        if (sy < 0 || sy >= s->surf_h) {
+            memset(dst, 0, (size_t)w * 4u);
+            continue;
+        }
+        const uint32_t *src = s->pixels + (size_t)sy * s->stride_px;
+        for (uint32_t col = 0; col < w; ++col) {
+            int32_t mx = bd_mirror(x0 + (int32_t)col, s->left, s->right);
+            int32_t sx = mx + s->dox;
+            dst[col] = (sx >= 0 && sx < s->surf_w) ? src[sx] : 0u;
+        }
+    }
+    return ASTER_OK;
+}
+
+static bool backdrop_ops_hw_capable(AsterGraphics *g, const AsterFilterOp *ops, size_t count, float *out_max_blur)
+{
+    if (!g || !g->domain || !g->domain->acc2d_active || !ops || !count) return false;
+    uint64_t caps = g->domain->acc2d_caps.op_caps;
+    float max_b = 0.0f;
+    for (size_t i = 0; i < count; ++i) {
+        if (ops[i].kind == ASTER_FILTER_BLUR) {
+            if (!(caps & ASTER_2D_CAP_GAUSSIAN_BLUR)) return false;
+            if ((float)ops[i].amount > max_b) max_b = (float)ops[i].amount;
+        } else {
+            float mat[20];
+            if (!aster_filter_op_matrix(ops[i], mat)) return false;
+            if (!(caps & ASTER_2D_CAP_COLOR_MATRIX)) return false;
+        }
+    }
+    *out_max_blur = max_b;
+    return true;
+}
+
+static void render_backdrop_node(cairo_t *cr, AsterDrawNode *n, CairoState *state, double eff_alpha)
+{
+    AsterBackdropPayload *bd = n->backdrop;
+    if (!bd || !bd->op_count || bd->bounds.width <= 0.0 || bd->bounds.height <= 0.0) return;
+    AsterGraphics *g = n->graphics;
+
+    cairo_matrix_t ctm;
+    cairo_get_matrix(cr, &ctm);
+    double bx[2] = { bd->bounds.x, bd->bounds.x + bd->bounds.width };
+    double by[2] = { bd->bounds.y, bd->bounds.y + bd->bounds.height };
+    double ex1 = 1e30, ey1 = 1e30, ex2 = -1e30, ey2 = -1e30;
+    for (int a = 0; a < 2; ++a) for (int b = 0; b < 2; ++b) {
+        double px = ctm.xx * bx[a] + ctm.xy * by[b] + ctm.x0;
+        double py = ctm.yx * bx[a] + ctm.yy * by[b] + ctm.y0;
+        if (px < ex1) ex1 = px;
+        if (px > ex2) ex2 = px;
+        if (py < ey1) ey1 = py;
+        if (py > ey2) ey2 = py;
+    }
+    if (!isfinite(ex1) || !isfinite(ey1) || !isfinite(ex2) || !isfinite(ey2)) return;
+
+    cairo_surface_t *dst_cs = cairo_get_group_target(cr);
+    cairo_surface_t *src_cs = (bd->use_parent_surface && state->parent_cairo_surface)
+        ? state->parent_cairo_surface : dst_cs;
+    if (!src_cs || cairo_surface_get_type(src_cs) != CAIRO_SURFACE_TYPE_IMAGE ||
+        cairo_image_surface_get_format(src_cs) != CAIRO_FORMAT_ARGB32)
+        return;
+
+    double dox = 0.0, doy = 0.0;
+    cairo_surface_get_device_offset(src_cs, &dox, &doy);
+    int surf_w = cairo_image_surface_get_width(src_cs);
+    int surf_h = cairo_image_surface_get_height(src_cs);
+    if (surf_w <= 0 || surf_h <= 0) return;
+
+    int32_t min_dx = (int32_t)floor(-dox);
+    int32_t min_dy = (int32_t)floor(-doy);
+    int32_t max_dx = min_dx + surf_w;
+    int32_t max_dy = min_dy + surf_h;
+
+    int32_t dx1 = (int32_t)floor(ex1), dy1 = (int32_t)floor(ey1);
+    int32_t dx2 = (int32_t)ceil(ex2),  dy2 = (int32_t)ceil(ey2);
+    if (dx1 < min_dx) dx1 = min_dx;
+    if (dy1 < min_dy) dy1 = min_dy;
+    if (dx2 > max_dx) dx2 = max_dx;
+    if (dy2 > max_dy) dy2 = max_dy;
+    if (dx2 <= dx1 || dy2 <= dy1) return;
+
+    uint32_t bw = (uint32_t)(dx2 - dx1);
+    uint32_t bh = (uint32_t)(dy2 - dy1);
+
+    /* Hardware acc2d path (GPU blur + color_matrix + optional rounded-rect mask_blit). */
+    Aster2DSurface *src_hw = (bd->use_parent_surface && state->parent_hw_dst)
+        ? state->parent_hw_dst
+        : ((dst_cs == state->active_cairo_surface) ? state->active_hw_dst : NULL);
+    Aster2DSurface *dst_hw = (dst_cs == state->active_cairo_surface) ? state->active_hw_dst : NULL;
+    float max_blur = 0.0f;
+    if (src_hw && fabs(dox) < 1e-6 && fabs(doy) < 1e-6 &&
+        dx1 >= 0 && dy1 >= 0 && (uint32_t)dx2 <= src_hw->width && (uint32_t)dy2 <= src_hw->height &&
+        backdrop_ops_hw_capable(g, bd->ops, bd->op_count, &max_blur)) {
+        uint32_t ds = (max_blur > 10.0f && bw >= 16u && bh >= 16u) ? 2u : 1u;
+        uint32_t sw = (bw + ds - 1u) / ds;
+        uint32_t sh = (bh + ds - 1u) / ds;
+        if (sw < 1u) sw = 1u;
+        if (sh < 1u) sh = 1u;
+        Aster2DSurface *tmp_a = aster_acc2d_acquire_group_surface(g, sw, sh);
+        Aster2DSurface *tmp_b = tmp_a ? aster_acc2d_acquire_group_surface(g, sw, sh) : NULL;
+        if (tmp_a && tmp_b) {
+            if (src_hw->domain == ASTER_2D_DOMAIN_CPU_DIRTY)
+                cairo_surface_flush(src_cs);
+            AsterPixelRect src_r = { (uint32_t)dx1, (uint32_t)dy1, bw, bh };
+            AsterPixelRect full_s = { 0, 0, sw, sh };
+            bool ok = aster_acc2d_try_blit_blend(g, src_hw, src_r, tmp_a, full_s, NULL, false, 255u,
+                                                 ds > 1u ? ASTER_IMAGE_BILINEAR : ASTER_IMAGE_NEAREST,
+                                                 ASTER_2D_XFORM_NONE, ASTER_2D_BLEND_SRC);
+            Aster2DSurface *cur = tmp_a, *nxt = tmp_b;
+            for (size_t i = 0; ok && i < bd->op_count; ++i) {
+                if (bd->ops[i].kind == ASTER_FILTER_BLUR) {
+                    float rad = (float)(bd->ops[i].amount / (double)ds);
+                    if (rad > 0.05f) {
+                        if (rad > 64.0f) rad = 64.0f;
+                        ok = aster_acc2d_try_blur(g, cur, full_s, nxt, full_s, rad, rad);
+                        if (ok) { Aster2DSurface *t = cur; cur = nxt; nxt = t; }
+                    }
+                } else {
+                    float mat[20];
+                    if (aster_filter_op_matrix(bd->ops[i], mat)) {
+                        ok = aster_acc2d_try_color_matrix(g, cur, full_s, nxt, full_s, mat);
+                        if (ok) { Aster2DSurface *t = cur; cur = nxt; nxt = t; }
+                    }
+                }
+            }
+            if (ok) {
+                uint8_t ga = eff_alpha >= 1.0 ? 255u : (uint8_t)llround(eff_alpha * 255.0);
+                AsterImageSampling samp = ds > 1u ? ASTER_IMAGE_BILINEAR : ASTER_IMAGE_NEAREST;
+                bool composited = false;
+                if (dst_hw && !state->non_round_clip && state->round_clip_count == 0u) {
+                    if (dst_hw->domain == ASTER_2D_DOMAIN_CPU_DIRTY)
+                        cairo_surface_flush(dst_cs);
+                    composited = aster_acc2d_try_blit_blend(g, cur, full_s, dst_hw, src_r, NULL, false,
+                                                            ga, samp, ASTER_2D_XFORM_NONE,
+                                                            ASTER_2D_BLEND_SRC_OVER_PREMUL);
+                } else if (dst_hw && !state->non_round_clip && state->round_clip_count == 1u &&
+                           (g->domain->acc2d_caps.op_caps & ASTER_2D_CAP_MASK_BLIT)) {
+                    AsterAcc2DOwnedSurface *mask_owned = NULL;
+                    if (aster_acc2d_alloc_a8_surface(g, bw, bh, &mask_owned) && mask_owned) {
+                        if (aster_acc2d_ensure_cpu(g, &mask_owned->surface, NULL) == ASTER_OK &&
+                            mask_owned->surface.vaddr) {
+                            rasterize_round_clip_a8((uint8_t *)mask_owned->surface.vaddr,
+                                                    mask_owned->surface.stride_bytes, bw, bh,
+                                                    (double)dx1, (double)dy1, &state->round_clips[0]);
+                            mask_owned->surface.domain = ASTER_2D_DOMAIN_CPU_DIRTY;
+                            if (dst_hw->domain == ASTER_2D_DOMAIN_CPU_DIRTY)
+                                cairo_surface_flush(dst_cs);
+                            AsterPixelRect mr = { 0, 0, bw, bh };
+                            composited = aster_acc2d_try_mask_blit(g, cur, full_s, &mask_owned->surface, mr,
+                                                                   dst_hw, src_r, NULL,
+                                                                   ASTER_2D_BLEND_SRC_OVER_PREMUL, ga, samp);
+                        }
+                        aster_acc2d_free_owned_surface(mask_owned);
+                    }
+                }
+                if (!composited && aster_acc2d_ensure_cpu(g, cur, NULL) == ASTER_OK && cur->vaddr) {
+                    ensure_cairo_cpu_write(g, state, cr);
+                    cairo_surface_t *cs = cairo_image_surface_create_for_data(
+                        (unsigned char *)cur->vaddr, CAIRO_FORMAT_ARGB32,
+                        (int)sw, (int)sh, (int)cur->stride_bytes);
+                    cairo_save(cr);
+                    cairo_identity_matrix(cr);
+                    cairo_translate(cr, (double)dx1, (double)dy1);
+                    if (ds > 1u) cairo_scale(cr, (double)bw / (double)sw, (double)bh / (double)sh);
+                    cairo_set_source_surface(cr, cs, 0.0, 0.0);
+                    cairo_pattern_set_filter(cairo_get_source(cr),
+                                             ds > 1u ? CAIRO_FILTER_BILINEAR : CAIRO_FILTER_NEAREST);
+                    cairo_pattern_set_extend(cairo_get_source(cr), CAIRO_EXTEND_PAD);
+                    if (eff_alpha < 1.0) cairo_paint_with_alpha(cr, eff_alpha);
+                    else cairo_paint(cr);
+                    cairo_restore(cr);
+                    cairo_surface_destroy(cs);
+                    composited = true;
+                }
+                if (composited) {
+                    aster_acc2d_release_group_surface(g, tmp_b);
+                    aster_acc2d_release_group_surface(g, tmp_a);
+                    return;
+                }
+            }
+        }
+        if (tmp_b) aster_acc2d_release_group_surface(g, tmp_b);
+        if (tmp_a) aster_acc2d_release_group_surface(g, tmp_a);
+    }
+
+    /* Pure-CPU region compositing path: reads directly from src_cs (zero behind-scene re-renders). */
+    if (src_hw) {
+        if (aster_acc2d_ensure_cpu(g, src_hw, NULL) != ASTER_OK) { state->error = ASTER_IO; return; }
+        cairo_surface_mark_dirty(src_cs);
+    }
+    cairo_surface_flush(src_cs);
+    const uint32_t *src_px = (const uint32_t *)cairo_image_surface_get_data(src_cs);
+    int src_stride = cairo_image_surface_get_stride(src_cs);
+    if (!src_px || (src_stride & 3) != 0) return;
+
+    uint32_t *out_px = aster_allocate(g->owner, (size_t)bw * (size_t)bh * 4u);
+    if (!out_px) { state->error = ASTER_NOMEM; return; }
+
+    BackdropCpuSrc bsrc = {
+        .pixels = src_px,
+        .stride_px = (uint32_t)(src_stride >> 2),
+        .surf_w = surf_w,
+        .surf_h = surf_h,
+        .dox = (int32_t)llround(dox),
+        .doy = (int32_t)llround(doy),
+        .left = dx1,
+        .top = dy1,
+        .right = dx2,
+        .bottom = dy2,
+    };
+
+    uint32_t tw = bw < 128u ? bw : 128u, th = bh < 64u ? bh : 64u;
+    uint32_t *tile = aster_allocate(g->owner, (size_t)tw * (size_t)th * 4u);
+    if (!tile) {
+        aster_free(g->owner, out_px);
+        state->error = ASTER_NOMEM;
+        return;
+    }
+    AsterStatus st = ASTER_OK;
+    for (uint32_t y = 0; st == ASTER_OK && y < bh; y += th) {
+        for (uint32_t x = 0; st == ASTER_OK && x < bw; x += tw) {
+            uint32_t cols = bw - x < tw ? bw - x : tw;
+            uint32_t rows = bh - y < th ? bh - y : th;
+            st = aster_filter_tile(g->owner, bd->ops, bd->op_count, bd_cpu_read, bd_cpu_edge, &bsrc,
+                                   (double)dx1 + (double)x, (double)dy1 + (double)y, cols, rows, tile);
+            if (st == ASTER_OK) {
+                for (uint32_t r = 0; r < rows; ++r)
+                    memcpy(out_px + (size_t)(y + r) * bw + x, tile + (size_t)r * cols, (size_t)cols * 4u);
+            }
+        }
+    }
+    aster_free(g->owner, tile);
+    if (st != ASTER_OK) {
+        aster_free(g->owner, out_px);
+        state->error = st;
+        return;
+    }
+
+    ensure_cairo_cpu_write(g, state, cr);
+    cairo_surface_t *res = cairo_image_surface_create_for_data(
+        (unsigned char *)out_px, CAIRO_FORMAT_ARGB32, (int)bw, (int)bh, (int)(bw * 4u));
+    cairo_save(cr);
+    cairo_identity_matrix(cr);
+    cairo_set_source_surface(cr, res, (double)dx1, (double)dy1);
+    if (eff_alpha < 1.0) cairo_paint_with_alpha(cr, eff_alpha);
+    else cairo_paint(cr);
+    cairo_restore(cr);
+    cairo_surface_destroy(res);
+    aster_free(g->owner, out_px);
+}
+
+static bool invert_3x3(const double m[9], double inv[9])
+{
+    double c00 = m[4]*m[8] - m[5]*m[7];
+    double c01 = m[5]*m[6] - m[3]*m[8];
+    double c02 = m[3]*m[7] - m[4]*m[6];
+    double det = m[0]*c00 + m[1]*c01 + m[2]*c02;
+    if (fabs(det) < 1e-12) return false;
+    double id = 1.0 / det;
+    inv[0] = c00 * id;
+    inv[1] = (m[2]*m[7] - m[1]*m[8]) * id;
+    inv[2] = (m[1]*m[5] - m[2]*m[4]) * id;
+    inv[3] = c01 * id;
+    inv[4] = (m[0]*m[8] - m[2]*m[6]) * id;
+    inv[5] = (m[2]*m[3] - m[0]*m[5]) * id;
+    inv[6] = c02 * id;
+    inv[7] = (m[1]*m[6] - m[0]*m[7]) * id;
+    inv[8] = (m[0]*m[4] - m[1]*m[3]) * id;
+    return true;
+}
+
+static void render_persp_node(cairo_t *cr, AsterDrawNode *n, unsigned depth, CairoState *state,
+                              double eff_alpha, AsterTransform world,
+                              bool has_region, double rx1, double ry1, double rx2, double ry2)
+{
+    (void)has_region; (void)rx1; (void)ry1; (void)rx2; (void)ry2;
+    AsterGraphics *g = n->graphics;
+    const AsterPerspPayload *pp = n->persp;
+    if (!pp || pp->bounds.width <= 0.0 || pp->bounds.height <= 0.0) return;
+
+    cairo_matrix_t ctm;
+    cairo_get_matrix(cr, &ctm);
+    double sx = hypot(ctm.xx, ctm.yx), sy = hypot(ctm.xy, ctm.yy);
+    if (sx < 1e-3 || sy < 1e-3) return;
+    uint32_t sw = (uint32_t)ceil(pp->bounds.width * sx);
+    uint32_t sh = (uint32_t)ceil(pp->bounds.height * sy);
+    if (sw < 1u || sh < 1u || sw > 4096u || sh > 4096u) return;
+
+    /* Project the 4 local corners through homography h[9] then device CTM. */
+    double lx[4] = { pp->bounds.x, pp->bounds.x + pp->bounds.width,
+                     pp->bounds.x + pp->bounds.width, pp->bounds.x };
+    double ly[4] = { pp->bounds.y, pp->bounds.y,
+                     pp->bounds.y + pp->bounds.height, pp->bounds.y + pp->bounds.height };
+    float dst_xy[8], dst_w[4];
+    double minx = 1e30, miny = 1e30, maxx = -1e30, maxy = -1e30;
+    for (int i = 0; i < 4; ++i) {
+        double px = pp->h[0]*lx[i] + pp->h[1]*ly[i] + pp->h[2];
+        double py = pp->h[3]*lx[i] + pp->h[4]*ly[i] + pp->h[5];
+        double pw = pp->h[6]*lx[i] + pp->h[7]*ly[i] + pp->h[8];
+        if (pw <= 1e-4) return;
+        double ux = px / pw, uy = py / pw;
+        double dx = ctm.xx * ux + ctm.xy * uy + ctm.x0;
+        double dy = ctm.yx * ux + ctm.yy * uy + ctm.y0;
+        dst_xy[i*2 + 0] = (float)dx;
+        dst_xy[i*2 + 1] = (float)dy;
+        dst_w[i] = (float)pw;
+        if (dx < minx) minx = dx;
+        if (dx > maxx) maxx = dx;
+        if (dy < miny) miny = dy;
+        if (dy > maxy) maxy = dy;
+    }
+
+    /* Render child subtree into an offscreen scratch surface. */
+    Aster2DSurface *dst_hw = (cairo_get_group_target(cr) == state->active_cairo_surface)
+        ? state->active_hw_dst : NULL;
+    Aster2DBlendMode hw_blend = ASTER_2D_BLEND_SRC_OVER_PREMUL;
+    bool hw_ok = dst_hw && !state->non_round_clip && state->round_clip_count == 0u &&
+                 g->domain->acc2d_active && (g->domain->acc2d_caps.op_caps & ASTER_2D_CAP_PERSPECTIVE) &&
+                 acc2d_blend_for_mode(g, n->blend_mode, &hw_blend);
+
+    Aster2DSurface *hw_src = hw_ok ? aster_acc2d_acquire_group_surface(g, sw, sh) : NULL;
+    uint32_t *cpu_src = NULL;
+    cairo_surface_t *gcs = NULL;
+    if (hw_src) {
+        if (!aster_acc2d_clear_staging(g, hw_src, (AsterPixelRect){0, 0, sw, sh})) {
+            if (aster_acc2d_ensure_cpu(g, hw_src, NULL) == ASTER_OK && hw_src->vaddr) {
+                for (uint32_t y = 0; y < sh; ++y)
+                    memset((uint8_t *)hw_src->vaddr + (size_t)y * hw_src->stride_bytes, 0, (size_t)sw * 4u);
+                hw_src->domain = ASTER_2D_DOMAIN_CPU_DIRTY;
+            }
+        }
+        gcs = cairo_image_surface_create_for_data(
+            (unsigned char *)hw_src->vaddr, CAIRO_FORMAT_ARGB32, (int)sw, (int)sh, (int)hw_src->stride_bytes);
+    } else {
+        cpu_src = aster_allocate(g->owner, (size_t)sw * (size_t)sh * 4u);
+        if (!cpu_src) { state->error = ASTER_NOMEM; return; }
+        memset(cpu_src, 0, (size_t)sw * (size_t)sh * 4u);
+        gcs = cairo_image_surface_create_for_data(
+            (unsigned char *)cpu_src, CAIRO_FORMAT_ARGB32, (int)sw, (int)sh, (int)(sw * 4u));
+    }
+    cairo_t *gcr = cairo_create(gcs);
+    cairo_set_antialias(gcr, CAIRO_ANTIALIAS_GRAY);
+    cairo_scale(gcr, (double)sw / pp->bounds.width, (double)sh / pp->bounds.height);
+    cairo_translate(gcr, -pp->bounds.x, -pp->bounds.y);
+
+    Aster2DSurface *prev_hw = state->active_hw_dst;
+    cairo_surface_t *prev_cs = state->active_cairo_surface;
+    Aster2DSurface *prev_phw = state->parent_hw_dst;
+    cairo_surface_t *prev_pcs = state->parent_cairo_surface;
+    unsigned prev_rc = state->round_clip_count;
+    bool prev_nrc = state->non_round_clip;
+    state->parent_hw_dst = prev_hw;
+    state->parent_cairo_surface = prev_cs;
+    state->active_hw_dst = hw_src;
+    state->active_cairo_surface = gcs;
+    state->round_clip_count = 0;
+    state->non_round_clip = false;
+
+    for (AsterDrawNode *child = n->first; child; child = child->next)
+        draw_node_alpha(gcr, child, depth + 1, state, 1.0, world, false, 0, 0, 0, 0);
+
+    state->active_hw_dst = prev_hw;
+    state->active_cairo_surface = prev_cs;
+    state->parent_hw_dst = prev_phw;
+    state->parent_cairo_surface = prev_pcs;
+    state->round_clip_count = prev_rc;
+    state->non_round_clip = prev_nrc;
+    cairo_surface_flush(gcs);
+    cairo_destroy(gcr);
+
+    if (state->error == ASTER_OK && hw_src) {
+        if (dst_hw->domain == ASTER_2D_DOMAIN_CPU_DIRTY)
+            cairo_surface_flush(prev_cs);
+        uint8_t ga = eff_alpha >= 1.0 ? 255u : (uint8_t)llround(eff_alpha * 255.0);
+        if (aster_acc2d_try_persp_blit(g, hw_src, (AsterPixelRect){0, 0, sw, sh}, dst_hw,
+                                       dst_xy, dst_w, NULL, hw_blend, ga, ASTER_IMAGE_BILINEAR)) {
+            cairo_surface_destroy(gcs);
+            aster_acc2d_release_group_surface(g, hw_src);
+            return;
+        }
+        /* HW persp declined: read back to CPU warp below. */
+        if (aster_acc2d_ensure_cpu(g, hw_src, NULL) != ASTER_OK) {
+            cairo_surface_destroy(gcs);
+            aster_acc2d_release_group_surface(g, hw_src);
+            state->error = ASTER_IO;
+            return;
+        }
+    }
+
+    /* Pure-CPU projective bilinear warp fallback. */
+    if (state->error == ASTER_OK) {
+        int32_t ox1 = (int32_t)floor(minx), oy1 = (int32_t)floor(miny);
+        int32_t ox2 = (int32_t)ceil(maxx),  oy2 = (int32_t)ceil(maxy);
+        int32_t tw = ox2 - ox1, th = oy2 - oy1;
+        if (tw > 0 && th > 0 && tw <= 4096 && th <= 4096) {
+            /* Compose total 3x3: device = CTM * H * local_from_src */
+            double c3[9] = { ctm.xx, ctm.xy, ctm.x0, ctm.yx, ctm.yy, ctm.y0, 0, 0, 1 };
+            double ch[9] = {0};
+            for (int r = 0; r < 3; ++r) for (int c = 0; c < 3; ++c)
+                ch[r*3+c] = c3[r*3+0]*pp->h[0*3+c] + c3[r*3+1]*pp->h[1*3+c] + c3[r*3+2]*pp->h[2*3+c];
+            double inv[9];
+            if (invert_3x3(ch, inv)) {
+                uint32_t *out_px = aster_allocate(g->owner, (size_t)tw * (size_t)th * 4u);
+                if (out_px) {
+                    memset(out_px, 0, (size_t)tw * (size_t)th * 4u);
+                    const uint32_t *sp = hw_src ? (const uint32_t *)hw_src->vaddr : cpu_src;
+                    uint32_t sstride = hw_src ? (hw_src->stride_bytes >> 2) : sw;
+                    double scale_x = (double)sw / pp->bounds.width;
+                    double scale_y = (double)sh / pp->bounds.height;
+                    for (int32_t y = 0; y < th; ++y) {
+                        double dy = (double)(oy1 + y) + 0.5;
+                        for (int32_t x = 0; x < tw; ++x) {
+                            double dx = (double)(ox1 + x) + 0.5;
+                            double lw = inv[6]*dx + inv[7]*dy + inv[8];
+                            if (fabs(lw) < 1e-9) continue;
+                            double lx_s = ((inv[0]*dx + inv[1]*dy + inv[2]) / lw - pp->bounds.x) * scale_x - 0.5;
+                            double ly_s = ((inv[3]*dx + inv[4]*dy + inv[5]) / lw - pp->bounds.y) * scale_y - 0.5;
+                            int32_t ix = (int32_t)floor(lx_s), iy = (int32_t)floor(ly_s);
+                            if (ix < -1 || iy < -1 || ix >= (int32_t)sw || iy >= (int32_t)sh) continue;
+                            double fx = lx_s - ix, fy = ly_s - iy;
+                            uint32_t p00 = (ix>=0 && iy>=0 && ix<(int32_t)sw && iy<(int32_t)sh) ? sp[(size_t)iy*sstride + ix] : 0u;
+                            uint32_t p10 = (ix+1>=0 && iy>=0 && ix+1<(int32_t)sw && iy<(int32_t)sh) ? sp[(size_t)iy*sstride + ix + 1] : 0u;
+                            uint32_t p01 = (ix>=0 && iy+1>=0 && ix<(int32_t)sw && iy+1<(int32_t)sh) ? sp[(size_t)(iy+1)*sstride + ix] : 0u;
+                            uint32_t p11 = (ix+1>=0 && iy+1>=0 && ix+1<(int32_t)sw && iy+1<(int32_t)sh) ? sp[(size_t)(iy+1)*sstride + ix + 1] : 0u;
+                            double w00 = (1.0 - fx) * (1.0 - fy), w10 = fx * (1.0 - fy);
+                            double w01 = (1.0 - fx) * fy,         w11 = fx * fy;
+                            uint32_t outc = 0u;
+                            for (int shift = 0; shift <= 24; shift += 8) {
+                                double cval = w00 * ((p00 >> shift) & 255u) + w10 * ((p10 >> shift) & 255u) +
+                                              w01 * ((p01 >> shift) & 255u) + w11 * ((p11 >> shift) & 255u);
+                                uint32_t ci = (uint32_t)llround(fmax(0.0, fmin(255.0, cval)));
+                                outc |= (ci << shift);
+                            }
+                            out_px[(size_t)y * (size_t)tw + (size_t)x] = outc;
+                        }
+                    }
+                    ensure_cairo_cpu_write(g, state, cr);
+                    cairo_surface_t *os = cairo_image_surface_create_for_data(
+                        (unsigned char *)out_px, CAIRO_FORMAT_ARGB32, tw, th, tw * 4);
+                    cairo_save(cr);
+                    cairo_identity_matrix(cr);
+                    if (n->blend_mode != ASTER_BLEND_NORMAL)
+                        cairo_set_operator(cr, cairo_blend_op(n->blend_mode));
+                    cairo_set_source_surface(cr, os, (double)ox1, (double)oy1);
+                    if (eff_alpha < 1.0) cairo_paint_with_alpha(cr, eff_alpha);
+                    else cairo_paint(cr);
+                    cairo_restore(cr);
+                    cairo_surface_destroy(os);
+                    aster_free(g->owner, out_px);
+                }
+            }
+        }
+    }
+    cairo_surface_destroy(gcs);
+    if (hw_src) aster_acc2d_release_group_surface(g, hw_src);
+    aster_free(g->owner, cpu_src);
+}
+
 static bool try_hw_opacity_group(cairo_t *cr, AsterDrawNode *n, unsigned depth, CairoState *state,
                                  double eff_alpha, AsterBounds local_bounds, AsterTransform world,
                                  bool has_region, double rx1, double ry1, double rx2, double ry2)
@@ -1656,6 +2244,8 @@ static bool try_hw_opacity_group(cairo_t *cr, AsterDrawNode *n, unsigned depth, 
     Aster2DSurface *dst = state->active_hw_dst;
     if (!dst || cairo_get_group_target(cr) != state->active_cairo_surface) return false;
     if (!aster_acc2d_supports_opacity_group(g)) return false;
+    Aster2DBlendMode hw_blend = ASTER_2D_BLEND_SRC_OVER_PREMUL;
+    if (!acc2d_blend_for_mode(g, n->blend_mode, &hw_blend)) return false;
 
     cairo_rectangle_list_t *clips = cairo_copy_clip_rectangle_list(cr);
     if (!clips) return false;
@@ -1751,8 +2341,12 @@ static bool try_hw_opacity_group(cairo_t *cr, AsterDrawNode *n, unsigned depth, 
 
     Aster2DSurface *prev_hw = state->active_hw_dst;
     cairo_surface_t *prev_cs = state->active_cairo_surface;
+    Aster2DSurface *prev_phw = state->parent_hw_dst;
+    cairo_surface_t *prev_pcs = state->parent_cairo_surface;
     unsigned prev_rc_count = state->round_clip_count;
     bool prev_non_rc = state->non_round_clip;
+    state->parent_hw_dst = prev_hw;
+    state->parent_cairo_surface = prev_cs;
     state->active_hw_dst = grp;
     state->active_cairo_surface = gcs;
     state->round_clip_count = 0;
@@ -1790,6 +2384,8 @@ static bool try_hw_opacity_group(cairo_t *cr, AsterDrawNode *n, unsigned depth, 
 
     state->active_hw_dst = prev_hw;
     state->active_cairo_surface = prev_cs;
+    state->parent_hw_dst = prev_phw;
+    state->parent_cairo_surface = prev_pcs;
     state->round_clip_count = prev_rc_count;
     state->non_round_clip = prev_non_rc;
     cairo_surface_flush(gcs);
@@ -1802,13 +2398,15 @@ static bool try_hw_opacity_group(cairo_t *cr, AsterDrawNode *n, unsigned depth, 
         AsterPixelRect sr = { 0, 0, gw, gh };
         AsterPixelRect dr = { gx, gy, gw, gh };
         uint64_t ts = g_cprof.enabled ? aster_now_ns(g->owner) : 0;
-        if (!aster_acc2d_try_blit(g, grp, sr, prev_hw, dr, NULL, false, ga,
-                                  ASTER_IMAGE_NEAREST, ASTER_2D_XFORM_NONE)) {
+        if (!aster_acc2d_try_blit_blend(g, grp, sr, prev_hw, dr, NULL, false, ga,
+                                        ASTER_IMAGE_NEAREST, ASTER_2D_XFORM_NONE, hw_blend)) {
             if (aster_acc2d_ensure_cpu(g, grp, NULL) == ASTER_OK) {
                 cairo_surface_mark_dirty(gcs);
                 ensure_cairo_cpu_write(g, state, cr);
                 cairo_save(cr);
                 cairo_identity_matrix(cr);
+                if (n->blend_mode != ASTER_BLEND_NORMAL)
+                    cairo_set_operator(cr, cairo_blend_op(n->blend_mode));
                 cairo_set_source_surface(cr, gcs, (double)gx, (double)gy);
                 cairo_paint_with_alpha(cr, eff_alpha);
                 cairo_restore(cr);
@@ -1980,13 +2578,22 @@ static void draw_node_alpha(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cairo
     }
     bool masked=n->first && n->first->mask_source;
     bool complex_clip=n->clip_region && !simple;
+    bool has_blend = n->blend_mode != ASTER_BLEND_NORMAL;
     double eff_alpha = inherited_alpha * (n->opacity / 255.0);
-    bool direct_alpha = !masked && !complex_clip && eff_alpha < 1.0 &&
+    if (n->persp && !masked && !complex_clip) {
+        render_persp_node(cr, n, depth, state, eff_alpha, world, has_region, rx1, ry1, rx2, ry2);
+        state->round_clip_count = saved_rc_count;
+        state->non_round_clip = saved_non_rc;
+        cairo_restore(cr);
+        return;
+    }
+    bool direct_alpha = !masked && !complex_clip && !has_blend && eff_alpha < 1.0 &&
         (n->kind == ASTER_NODE_IMAGE ||
          n->kind == ASTER_NODE_RASTER ||
+         n->kind == ASTER_NODE_BACKDROP ||
          (n->kind == ASTER_NODE_PATH && single_path_op(n)) ||
          (n->kind == ASTER_NODE_GROUP && single_direct_chain(n, 0)));
-    bool need_opacity_group = (eff_alpha < 1.0) && !direct_alpha;
+    bool need_opacity_group = ((eff_alpha < 1.0) && !direct_alpha) || has_blend;
     if (masked || need_opacity_group || complex_clip) {
         AsterBounds b=aster_node_local_bounds(n);
         if (!b.valid) { state->round_clip_count = saved_rc_count; state->non_round_clip = saved_non_rc; cairo_restore(cr); return; }
@@ -2011,7 +2618,14 @@ static void draw_node_alpha(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cairo
             cairo_clip(cr);
         }
     }
-    if(need_opacity_group)cairo_push_group(cr);
+    Aster2DSurface *saved_parent_hw = state->parent_hw_dst;
+    cairo_surface_t *saved_parent_cs = state->parent_cairo_surface;
+    if(need_opacity_group){
+        cairo_surface_t *cur_gt = cairo_get_group_target(cr);
+        state->parent_cairo_surface = cur_gt;
+        state->parent_hw_dst = (cur_gt == state->active_cairo_surface) ? state->active_hw_dst : NULL;
+        cairo_push_group(cr);
+    }
     cairo_pattern_t *mask=NULL;
     if(masked || complex_clip){
         cairo_push_group_with_content(cr,CAIRO_CONTENT_ALPHA);
@@ -2024,6 +2638,8 @@ static void draw_node_alpha(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cairo
         double child_alpha = direct_alpha ? eff_alpha : 1.0;
         for (AsterDrawNode *child = masked ? n->first->next : n->first; child; child = child->next)
             draw_node_alpha(cr, child, depth + 1, state, child_alpha, world, has_region, rx1, ry1, rx2, ry2);
+    } else if (n->kind == ASTER_NODE_BACKDROP) {
+        render_backdrop_node(cr, n, state, direct_alpha ? eff_alpha : 1.0);
     } else if(n->kind==ASTER_NODE_RASTER) {
         /* Restore the local matrix before applying a region mask or opacity
          * group which was created in that coordinate system. */
@@ -2169,9 +2785,15 @@ static void draw_node_alpha(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cairo
     }
     if (need_opacity_group) {
         cairo_pop_group_to_source(cr);
+        state->parent_hw_dst = saved_parent_hw;
+        state->parent_cairo_surface = saved_parent_cs;
         ensure_cairo_cpu_write(n->graphics, state, cr);
+        if (has_blend) cairo_set_operator(cr, cairo_blend_op(n->blend_mode));
         cairo_paint_with_alpha(cr, eff_alpha);
+        if (has_blend) cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
     }
+    state->parent_hw_dst = saved_parent_hw;
+    state->parent_cairo_surface = saved_parent_cs;
     state->round_clip_count = saved_rc_count;
     state->non_round_clip = saved_non_rc;
     cairo_restore(cr);

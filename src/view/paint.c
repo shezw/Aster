@@ -5,9 +5,11 @@
 #include "shadow.h"
 #include "text_shadow.h"
 #include "scrollbar.h"
+#include "scroll_physics.h"
 #include "backdrop.h"
 #include "background_paint.h"
 #include "../graphics/gfx_internal.h"
+#include "../css/sparse_style.h"
 #include "../css/background_geometry.h"
 #include "../css/transition.h"
 #include "../dom/canvas.h"
@@ -183,11 +185,28 @@ void view_paint_clear(AsterView *v)
     view_filter_clear(v);v->backdrop_painted=false;v->effect_bounds=(ViewEffectBounds){0};
 }
 static AsterStatus transform_draw(AsterDrawNode *draw,CssAffine matrix);
+static AsterStatus apply_scroll_fx_node(AsterView *v,uint32_t idx,AsterDrawNode *draw,bool is_opacity)
+{
+    CssAffine extra=CSS_AFFINE_IDENTITY;
+    double fx_op=1.0;
+    (void)view_scroll_effect_eval(v,idx,&extra,&fx_op);
+    if(is_opacity){
+        double base_op=v->nodes[idx].style ? v->nodes[idx].style->values[CSS_OPACITY].data.number : 1.0;
+        double a=fmax(0.0,fmin(1.0,base_op*fx_op));
+        return aster_draw_opacity(draw,(uint8_t)lround(a*255.0));
+    }
+    double tx=0.0,ty=0.0;
+    if(view_scroll_trailing_offset(v,idx,&tx,&ty)){
+        extra.e+=tx;
+        extra.f+=ty;
+    }
+    return transform_draw(draw,extra);
+}
 AsterStatus view_paint_scroll(AsterView *v,uint32_t index)
 {
     view_sticky_scroll(v,index);
     view_damage_scroll(v,index);
-    double x,y;view_scroll_offset(v,index,&x,&y);
+    double x,y;view_scroll_visual_offset(v,index,&x,&y);
     if(view_effects_intersect_damage(v) || v->picker){v->overscan_node=0;v->paint_dirty=true;return ASTER_OK;}
     if(v->paint_clipped){
         bool covered=v->overscan_ready && v->overscan_node==index && x==v->overscan_x &&
@@ -213,7 +232,11 @@ AsterStatus view_paint_scroll(AsterView *v,uint32_t index)
             AsterStatus status=transform_draw(r->draw,view_visual_matrix(v,r->node));
             if(status!=ASTER_OK)return status;
         }
-        if(r->node==index && (!r->kind || r->kind>=3)){
+        if(r->kind==5 || r->kind==6){
+            AsterStatus status=apply_scroll_fx_node(v,r->node,r->draw,r->kind==6);
+            if(status!=ASTER_OK)return status;
+        }
+        if(r->node==index && (!r->kind || r->kind==3 || r->kind==4)){
         AsterStatus status=r->kind?view_scrollbar_transform(v,index,r->kind-3,r->draw):
             aster_draw_transform(r->draw,(AsterTransform){1,0,0,1,(float)-x,(float)-y});if(status!=ASTER_OK)return status;}
     }
@@ -228,7 +251,7 @@ static AsterStatus record(AsterView *v,AsterDrawNode *draw,uint32_t node,uint8_t
 }
 AsterStatus view_paint_bind_scroll(AsterView *v,AsterDrawNode *draw,uint32_t index)
 {
-    AsterStatus status=record(v,draw,index,0);double x,y;view_scroll_offset(v,index,&x,&y);
+    AsterStatus status=record(v,draw,index,0);double x,y;view_scroll_visual_offset(v,index,&x,&y);
     return status==ASTER_OK?aster_draw_transform(draw,(AsterTransform){1,0,0,1,(float)-x,(float)-y}):status;
 }
 AsterStatus view_scrollbar_bind(AsterView *v,uint32_t index,unsigned axis,AsterDrawNode *draw)
@@ -243,16 +266,86 @@ static AsterStatus transform_draw(AsterDrawNode *draw,CssAffine matrix)
     AsterStatus status=aster_draw_transform(draw,(AsterTransform){(float)matrix.a,(float)matrix.b,(float)matrix.c,(float)matrix.d,(float)matrix.e,(float)matrix.f});
     return status==ASTER_OK?aster_draw_opacity(draw,visible?255:0):status;
 }
+static bool view_node_persp_homography(const AsterView *v,uint32_t idx,double out_h[9],AsterRect *out_box)
+{
+    if(!idx || idx>=v->count)return false;
+    const ViewNode *n=&v->nodes[idx];
+    if(!n->style || n->style->values[CSS_TRANSFORM].kind!=CSS_COMPUTED_TRANSFORM)return false;
+    const CssTransformList *tf=n->style->values[CSS_TRANSFORM].data.transform;
+    if(!css_transform_has_3d(tf))return false;
+    AsterRect ref=view_transform_reference(n);
+    if(ref.width<=0.0 || ref.height<=0.0)return false;
+    double origin[3]={0};
+    css_transform_origin(n->style->values[CSS_TRANSFORM_ORIGIN].data.transform,ref.width,ref.height,origin);
+    double parent_persp=0.0;
+    if(n->parent!=UINT32_MAX && v->nodes[n->parent].style && v->nodes[n->parent].style->sparse){
+        const CssComputedValue *pv=css_sparse_value(v->nodes[n->parent].style,CSS_PERSPECTIVE);
+        if(pv && pv->kind==CSS_COMPUTED_NUMBER && pv->data.number>1e-3)parent_persp=pv->data.number;
+    }
+    if(!css_transform_homography(tf,ref.width,ref.height,ref.x+origin[0],ref.y+origin[1],parent_persp,out_h))
+        return false;
+    *out_box=ref;
+    return true;
+}
+static void damage_old_persp_node(AsterView *v,uint32_t idx,const AsterPerspPayload *old)
+{
+    if(!old || v->damage_all || old->bounds.width<=0.0 || old->bounds.height<=0.0)return;
+    double xs[4]={old->bounds.x,old->bounds.x+old->bounds.width,old->bounds.x+old->bounds.width,old->bounds.x};
+    double ys[4]={old->bounds.y,old->bounds.y,old->bounds.y+old->bounds.height,old->bounds.y+old->bounds.height};
+    double left=1e30,right=-1e30,top=1e30,bottom=-1e30;
+    for(unsigned i=0;i<4;++i){
+        double pw=old->h[6]*xs[i]+old->h[7]*ys[i]+old->h[8];
+        if(pw<=1e-4)return;
+        double px=(old->h[0]*xs[i]+old->h[1]*ys[i]+old->h[2])/pw;
+        double py=(old->h[3]*xs[i]+old->h[4]*ys[i]+old->h[5])/pw;
+        if(px<left)left=px; if(px>right)right=px;
+        if(py<top)top=py;   if(py>bottom)bottom=py;
+    }
+    AsterRect r={left-4.0,top-4.0,(right-left)+8.0,(bottom-top)+8.0};
+    uint32_t p=view_effect_parent(v,idx);
+    if(p!=UINT32_MAX){
+        double sx=0,sy=0;view_scroll_offset(v,p,&sx,&sy);
+        r.x-=sx;r.y-=sy;
+        r=view_matrix_rect(view_client_matrix(v,p),r);
+    }
+    double px1=fmax(0.0,floor(r.x*v->pixel_ratio)-2.0);
+    double py1=fmax(0.0,floor(r.y*v->pixel_ratio)-2.0);
+    double px2=fmin((double)v->pixel_width,ceil((r.x+r.width)*v->pixel_ratio)+2.0);
+    double py2=fmin((double)v->pixel_height,ceil((r.y+r.height)*v->pixel_ratio)+2.0);
+    if(px2>px1 && py2>py1)
+        view_damage_pixel_rect(v,(AsterPixelRect){(uint32_t)px1,(uint32_t)py1,(uint32_t)(px2-px1),(uint32_t)(py2-py1)});
+}
+static AsterStatus apply_node_transform_draw(AsterView *v,uint32_t idx,AsterDrawNode *draw)
+{
+    double h[9];AsterRect box={0};
+    if(view_node_persp_homography(v,idx,h,&box)){
+        if(draw->persp)damage_old_persp_node(v,idx,draw->persp);
+        AsterStatus st=aster_draw_transform(draw,ASTER_TRANSFORM_IDENTITY);
+        if(st==ASTER_OK)st=aster_draw_perspective(draw,h,box);
+        if(st==ASTER_OK)st=aster_draw_opacity(draw,255);
+        if(st==ASTER_OK && draw->persp)damage_old_persp_node(v,idx,draw->persp);
+        return st;
+    }
+    if(draw->persp){
+        damage_old_persp_node(v,idx,draw->persp);
+        aster_free(v->owner,draw->persp);
+        draw->persp=NULL;
+        ++draw->revision;
+        aster_draw_invalidate_bounds(draw);
+    }
+    return transform_draw(draw,view_visual_matrix(v,idx));
+}
 AsterStatus view_paint_motion(AsterView *v)
 {
     if(view_effects_intersect_damage(v) || v->animated_outline_stroke)v->paint_dirty=true;
     if(v->paint_dirty)return ASTER_OK;
     if(v->paint_canvas!=canvas_source(v)){v->paint_dirty=true;return ASTER_OK;}
     for(ViewScrollDraw *r=v->scroll_draws;r;r=r->next){ViewNode *n=&v->nodes[r->node];AsterStatus status;
-        if(r->kind==1)status=transform_draw(r->draw,view_visual_matrix(v,r->node));
+        if(r->kind==1)status=apply_node_transform_draw(v,r->node,r->draw);
         else if(r->kind==2)status=aster_draw_opacity(r->draw,(uint8_t)lround(n->style->values[CSS_OPACITY].data.number*255));
-        else if(r->kind>=3)status=view_scrollbar_transform(v,r->node,r->kind-3,r->draw);
-        else{double x,y;view_scroll_offset(v,r->node,&x,&y);status=aster_draw_transform(r->draw,(AsterTransform){1,0,0,1,(float)-x,(float)-y});}
+        else if(r->kind==3 || r->kind==4)status=view_scrollbar_transform(v,r->node,r->kind-3,r->draw);
+        else if(r->kind==5 || r->kind==6)status=apply_scroll_fx_node(v,r->node,r->draw,r->kind==6);
+        else{double x,y;view_scroll_visual_offset(v,r->node,&x,&y);status=aster_draw_transform(r->draw,(AsterTransform){1,0,0,1,(float)-x,(float)-y});}
         if(status!=ASTER_OK)return status;
     }
     AsterStatus status=view_shadow_colors(v);
@@ -302,10 +395,10 @@ static AsterStatus effects(AsterView *v,Effect e,AsterDrawNode *parent,AsterDraw
     if(index && index!=v->filter_root && index!=v->layer_root && index!=v->strip_root)status=effects(v,effect(v,view_effect_parent(v,index),true),parent,&above,depth+1);
     if(status!=ASTER_OK)return status;
     ViewNode *n=&v->nodes[index];
-    if((n->transform || n->sticky_slot || prealloc_transform(v,index)) && index!=v->layer_root && index!=v->strip_root && (!v->filter_root || index!=v->filter_root)){AsterDrawNode *transformed;CssAffine m=view_visual_matrix(v,index);
+    if((n->transform || n->sticky_slot || prealloc_transform(v,index)) && index!=v->layer_root && index!=v->strip_root && (!v->filter_root || index!=v->filter_root)){AsterDrawNode *transformed;
         status=aster_draw_group(v->graphics,&transformed);
         if(status==ASTER_OK)status=aster_draw_append(above,transformed);
-        if(status==ASTER_OK)status=transform_draw(transformed,m);
+        if(status==ASTER_OK)status=apply_node_transform_draw(v,index,transformed);
         if(status==ASTER_OK)status=record(v,transformed,index,1);
         if(status!=ASTER_OK)return status;above=transformed;
     }
@@ -807,6 +900,36 @@ static AsterStatus paint_group_content(AsterView *v,uint32_t index,AsterDrawNode
         if(status==ASTER_OK)status=aster_draw_opacity(group,(uint8_t)lround(node->style->values[CSS_OPACITY].data.number*255));
         if(status==ASTER_OK)status=record(v,group,index,2);
     }
+    if(status==ASTER_OK && index && index!=v->filter_root && node->style->sparse){
+        const CssComputedValue *bm=css_sparse_value(node->style,CSS_MIX_BLEND_MODE);
+        if(bm && bm->kind==CSS_COMPUTED_KEYWORD && bm->keyword>0 && bm->keyword<=ASTER_BLEND_PLUS_LIGHTER){
+            AsterDrawNode *bg=NULL;
+            status=aster_draw_group(v->graphics,&bg);
+            if(status==ASTER_OK)status=aster_draw_append(group,bg);
+            if(status==ASTER_OK)status=aster_draw_blend_mode(bg,(AsterBlendMode)bm->keyword);
+            if(status==ASTER_OK)group=bg;
+        }
+    }
+    if(status==ASTER_OK && index && index!=v->filter_root && index!=v->layer_root){
+        bool has_trail=node->parent!=UINT32_MAX && v->nodes[node->parent].style && v->nodes[node->parent].style->aster.scroll_trailing;
+        uint8_t sfx=node->style->aster.scroll_effect;
+        if(has_trail || (sfx && sfx!=ASTER_SCROLL_EFFECT_FADE_IN)){
+            AsterDrawNode *fg=NULL;
+            status=aster_draw_group(v->graphics,&fg);
+            if(status==ASTER_OK)status=aster_draw_append(group,fg);
+            if(status==ASTER_OK)status=apply_scroll_fx_node(v,index,fg,false);
+            if(status==ASTER_OK)status=record(v,fg,index,5);
+            if(status==ASTER_OK)group=fg;
+        }
+        if(status==ASTER_OK && sfx==ASTER_SCROLL_EFFECT_FADE_IN){
+            AsterDrawNode *og=NULL;
+            status=aster_draw_group(v->graphics,&og);
+            if(status==ASTER_OK)status=aster_draw_append(group,og);
+            if(status==ASTER_OK)status=apply_scroll_fx_node(v,index,og,true);
+            if(status==ASTER_OK)status=record(v,og,index,6);
+            if(status==ASTER_OK)group=og;
+        }
+    }
     if(index && index!=v->filter_root && view_has_mask(node->style)){
         AsterDrawNode *coverage=NULL,*coordinates=NULL,*content=NULL;
         if(status==ASTER_OK)status=aster_draw_mask_group(v->graphics,group,&coverage,&content);
@@ -824,7 +947,7 @@ static AsterStatus paint_group_content(AsterView *v,uint32_t index,AsterDrawNode
         AsterDrawNode *root=aster_graphics_root(source);
 #if BACKDROP_FILTER_ENABLE
         if(view_has_backdrop(node)) {
-            v->backdrop_painted=true;status=view_backdrop(v,index,scope,output,root);
+            v->backdrop_painted=true;status=view_backdrop(v,index,scope,output,root,false);
             if(status!=ASTER_OK)return status;
         }
 #endif
@@ -837,13 +960,14 @@ static AsterStatus paint_group_content(AsterView *v,uint32_t index,AsterDrawNode
 #if BACKDROP_FILTER_ENABLE
     if(status==ASTER_OK && index && index!=v->filter_root && view_has_backdrop(node)) {
         v->backdrop_painted=true;
+        bool from_parent=(group!=parent);
         if(group==parent) {
             status=aster_draw_group(v->graphics,&group);
             if(status==ASTER_OK)status=aster_draw_append(parent,group);
         }
         AsterDrawNode *output=NULL;
         if(status==ASTER_OK)status=effects(v,effect(v,index,false),group,&output,0);
-        if(status==ASTER_OK)status=view_backdrop(v,index,scope,output,output);
+        if(status==ASTER_OK)status=view_backdrop(v,index,scope,output,output,from_parent);
     }
 #endif
     if(group!=parent)scope=group;

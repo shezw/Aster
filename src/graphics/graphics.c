@@ -119,8 +119,11 @@ static void clear_graph(AsterGraphics *g, bool keep_root)
     AsterDrawNode *n = g->nodes;
     while (n) {
         AsterDrawNode *next = n->next_all;
-        aster_free(g->owner, n->kind==ASTER_NODE_RASTER?(void *)n->raster:n->stops);
+        aster_free(g->owner, n->kind==ASTER_NODE_RASTER?(void *)n->raster:
+                             n->kind==ASTER_NODE_BACKDROP?(void *)n->backdrop:(void *)n->stops);
+        aster_free(g->owner, n->persp);
         if (!keep_root || n != g->root) aster_free(g->owner, n);
+        else { n->stops=NULL; n->persp=NULL; }
         n = next;
     }
     while (g->clips) {
@@ -395,6 +398,42 @@ AsterStatus aster_draw_image_sampling(AsterDrawNode *n,AsterImageSampling value)
     if(n->image_sampling!=(uint8_t)value){n->image_sampling=(uint8_t)value;++n->revision;}
     return ASTER_OK;
 }
+AsterStatus aster_draw_backdrop(AsterGraphics *g,AsterRect bounds,AsterPath *clip_path,
+                                const AsterFilterOp *ops,size_t op_count,double filter_scale,
+                                uint32_t halo_px,AsterDrawNode **out)
+{
+    if(!out)return ASTER_INVALID;*out=NULL;
+    if(!g || !ops || !op_count || (clip_path && clip_path->graphics!=g))return ASTER_INVALID;
+    size_t sz=sizeof(AsterBackdropPayload)+(op_count>1?(op_count-1)*sizeof(AsterFilterOp):0);
+    AsterBackdropPayload *bp=aster_allocate(g->owner,sz);
+    if(!bp)return ASTER_NOMEM;
+    bp->bounds=bounds;bp->filter_scale=filter_scale;bp->halo_px=halo_px;bp->op_count=op_count;
+    memcpy(bp->ops,ops,op_count*sizeof(AsterFilterOp));
+    AsterStatus status=new_node(g,ASTER_NODE_BACKDROP,out);
+    if(status!=ASTER_OK){aster_free(g->owner,bp);return status;}
+    (*out)->backdrop=bp;
+    if(clip_path){(*out)->clip=clip_path;(*out)->clip_rule=ASTER_FILL_NONZERO;++clip_path->users;}
+    return ASTER_OK;
+}
+AsterStatus aster_draw_blend_mode(AsterDrawNode *n,AsterBlendMode mode)
+{
+    if(!n || (unsigned)mode>ASTER_BLEND_PLUS_LIGHTER)return ASTER_INVALID;
+    if(n->blend_mode!=(uint8_t)mode){n->blend_mode=(uint8_t)mode;++n->revision;}
+    return ASTER_OK;
+}
+AsterStatus aster_draw_perspective(AsterDrawNode *n,const double h[9],AsterRect bounds)
+{
+    if(!n || !h)return ASTER_INVALID;
+    if(!n->persp){
+        n->persp=aster_allocate(n->graphics->owner,sizeof(*n->persp));
+        if(!n->persp)return ASTER_NOMEM;
+    }
+    memcpy(n->persp->h,h,sizeof(n->persp->h));
+    n->persp->bounds=bounds;
+    ++n->revision;
+    aster_draw_invalidate_bounds(n);
+    return ASTER_OK;
+}
 static void detach(AsterDrawNode *n)
 {
     if (!n->parent) return;
@@ -477,7 +516,9 @@ static void destroy_node(AsterDrawNode *n)
     if (n->clip) n->clip->users--;
     if (n->clip_region) n->clip_region->users--;
     if (n->image) n->image->users--;
-    aster_free(g->owner, n->kind==ASTER_NODE_RASTER?(void *)n->raster:n->stops);
+    aster_free(g->owner, n->kind==ASTER_NODE_RASTER?(void *)n->raster:
+                         n->kind==ASTER_NODE_BACKDROP?(void *)n->backdrop:(void *)n->stops);
+    aster_free(g->owner, n->persp);
     aster_free(g->owner, n);
 }
 void aster_draw_destroy(AsterDrawNode *n)

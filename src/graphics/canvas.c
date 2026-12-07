@@ -117,9 +117,66 @@ static AsterStatus vector(void *opaque,void *source,double width,double height,A
     if(status==ASTER_OK)status=append(r,group,matrix,alpha,clip);
     return status;
 }
+static bool extract_opaque_int_rect(const AsterDrawNode *n,float rx,float ry,
+                                    int32_t *ox0,int32_t *oy0,int32_t *ox1,int32_t *oy1,uint32_t *oargb)
+{
+    if(!n || n->kind!=ASTER_NODE_PATH || n->first || n->clip || n->clip_region || n->mask_source)return false;
+    if(n->opacity!=255 || n->style.stroke.kind!=ASTER_BRUSH_NONE ||
+       n->style.fill.kind!=ASTER_BRUSH_SOLID || n->style.fill.color.a!=255)return false;
+    if(n->transform.b!=0.0f || n->transform.c!=0.0f)return false;
+    const AsterPath *p=n->path;
+    if(!p || p->count!=5)return false;
+    const AsterPathCommand *c=p->commands;
+    if(c[0].op!=ASTER_MOVE || c[1].op!=ASTER_LINE || c[2].op!=ASTER_LINE ||
+       c[3].op!=ASTER_LINE || c[4].op!=ASTER_CLOSE)return false;
+    bool h_first=(c[0].p[1]==c[1].p[1] && c[1].p[0]==c[2].p[0] &&
+                  c[2].p[1]==c[3].p[1] && c[3].p[0]==c[0].p[0]);
+    bool v_first=(c[0].p[0]==c[1].p[0] && c[1].p[1]==c[2].p[1] &&
+                  c[2].p[0]==c[3].p[0] && c[3].p[1]==c[0].p[1]);
+    if(!h_first && !v_first)return false;
+    double x0=(double)n->transform.a*(double)c[0].p[0]+(double)n->transform.e+(double)rx;
+    double y0=(double)n->transform.d*(double)c[0].p[1]+(double)n->transform.f+(double)ry;
+    double x1=(double)n->transform.a*(double)c[2].p[0]+(double)n->transform.e+(double)rx;
+    double y1=(double)n->transform.d*(double)c[2].p[1]+(double)n->transform.f+(double)ry;
+    if(!isfinite(x0)||!isfinite(y0)||!isfinite(x1)||!isfinite(y1))return false;
+    if(x0!=floor(x0)||y0!=floor(y0)||x1!=floor(x1)||y1!=floor(y1))return false;
+    if(x0>x1){double t=x0;x0=x1;x1=t;}
+    if(y0>y1){double t=y0;y0=y1;y1=t;}
+    if(x0<-2147483647.0||x1>2147483647.0||y0<-2147483647.0||y1>2147483647.0)return false;
+    AsterColor col=n->style.fill.color;
+    *ox0=(int32_t)x0;*oy0=(int32_t)y0;*ox1=(int32_t)x1;*oy1=(int32_t)y1;
+    *oargb=UINT32_C(0xff000000)|((uint32_t)col.r<<16)|((uint32_t)col.g<<8)|(uint32_t)col.b;
+    return true;
+}
+static bool try_fast_opaque_rects(AsterGraphics *g,uint32_t *pixels,uint32_t width,uint32_t height)
+{
+    if(!g || !g->root || !g->root->first || !pixels || !width || !height)return false;
+    AsterDrawNode *root=g->root;
+    if(root->clip || root->clip_region || root->mask_source || root->opacity!=255)return false;
+    if(root->transform.a!=1.0f || root->transform.d!=1.0f ||
+       root->transform.b!=0.0f || root->transform.c!=0.0f)return false;
+    float rx=root->transform.e,ry=root->transform.f;
+    if(!isfinite(rx)||!isfinite(ry)||rx!=floorf(rx)||ry!=floorf(ry))return false;
+    int32_t x0,y0,x1,y1;uint32_t argb;
+    for(const AsterDrawNode *n=root->first;n;n=n->next){
+        if(!extract_opaque_int_rect(n,rx,ry,&x0,&y0,&x1,&y1,&argb))return false;
+    }
+    int32_t iw=(int32_t)width,ih=(int32_t)height;
+    for(const AsterDrawNode *n=root->first;n;n=n->next){
+        (void)extract_opaque_int_rect(n,rx,ry,&x0,&y0,&x1,&y1,&argb);
+        if(x0<0)x0=0;if(y0<0)y0=0;if(x1>iw)x1=iw;if(y1>ih)y1=ih;
+        if(x0>=x1 || y0>=y1)continue;
+        for(int32_t y=y0;y<y1;++y){
+            uint32_t *row=pixels+(size_t)y*width+x0;
+            for(int32_t x=x0;x<x1;++x)*row++=argb;
+        }
+    }
+    return true;
+}
 static AsterStatus render(void *opaque,uint32_t *pixels,uint32_t width,uint32_t height)
 {
     AsterGraphics *g=((CanvasRenderer *)opaque)->graphics;
+    if(try_fast_opaque_rects(g,pixels,width,height))return ASTER_OK;
     AsterStatus status=aster_graphics_target(g,(AsterDrawTarget){pixels,width,height,width});
     return status==ASTER_OK?aster_graphics_render_over(g):status;
 }

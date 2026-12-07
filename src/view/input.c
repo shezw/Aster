@@ -5,8 +5,10 @@
 #include "document_selection.h"
 #include "ui.h"
 #include "touch_pan.h"
+#include "scroll_physics.h"
 #include "scrollbar.h"
 #include <limits.h>
+#include <math.h>
 struct ViewPointer {
     ViewPointer *next;
     uint64_t id;
@@ -690,11 +692,26 @@ static AsterStatus wheel(AsterView *v,const AsterInput *e)
             if(!y && stop_y)dy=0;
             if(!x&&!y)continue;
             AsterNode *n=i?v->nodes[i].node:NULL;AsterScrollMetrics before,after;status=aster_view_scroll_metrics(v,n,&before);
-            if(status==ASTER_OK)status=aster_view_scroll_to(v,n,before.x+(x?dx:0),before.y+(y?dy:0));
+            /* If a scroll-snap spring is already gliding to a card, ignore tiny stray
+             * momentum tail ticks (< 3px) so the spring isn't cancelled mid-flight. */
+            bool ignore_tail = false;
+            if(status==ASTER_OK && v->nodes[i].scroll && v->nodes[i].scroll->physics &&
+               v->nodes[i].scroll->physics->mode==VIEW_SCROLL_PHYS_SPRING &&
+               v->nodes[i].scroll->physics->has_snap_target &&
+               fabs(x?dx:0.0) + fabs(y?dy:0.0) < 3.0) {
+                ignore_tail = true;
+            }
+            if(status==ASTER_OK && !ignore_tail)status=aster_view_scroll_to(v,n,before.x+(x?dx:0),before.y+(y?dy:0));
             if(status==ASTER_OK)status=aster_view_scroll_metrics(v,n,&after);
             if(status==ASTER_OK){
-                if(after.x!=before.x || stop_x)dx=0;
-                if(after.y!=before.y || stop_y)dy=0;
+                if(!ignore_tail && after.x!=before.x)(void)view_scroll_wheel_snap_arm(v,i,0,after.x-before.x);
+                if(!ignore_tail && after.y!=before.y)(void)view_scroll_wheel_snap_arm(v,i,1,after.y-before.y);
+                /* Axis lock: when horizontal wheel dominates on a horizontal scroller,
+                 * don't leak minor diagonal dy jitter up to the outer vertical page. */
+                if(after.x!=before.x && fabs(dx)>fabs(dy)*1.2)dy=0;
+                if(after.y!=before.y && fabs(dy)>fabs(dx)*1.2)dx=0;
+                if(after.x!=before.x || stop_x || (x && ignore_tail))dx=0;
+                if(after.y!=before.y || stop_y || (y && ignore_tail))dy=0;
             }
         }
     }

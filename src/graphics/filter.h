@@ -20,6 +20,7 @@ typedef struct {
  * Include the returned halo on all sides when rendering a cropped region.
  * Only a positive blur requires one caller-owned, equally sized scratch tile. */
 AsterStatus aster_filter_halo(const AsterFilterOp *,size_t,unsigned *);
+bool aster_filter_op_matrix(AsterFilterOp op, float out[20]);
 AsterStatus aster_filter_pixels(Aster *,const AsterFilterOp *,size_t,uint32_t *pixels,
     uint32_t *scratch,uint32_t width,uint32_t height);
 typedef AsterStatus (*AsterFilterRead)(void *,double,double,uint32_t,uint32_t,uint32_t *);

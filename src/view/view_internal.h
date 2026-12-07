@@ -46,6 +46,7 @@ typedef struct ViewScroll {
     AsterNode *node; /* Retained only while an offset is nonzero. */
     double x,y;
     ViewScrollMotion *motion;
+    struct ViewScrollPhysics *physics;
     AsterNode *anchor; /* Retained across replacement of the layout tree. */
     double anchor_top;
     bool anchor_suppressed;

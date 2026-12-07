@@ -73,6 +73,29 @@ static ColorMatrix color_matrix(AsterFilterOp op)
 
 void aster_eigen_transfer(uint32_t *,size_t,const double [4][4]);
 
+bool aster_filter_op_matrix(AsterFilterOp op, float out[20])
+{
+    if (!out) return false;
+    memset(out, 0, sizeof(float) * 20u);
+    if (op.kind == ASTER_FILTER_OPACITY) {
+        float a = (float)fmax(0.0, fmin(1.0, op.amount));
+        out[0] = 1.0f; out[6] = 1.0f; out[12] = 1.0f; out[18] = a;
+        return true;
+    }
+    if (op.kind < ASTER_FILTER_BRIGHTNESS || op.kind > ASTER_FILTER_SEPIA)
+        return false;
+    ColorMatrix cm = color_matrix(op);
+    for (unsigned r = 0; r < 3u; ++r) {
+        out[r * 5u + 0u] = (float)cm.m[r][0];
+        out[r * 5u + 1u] = (float)cm.m[r][1];
+        out[r * 5u + 2u] = (float)cm.m[r][2];
+        out[r * 5u + 3u] = 0.0f;
+        out[r * 5u + 4u] = (float)cm.bias;
+    }
+    out[18] = 1.0f; /* Preserve alpha */
+    return true;
+}
+
 static void transfer(uint32_t *pixels,size_t count,AsterFilterOp op)
 {
     double coefficients[4][4]={{0}};

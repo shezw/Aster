@@ -41,6 +41,13 @@ bool aster_acc2d_try_fill(AsterGraphics *g,
                           AsterColor color,
                           bool replace_src);
 
+bool aster_acc2d_try_fill_blend(AsterGraphics *g,
+                                Aster2DSurface *dst,
+                                AsterPixelRect rect,
+                                const AsterPixelRect *clip,
+                                AsterColor color,
+                                Aster2DBlendMode blend);
+
 bool aster_acc2d_try_blit(AsterGraphics *g,
                           Aster2DSurface *src,
                           AsterPixelRect src_rect,
@@ -51,6 +58,61 @@ bool aster_acc2d_try_blit(AsterGraphics *g,
                           uint8_t global_alpha,
                           AsterImageSampling sampling,
                           uint32_t transform_flags);
+
+bool aster_acc2d_try_blit_blend(AsterGraphics *g,
+                                Aster2DSurface *src,
+                                AsterPixelRect src_rect,
+                                Aster2DSurface *dst,
+                                AsterPixelRect dst_rect,
+                                const AsterPixelRect *clip,
+                                bool src_opaque,
+                                uint8_t global_alpha,
+                                AsterImageSampling sampling,
+                                uint32_t transform_flags,
+                                Aster2DBlendMode blend);
+
+bool aster_acc2d_try_blur(AsterGraphics *g,
+                          Aster2DSurface *src,
+                          AsterPixelRect src_rect,
+                          Aster2DSurface *dst,
+                          AsterPixelRect dst_rect,
+                          float radius_x,
+                          float radius_y);
+
+bool aster_acc2d_try_mask_blit(AsterGraphics *g,
+                               Aster2DSurface *src,
+                               AsterPixelRect src_rect,
+                               Aster2DSurface *mask,
+                               AsterPixelRect mask_rect,
+                               Aster2DSurface *dst,
+                               AsterPixelRect dst_rect,
+                               const AsterPixelRect *clip,
+                               Aster2DBlendMode blend,
+                               uint8_t global_alpha,
+                               AsterImageSampling sampling);
+
+bool aster_acc2d_try_color_matrix(AsterGraphics *g,
+                                  Aster2DSurface *src,
+                                  AsterPixelRect src_rect,
+                                  Aster2DSurface *dst,
+                                  AsterPixelRect dst_rect,
+                                  const float matrix[20]);
+
+bool aster_acc2d_try_persp_blit(AsterGraphics *g,
+                                Aster2DSurface *src,
+                                AsterPixelRect src_rect,
+                                Aster2DSurface *dst,
+                                const float dst_xy[8],
+                                const float dst_w[4],
+                                const AsterPixelRect *clip,
+                                Aster2DBlendMode blend,
+                                uint8_t global_alpha,
+                                AsterImageSampling sampling);
+
+bool aster_acc2d_alloc_a8_surface(AsterGraphics *g,
+                                  uint32_t width,
+                                  uint32_t height,
+                                  AsterAcc2DOwnedSurface **out_owned);
 
 bool aster_acc2d_alloc_image_surface(AsterGraphics *g,
                                      uint32_t width,
