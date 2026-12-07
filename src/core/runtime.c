@@ -44,16 +44,17 @@ static AsterStatus format_user_agent(Aster *a, const AsterPlatformIdentity *id)
 {
     static const char product[] = "Aster/" ASTER_RUNTIME_VERSION;
     static const char *const forms[] = {NULL, "Desktop", "Mobile", "Embedded"};
+    enum { ASTER_FORMATTED_UA_CAP = 128 };
     if ((unsigned)id->form_factor >= sizeof(forms) / sizeof(forms[0]))
         return ASTER_INVALID;
     const char *fields[] = {id->os, id->architecture, forms[id->form_factor], id->device_family};
     size_t used = sizeof(product) - 1;
-    _Static_assert(sizeof(product) <= sizeof(a->user_agent), "Aster version exceeds UA capacity");
+    _Static_assert(sizeof(product) <= ASTER_FORMATTED_UA_CAP, "Aster version exceeds UA capacity");
     memcpy(a->user_agent, product, sizeof(product));
     for (size_t i = 0; i < sizeof(fields) / sizeof(fields[0]); i++) {
         const char *field = fields[i];
         if (!field || !*field) continue;
-        if (sizeof(a->user_agent) - used < 5) return ASTER_LIMIT;
+        if (ASTER_FORMATTED_UA_CAP - used < 5) return ASTER_LIMIT;
         const char *separator = used == sizeof(product) - 1 ? " (" : "; ";
         memcpy(a->user_agent + used, separator, 2);
         used += 2;
@@ -61,7 +62,7 @@ static AsterStatus format_user_agent(Aster *a, const AsterPlatformIdentity *id)
             unsigned char ch = (unsigned char)*field;
             if (ch < 0x20 || ch > 0x7e || strchr("();\\", ch)) return ASTER_INVALID;
             /* Leave room for the closing parenthesis and terminating NUL. */
-            if (sizeof(a->user_agent) - used < 3) return ASTER_LIMIT;
+            if (ASTER_FORMATTED_UA_CAP - used < 3) return ASTER_LIMIT;
             a->user_agent[used++] = (char)ch;
         }
     }
@@ -426,7 +427,7 @@ void aster_close(Aster *a)
     if (a->script_close) a->script_close(a->script);
     if (a->storage_close) a->storage_close(a);
     if (a->network_close) a->network_close(a->network);
-    if (a->devices_close) a->devices_close(a->devices);
+    if (a->emb_close) a->emb_close(a->emb);
     if (a->documents_close) a->documents_close(a);
     resource_loads_shutdown(a);
     if (a->canvases_close) a->canvases_close(a);
@@ -468,10 +469,10 @@ bool aster_network_compiled(void) { return NET_ENABLE != 0; }
 bool aster_http_compiled(void) { return NET_ENABLE && HTTP_ENABLE; }
 bool aster_websocket_compiled(void) { return NET_ENABLE && WEBSOCKET_ENABLE; }
 bool aster_tls_compiled(void) { return NET_ENABLE && TLS_ENABLE; }
-#if !DEVICE_ENABLE
-bool aster_device_kind_compiled(uint32_t kind) { (void)kind; return false; }
+#if !EMB_ENABLE
+bool aster_emb_domain_compiled(uint32_t domain) { (void)domain; return false; }
 #endif
-bool aster_device_compiled(void) { return DEVICE_ENABLE != 0; }
+bool aster_emb_compiled(void) { return EMB_ENABLE != 0; }
 void aster_wake(Aster *a)
 {
     if(!a->config.platform.wake)return;

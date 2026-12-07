@@ -1,0 +1,119 @@
+<!doctype html>
+<!-- Aster | A S T E R | Embedded Workbench + On-Screen Console UI (240x280 TFT169 & Desktop) | 2026-12-06 -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aster Embedded Workbench</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0b0f14;
+    color: #e6edf3;
+    font-family: "Dew", sans-serif;
+    font-size: 11px;
+    padding: 6px;
+    width: 240px;
+    height: 280px;
+    overflow: hidden;
+  }
+  .hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #243040;
+    padding-bottom: 4px;
+    margin-bottom: 5px;
+  }
+  .title { font-size: 12px; font-weight: 700; color: #58a6ff; }
+  .badge {
+    background: #162230;
+    border: 1px solid #2e4259;
+    border-radius: 4px;
+    padding: 1px 5px;
+    font-size: 9px;
+    color: #7ee787;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin-bottom: 5px;
+  }
+  .tile {
+    background: #131a24;
+    border: 1px solid #263242;
+    border-radius: 4px;
+    padding: 3px 5px;
+  }
+  .tile .k { font-size: 8px; color: #8b949e; }
+  .tile .v { font-size: 10px; font-weight: 700; margin-top: 1px; color: #f0f6fc; }
+  .tile.pass { border-color: #2ea043; }
+  .tile.fail { border-color: #f85149; }
+  .scope-box {
+    background: #0d131b;
+    border: 1px solid #263242;
+    border-radius: 5px;
+    padding: 4px 5px;
+    margin-bottom: 5px;
+  }
+  .scope-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 8px;
+    color: #8b949e;
+    margin-bottom: 3px;
+  }
+  #scope-stats {
+    display: inline-block;
+    width: 96px;
+    text-align: right;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  canvas { display: block; width: 218px; height: 54px; background: #070a0f; }
+  .log {
+    background: #090e14;
+    border: 1px solid #263242;
+    border-radius: 5px;
+    padding: 4px 5px;
+    font-size: 9px;
+    color: #a5d6ff;
+    line-height: 1.28;
+    height: 106px;
+    overflow: hidden;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  body.mode-log .grid,
+  body.mode-log .scope-box { display: none; }
+  body.mode-log .log { height: 240px; font-size: 10px; line-height: 1.3; }
+  body.mode-mic .grid { display: none; }
+  body.mode-mic canvas { height: 146px; }
+  body.mode-mic .log { height: 66px; }
+</style>
+</head>
+<body class="mode-wb">
+  <div class="hdr">
+    <div id="hdr-title" class="title">ASTER.EMB</div>
+    <div id="status-badge" class="badge">INIT</div>
+  </div>
+  <div class="grid">
+    <div id="t-prov" class="tile"><div class="k">PROV</div><div class="v">-</div></div>
+    <div id="t-ble"  class="tile"><div class="k">GATT</div><div class="v">-</div></div>
+    <div id="t-wlan" class="tile"><div class="k">WLAN</div><div class="v">-</div></div>
+    <div id="t-bus"  class="tile"><div class="k">BUS/KV</div><div class="v">-</div></div>
+    <div id="t-mic"  class="tile"><div class="k">PROBE</div><div class="v">-</div></div>
+    <div id="t-cust" class="tile"><div class="k">ENUM</div><div class="v">-</div></div>
+  </div>
+  <div class="scope-box">
+    <div class="scope-hdr">
+      <span id="scope-label">MIC LIVE (dBFS)</span>
+      <span id="scope-stats">-dB pk:-</span>
+    </div>
+    <canvas id="scope" width="218" height="54"></canvas>
+  </div>
+  <div id="log" class="log">Booting aster.emb workbench...</div>
+  <script src="app.js"></script>
+</body>
+</html>

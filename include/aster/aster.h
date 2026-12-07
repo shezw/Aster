@@ -91,6 +91,12 @@ typedef struct {
     /* Optional zero-copy read-only view for embedded/ROM files. Returned
      * pointer must remain valid until file_close is called on this handle. */
     const void *(*file_map)(void *context, void *file);
+    /* Optional read-only file mapping for demand-paged binary bundles (PBT).
+     * Platforms without OS mmap leave both hooks NULL. */
+    bool (*file_mmap_ro)(void *context, const char *path,
+                         const void **base, size_t *size, int *fd, void **handle);
+    void (*file_munmap)(void *context, void *handle,
+                        const void *base, size_t size, int fd);
 } AsterPlatform;
 
 typedef struct {
@@ -98,7 +104,7 @@ typedef struct {
     bool network;
     bool remote_resources;
     bool remote_to_local;
-    bool devices;
+    bool emb;
 } AsterPolicy;
 
 typedef struct {

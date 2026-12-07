@@ -10,6 +10,7 @@ enum { RESOURCE_URL_LIMIT=4096 };
 /* Shared demand-paged app.pbt bundle (1 open + 1 mmap per Aster instance). */
 const PbtMappedFile *aster_pbt_bundle(Aster *a);
 bool aster_pbt_map_local(Aster *a, const char *rel_path, PbtMappedFile *out);
+void aster_pbt_unmap(Aster *a, PbtMappedFile *f);
 /* Match a serialized, lowercase host (no port), including a final DNS root dot. */
 bool resource_loopback_host(const char *host,size_t length);
 bool resource_mounted_archive(const Aster *);

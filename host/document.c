@@ -5,8 +5,8 @@
 #define _DARWIN_C_SOURCE 1
 #endif
 #include "aster/script.h"
-#if defined(ASTER_DEVICE_DEMO)
-#include "aster/device_mock.h"
+#if defined(ASTER_EMB_DEMO)
+#include "aster/emb_mock.h"
 #endif
 #if defined(ASTER_DOCUMENT_VIEW)
 #include "aster/view.h"
@@ -143,8 +143,8 @@ int main(int argc,char **argv)
 #if defined(ASTER_NETWORK_HOST)
     if(status==ASTER_OK)status=host_network_install(a,config.policy.network,ca_path,connect_proxy,timeout_ms,&config);
 #endif
-#if defined(ASTER_DEVICE_DEMO)
-    if(status==ASTER_OK)status=aster_device_mock_install(a,1000000);
+#if defined(ASTER_EMB_DEMO)
+    if(status==ASTER_OK)status=aster_emb_mock_install(a,1000000);
 #endif
     if (status==ASTER_OK) status=aster_mount(a,app);
     if (status==ASTER_OK) status=aster_document_create(a,&d);

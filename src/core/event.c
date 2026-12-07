@@ -88,6 +88,7 @@ AsterStatus aster_pump_for(Aster *a, size_t max_tasks, uint64_t task_batch_ns,
      * including when the caller grants only one callback per pump. */
     if(!resumed && a->view_turn && !render_delay(a))--task_limit;
     for (; performed < task_limit && !a->closed;) {
+        if (a->emb_pump) a->emb_pump(a->emb);
         if (a->script_checkpoint) {
             status=a->script_checkpoint(a->script);
             if (status!=ASTER_OK && status!=ASTER_INVALID) break;

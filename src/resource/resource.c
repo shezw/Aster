@@ -321,12 +321,25 @@ void aster_app_shutdown(Aster *a)
     a->app = NULL;
 }
 
+void aster_pbt_unmap(Aster *a, PbtMappedFile *f)
+{
+    if (!f) return;
+    if (f->is_mmap) {
+        if (a && a->config.platform.file_munmap)
+            a->config.platform.file_munmap(a->config.platform.context,
+                                           f->handle, f->base, f->size, f->fd);
+    } else if (f->base && a) {
+        aster_free(a, (void *)f->base);
+    }
+    *f = (PbtMappedFile){ .fd = -1, .base = NULL, .size = 0, .handle = NULL, .is_mmap = false };
+}
+
 static void aster_pbt_store_close(Aster *a)
 {
     if (!a || !a->pbt_store) return;
     PbtMappedFile *mf = (PbtMappedFile *)a->pbt_store;
-    pbt_unmap_file(mf);
-    free(mf);
+    aster_pbt_unmap(a, mf);
+    aster_free(a, mf);
     a->pbt_store = NULL;
     a->pbt_close = NULL;
 }
@@ -334,21 +347,35 @@ static void aster_pbt_store_close(Aster *a)
 bool aster_pbt_map_local(Aster *a, const char *rel_path, PbtMappedFile *out)
 {
     if (!out) return false;
-    *out = (PbtMappedFile){ .fd = -1, .base = NULL, .size = 0, .is_mmap = false };
+    *out = (PbtMappedFile){ .fd = -1, .base = NULL, .size = 0, .handle = NULL, .is_mmap = false };
     if (!a || !a->app || a->app->archive || !a->app->root || !rel_path || !*rel_path)
         return false;
+    if (!a->config.platform.file_mmap_ro) return false;
     while (*rel_path == '/') ++rel_path;
     if (!*rel_path || strstr(rel_path, "..")) return false;
     size_t rlen = strlen(a->app->root), plen = strlen(rel_path);
     char stack_buf[512];
-    char *full = (rlen + plen + 2 <= sizeof(stack_buf)) ? stack_buf : (char *)malloc(rlen + plen + 2);
+    char *full = (rlen + plen + 2 <= sizeof(stack_buf))
+        ? stack_buf
+        : (char *)aster_allocate(a, rlen + plen + 2);
     if (!full) return false;
     memcpy(full, a->app->root, rlen);
     full[rlen] = '/';
     memcpy(full + rlen + 1, rel_path, plen + 1);
-    bool ok = pbt_map_file(full, out);
-    if (full != stack_buf) free(full);
-    return ok;
+    const void *base = NULL;
+    size_t size = 0;
+    int fd = -1;
+    void *handle = NULL;
+    bool ok = a->config.platform.file_mmap_ro(a->config.platform.context,
+                                              full, &base, &size, &fd, &handle);
+    if (full != stack_buf) aster_free(a, full);
+    if (!ok || !base || !size) return false;
+    out->fd = fd;
+    out->base = (const uint8_t *)base;
+    out->size = size;
+    out->handle = handle;
+    out->is_mmap = true;
+    return true;
 }
 
 const PbtMappedFile *aster_pbt_bundle(Aster *a)
@@ -358,17 +385,17 @@ const PbtMappedFile *aster_pbt_bundle(Aster *a)
     a->pbt_probed = true;
     if (!a->app) return NULL;
 
-    PbtMappedFile mf = { .fd = -1, .base = NULL, .size = 0, .is_mmap = false };
+    PbtMappedFile mf = { .fd = -1, .base = NULL, .size = 0, .handle = NULL, .is_mmap = false };
     if (!a->app->archive && a->app->root) {
         if (aster_pbt_map_local(a, "app.pbt", &mf)) {
             if (!pbt_validate_bundle(mf.base, mf.size))
-                pbt_unmap_file(&mf);
+                aster_pbt_unmap(a, &mf);
         }
     } else if (a->app->archive) {
         AsterResource *r = NULL;
         if (aster_resource_open(a, "app.pbt", &r) == ASTER_OK) {
             if (r->size > 0 && r->size <= (uint64_t)(16u * 1024u * 1024u)) {
-                uint8_t *buf = (uint8_t *)malloc((size_t)r->size);
+                uint8_t *buf = (uint8_t *)aster_allocate(a, (size_t)r->size);
                 if (buf) {
                     size_t got = 0;
                     if (aster_resource_read(r, buf, (size_t)r->size, &got) == ASTER_OK &&
@@ -376,7 +403,7 @@ const PbtMappedFile *aster_pbt_bundle(Aster *a)
                         mf.base = buf;
                         mf.size = got;
                     } else {
-                        free(buf);
+                        aster_free(a, buf);
                     }
                 }
             }
@@ -385,9 +412,9 @@ const PbtMappedFile *aster_pbt_bundle(Aster *a)
     }
     if (!mf.base) return NULL;
 
-    PbtMappedFile *slot = (PbtMappedFile *)malloc(sizeof(*slot));
+    PbtMappedFile *slot = (PbtMappedFile *)aster_allocate(a, sizeof(*slot));
     if (!slot) {
-        pbt_unmap_file(&mf);
+        aster_pbt_unmap(a, &mf);
         return NULL;
     }
     *slot = mf;

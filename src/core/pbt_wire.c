@@ -1,14 +1,7 @@
 /* Aster | PBT Container Validation & SHA-256 Core | 2026-11-29
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "pbt_format.h"
-#include <stdlib.h>
 #include <string.h>
-#if defined(__APPLE__) || defined(__linux__) || defined(__unix__)
-#include <fcntl.h>
-#include <sys/mman.h>
-#include <sys/stat.h>
-#include <unistd.h>
-#endif
 
 static uint32_t rotr32(uint32_t x, unsigned n) { return (x >> n) | (x << (32u - n)); }
 
@@ -188,51 +181,4 @@ const PbtBundleEntry *pbt_bundle_find(const uint8_t *bundle, size_t len,
         return &entries[i];
     }
     return NULL;
-}
-
-bool pbt_map_file(const char *path, PbtMappedFile *out)
-{
-    if (!out) return false;
-    *out = (PbtMappedFile){ .fd = -1, .base = NULL, .size = 0, .is_mmap = false };
-    if (!path || !*path) return false;
-#if defined(__APPLE__) || defined(__linux__) || defined(__unix__)
-    int fd = open(path, O_RDONLY);
-    if (fd < 0) return false;
-    struct stat st;
-    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
-        close(fd);
-        return false;
-    }
-    size_t sz = (size_t)st.st_size;
-    void *m = mmap(NULL, sz, PROT_READ, MAP_PRIVATE, fd, 0);
-    if (m == MAP_FAILED) {
-        close(fd);
-        return false;
-    }
-    out->fd = fd;
-    out->base = (const uint8_t *)m;
-    out->size = sz;
-    out->is_mmap = true;
-    return true;
-#else
-    (void)path;
-    return false;
-#endif
-}
-
-void pbt_unmap_file(PbtMappedFile *f)
-{
-    if (!f) return;
-#if defined(__APPLE__) || defined(__linux__) || defined(__unix__)
-    if (f->base && f->size) {
-        if (f->is_mmap)
-            munmap((void *)f->base, f->size);
-        else
-            free((void *)f->base);
-    }
-    if (f->fd >= 0) close(f->fd);
-#else
-    if (f->base && !f->is_mmap) free((void *)f->base);
-#endif
-    *f = (PbtMappedFile){ .fd = -1, .base = NULL, .size = 0, .is_mmap = false };
 }

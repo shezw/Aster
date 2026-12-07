@@ -225,10 +225,11 @@ typedef struct PbtMappedFile {
     int            fd;       /* >= 0 if file-backed (usable for direct PROT_EXEC mmap of NATV) */
     const uint8_t *base;
     size_t         size;
+    void          *handle;   /* Optional platform unmap token. */
     bool           is_mmap;
 } PbtMappedFile;
 
-/* Portable SHA-256 + FNV-1a + validation + mmap helpers (implemented in src/core/pbt_wire.c). */
+/* Portable SHA-256 + FNV-1a + validation helpers (implemented in src/core/pbt_wire.c). */
 void     pbt_sha256(const void *data, size_t len, uint8_t out[32]);
 uint64_t pbt_fnv1a64(const void *data, size_t len);
 bool     pbt_validate_cssb(const uint8_t *buf, size_t len, uint64_t expected_schema);
@@ -238,8 +239,6 @@ const PbtSectionEntry *pbt_find_section(const PbtSectionEntry *secs, uint16_t co
                                         PbtSectionKind kind, PbtArch arch);
 const PbtBundleEntry  *pbt_bundle_find(const uint8_t *bundle, size_t len,
                                        const char *key, const uint8_t *source_sha256);
-bool     pbt_map_file(const char *path, PbtMappedFile *out);
-void     pbt_unmap_file(PbtMappedFile *f);
 
 #ifdef __cplusplus
 }

@@ -223,9 +223,9 @@ AsterStatus aster_script_create(AsterDocument *d,const AsterScriptConfig *config
     if (a->config.memory_limit==SIZE_MAX && script_intl_context_init(s->context,a->config.preferred_language)<0) goto fail;
 #endif
     if (script_tasks_init(s)<0 || script_web_init(s)<0) goto fail;
-#if DEVICE_ENABLE
-    script_enter(s);int device_status=script_devices_init(s);script_leave(s);
-    if(device_status<0)goto fail;
+#if EMB_ENABLE
+    script_enter(s);int emb_status=script_emb_init(s);script_leave(s);
+    if(emb_status<0)goto fail;
 #endif
     script_enter(s);int slot_status=script_slot_init(s);script_leave(s);
     if(slot_status<0)goto fail;
@@ -277,8 +277,8 @@ fail:
     if(d->script==s){aster_script_destroy(s);return failure_status;}
     if(s->context){script_slot_destroy(s);script_idb_destroy(s);script_custom_close(s);script_font_set_close(s);script_intersection_close(s);script_resize_close(s);script_observers_close(s);script_widgets_destroy(s);}
     script_network_destroy(s);
-#if DEVICE_ENABLE
-    script_devices_destroy(s);
+#if EMB_ENABLE
+    script_emb_destroy(s);
 #endif
     if (s->context) { script_controls_destroy(s); script_modules_destroy(s); }
     script_tasks_destroy(s);
@@ -325,7 +325,7 @@ static JSValue script_eval_pbt_or_source(AsterScript *s,const char *source,size_
                 PbtMappedFile mf;
                 if(aster_pbt_map_local(a,jsb_name,&mf)){
                     JSValue unit=pbt_script_load_jsb_fd(s->context,mf.base,mf.size,mf.fd,0,false,sha,&natv_bound);
-                    pbt_unmap_file(&mf);
+                    aster_pbt_unmap(a,&mf);
                     if(!JS_IsUndefined(unit))return JS_EvalFunction(s->context,unit);
                 }else{
                     unsigned char *bytes=NULL;size_t size=0;
@@ -499,8 +499,8 @@ AsterStatus aster_script_destroy(AsterScript *s)
     d->media_source_change=NULL;a->track_membership=NULL;script_tracks_close(s);script_playback_close(s);
     if(s->context){script_slot_destroy(s);script_idb_destroy(s);script_custom_close(s);script_font_set_close(s);script_intersection_close(s);script_resize_close(s);script_observers_close(s);script_widgets_destroy(s);}
     script_network_destroy(s);
-#if DEVICE_ENABLE
-    script_devices_destroy(s);
+#if EMB_ENABLE
+    script_emb_destroy(s);
 #endif
     if (d->view_cancel_events) d->view_cancel_events(d->view);
     a->content_attribute=NULL;

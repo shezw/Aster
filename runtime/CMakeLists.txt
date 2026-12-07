@@ -56,7 +56,7 @@ target_compile_definitions(aster PRIVATE ASTER_RUNTIME_VERSION="${ASTER_RUNTIME_
 target_compile_definitions(aster PUBLIC MCU_OPTIMIZE=$<BOOL:${MCU_OPTIMIZE}>
   NET_ENABLE=$<BOOL:${NET_ENABLE}>
   HTTP_ENABLE=$<BOOL:${HTTP_ENABLE}> WEBSOCKET_ENABLE=$<BOOL:${WEBSOCKET_ENABLE}> TLS_ENABLE=$<BOOL:${TLS_ENABLE}>)
-target_compile_definitions(aster PUBLIC DEVICE_ENABLE=$<BOOL:${DEVICE_ENABLE}> BACKDROP_FILTER_ENABLE=$<BOOL:${BACKDROP_FILTER_ENABLE}>)
+target_compile_definitions(aster PUBLIC EMB_ENABLE=$<BOOL:${EMB_ENABLE}> BACKDROP_FILTER_ENABLE=$<BOOL:${BACKDROP_FILTER_ENABLE}>)
 target_compile_options(aster PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
 add_library(aster_posix STATIC
@@ -86,9 +86,9 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 if(NET_ENABLE)
   include("${CMAKE_CURRENT_SOURCE_DIR}/net.cmake")
 endif()
-include("${CMAKE_CURRENT_SOURCE_DIR}/device_options.cmake")
-if(DEVICE_ENABLE)
-  include("${CMAKE_CURRENT_SOURCE_DIR}/device.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/emb_options.cmake")
+if(EMB_ENABLE)
+  include("${CMAKE_CURRENT_SOURCE_DIR}/emb.cmake")
 endif()
 add_executable(aster_resource_load_test "${aster_root}/tests/resource_load_test.c")
 target_link_libraries(aster_resource_load_test PRIVATE aster_posix)

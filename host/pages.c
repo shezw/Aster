@@ -7,8 +7,8 @@
 #if defined(ASTER_NETWORK_HOST)
 #include "network.h"
 #endif
-#if defined(ASTER_DEVICE_DEMO)
-#include "aster/device_mock.h"
+#if defined(ASTER_EMB_DEMO)
+#include "aster/emb_mock.h"
 #endif
 
 AsterStatus host_page_install(HostPageSetup *setup,Aster *owner)
@@ -17,8 +17,8 @@ AsterStatus host_page_install(HostPageSetup *setup,Aster *owner)
 #if defined(ASTER_NETWORK_HOST)
     status=host_network_install(owner,setup->network,setup->ca,setup->connect_proxy,15000,&setup->config);
 #endif
-#if defined(ASTER_DEVICE_DEMO)
-    if(status==ASTER_OK && setup->mock_devices)status=aster_device_mock_install(owner,1000000);
+#if defined(ASTER_EMB_DEMO)
+    if(status==ASTER_OK && setup->mock_emb)status=aster_emb_mock_install(owner,1000000);
 #endif
     return status==ASTER_OK?aster_mount(owner,setup->app):status;
 }

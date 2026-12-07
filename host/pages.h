@@ -17,7 +17,7 @@ typedef struct {
     HostDisplay *display;
     AsterConfig config;
     const char *app, *ca, *connect_proxy;
-    bool network, mock_devices, cleanup_failed;
+    bool network, mock_emb, cleanup_failed;
 } HostPageSetup;
 
 typedef struct HostPage {

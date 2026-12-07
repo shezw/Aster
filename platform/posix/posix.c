@@ -11,6 +11,7 @@
 #include <limits.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/mman.h>
 #include <sys/stat.h>
 #include <time.h>
 #include <unistd.h>
@@ -72,6 +73,42 @@ static void file_close(void *ctx, void *file)
     (void)ctx;
     if (file) close((int)((intptr_t)file - 1));
 }
+static bool file_mmap_ro(void *ctx, const char *path,
+                         const void **base, size_t *size, int *fd, void **handle)
+{
+    (void)ctx;
+    if (!path || !*path || !base || !size) return false;
+    *base = NULL;
+    *size = 0;
+    if (fd) *fd = -1;
+    if (handle) *handle = NULL;
+    int f = open(path, O_RDONLY | O_CLOEXEC);
+    if (f < 0) return false;
+    struct stat st;
+    if (fstat(f, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) {
+        close(f);
+        return false;
+    }
+    size_t sz = (size_t)st.st_size;
+    void *m = mmap(NULL, sz, PROT_READ, MAP_PRIVATE, f, 0);
+    if (m == MAP_FAILED) {
+        close(f);
+        return false;
+    }
+    *base = m;
+    *size = sz;
+    if (fd) *fd = f;
+    else close(f);
+    return true;
+}
+static void file_munmap(void *ctx, void *handle,
+                        const void *base, size_t size, int fd)
+{
+    (void)ctx;
+    (void)handle;
+    if (base && size) munmap((void *)base, size);
+    if (fd >= 0) close(fd);
+}
 static AsterStatus random_bytes(void *context,void *output,size_t length)
 {
     (void)context; int fd=open("/dev/urandom",O_RDONLY | O_CLOEXEC);
@@ -132,5 +169,6 @@ AsterPlatform aster_posix_platform(void)
     return (AsterPlatform){.allocate = allocate, .deallocate = deallocate,
         .now_ns = now_ns, .file_open = file_open, .file_read_at = file_read,
         .file_close = file_close, .wall_time_ms=wall_time_ms, .timezone_offset_minutes=timezone_offset,
-        .random_bytes=random_bytes,.platform_name=name,.device_pixel_ratio=1,.identity=identity};
+        .random_bytes=random_bytes,.platform_name=name,.device_pixel_ratio=1,.identity=identity,
+        .file_mmap_ro=file_mmap_ro,.file_munmap=file_munmap};
 }

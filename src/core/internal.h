@@ -83,8 +83,9 @@ struct Aster {
     uint64_t (*view_delay)(void *);
     void *text;
     void (*text_close)(void *text);
-    void *devices;
-    void (*devices_close)(void *devices);
+    void *emb;
+    void (*emb_close)(void *emb);
+    void (*emb_pump)(void *emb);
     void *network;
     void (*network_close)(void *network);
     void *documents;

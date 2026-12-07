@@ -98,7 +98,7 @@ struct AsterScript {
     ScriptScrollRequest *scroll_requests,*scroll_ready,*scroll_ready_tail;
     bool settling_scroll;
     ScriptControlEvent *control_events;
-    void *device_binding,*network_binding;
+    void *emb_binding,*network_binding;
 #ifdef ASTER_INDEXED_DB
     struct ScriptIdb *idb;
 #endif
@@ -257,9 +257,9 @@ void script_content_attribute(void *,struct AsterNode *,const char *,const char 
 int script_network_init(AsterScript *);
 void script_network_checkpoint(AsterScript *);
 void script_network_destroy(AsterScript *);
-#if DEVICE_ENABLE
-int script_devices_init(AsterScript *);
-void script_devices_destroy(AsterScript *);
+#if EMB_ENABLE
+int script_emb_init(AsterScript *);
+void script_emb_destroy(AsterScript *);
 #endif
 int script_input_init(AsterScript *);
 JSValue script_event_bindings(AsterScript *);

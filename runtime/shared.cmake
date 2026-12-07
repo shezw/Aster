@@ -25,7 +25,7 @@ foreach(_opt_target
   aster_svg_drawing
   aster_posix_net
   aster_posix_storage
-  aster_device_mock
+  aster_emb_mock
 )
   if(TARGET "${_opt_target}")
     get_target_property(_t_type "${_opt_target}" TYPE)
@@ -70,7 +70,7 @@ set(aster_shared_size_opt_targets
   aster_posix
   aster_posix_net
   aster_posix_storage
-  aster_device_mock
+  aster_emb_mock
   aster_html
   aster_text
   aster_svg_geometry

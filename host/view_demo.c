@@ -300,8 +300,8 @@ int main(int argc,char **argv)
     size_t reserved_bytes=0,memory_limit=ASTER_DEFAULT_MEMORY_LIMIT;
     uint32_t width=0,height=0;
     AsterPixelRect trace_region={0};
-#if defined(ASTER_DEVICE_DEMO)
-    bool mock_devices=false;
+#if defined(ASTER_EMB_DEMO)
+    bool mock_emb=false;
 #endif
     const char *app=NULL,*entry=NULL,*dump=NULL,*record=NULL,*replay_path=NULL; unsigned frames=0; uint64_t run_ns=0; bool headless=false,meditation=false,escape_quit=false;
     AsterBackend backend=aster_backend_compiled(ASTER_CAIRO)?ASTER_CAIRO:ASTER_THORVG;
@@ -337,8 +337,8 @@ int main(int argc,char **argv)
         else if (!strcmp(argv[i],"--connect-proxy") && i+1<argc)connect_proxy=argv[++i];
         else if (!strcmp(argv[i],"--ca") && i+1<argc)ca_path=argv[++i];
 #endif
-#if defined(ASTER_DEVICE_DEMO)
-        else if (!strcmp(argv[i],"--mock-devices"))mock_devices=true;
+#if defined(ASTER_EMB_DEMO)
+        else if (!strcmp(argv[i],"--mock-emb"))mock_emb=true;
 #endif
         else if (!strcmp(argv[i],"--deny-network"))network=false;
         else if (!strcmp(argv[i],"--deny-remote-local"))remote_local=false;
@@ -400,7 +400,7 @@ int main(int argc,char **argv)
 #if defined(ASTER_NETWORK_HOST)
         "[--cache-dir directory] [--connect-proxy http://host:port] "
 #endif
-        "[--budget-mib 8|16|unlimited] [--reserved bytes] [--headless] [--mock-devices] [--escape-quit] [--trace-navigation] [--trace-boxes selector] [--trace-fragment decoded-name] [--ca roots.pem] [--language BCP47-tag] [--deny-remote-local] [--dump output.argb] [--record events.ainp] [--replay events.ainp | --timed-replay events.ainp] [--frame-trace output.trace [--frame-trace-region X,Y,W,H]]\n",stderr); return 2; }
+        "[--budget-mib 8|16|unlimited] [--reserved bytes] [--headless] [--mock-emb] [--escape-quit] [--trace-navigation] [--trace-boxes selector] [--trace-fragment decoded-name] [--ca roots.pem] [--language BCP47-tag] [--deny-remote-local] [--dump output.argb] [--record events.ainp] [--replay events.ainp | --timed-replay events.ainp] [--frame-trace output.trace [--frame-trace-region X,Y,W,H]]\n",stderr); return 2; }
     bool url_entry=entry && strstr(entry,"://");
     AsterConfig config; aster_config_init(&config); config.platform=aster_posix_platform();config.memory_limit=memory_limit;
     config.platform.identity.form_factor=ASTER_FORM_DESKTOP;
@@ -451,8 +451,8 @@ int main(int argc,char **argv)
 #if defined(ASTER_NETWORK_HOST)
     setup.ca=ca_path;setup.connect_proxy=connect_proxy;
 #endif
-#if defined(ASTER_DEVICE_DEMO)
-    setup.mock_devices=mock_devices;
+#if defined(ASTER_EMB_DEMO)
+    setup.mock_emb=mock_emb;
 #endif
     if (status==ASTER_OK) status=host_page_install(&setup,a);
     AsterScriptConfig js={.context=&errors,.log=log_message};
