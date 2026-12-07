@@ -25,6 +25,7 @@ Header: `include/aster/acc2d.h` · ABI Version: `ASTER_ACC2D_ABI_VERSION` (`1`)
 ## Key Capability Fields (`Aster2DCaps`)
 
 - **Memory**: `ASTER_2D_MEM_ALLOC_SURFACE`, `MEM_IMPORT_VADDR` *(IOMMU zero-copy only)*, `MEM_CACHE_COHERENT`, `MEM_EXTERNAL_TARGET`, `MEM_SYNC_RECT`.
+- **Extended Visual Effects (v1 trailing hooks)**: `ASTER_2D_CAP_BLEND_MODES_EXT` (`PLUS_LIGHTER` / `SCREEN` / `MULTIPLY`), `ASTER_2D_CAP_COLOR_MATRIX` (`color_matrix()` 4×5 RGBA filter), `ASTER_2D_CAP_MASK_BLIT` (`mask_blit()` source modulated by A8 mask for rounded frosted glass), `ASTER_2D_CAP_PERSPECTIVE` (`persp_blit()` 2.5D projective quad blit); tracked via `Aster2DStats.{hw_mask_blits,hw_color_matrices,hw_persp_blits}`.
 - **Alignment & Limits**: `addr_align_bytes`, `stride_align_bytes`, `size_align_bytes`, `rect_{x,y,w,h}_align`, `min_{width,height}`, `max_{src,dst}_{width,height}`, `min/max_scale_q16`.
 - **Dispatch Thresholds**: `min_fill_area_px`, `min_blit_area_px`, `min_blend_area_px` (prevents syscall/cache overhead from beating CPU NEON on tiny rectangles).
 
