@@ -17,7 +17,7 @@ English | [简体中文](../../zh-CN/api/embedded/cmake-profiles.md)
 | `MCU_OPTIMIZE` | `OFF` | Enable MCU performance profile (full FreeType text layout + low-memory font stream tier). |
 | `ASTER_BUILTIN_DEBUG_INFO` | `LINES` | Built-in JS bytecode debug level (`LINES`, `FULL`, `NONE`). |
 | `NET_ENABLE` | `OFF` | Master switch for network services (`HTTP_ENABLE=ON`, `WEBSOCKET_ENABLE=OFF`, `TLS_ENABLE=OFF`). |
-| `DEVICE_ENABLE` | `ON` | Master switch for Device Access v3 (`DEVICE_MOCK_ENABLE=ON` builds desktop mock drivers). |
+| `EMB_ENABLE` | `ON` | Master switch for the standardized Embedded Bridge (`aster.emb` + `AsterRing`; `EMB_MOCK_ENABLE=ON` builds desktop mock providers). |
 | `XML_ENABLE` / `SVG_ENABLE` | `ON` / `ON` | Toggle Expat XML DOM and SVG vector/image support independently. |
 | `BACKDROP_FILTER_ENABLE` | `ON` | Toggle CSS `backdrop-filter` sampling & filtering. |
 | `WOFF2_ENABLE` / `WEBP_ENABLE` | Auto | Toggle Brotli WOFF2 font decoding and static WebP decoding. |
@@ -25,13 +25,13 @@ English | [简体中文](../../zh-CN/api/embedded/cmake-profiles.md)
 | `ASTER_USE_EXTERNAL_LIBS` | `OFF` | Link prebuilt/system shared libs (`ASTER_USE_EXTERNAL_{CAIRO,PIXMAN,FREETYPE,PNG,ZLIB,JPEG,EXPAT}`). |
 | `ASTER_SANITIZE` | `OFF` | Instrument runtime and adapted graphics vendors with ASan + UBSan. |
 
-## Granular Device Access v3 Trimming
+## Granular `aster.emb` Domain Trimming
 
-Include `<aster/device_config.h>` in board providers to guard SDK code against effective CMake values:
+Include `<aster/emb_config.h>` in board providers to guard SDK code against effective CMake domain toggles (generated from `tools/emb_catalog.py`):
 
-- Per-class: `-DDEVICE_<CLASS>_ENABLE=ON|OFF` (`GPIO`, `UART`, `BLE`, `WLAN` default `ON`; `I2C`, `SPI`, `PWM`, `ADC`, `DAC`, `CAN`, `BLOCK`, `KV`, `SENSOR`, `POWER` default `OFF`).
-- Per-method: `-DDEVICE_<CLASS>_<METHOD>_ENABLE=OFF` (e.g., `-DDEVICE_I2C_SCAN_ENABLE=OFF`, `-DDEVICE_CAN_WRITE_ENABLE=OFF`).
-- Per-event: `-DDEVICE_<CLASS>_EVENT_<EVENT>_ENABLE=OFF` (e.g., `-DDEVICE_UART_EVENT_DATA_ENABLE=OFF`).
+- Master & mock toggles: `-DEMB_ENABLE=ON|OFF`, `-DEMB_MOCK_ENABLE=ON|OFF`.
+- Per-domain toggles (all default `ON` when `EMB_ENABLE=ON`): `-DEMB_<DOMAIN>_ENABLE=ON|OFF` for `BLE`, `BT`, `WLAN`, `UART`, `I2C`, `SPI`, `GPIO`, `PWM`, `ADC`, `KV`, `STORAGE`, `DISPLAY`, `INPUT`, `POWER`, `IMU`, and `CUSTOM`.
+- When `EMB_ENABLE=OFF`, neither the C core nor QuickJS bindings compile (`globalThis.aster?.emb === undefined`), completely independent of `NET_ENABLE`.
 
 ## Ready-to-Use Recipes
 
@@ -50,7 +50,7 @@ target_link_libraries(board_app PRIVATE board_uart aster_script aster_posix)
 cmake -S . -B build-hmi -DCMAKE_BUILD_TYPE=Release \
   -DASTER_BUILD_PLAYGROUNDS=OFF -DASTER_HEADLESS_ONLY=ON \
   -DASTER_BACKEND_CAIRO=ON -DASTER_BACKEND_THORVG=OFF \
-  -DENABLE_CMD_CONSOLE=ON -DDEVICE_MOCK_ENABLE=OFF
+  -DENABLE_CMD_CONSOLE=ON -DEMB_MOCK_ENABLE=OFF
 ```
 
 ### 3. Full Networked Web Runtime (HTTPS + WSS)

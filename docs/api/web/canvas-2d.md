@@ -2,7 +2,7 @@
 
 English | [简体中文](../../zh-CN/api/web/canvas-2d.md)
 
-Aster's `<canvas>` 2D context runs identically on both **Cairo/Pixman** and **ThorVG** backends, participates in the instance memory budget, and supports PNG export.
+Aster's `<canvas>` 2D context runs identically on both **Cairo/Pixman** and **ThorVG** backends, participates in the instance memory budget, includes integer `fillRect`/`fillStyle` fast paths with optional `acc2d.h` solid-fill offload, and supports PNG export.
 
 ## Supported API Surface
 

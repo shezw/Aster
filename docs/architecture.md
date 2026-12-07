@@ -19,7 +19,7 @@ flowchart TD
     Gfx --> CPU["CPU Backends: Cairo/Pixman or ThorVG"]
     Acc2D --> Target["Host Pixel Surface / Scanout Target"]
     CPU --> Target
-    JS --> Dev["Device Access v3 Registry"] --> Providers["Host Peripheral Providers"]
+    JS --> Emb["aster.emb + AsterRing Bridge"] --> Providers["Host Peripheral Providers"]
     JS --> Net["HTTP/1.1 + WebSocket + TLS"] --> Transport["Host AsterNetTransport"]
     Host["Host / Satellite"] --> Core["Aster Core: Budget Allocator, Timers, Event Loop, Resources"]
     Core --> Platform["AsterPlatform Callbacks (zero OS dependency)"]
@@ -32,10 +32,10 @@ Every subsystem under `src/` builds as a clean, composable CMake target so const
 | Directory | CMake Target | Responsibility |
 | --- | --- | --- |
 | `src/core/`, `src/resource/` | `aster` | Instance lifecycle, budgeted allocator, monotonic timers, deferred queues, `aster_pump`, directory & `.astp` ZIP streaming, WHATWG URL/IDNA. |
-| `src/net/`, `src/device/` | `aster` *(optional)* | Bounded HTTP/1.1 (`llhttp`), WebSocket, Mbed TLS, HTTP disk cache; Device Access v3 typed driver registry & event replay. |
+| `src/net/`, `src/emb/` | `aster` *(optional)* | Bounded HTTP/1.1 (`llhttp`), WebSocket, Mbed TLS, HTTP disk cache; standardized `aster.emb` provider bridge & lock-free `AsterRing` SPSC buffers. |
 | `src/html/`, `src/dom/`, `src/xml/` | `aster_html` | Incremental UTF-8 HTML5 tokenizer/tree builder, DOM/Shadow DOM/Range/Forms, optional Expat XML DOM. Independent of JS. |
 | `src/css/` | `aster_css` | Tokenizer, parser, selector matching, cascade (`@layer`/`@container`/`@media`/`@supports`), variables, style reuse, invalidation, transitions/WAAPI. |
-| `src/script/` | `aster_script` + `aster_pbt_natv` | Adapted QuickJS lifecycle, DOM/CSSOM/Web/Device bindings, ES module graph + `importmap`, `.astbc` bytecode lookup, Kernel SLOT ABI v1, PBT native emitters. |
+| `src/script/` | `aster_script` + `aster_pbt_natv` | Adapted QuickJS lifecycle, DOM/CSSOM/Web/`aster.emb` bindings, ES module graph + `importmap`, `.astbc` bytecode lookup, Kernel SLOT ABI v1, PBT native emitters. |
 | `src/text/`, `src/image/` | `aster_text`, `aster_bitmap` | Font streaming (`FreeType`), complex shaping (`HarfBuzz`), Unicode BiDi (`ICU`), line break (`libunibreak`), `.astf` static bitmap fonts; PNG/JPEG/WebP streaming decoders. |
 | `src/geometry/`, `src/canvas/`, `src/svg/`, `src/graphics/` | `aster_geometry`, `aster_canvas`, `aster_graphics` | Path geometry, Canvas 2D state & paint, inline/external SVG, unified retained scene, `acc2d.h` dispatch, Cairo/Pixman and ThorVG adapters. |
 | `src/view/` | `aster_view` | Block/Inline/Flex/Grid/Table/Float layout, `position: sticky`, scrolling, native form controls, hit testing, Layer Compositor, `--aster-*` cache, multi-region damage. |

@@ -17,7 +17,7 @@
 | `MCU_OPTIMIZE` | `OFF` | 开启 MCU 性能档（全程 FreeType 排版 + 低内存字体流缓存）。 |
 | `ASTER_BUILTIN_DEBUG_INFO` | `LINES` | 内置脚本字节码调试信息档位（`LINES`、`FULL`、`NONE`）。 |
 | `NET_ENABLE` | `OFF` | 网络服务总开关（子项：`HTTP_ENABLE=ON`、`WEBSOCKET_ENABLE=OFF`、`TLS_ENABLE=OFF`）。 |
-| `DEVICE_ENABLE` | `ON` | Device Access v3 总开关（`DEVICE_MOCK_ENABLE=ON` 构建桌面模拟驱动库）。 |
+| `EMB_ENABLE` | `ON` | 标准化嵌入式能力桥接（`aster.emb` + `AsterRing`）总开关（`EMB_MOCK_ENABLE=ON` 构建桌面模拟 Provider 库）。 |
 | `XML_ENABLE` / `SVG_ENABLE` | `ON` / `ON` | 独立控制 Expat XML DOM 与 SVG 矢量/图片能力。 |
 | `BACKDROP_FILTER_ENABLE` | `ON` | 控制 CSS `backdrop-filter` 背景采样与滤镜。 |
 | `WOFF2_ENABLE` / `WEBP_ENABLE` | 自动 | 控制 Brotli WOFF2 字体与静态 WebP 解码。 |
@@ -25,13 +25,13 @@
 | `ASTER_USE_EXTERNAL_LIBS` | `OFF` | 链接系统/预编共享库（支持按库覆盖 `ASTER_USE_EXTERNAL_{CAIRO,PIXMAN,FREETYPE,PNG,ZLIB,JPEG,EXPAT}`）。 |
 | `ASTER_SANITIZE` | `OFF` | 为运行时及私有图形库开启 ASan + UBSan 检测。 |
 
-## Device Access v3 细粒度裁剪
+## `aster.emb` 按域编译裁剪
 
-板级驱动代码可 `#include <aster/device_config.h>` 按生效宏条件编译：
+板级驱动代码可 `#include <aster/emb_config.h>` 按生效宏条件编译（由单一 Schema `tools/emb_catalog.py` 生成）：
 
-- 按设备类：`-DDEVICE_<CLASS>_ENABLE=ON|OFF`（`GPIO`/`UART`/`BLE`/`WLAN` 默认开；`I2C`/`SPI`/`PWM`/`ADC`/`DAC`/`CAN`/`BLOCK`/`KV`/`SENSOR`/`POWER` 默认关）。
-- 按方法：`-DDEVICE_<CLASS>_<METHOD>_ENABLE=OFF`（如 `-DDEVICE_I2C_SCAN_ENABLE=OFF`、`-DDEVICE_CAN_WRITE_ENABLE=OFF`）。
-- 按事件：`-DDEVICE_<CLASS>_EVENT_<EVENT>_ENABLE=OFF`（如 `-DDEVICE_UART_EVENT_DATA_ENABLE=OFF`）。
+- 总开关与模拟库：`-DEMB_ENABLE=ON|OFF`、`-DEMB_MOCK_ENABLE=ON|OFF`。
+- 按域开关（`EMB_ENABLE=ON` 时默认全开）：`-DEMB_<DOMAIN>_ENABLE=ON|OFF`，覆盖 `BLE`、`BT`、`WLAN`、`UART`、`I2C`、`SPI`、`GPIO`、`PWM`、`ADC`、`KV`、`STORAGE`、`DISPLAY`、`INPUT`、`POWER`、`IMU` 与 `CUSTOM`。
+- 关闭 `EMB_ENABLE=OFF` 时不编译任何 C 核与 QuickJS 绑定符号（`globalThis.aster?.emb === undefined`），与 `NET_ENABLE` 相互独立。
 
 ## 常用构建配方
 
@@ -50,7 +50,7 @@ target_link_libraries(board_app PRIVATE board_uart aster_script aster_posix)
 cmake -S . -B build-hmi -DCMAKE_BUILD_TYPE=Release \
   -DASTER_BUILD_PLAYGROUNDS=OFF -DASTER_HEADLESS_ONLY=ON \
   -DASTER_BACKEND_CAIRO=ON -DASTER_BACKEND_THORVG=OFF \
-  -DENABLE_CMD_CONSOLE=ON -DDEVICE_MOCK_ENABLE=OFF
+  -DENABLE_CMD_CONSOLE=ON -DEMB_MOCK_ENABLE=OFF
 ```
 
 ### 3. 完整联网 Web 运行时（HTTPS + WSS）

@@ -4,7 +4,7 @@ English | [简体中文](../../zh-CN/api/graphics/acc2d-abi.md)
 
 Header: `include/aster/acc2d.h` · ABI Version: `ASTER_ACC2D_ABI_VERSION` (`1`)
 
-`acc2d.h` is Aster's vendor-neutral C11 contract for offloading 2D fills, blits, premultiplied alpha blending, scaling/rotation, A8 mask fills, blurs, and scanout presentation to any 2D hardware engine (RGA, G2D, GE, MI_GFX, PPA, DMA2D, NeoChrom, VGLite, D/AVE 2D, or a lightweight GPU blitter).
+`acc2d.h` is Aster's vendor-neutral C11 contract for offloading 2D fills, blits, premultiplied alpha blending, scaling/rotation, A8 mask fills, blurs, and scanout presentation across both **Cairo** and **ThorVG** backends (plus Canvas 2D solid-rect fills when `MEM_IMPORT_VADDR` is available) to any 2D hardware engine (RGA, G2D, GE, MI_GFX, PPA, DMA2D, NeoChrom, VGLite, D/AVE 2D, or a lightweight GPU blitter).
 
 ## Five Core Contract Rules
 

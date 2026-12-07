@@ -6,7 +6,7 @@ English | [简体中文](zh-CN/roadmap.md)
 
 ## Short-Term
 
-- **Embedded Protocol Standardization**: Evolve and standardize the embedded host/device/control protocol surfaces (building on Device Access v3) into a richer, cohesive, production-ready contract for industrial and consumer devices.
+- **Embedded Bridge Ecosystem & Hardware Verification**: Expand real-board provider coverage, hardware-in-the-loop verification, and tooling atop the newly landed `aster.emb` + `AsterRing` standardized bridge across RTOS and embedded Linux satellites.
 - **Audio & Video Media Pipeline**: Standard `<audio>` / `<video>` DOM, playback state machine, and `TextTrack` backed by vendor-neutral C11 decoder/audio-output provider hooks, routing decoded frames straight into Compositor `DirectTextureLayer` for zero-copy presentation.
 - **Binary Acceleration Convergence**: Unify and stabilize the end-to-end toolchain for `PBT` (`CSSB`, `JSB`, `PBTB`, expanding `NATV` beyond ARM32/ARM64 to RISC-V & x86_64), Kernel **SLOT ABI v1** (`.astb`), `.astbc` bytecode, and `.astf` static bitmap fonts.
 - **2D Rendering & Incremental Pipeline Polish**: Expand `acc2d.h` async Command-List batching and `A8` mask offload; add multi-rectangle damage submission to avoid merging distant dirty areas into full-frame repaints.

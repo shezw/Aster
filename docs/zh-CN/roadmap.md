@@ -6,7 +6,7 @@
 
 ## Short-term（近期）
 
-- **嵌入式协议完善与标准化**：在现有 Device Access v3 基础上，系统化完善并标准化嵌入式硬件/设备/控制协议，使其脱离早期简陋形态，满足工业与消费类产品规模化接入需求。
+- **嵌入式能力桥接生态与实机验证**：基于已落地的 `aster.emb` + `AsterRing` 标准化桥接协议，持续补齐 RTOS 与嵌入式 Linux 卫星仓的真实板级 Provider、硬件在环验证与开发工具链。
 - **音视频媒体管线**：补齐标准 `<audio>` / `<video>` DOM、播放状态机与 `TextTrack`，通过厂商无关的 C11 解码器/音频输出 Provider 契约对接软解或硬件 VPU，解码帧直连合成器 `DirectTextureLayer` 零拷贝上屏。
 - **二进制加速体系收敛**：将 `PBT`（`CSSB`、`JSB`、`PBTB`，并将 `NATV` 发射器从 ARM32/ARM64 扩展至 RISC-V 与 x86_64）、Kernel **SLOT ABI v1**（`.astb`）、`.astbc` 字节码与 `.astf` 静态位图字体收敛为统一稳定的构建工具链与接口规范。
 - **2D 渲染与增量管线深化**：完善 `acc2d.h` 的异步 Command-List 批处理与 `A8` 遮罩卸载；补齐多矩形脏区提交（Multi-rect Damage），避免屏幕远距离局部更新被合并成整屏重绘。

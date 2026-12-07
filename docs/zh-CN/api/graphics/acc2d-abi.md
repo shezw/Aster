@@ -4,7 +4,7 @@
 
 头文件：`include/aster/acc2d.h` · ABI 版本：`ASTER_ACC2D_ABI_VERSION`（`1`）
 
-`acc2d.h` 是 Aster 厂商无关的 C11 2D 硬件卸载契约，用于将矩形填充、拷贝、预乘 Alpha 混合、缩放/旋转、A8 遮罩填充、高斯模糊与显示翻页卸载到任意 2D 硬件引擎（RGA、G2D、GE、MI_GFX、PPA、DMA2D、NeoChrom、VGLite、D/AVE 2D 或轻量 GPU 2D Blitter）。
+`acc2d.h` 是 Aster 厂商无关的 C11 2D 硬件卸载契约，覆盖 **Cairo** 与 **ThorVG** 双后端（以及支持 `MEM_IMPORT_VADDR` 时的 Canvas 2D 实色矩形填充），可将矩形填充、拷贝、预乘 Alpha 混合、缩放/旋转、A8 遮罩填充、高斯模糊与显示翻页卸载到任意 2D 硬件引擎（RGA、G2D、GE、MI_GFX、PPA、DMA2D、NeoChrom、VGLite、D/AVE 2D 或轻量 GPU 2D Blitter）。
 
 ## 五条核心契约约束
 

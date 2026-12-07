@@ -13,7 +13,7 @@ Aster documentation is intentionally split into two tracks:
 | --- | --- |
 | [Architecture & Memory Model](architecture.md) | Layered C11 module graph, single-owner-thread event loop, strict explicit memory budgets, and dual CPU backends. |
 | [Binary Acceleration](binary-acceleration.md) | Aster's signature acceleration stack: `.astp`, `.astbc`, Kernel SLOT ABI v1 (`.astb`), `.astf` static bitmap fonts, and PBT (`CSSB`/`JSB`/`PBTB`). |
-| [Embedded-First Design](embedded-first.md) | Zero-OS `AsterPlatform` contract, compile-time stripping, Device Access v3, `MCU_OPTIMIZE`, and headless `Meditation`. |
+| [Embedded-First Design](embedded-first.md) | Zero-OS `AsterPlatform` contract, compile-time stripping, `aster.emb` + `AsterRing`, `MCU_OPTIMIZE`, and headless `Meditation`. |
 | [Compositor & `--aster-*` Extensions](compositor-and-extensions.md) | Core Layer Compositor (`SolidColorLayer` / `ContentLayer` / `DirectTextureLayer` / `ScrollWindowLayer`) and policy-enforced `--aster-*` alignment. |
 | [Modern Web Coverage & Benchmarks](web-coverage.md) | Source-verified HTML/CSS/DOM/JS/Canvas/SVG/Network/Intl coverage, startup & RSS comparisons vs Blink/WebKit, and explicit boundaries. |
 | [Dependencies & Trimming](dependencies.md) | Pinned third-party runtime dependencies, upstream trimming policies, and `licenses/{lib}/LICENSE` compliance map. |
@@ -23,6 +23,6 @@ Aster documentation is intentionally split into two tracks:
 
 Go to the [API Reference Index](api/README.md) or jump straight to your domain:
 
-- **Web Developers**: [DOM/CSS/Layout](api/web/dom-css-layout.md) · [Canvas 2D](api/web/canvas-2d.md) · [SVG](api/web/svg.md) · [Network & Storage](api/web/network-storage.md) · [Device JS](api/web/device-js.md) · [`--aster-*` & LLM Cheat Sheet](api/web/aster-extensions.md)
-- **Embedded & Host Integration**: [Core & Platform](api/embedded/core-platform.md) · [Document, Script, View & Input](api/embedded/document-script-view.md) · [Device Provider v3](api/embedded/device-provider.md) · [Network & Storage Providers](api/embedded/network-storage-providers.md) · [Binary Acceleration Hooks](api/embedded/binary-acceleration.md) · [CMake Build Profiles](api/embedded/cmake-profiles.md)
+- **Web Developers**: [DOM/CSS/Layout](api/web/dom-css-layout.md) · [Canvas 2D](api/web/canvas-2d.md) · [SVG](api/web/svg.md) · [Network & Storage](api/web/network-storage.md) · [`aster.emb` JS & `AsterRing`](api/web/emb-js.md) · [`--aster-*` & LLM Cheat Sheet](api/web/aster-extensions.md)
+- **Embedded & Host Integration**: [Core & Platform](api/embedded/core-platform.md) · [Document, Script, View & Input](api/embedded/document-script-view.md) · [`aster.emb` & `AsterRing` C Providers](api/embedded/emb-provider.md) · [Network & Storage Providers](api/embedded/network-storage-providers.md) · [Binary Acceleration Hooks](api/embedded/binary-acceleration.md) · [CMake Build Profiles](api/embedded/cmake-profiles.md)
 - **Graphics Adapters**: [2D Hardware Acceleration (`acc2d.h`)](api/graphics/acc2d-abi.md) · [Unified Scene & Backends](api/graphics/scene-backends.md) · [Meditation Capture & Console](api/graphics/meditation-capture.md)

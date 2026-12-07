@@ -15,6 +15,7 @@
 | `file_open` / `file_read_at` / `file_close` | 是 | 目录与 `.astp` 包的随机读文件 I/O；允许短读，需通过 `*read` 返回实际字节数。 |
 | `wake` | 推荐 | 跨线程或中断上下文向宿主队列投递工作后的线程安全唤醒回调。 |
 | `file_map` | 可选 | ROM/XIP 只读零拷贝视图指针，需保持有效至 `file_close`。 |
+| `file_mmap_ro` / `file_munmap` | 可选 | 按需分页二进制包（PBT）的只读文件映射钩子；无 OS `mmap` 的平台置 `NULL`。 |
 | `wall_time_ms` / `timezone_offset_minutes` | 可选 | 墙钟毫秒与本地 UTC 偏移（西为正，单位分钟），供 `Date` 与 TLS 证书校期使用。 |
 | `random_bytes` | 可选\* | 密码学安全随机字节源。**TLS 握手、XML 哈希盐与 `crypto.getRandomValues()` 必需**。 |
 | `clipboard_write_text` | 可选 | 纯文本 UTF-8 剪贴板写入钩子。 |
@@ -34,7 +35,7 @@ cfg.policy = (AsterPolicy){
     .network = false,
     .remote_resources = false,
     .remote_to_local = false,
-    .devices = true,
+    .emb = true,
 };
 cfg.disable_page_text_selection = true;  /* 适合触摸屏 HMI 禁用误拖选 */
 cfg.user_agent_override = NULL;          /* 可选可打印 ASCII UA 覆盖（<= 255 B） */

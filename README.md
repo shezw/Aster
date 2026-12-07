@@ -15,7 +15,7 @@ Rather than shrinking a desktop browser, Aster is built from the ground up for e
 | Pillar | What Aster Provides |
 | --- | --- |
 | **Binary Acceleration** | Streaming `.astp` app packages, precompiled `.astbc` QuickJS ROM bytecode (**7.6×** faster JS cold load), **Kernel SLOT ABI v1** (`.astb`) static DOM blueprints + batch opcodes, **`.astf`** static bitmap fonts, and **PBT** (`CSSB` / `JSB` / `PBTB` + multi-arch `NATV` emitters) for zero-parse cold start and native-grade updates. |
-| **Embedded-First Core** | Pure C11 core with zero POSIX/SDL/RTOS assumptions (`AsterPlatform` callbacks), single-owner-thread scheduling, hard per-instance memory budgets, compile-time feature stripping, `MCU_OPTIMIZE` mode, **Device Access v3** (14 typed peripheral classes), and headless **Meditation** virtual display + JS console. |
+| **Embedded-First Core** | Pure C11 core with zero POSIX/SDL/RTOS assumptions (`AsterPlatform` callbacks), single-owner-thread scheduling, hard per-instance memory budgets, compile-time feature stripping, `MCU_OPTIMIZE` mode, **`aster.emb` + `AsterRing`** (15 typed peripheral domains, `custom(ns)`, lock-free SPSC ring), and headless **Meditation** virtual display + JS console. |
 | **Predictable Rendering** | Core Layer Compositor (`SolidColorLayer`, `ContentLayer`, `DirectTextureLayer`, `ScrollWindowLayer`), **`--aster-*` Policy-Enforced Alignment** for deterministic native-like UI performance (with an LLM-ready spec), **Cairo/Pixman** & **ThorVG** dual CPU backends, and a vendor-neutral **2D Hardware Acceleration ABI** (`acc2d.h`). |
 | **Modern Web Coverage** | Self-written HTML5/CSS/Layout engines + QuickJS: CSS Grid, Flexbox, Table, `position: sticky`, `@layer`, `@container`, Filters, Shadows, WAAPI, Shadow DOM, Custom Elements, Observers, Canvas 2D, Inline/External SVG, Fetch/Streams/WebSocket/TLS, Storage/IndexedDB, ICU BiDi + HarfBuzz + `Intl`, PNG/JPEG/WebP. |
 
@@ -100,8 +100,8 @@ See [Playground/PBT/README.md](Playground/PBT/README.md) for the `CSSB` / `JSB` 
 
 | Path | Purpose |
 | --- | --- |
-| `include/aster/` | Public C11 headers (`aster.h`, `document.h`, `script.h`, `view.h`, `input.h`, `graphics.h`, `acc2d.h`, `device.h`, `net.h`, `slot_abi.h`, ...) |
-| `src/` | Core C11 implementation (core, resource, html, dom, css, script, view, text, image, graphics, canvas, svg, xml, net, device) |
+| `include/aster/` | Public C11 headers (`aster.h`, `document.h`, `script.h`, `view.h`, `input.h`, `graphics.h`, `acc2d.h`, `emb.h`, `ring.h`, `net.h`, `slot_abi.h`, ...) |
+| `src/` | Core C11 implementation (core, resource, html, dom, css, script, view, text, image, graphics, canvas, svg, xml, net, emb) |
 | `runtime/` | CMake assembly, feature profiles, and pinned `dependencies.json` |
 | `platform/` & `host/` | Reference POSIX / SDL2 / Meditation platform adapters and CLI hosts |
 | `Playground/` | Independent Cairo, ThorVG, and PBT (Prebuilt Binary Turbo) experimental benches |
@@ -121,8 +121,8 @@ See [Playground/PBT/README.md](Playground/PBT/README.md) for the `CSSB` / `JSB` 
   - [Dependencies & Trimming](docs/dependencies.md)
   - [Roadmap (Draft)](docs/roadmap.md)
 - **API Quick Reference for Developers & AI** ([docs/api/README.md](docs/api/README.md) · [中文](docs/zh-CN/api/README.md))
-  - **Web Developers**: DOM/CSS, Canvas 2D, SVG, Network/Storage, `aster.device` JS, `--aster-*` & LLM Cheat Sheet
-  - **Embedded & Host Integration**: Core/Platform C API, Document/Script/View/Input, Device Provider v3, Network/Storage Providers, Binary Acceleration Hooks, CMake Profiles
+  - **Web Developers**: DOM/CSS, Canvas 2D, SVG, Network/Storage, `aster.emb` JS & `AsterRing`, `--aster-*` & LLM Cheat Sheet
+  - **Embedded & Host Integration**: Core/Platform C API, Document/Script/View/Input, `aster.emb` & `AsterRing` C Providers, Network/Storage Providers, Binary Acceleration Hooks, CMake Profiles
   - **Graphics Adapters**: `acc2d.h` 2D Hardware Acceleration ABI, Unified Scene & Backends, Meditation Capture
 
 ## License

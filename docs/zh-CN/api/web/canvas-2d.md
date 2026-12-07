@@ -2,7 +2,7 @@
 
 [English](../../../api/web/canvas-2d.md) | 简体中文
 
-Aster 的 `<canvas>` 2D 上下文在 **Cairo/Pixman** 与 **ThorVG** 双后端上行为一致，全部像素缓冲计入实例内存预算，并支持标准 PNG 导出。
+Aster 的 `<canvas>` 2D 上下文在 **Cairo/Pixman** 与 **ThorVG** 双后端上行为一致，全部像素缓冲计入实例内存预算，内置整数 `fillRect`/`fillStyle` 快速路径与可选 `acc2d.h` 实色填充卸载，并支持标准 PNG 导出。
 
 ## 已支持接口总览
 

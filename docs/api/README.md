@@ -12,14 +12,14 @@ Concise, self-contained reference cards organized by **role (`N = 3`) × topic (
 | **Web** | [Canvas 2D](web/canvas-2d.md) | Web / HMI Devs & AI | `getContext('2d')`, `Path2D`, gradients, patterns, text, `toDataURL`/`toBlob` |
 | **Web** | [SVG](web/svg.md) | Web / HMI Devs & AI | Inline SVG, `use`/`symbol`, external SVG `<img>`, `getBBox`/`getScreenCTM`, input |
 | **Web** | [Network & Storage](web/network-storage.md) | Web / HMI Devs & AI | `fetch`, Streams, `WebSocket`, `URL`, `localStorage`, `IndexedDB`, UA |
-| **Web** | [Device Access JS](web/device-js.md) | Embedded Web Apps & AI | `aster.device` v3, capability probing, async/Sync methods, 14 classes |
+| **Web** | [Embedded Bridge JS (`aster.emb`)](web/emb-js.md) | Embedded Web Apps & AI | `aster.emb`, `AsterRing`, typed TS/runtime enums, 15 domains + `custom(ns)`, [`aster-emb.d.ts`](aster-emb.d.ts) |
 | **Web** | [`--aster-*` & Built-in UI](web/aster-extensions.md) | HMI Devs & AI Agents | `--aster-*` policy CSS, LLM templates & DO/DON'T, `aster.ui` dialogs/toasts |
 | **Embedded** | [Core & Platform](embedded/core-platform.md) | Firmware / Host Engineers | `aster.h` (`AsterPlatform`, `AsterConfig`, `aster_pump`, `.astp` mount) |
 | **Embedded** | [Document, Script, View & Input](embedded/document-script-view.md) | Firmware / Host Engineers | `document.h`, `script.h`, `view.h`, `input.h`, `present_regions`, evdev |
-| **Embedded** | [Device Provider v3](embedded/device-provider.md) | Peripheral Driver Authors | `device.h`, `device_methods.h`, `aster_device_register_driver`, `publish` |
+| **Embedded** | [Embedded Bridge & `AsterRing` C API](embedded/emb-provider.md) | Peripheral Driver Authors | `emb.h`, `ring.h`, `emb_mock.h`, `aster_emb_register`, sync fast path, lock-free SPSC ring |
 | **Embedded** | [Network & Storage Providers](embedded/network-storage-providers.md) | System / Network Engineers | `net.h`, `websocket.h`, `storage.h`, `indexed_db.h`, `aster_tls_configure` |
 | **Embedded** | [Binary Acceleration Hooks](embedded/binary-acceleration.md) | Toolchain / Perf Engineers | `.astp`, `.astbc` (`lookup_classic`), `slot_abi.h` (`.astb`), `.astf`, `PBT` |
-| **Embedded** | [CMake Build Profiles](embedded/cmake-profiles.md) | Build & Release Engineers | Feature switches, `DEVICE_*` per-method trimming, `MCU_OPTIMIZE`, external libs |
+| **Embedded** | [CMake Build Profiles](embedded/cmake-profiles.md) | Build & Release Engineers | Feature switches, `EMB_*` per-domain trimming, `MCU_OPTIMIZE`, external libs |
 | **Graphics** | [2D Hardware Acceleration (`acc2d.h`)](graphics/acc2d-abi.md) | GPU / 2D Driver Authors | `Aster2DAccelerator`, `Aster2DSurface`, cache domains, caps, `ASTER_ACC2D_PROF` |
 | **Graphics** | [Unified Scene & Backends](graphics/scene-backends.md) | Graphics Engineers | `graphics.h`, `AsterGraphics`, offscreen scenes, Cairo vs ThorVG, HiDPI |
 | **Graphics** | [Meditation Capture & Console](graphics/meditation-capture.md) | QA / CI / Headless Hosts | `--console`, `aster.capture`, `--frame-trace`, `platform/meditation` C API |

@@ -19,7 +19,7 @@ flowchart TD
     Gfx --> CPU["CPU 双后端: Cairo/Pixman 或 ThorVG"]
     Acc2D --> Target["宿主像素表面 / 显示翻页目标"]
     CPU --> Target
-    JS --> Dev["Device Access v3 注册表"] --> Providers["宿主外设 Provider"]
+    JS --> Emb["aster.emb + AsterRing 桥接层"] --> Providers["宿主外设 Provider"]
     JS --> Net["HTTP/1.1 + WebSocket + TLS"] --> Transport["宿主 AsterNetTransport"]
     Host["外部宿主 / 卫星层"] --> Core["Aster Core: 预算分配器、定时器、事件循环、资源层"]
     Core --> Platform["AsterPlatform 回调（零 OS 依赖）"]
@@ -32,10 +32,10 @@ flowchart TD
 | 目录 | CMake 目标 | 职责 |
 | --- | --- | --- |
 | `src/core/`、`src/resource/` | `aster` | 实例生命周期、预算分配器、单调时钟定时器、延后队列、`aster_pump`、目录与 `.astp` ZIP 流式读取、WHATWG URL/IDNA。 |
-| `src/net/`、`src/device/` | `aster` *（可选）* | 有界 HTTP/1.1（`llhttp`）、WebSocket、Mbed TLS、HTTP 磁盘缓存；Device Access v3 类型化驱动注册表与事件重放。 |
+| `src/net/`、`src/emb/` | `aster` *（可选）* | 有界 HTTP/1.1（`llhttp`）、WebSocket、Mbed TLS、HTTP 磁盘缓存；标准化 `aster.emb` 嵌入式能力桥接与无锁 `AsterRing` SPSC 环形缓冲。 |
 | `src/html/`、`src/dom/`、`src/xml/` | `aster_html` | 增量 UTF-8 HTML5 分词与建树、DOM/Shadow DOM/Range/表单控件、可选 Expat XML DOM；不依赖 JS 引擎。 |
 | `src/css/` | `aster_css` | 分词解析、选择器匹配、层叠（`@layer`/`@container`/`@media`/`@supports`）、CSS 变量、样式复用、局部失效、过渡与 WAAPI。 |
-| `src/script/` | `aster_script` + `aster_pbt_natv` | 适配版 QuickJS、DOM/CSSOM/Web/Device 绑定、ES Module 图与 `importmap`、`.astbc` 字节码钩子、Kernel SLOT ABI v1、PBT 原生发射器。 |
+| `src/script/` | `aster_script` + `aster_pbt_natv` | 适配版 QuickJS、DOM/CSSOM/Web/`aster.emb` 绑定、ES Module 图与 `importmap`、`.astbc` 字节码钩子、Kernel SLOT ABI v1、PBT 原生发射器。 |
 | `src/text/`、`src/image/` | `aster_text`、`aster_bitmap` | 字体流式读取（`FreeType`）、复杂脚本整形（`HarfBuzz`）、Unicode BiDi（`ICU`）、断行（`libunibreak`）、`.astf` 静态字体；PNG/JPEG/WebP 流式解码。 |
 | `src/geometry/`、`src/canvas/`、`src/svg/`、`src/graphics/` | `aster_geometry`、`aster_canvas`、`aster_graphics` | 路径几何、Canvas 2D 状态与绘制、内联/外部 SVG、统一保留场景、`acc2d.h` 分发、Cairo/Pixman 与 ThorVG 适配层。 |
 | `src/view/` | `aster_view` | 块/行内/Flex/Grid/Table/Float 布局、`position: sticky`、滚动、原生表单控件、命中测试、Layer Compositor、`--aster-*` 缓存与多区域脏区追踪。 |

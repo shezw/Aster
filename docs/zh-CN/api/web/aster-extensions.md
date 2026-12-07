@@ -80,7 +80,7 @@
 
 ## 5. 内建 `aster.ui`（弹窗、Toast 与进度条）
 
-在图形宿主中默认可用（即便关闭 `DEVICE_ENABLE=OFF`）：
+在图形宿主中默认可用（即便关闭 `EMB_ENABLE=OFF`）：
 
 ```js
 // 异步弹窗与 Toast

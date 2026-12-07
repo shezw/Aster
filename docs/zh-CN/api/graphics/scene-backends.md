@@ -10,7 +10,7 @@ Aster 对外提供统一的 C11 2D 保留场景图，底层可选择 **Cairo/Pix
 
 | 维度 | `ASTER_CAIRO`（Cairo + Pixman） | `ASTER_THORVG`（ThorVG CPU） |
 | --- | --- | --- |
-| **优势** | Pixman SIMD 像素合成成熟、裁剪/遮罩一致性高、矩形填充与混合快。 | 体积紧凑、跨帧保留矢量几何复用效率高、MIT 许可证。 |
+| **优势** | Pixman SIMD 像素合成成熟、裁剪/遮罩一致性高、矩形填充与混合快，已接入 `acc2d.h` 卸载。 | 体积紧凑、跨帧保留矢量几何复用效率高，已接入 `acc2d.h` 矩形与图像卸载，MIT 许可证。 |
 | **编译开关** | `-DASTER_BACKEND_CAIRO=ON` | `-DASTER_BACKEND_THORVG=ON` |
 | **运行时查询** | `aster_backend_compiled(ASTER_CAIRO)` | `aster_backend_compiled(ASTER_THORVG)` |
 | **切换方式** | 在 `aster_graphics_create()` / `aster_view_create()` 时选定（不支持单场景热切换）。 | 同左。 |

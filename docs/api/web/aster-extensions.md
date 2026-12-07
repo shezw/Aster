@@ -80,7 +80,7 @@ English | [简体中文](../../zh-CN/api/web/aster-extensions.md)
 
 ## 5. Built-in `aster.ui` (Dialogs, Toasts & Progress)
 
-Always available in graphical hosts (even when `DEVICE_ENABLE=OFF`):
+Always available in graphical hosts (even when `EMB_ENABLE=OFF`):
 
 ```js
 // Async alert / confirm / prompt + non-blocking toast

@@ -10,7 +10,7 @@ Aster exposes one retained C11 2D scene graph backed by either **Cairo/Pixman** 
 
 | Dimension | `ASTER_CAIRO` (Cairo + Pixman) | `ASTER_THORVG` (ThorVG CPU) |
 | --- | --- | --- |
-| **Strengths** | Mature Pixman SIMD pixel compositing, strong clip/mask fidelity, fast opaque/blended rectangle fills. | Compact C++ core, strong retained vector scene reuse across frames, MIT license. |
+| **Strengths** | Mature Pixman SIMD pixel compositing, strong clip/mask fidelity, fast opaque/blended rectangle fills, wired to `acc2d.h`. | Compact C++ core, strong retained vector scene reuse across frames, wired to `acc2d.h` rect/image offload, MIT license. |
 | **Build Toggle** | `-DASTER_BACKEND_CAIRO=ON` | `-DASTER_BACKEND_THORVG=ON` |
 | **Runtime Check** | `aster_backend_compiled(ASTER_CAIRO)` | `aster_backend_compiled(ASTER_THORVG)` |
 | **Switching** | Selected at `aster_graphics_create()` / `aster_view_create()` (no hot switching per scene). | Same. |

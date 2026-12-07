@@ -9,31 +9,28 @@ Aster is designed for products where every megabyte of RAM, every millisecond of
 No POSIX, Win32, SDL, or RTOS headers cross `include/aster/aster.h`. A host integrates Aster by filling a small callback table:
 
 - **Required primitives**: `allocate` / `deallocate`, monotonic clock `now_ns`, and random-access file callbacks (`file_open`, `file_read_at`, `file_close`).
-- **Optional capabilities**: `wake` (cross-thread/ISR wakeup), `file_map` (zero-copy XIP/Flash read-only view), `wall_time_ms` + `timezone_offset_minutes`, `random_bytes` (for TLS, XML hash salt, and `crypto.getRandomValues`), `clipboard_write_text`, `screen` / `device_pixel_ratio`, and `parallel_for` (synchronous multi-core dispatch).
-- **Explicit security policy (`AsterPolicy`)**: Independently toggle `local_files`, `network`, `remote_resources`, `remote_to_local`, and `devices` per instance.
+- **Optional capabilities**: `wake` (cross-thread/ISR wakeup), `file_map` (zero-copy XIP/Flash read-only view), `file_mmap_ro` / `file_munmap` (demand-paged PBT bundle mapping), `wall_time_ms` + `timezone_offset_minutes`, `random_bytes` (for TLS, XML hash salt, and `crypto.getRandomValues`), `clipboard_write_text`, `screen` / `device_pixel_ratio`, and `parallel_for` (synchronous multi-core dispatch).
+- **Explicit security policy (`AsterPolicy`)**: Independently toggle `local_files`, `network`, `remote_resources`, `remote_to_local`, and `emb` per instance.
 
 ## 2. Granular Compile-Time Stripping
 
-Every major capability—and even individual peripheral classes, methods, and events—can be excluded at CMake configure time so unused code never enters your binary:
+Every major capability—and every `aster.emb` peripheral domain—can be excluded at CMake configure time so unused code never enters your binary:
 
-- **Core vs. Document vs. View**: Build `aster` standalone (resource + device + network), add `aster_html` + `aster_script` (headless DOM/JS), or add `aster_view` + `aster_graphics` (full GUI).
+- **Core vs. Document vs. View**: Build `aster` standalone (resource + `aster.emb` + network), add `aster_html` + `aster_script` (headless DOM/JS), or add `aster_view` + `aster_graphics` (full GUI).
 - **Network stack (`NET_ENABLE=OFF` by default)**: Independently enable `HTTP_ENABLE`, `WEBSOCKET_ENABLE`, and `TLS_ENABLE` (Mbed TLS with instance-scoped memory, entropy, and CA trust—never touches OS trust stores).
 - **Document & media codecs**: Toggle `XML_ENABLE`, `SVG_ENABLE`, `BACKDROP_FILTER_ENABLE`, `WOFF2_ENABLE`, `WEBP_ENABLE`, `ASTER_INDEXED_DB`, `ASTER_SYSTEM_INTL`.
 - **Single or dual graphics backend**: Compile Cairo/Pixman, ThorVG, or both (`ASTER_BACKEND_CAIRO`, `ASTER_BACKEND_THORVG`), and drop SDL completely with `ASTER_HEADLESS_ONLY=ON`.
 
 See [CMake Build Profiles API](api/embedded/cmake-profiles.md) for the complete option matrix.
 
-## 3. Device Access v3 (14 Typed Peripheral Classes)
+## 3. Standardized Embedded Bridge (`aster.emb` & `AsterRing`)
 
-Embedded Web apps need safe, low-overhead hardware access without ad-hoc JSON bridges. **Device Access v3** (`include/aster/device.h`, `device_methods.h`) provides a typed C provider registry that automatically projects into `aster.device` in JavaScript:
+Embedded Web apps need safe, low-overhead hardware access without ad-hoc JSON bridges. **`aster.emb`** (`include/aster/emb.h`) and **`AsterRing`** (`include/aster/ring.h`) provide a single-schema, budgeted C11 provider bridge projected into JavaScript/TypeScript:
 
-- **14 built-in classes + `CUSTOM`**: `gpio`, `uart`, `ble`, `wlan`, `i2c`, `spi`, `pwm`, `adc`, `dac`, `can`, `block`, `kv`, `sensor`, `power`, and `custom`.
-- **Per-class, per-method, per-event CMake stripping**: Turn on only the exact hardware surface your product ships (e.g., `-DDEVICE_I2C_ENABLE=ON -DDEVICE_I2C_SCAN_ENABLE=OFF`).
-- **Dual sync/async model**: Drivers independently supply async (`Promise` with `.cancel()`) and/or `Sync` callbacks. Missing callbacks simply do not appear on the JS object, so apps probe capabilities cleanly via `typeof dev.write === 'function'`.
-- **Allocation-free atomic state snapshots**: `aster_device_publish()` swaps bounded double-buffered arenas with zero heap allocation and coalesces `statechange` notifications.
-- **Portable event recording & replay**: Encode and replay hardware events using the binary `ADE1` format (`aster_device_event_encode/decode/replay`).
-
-> *Note:* Device Access v3 already powers real embedded prototypes and continues to be standardized—see [Roadmap](roadmap.md).
+- **Four L0 primitives**: **Invoke** (async `Promise` w/ `AbortSignal` plus zero-promise sync-only fast path `callSync` / `*Sync`), **State** (coalesced `snapshot()`), **Event** (typed enum subscriptions via `on()`), and **Ring** (`openRing()`).
+- **15 standard domains + first-class `custom(ns)`**: `ble` (GAP + dynamic GATT), `bt`, `wlan`, `uart`, `i2c`, `spi`, `gpio`, `pwm`, `adc`, `kv`, `storage`, `display`, `input`, `power`, `imu`, plus open-namespace `custom(ns)` services with zero core edits. Audio/video/camera pipelines remain cleanly separated in the Media layer.
+- **Single-schema TypeScript & runtime frozen enums**: Generated from `tools/emb_catalog.py` into [`docs/api/aster-emb.d.ts`](api/aster-emb.d.ts) and `<aster/emb_config.h>`, with per-domain CMake toggles (`-DEMB_<DOMAIN>_ENABLE=ON|OFF`) and zero symbols when `-DEMB_ENABLE=OFF`.
+- **Lock-free 32-bit `AsterRing` SPSC channels**: Built on `_Atomic uint32_t` (Xtensa LX7 / Cortex-M33 friendly), power-of-two capacity, tear-free `Overwrite` / `DropNew` / `Backpressure` policies, compact 3-byte `I24Le` packing (25% RAM savings), and zero-GC `drainInto(TypedArray)` consumption.
 
 ## 4. `MCU_OPTIMIZE` Mode
 
@@ -49,5 +46,5 @@ Debugging an embedded UI shouldn't require a desktop window manager:
 ## Related API Reference
 
 - [Core & Platform C API](api/embedded/core-platform.md)
-- [Device Provider v3 C API](api/embedded/device-provider.md) · [Device JS API](api/web/device-js.md)
+- [`aster.emb` & `AsterRing` C API](api/embedded/emb-provider.md) · [`aster.emb` JS / TS API](api/web/emb-js.md)
 - [Meditation Capture & Console API](api/graphics/meditation-capture.md)

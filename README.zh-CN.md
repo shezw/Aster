@@ -15,7 +15,7 @@ Aster 不是把桌面浏览器做减法，而是从零面向嵌入式 HMI、工�
 | 维度 | Aster 提供的能力 |
 | --- | --- |
 | **二进制加速体系** | `.astp` 流式免解压应用包、`.astbc` 预编译 QuickJS ROM 字节码（JS 冷加载提速 **7.6×**）、**Kernel SLOT ABI v1**（`.astb`）静态 DOM 蓝图与批量提交指令、**`.astf`** 静态位图字体，以及 **PBT**（`CSSB` / `JSB` / `PBTB` + 多架构 `NATV` 生成器），实现零解析冷启动与原生级交互刷新。 |
-| **嵌入式优先内核** | 纯 C11 核心、零 POSIX/SDL/RTOS 硬依赖（`AsterPlatform` 回调）、单所属线程调度、硬性实例内存预算、细粒度编译期裁剪、`MCU_OPTIMIZE` 档位、**Device Access v3**（14 类强类型外设接口），以及无屏 **Meditation** 虚拟显示与交互式 JS 控制台。 |
+| **嵌入式优先内核** | 纯 C11 核心、零 POSIX/SDL/RTOS 硬依赖（`AsterPlatform` 回调）、单所属线程调度、硬性实例内存预算、细粒度编译期裁剪、`MCU_OPTIMIZE` 档位、**`aster.emb` 与 `AsterRing`**（15 类强枚举外设域 + 一等 `custom(ns)` + 无锁 SPSC 环形缓冲），以及无屏 **Meditation** 虚拟显示与交互式 JS 控制台。 |
 | **确定性渲染管线** | 内核级 Layer Compositor（`SolidColorLayer` / `ContentLayer` / `DirectTextureLayer` / `ScrollWindowLayer`）、**`--aster-*` 策略强制对齐体系**（附 LLM 速查规范）、**Cairo/Pixman** 与 **ThorVG** 双 CPU 后端，以及厂商无关的 **2D 硬件加速 C ABI**（`acc2d.h`）。 |
 | **现代 Web 覆盖** | 自研 HTML5/CSS/布局引擎 + QuickJS：CSS Grid、Flexbox、Table、`position: sticky`、`@layer`、`@container`、滤镜、阴影、WAAPI、Shadow DOM、Custom Elements、各类 Observer、Canvas 2D、内联/外部 SVG、Fetch/Streams/WebSocket/TLS、Storage/IndexedDB、ICU BiDi + HarfBuzz + `Intl`、PNG/JPEG/WebP。 |
 
@@ -100,8 +100,8 @@ cmake --build build-play -j 6
 
 | 目录 | 说明 |
 | --- | --- |
-| `include/aster/` | 公开 C11 头文件（`aster.h`、`document.h`、`script.h`、`view.h`、`input.h`、`graphics.h`、`acc2d.h`、`device.h`、`net.h`、`slot_abi.h` 等） |
-| `src/` | 正式 C11 实现（core、resource、html、dom、css、script、view、text、image、graphics、canvas、svg、xml、net、device） |
+| `include/aster/` | 公开 C11 头文件（`aster.h`、`document.h`、`script.h`、`view.h`、`input.h`、`graphics.h`、`acc2d.h`、`emb.h`、`ring.h`、`net.h`、`slot_abi.h` 等） |
+| `src/` | 正式 C11 实现（core、resource、html、dom、css、script、view、text、image、graphics、canvas、svg、xml、net、emb） |
 | `runtime/` | CMake 模块装配、裁剪选项与锁定版 `dependencies.json` |
 | `platform/` 与 `host/` | POSIX / SDL2 / Meditation 参考平台适配与桌面 CLI 宿主 |
 | `Playground/` | 独立的 Cairo、ThorVG 与 PBT（Prebuilt Binary Turbo）实验基准 |
@@ -121,8 +121,8 @@ cmake --build build-play -j 6
   - [锁定依赖与裁剪策略](docs/zh-CN/dependencies.md)
   - [开发蓝图（草案）](docs/zh-CN/roadmap.md)
 - **面向开发者与 AI 的 API 速查**（[中文索引](docs/zh-CN/api/README.md) · [English](docs/api/README.md)）
-  - **Web 开发者**：DOM/CSS、Canvas 2D、SVG、网络与存储、`aster.device` JS、`--aster-*` 与 LLM 速查
-  - **嵌入式与宿主集成**：Core/Platform C API、Document/Script/View/Input、Device Provider v3、网络/存储 Provider、二进制加速钩子、CMake 裁剪配置
+  - **Web 开发者**：DOM/CSS、Canvas 2D、SVG、网络与存储、`aster.emb` JS 与 `AsterRing`、`--aster-*` 与 LLM 速查
+  - **嵌入式与宿主集成**：Core/Platform C API、Document/Script/View/Input、`aster.emb` 与 `AsterRing` Provider、网络/存储 Provider、二进制加速钩子、CMake 裁剪配置
   - **图形与加速适配**：`acc2d.h` 2D 硬件加速 ABI、统一场景与双后端、Meditation 无屏截图
 
 ## 许可证

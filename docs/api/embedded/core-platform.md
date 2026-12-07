@@ -15,6 +15,7 @@ All runtime calls must run on the instance's **owner thread**. No POSIX, SDL, or
 | `file_open` / `file_read_at` / `file_close` | Yes | Random-access file I/O for directories and `.astp` archives. Short reads are allowed; report actual bytes via `*read`. |
 | `wake` | Rec. | Thread-safe host wakeup signal when cross-thread/ISR work is queued. |
 | `file_map` | Opt. | Zero-copy read-only pointer for ROM/XIP files; stays valid until `file_close`. |
+| `file_mmap_ro` / `file_munmap` | Opt. | Read-only file mapping for demand-paged binary bundles (PBT); leave `NULL` on platforms without OS `mmap`. |
 | `wall_time_ms` / `timezone_offset_minutes` | Opt. | Real wall clock & local UTC offset (minutes west of UTC) for `Date` and TLS certificate validity. |
 | `random_bytes` | Opt.\* | CSPRNG output. **Required** for TLS handshakes, Expat XML hash salt, and `crypto.getRandomValues()`. |
 | `clipboard_write_text` | Opt. | Plain-text UTF-8 clipboard write hook. |
@@ -34,7 +35,7 @@ cfg.policy = (AsterPolicy){
     .network = false,
     .remote_resources = false,
     .remote_to_local = false,
-    .devices = true,
+    .emb = true,
 };
 cfg.disable_page_text_selection = true;  /* Ideal for touchscreen HMIs */
 cfg.user_agent_override = NULL;          /* Optional printable ASCII UA override (<= 255 B) */
