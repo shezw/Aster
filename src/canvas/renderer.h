@@ -17,6 +17,10 @@ typedef struct CanvasCompositeTile {
 } CanvasCompositeTile;
 typedef AsterStatus (*CanvasPatternShader)(void *,const CanvasPattern *,CanvasMatrix,uint8_t,bool,
                                           AsterDrawTarget,uint32_t,uint32_t);
+typedef struct CanvasFastRect {
+    int16_t x0,y0,x1,y1;
+    uint32_t argb;
+} CanvasFastRect;
 typedef struct CanvasRendererOps {
     AsterStatus (*create)(Aster *,void **);
     void (*destroy)(void *);
@@ -30,6 +34,7 @@ typedef struct CanvasRendererOps {
     bool (*bounds)(void *,double[4]); /* Conservative source ink in device space; false if empty. */
     AsterStatus (*composite)(void *,const CanvasCompositeTile *);
     CanvasPatternShader (*pattern_shader)(void *,const CanvasPattern *,CanvasMatrix,bool);
+    AsterStatus (*fill_rects)(void *,uint32_t *,uint32_t,uint32_t,const CanvasFastRect *,size_t);
 } CanvasRendererOps;
 typedef AsterStatus (*CanvasVectorPainter)(void *,AsterGraphics *,AsterDrawNode *,double,double);
 /* Optional image-format module installs a stateless provider in the drawing

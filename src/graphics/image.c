@@ -72,10 +72,21 @@ AsterStatus aster_image_set_bitmap(AsterImage *i,AsterBitmap *bitmap)
             }
         }
         if(i->hw_surface && !i->hw_surface->imported && i->hw_surface->surface.vaddr){
-            memcpy(i->hw_surface->surface.vaddr,bitmap->pixels,(size_t)i->width*i->height*4u);
+            uint32_t *dst=(uint32_t *)i->hw_surface->surface.vaddr;
+            const uint32_t *src=bitmap->pixels;
+            size_t npx=(size_t)i->width*(size_t)i->height;
+            uint32_t alpha_and=UINT32_C(0xFF000000);
+            for(size_t k=0;k<npx;++k){
+                uint32_t px=src[k];
+                dst[k]=px;
+                alpha_and&=px;
+            }
+            i->opaque=(alpha_and==UINT32_C(0xFF000000));
+            if(i->opaque)i->hw_surface->surface.flags|=ASTER_2D_SURFACE_OPAQUE;
+            else i->hw_surface->surface.flags&=~ASTER_2D_SURFACE_OPAQUE;
             i->hw_surface->surface.domain=ASTER_2D_DOMAIN_CPU_DIRTY;
             if(i->bitmap){aster_bitmap_release(i->bitmap);i->bitmap=NULL;}
-            i->pixels=(uint32_t *)i->hw_surface->surface.vaddr;
+            i->pixels=dst;
             i->revision++;
             i->layer_hash_valid=false;
             return ASTER_OK;

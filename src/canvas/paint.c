@@ -33,8 +33,14 @@ struct CanvasPaint {
     uint64_t state_epoch;
     SavedState *saved;
     size_t depth,pending,payload;
+    CanvasFastRect *fast_rects;
+    uint32_t fast_fill_argb;
+    uint16_t fast_rect_count,fast_rect_cap;
     bool lost;
     bool will_read_frequently;
+    bool change_notified;
+    bool fast_state_ok;
+    bool fast_fill_opaque;
     CanvasStateObserver observer;
 };
 static CanvasPaintState defaults(void)
@@ -63,6 +69,21 @@ AsterStatus canvas_paint_create(Aster *a,uint32_t w,uint32_t h,CanvasPaint **out
 {return canvas_paint_create_options(a,w,h,(CanvasContextOptions){.alpha=true},out);}
 CanvasContextOptions canvas_paint_options(const CanvasPaint *p)
 {return (CanvasContextOptions){!p || !p->surface.opaque,p && p->will_read_frequently};}
+static void update_fast_fill_cache(CanvasPaint *p)
+{
+    p->fast_state_ok=!p->lost && !p->clip && p->ops->fill_rects &&
+        p->state.composite==CANVAS_SOURCE_OVER && p->state.alpha==1.0 &&
+        p->state.transform.a==1.0 && p->state.transform.b==0.0 &&
+        p->state.transform.c==0.0 && p->state.transform.d==1.0 &&
+        p->state.transform.e==0.0 && p->state.transform.f==0.0;
+    if(!p->state.fill_gradient && !p->state.fill_pattern && p->state.fill.a>=254.5){
+        uint8_t r=(uint8_t)(p->state.fill.r+.5),g=(uint8_t)(p->state.fill.g+.5),b=(uint8_t)(p->state.fill.b+.5);
+        p->fast_fill_argb=UINT32_C(0xff000000)|((uint32_t)r<<16)|((uint32_t)g<<8)|(uint32_t)b;
+        p->fast_fill_opaque=true;
+    }else{
+        p->fast_fill_opaque=false;
+    }
+}
 AsterStatus canvas_paint_create_options(Aster *a,uint32_t w,uint32_t h,CanvasContextOptions options,CanvasPaint **out)
 {
     if(!out)return ASTER_INVALID;*out=NULL;
@@ -76,6 +97,7 @@ AsterStatus canvas_paint_create_options(Aster *a,uint32_t w,uint32_t h,CanvasCon
     *p=(CanvasPaint){.surface=surface,.ops=a->canvas_renderer,.state=defaults(),.path={.owner=a},.will_read_frequently=options.will_read_frequently};
     status=p->ops->create(a,&p->renderer);
     if(status!=ASTER_OK){aster_free(a,p);return status;}
+    update_fast_fill_cache(p);
     p->next=a->canvases;a->canvases=p;a->canvases_close=close_all;
     *out=p;return ASTER_OK;
 }
@@ -88,7 +110,7 @@ void canvas_paint_destroy(CanvasPaint *p)
     if(head==p)a->canvases=p->next;
     else {while(head->next!=p)head=head->next;head->next=p->next;}
     if(!a->canvases)a->canvases_close=NULL;
-    clear_saved(p);release_style(&p->state);canvas_clip_release(p->clip);canvas_path_dispose(&p->path);p->ops->destroy(p->renderer);canvas_surface_dispose(&p->surface);aster_free(a,p);
+    clear_saved(p);release_style(&p->state);canvas_clip_release(p->clip);canvas_path_dispose(&p->path);aster_free(a,p->fast_rects);p->ops->destroy(p->renderer);canvas_surface_dispose(&p->surface);aster_free(a,p);
 }
 void canvas_paint_observe(CanvasPaint *p,CanvasStateObserver observer)
 {
@@ -98,7 +120,15 @@ CanvasPaintInfo canvas_paint_info(const CanvasPaint *p)
 {
     if(!p)return (CanvasPaintInfo){0};
     return (CanvasPaintInfo){p->surface.width,p->surface.height,p->surface.revision,
-        p->pending,p->payload,p->depth,p->lost,p->state_epoch};
+        p->pending+p->fast_rect_count,p->payload+(size_t)p->fast_rect_count*sizeof(CanvasFastRect),p->depth,p->lost,p->state_epoch};
+}
+bool canvas_paint_is_lost(const CanvasPaint *p){return !p || p->lost;}
+uint64_t canvas_paint_state_epoch(const CanvasPaint *p){return p?p->state_epoch:0;}
+bool canvas_paint_note_change(CanvasPaint *p)
+{
+    if(!p || p->change_notified)return false;
+    p->change_notified=true;
+    return true;
 }
 CanvasPaintState canvas_paint_state(const CanvasPaint *p){return p?p->state:defaults();}
 static bool finite_transform(CanvasMatrix m)
@@ -117,7 +147,46 @@ AsterStatus canvas_paint_set_state(CanvasPaint *p,const CanvasPaintState *s)
     if((s->fill_pattern && (s->fill_pattern->owner!=p->surface.owner || s->fill_gradient)) || (s->stroke_pattern && (s->stroke_pattern->owner!=p->surface.owner || s->stroke_gradient)))return ASTER_INVALID;
     if((s->font && s->font->owner!=p->surface.owner) || (unsigned)s->text_align>CANVAS_TEXT_CENTER || (unsigned)s->text_baseline>CANVAS_TEXT_BOTTOM || (unsigned)s->text_direction>CANVAS_TEXT_RTL)return ASTER_INVALID;
     if(!isfinite(s->dash_offset) || (s->dash && s->dash->owner!=p->surface.owner))return ASTER_INVALID;
-    CanvasPaintState next=*s;retain_style(&next);release_style(&p->state);p->state=next;return ASTER_OK;
+    CanvasPaintState next=*s;retain_style(&next);release_style(&p->state);p->state=next;update_fast_fill_cache(p);return ASTER_OK;
+}
+AsterStatus canvas_paint_set_solid_color(CanvasPaint *p,bool stroke,CanvasColor color)
+{
+    AsterStatus status=available(p);if(status!=ASTER_OK)return status;
+    if(!valid_color(color))return ASTER_INVALID;
+    if(stroke){
+        if(p->state.stroke_gradient){canvas_gradient_release(p->state.stroke_gradient);p->state.stroke_gradient=NULL;}
+        if(p->state.stroke_pattern){canvas_pattern_release(p->state.stroke_pattern);p->state.stroke_pattern=NULL;}
+        p->state.stroke=color;
+    }else{
+        if(p->state.fill_gradient){canvas_gradient_release(p->state.fill_gradient);p->state.fill_gradient=NULL;}
+        if(p->state.fill_pattern){canvas_pattern_release(p->state.fill_pattern);p->state.fill_pattern=NULL;}
+        p->state.fill=color;
+        if(color.a>=254.5){
+            uint8_t r=(uint8_t)(color.r+.5),g=(uint8_t)(color.g+.5),b=(uint8_t)(color.b+.5);
+            p->fast_fill_argb=UINT32_C(0xff000000)|((uint32_t)r<<16)|((uint32_t)g<<8)|(uint32_t)b;
+            p->fast_fill_opaque=true;
+        }else{
+            p->fast_fill_opaque=false;
+        }
+    }
+    return ASTER_OK;
+}
+AsterStatus canvas_paint_set_solid_rgba8(CanvasPaint *p,bool stroke,uint8_t r,uint8_t g,uint8_t b,uint8_t a)
+{
+    AsterStatus status=available(p);if(status!=ASTER_OK)return status;
+    CanvasColor color={(double)r,(double)g,(double)b,(double)a};
+    if(stroke){
+        if(p->state.stroke_gradient){canvas_gradient_release(p->state.stroke_gradient);p->state.stroke_gradient=NULL;}
+        if(p->state.stroke_pattern){canvas_pattern_release(p->state.stroke_pattern);p->state.stroke_pattern=NULL;}
+        p->state.stroke=color;
+    }else{
+        if(p->state.fill_gradient){canvas_gradient_release(p->state.fill_gradient);p->state.fill_gradient=NULL;}
+        if(p->state.fill_pattern){canvas_pattern_release(p->state.fill_pattern);p->state.fill_pattern=NULL;}
+        p->state.fill=color;
+        p->fast_fill_opaque=(a==255u);
+        if(a==255u)p->fast_fill_argb=UINT32_C(0xff000000)|((uint32_t)r<<16)|((uint32_t)g<<8)|(uint32_t)b;
+    }
+    return ASTER_OK;
 }
 AsterStatus canvas_paint_save(CanvasPaint *p)
 {
@@ -130,7 +199,7 @@ AsterStatus canvas_paint_restore(CanvasPaint *p)
 {
     AsterStatus status=available(p);if(status!=ASTER_OK)return status;
     if(p->saved){SavedState *s=p->saved;release_style(&p->state);p->state=s->value;canvas_clip_release(p->clip);p->clip=s->clip;
-        p->saved=s->next;--p->depth;aster_free(p->surface.owner,s);}
+        p->saved=s->next;--p->depth;aster_free(p->surface.owner,s);update_fast_fill_cache(p);}
     return ASTER_OK;
 }
 AsterStatus canvas_paint_reset(CanvasPaint *p,uint32_t w,uint32_t h)
@@ -140,21 +209,46 @@ AsterStatus canvas_paint_reset(CanvasPaint *p,uint32_t w,uint32_t h)
     CanvasSurface check;
     AsterStatus status=canvas_surface_init(&check,p->surface.owner,w,h);if(status!=ASTER_OK)return status;
     p->ops->reset(p->renderer);p->pending=p->payload=0;p->queued_clip_id=0;
+    p->fast_rect_count=0;p->change_notified=false;
+    aster_free(p->surface.owner,p->fast_rects);p->fast_rects=NULL;p->fast_rect_cap=0;
     status=canvas_surface_reset(&p->surface,w,h);
     clear_saved(p);release_style(&p->state);canvas_clip_release(p->clip);p->clip=NULL;canvas_path_dispose(&p->path);p->state=defaults();++p->state_epoch;p->lost=false;
+    update_fast_fill_cache(p);
     if(p->observer.reset)p->observer.reset(p->observer.context);return status;
 }
 static AsterStatus lose(CanvasPaint *p,AsterStatus reason)
 {
     p->ops->reset(p->renderer);p->pending=p->payload=0;p->queued_clip_id=0;
+    p->fast_rect_count=0;p->change_notified=false;
+    aster_free(p->surface.owner,p->fast_rects);p->fast_rects=NULL;p->fast_rect_cap=0;
     (void)canvas_surface_reset(&p->surface,p->surface.width,p->surface.height);
     clear_saved(p);release_style(&p->state);p->state=defaults();++p->state_epoch;canvas_clip_release(p->clip);p->clip=NULL;canvas_path_dispose(&p->path);p->lost=true;
+    p->fast_state_ok=false;p->fast_fill_opaque=false;
     if(p->observer.reset)p->observer.reset(p->observer.context);return reason;
 }
 void canvas_paint_abandon(CanvasPaint *p){if(p)(void)lose(p,ASTER_LIMIT);}
+static AsterStatus flush_fast_rects(CanvasPaint *p)
+{
+    if(!p->fast_rect_count)return ASTER_OK;
+    uint32_t *pixels=NULL;
+    AsterStatus status=canvas_surface_draw_pixels(&p->surface,&pixels);
+    if(status==ASTER_OK && pixels)
+        status=p->ops->fill_rects(p->renderer,pixels,p->surface.width,p->surface.height,p->fast_rects,p->fast_rect_count);
+    if(status!=ASTER_OK)return lose(p,status);
+    p->fast_rect_count=0;
+    if(pixels)canvas_surface_did_draw(&p->surface);
+    return ASTER_OK;
+}
 AsterStatus canvas_paint_flush(CanvasPaint *p)
 {
-    AsterStatus status=available(p);if(status!=ASTER_OK || !p->pending)return status;
+    AsterStatus status=available(p);if(status!=ASTER_OK)return status;
+    p->change_notified=false;
+    if(!p->pending && !p->fast_rect_count)return ASTER_OK;
+    if(p->fast_rect_count){
+        status=flush_fast_rects(p);
+        if(status!=ASTER_OK)return status;
+    }
+    if(!p->pending)return ASTER_OK;
     uint32_t *pixels=NULL;status=canvas_surface_draw_pixels(&p->surface,&pixels);
     if(status==ASTER_OK && pixels)status=p->ops->render(p->renderer,pixels,p->surface.width,p->surface.height);
     if(status!=ASTER_OK)return lose(p,status);
@@ -164,8 +258,40 @@ AsterStatus canvas_paint_flush(CanvasPaint *p)
     if(pixels)canvas_surface_did_draw(&p->surface);
     return ASTER_OK;
 }
+static AsterStatus promote_fast_rects(CanvasPaint *p)
+{
+    if(!p->fast_rect_count)return ASTER_OK;
+    CanvasFastRect *rects=p->fast_rects;
+    uint16_t count=p->fast_rect_count;
+    p->fast_rect_count=0;
+    AsterStatus status=ASTER_OK;
+    for(uint16_t i=0;i<count;++i){
+        float x0=(float)rects[i].x0,y0=(float)rects[i].y0,x1=(float)rects[i].x1,y1=(float)rects[i].y1;
+        uint32_t argb=rects[i].argb;
+        AsterPathCommand cmds[5]={
+            {ASTER_MOVE,{x0,y0}},{ASTER_LINE,{x1,y0}},
+            {ASTER_LINE,{x1,y1}},{ASTER_LINE,{x0,y1}},{ASTER_CLOSE,{0}}
+        };
+        AsterColor col={(uint8_t)((argb>>16)&0xffu),(uint8_t)((argb>>8)&0xffu),(uint8_t)(argb&0xffu),255u};
+        AsterPathStyle style={.fill={.kind=ASTER_BRUSH_SOLID,.color=col},.rule=ASTER_FILL_NONZERO,
+            .stroke_width=1,.miter_limit=10};
+        size_t bytes=sizeof(cmds)+sizeof(style)+sizeof(AsterTransform)+sizeof(uint8_t);
+        if(p->pending && (p->pending>=CANVAS_PAINT_BATCH_OPERATIONS || bytes>CANVAS_PAINT_BATCH_BYTES-p->payload)){
+            status=canvas_paint_flush(p);
+            if(status!=ASTER_OK)return status;
+        }
+        status=p->ops->path(p->renderer,cmds,5,&style,ASTER_TRANSFORM_IDENTITY,255,(CanvasClipView){NULL,0,0});
+        if(status!=ASTER_OK)return lose(p,status);
+        ++p->pending;p->payload+=bytes;p->queued_clip_id=0;
+    }
+    return ASTER_OK;
+}
 static AsterStatus reserve(CanvasPaint *p,size_t bytes,size_t *charge)
 {
+    if(p->fast_rect_count){
+        AsterStatus status=(p->state.composite!=CANVAS_SOURCE_OVER)?flush_fast_rects(p):promote_fast_rects(p);
+        if(status!=ASTER_OK)return status;
+    }
     if(p->state.composite!=CANVAS_SOURCE_OVER && p->pending){AsterStatus status=canvas_paint_flush(p);if(status!=ASTER_OK)return status;}
     size_t extra=p->clip && p->clip->id!=p->queued_clip_id?p->clip->payload:0;
     if(bytes>SIZE_MAX-extra)return ASTER_LIMIT;
@@ -254,11 +380,69 @@ static AsterStatus paint_path(CanvasPaint *p,const AsterPathCommand *commands,si
 }
 AsterStatus canvas_paint_path(CanvasPaint *p,const AsterPathCommand *commands,size_t count,bool stroke,AsterFillRule rule)
 {return paint_path(p,commands,count,stroke,rule,CANVAS_MATRIX_IDENTITY);}
+static bool enqueue_fast_rect_clipped(CanvasPaint *p,int32_t ix0,int32_t iy0,int32_t ix1,int32_t iy1,uint32_t argb,AsterStatus *status_out)
+{
+    if(ix0>=ix1 || iy0>=iy1){*status_out=ASTER_OK;return true;}
+    if(ix1>INT16_MAX || iy1>INT16_MAX)return false;
+    enum { FAST_RECT_CAP = 64 };
+    if(!p->fast_rects){
+        CanvasFastRect *buf=aster_allocate(p->surface.owner,(size_t)FAST_RECT_CAP*sizeof(*buf));
+        if(!buf)return false;
+        p->fast_rects=buf;p->fast_rect_cap=FAST_RECT_CAP;
+    }
+    if(p->fast_rect_count>=p->fast_rect_cap){
+        *status_out=flush_fast_rects(p);
+        if(*status_out!=ASTER_OK)return true;
+    }
+    p->fast_rects[p->fast_rect_count++]=(CanvasFastRect){
+        (int16_t)ix0,(int16_t)iy0,(int16_t)ix1,(int16_t)iy1,argb
+    };
+    *status_out=p->fast_rect_count>=p->fast_rect_cap?flush_fast_rects(p):ASTER_OK;
+    return true;
+}
+bool canvas_paint_try_fill_rect_i32(CanvasPaint *p,int32_t x,int32_t y,int32_t w,int32_t h,AsterStatus *status_out)
+{
+    if(!p || !p->fast_state_ok || !p->fast_fill_opaque || p->pending || p->surface.owner->closed)return false;
+    if(!w || !h){*status_out=ASTER_OK;return true;}
+    int32_t sw=(int32_t)p->surface.width,sh=(int32_t)p->surface.height;
+    if(!sw || !sh){*status_out=ASTER_OK;return true;}
+    int64_t x0=x,y0=y,x1=(int64_t)x+(int64_t)w,y1=(int64_t)y+(int64_t)h;
+    if(x0>x1){int64_t t=x0;x0=x1;x1=t;}
+    if(y0>y1){int64_t t=y0;y0=y1;y1=t;}
+    if(x0<0)x0=0;if(y0<0)y0=0;if(x1>sw)x1=sw;if(y1>sh)y1=sh;
+    return enqueue_fast_rect_clipped(p,(int32_t)x0,(int32_t)y0,(int32_t)x1,(int32_t)y1,p->fast_fill_argb,status_out);
+}
+static bool try_fast_fill_rect(CanvasPaint *p,float x,float y,float w,float h,AsterStatus *status_out)
+{
+    if(!p->ops->fill_rects || p->pending || p->clip || p->state.composite!=CANVAS_SOURCE_OVER)return false;
+    if(!p->fast_fill_opaque || p->state.alpha!=1.0)return false;
+    if(!p->surface.width || !p->surface.height)return false;
+    CanvasMatrix m=p->state.transform;
+    if(m.b!=0.0 || m.c!=0.0 || m.a*m.d==0.0)return false;
+    double x0,y0,x1,y1;
+    if(p->fast_state_ok){
+        x0=(double)x;y0=(double)y;x1=(double)x+(double)w;y1=(double)y+(double)h;
+    }else{
+        x0=m.a*(double)x+m.e;y0=m.d*(double)y+m.f;
+        x1=m.a*((double)x+(double)w)+m.e;y1=m.d*((double)y+(double)h)+m.f;
+    }
+    if(!isfinite(x0)||!isfinite(y0)||!isfinite(x1)||!isfinite(y1))return false;
+    if(x0<-2147483647.0||x0>2147483647.0||x1<-2147483647.0||x1>2147483647.0||
+       y0<-2147483647.0||y0>2147483647.0||y1<-2147483647.0||y1>2147483647.0)return false;
+    int32_t ix0=(int32_t)x0,iy0=(int32_t)y0,ix1=(int32_t)x1,iy1=(int32_t)y1;
+    if((double)ix0!=x0 || (double)iy0!=y0 || (double)ix1!=x1 || (double)iy1!=y1)return false;
+    if(ix0>ix1){int32_t t=ix0;ix0=ix1;ix1=t;}
+    if(iy0>iy1){int32_t t=iy0;iy0=iy1;iy1=t;}
+    int32_t sw=(int32_t)p->surface.width,sh=(int32_t)p->surface.height;
+    if(ix0<0)ix0=0;if(iy0<0)iy0=0;if(ix1>sw)ix1=sw;if(iy1>sh)iy1=sh;
+    return enqueue_fast_rect_clipped(p,ix0,iy0,ix1,iy1,p->fast_fill_argb,status_out);
+}
 AsterStatus canvas_paint_rect(CanvasPaint *p,float x,float y,float w,float h,bool stroke)
 {
     AsterStatus status=available(p);if(status!=ASTER_OK)return status;
     if(!isfinite(x)||!isfinite(y)||!isfinite(w)||!isfinite(h)||!isfinite(x+w)||!isfinite(y+h))return ASTER_INVALID;
     if((!stroke && (!w || !h)) || (!w && !h))return ASTER_OK;
+    if(!stroke && try_fast_fill_rect(p,x,y,w,h,&status))return status;
     AsterPathCommand commands[]={{ASTER_MOVE,{x,y}},{ASTER_LINE,{x+w,y}},
         {ASTER_LINE,{x+w,y+h}},{ASTER_LINE,{x,y+h}},{ASTER_CLOSE,{0}}};
     return canvas_paint_path(p,commands,5,stroke,ASTER_FILL_NONZERO);
@@ -292,7 +476,9 @@ AsterStatus canvas_paint_current(CanvasPaint *p,bool stroke,AsterFillRule rule)
 AsterStatus canvas_paint_clip(CanvasPaint *p,AsterFillRule rule)
 {
     AsterStatus status=available(p);if(status!=ASTER_OK)return status;
-    return canvas_clip_intersect(&p->clip,&p->path,rule,p->surface.width,p->surface.height,&p->clip_serial);
+    status=canvas_clip_intersect(&p->clip,&p->path,rule,p->surface.width,p->surface.height,&p->clip_serial);
+    if(status==ASTER_OK)p->fast_state_ok=false;
+    return status;
 }
 AsterStatus canvas_paint_object(CanvasPaint *p,const CanvasPath *path,bool stroke,AsterFillRule rule)
 {
@@ -306,7 +492,9 @@ AsterStatus canvas_paint_clip_object(CanvasPaint *p,const CanvasPath *path,Aster
 {
     AsterStatus status=available(p);if(status!=ASTER_OK)return status;
     if(!path || path->owner!=p->surface.owner)return ASTER_INVALID;
-    return canvas_clip_intersect_matrix(&p->clip,path,p->state.transform,rule,p->surface.width,p->surface.height,&p->clip_serial);
+    status=canvas_clip_intersect_matrix(&p->clip,path,p->state.transform,rule,p->surface.width,p->surface.height,&p->clip_serial);
+    if(status==ASTER_OK)p->fast_state_ok=false;
+    return status;
 }
 AsterStatus canvas_paint_hit(CanvasPaint *p,const CanvasPath *path,bool stroke,AsterFillRule rule,double x,double y,bool *out)
 {

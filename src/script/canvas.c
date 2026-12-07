@@ -63,7 +63,7 @@ static void ctx2d_observe_reset(void *opaque)
 
 static void ctx2d_sync_epoch(JSContext *ctx, Canvas2DContext *c, CanvasPaint *p)
 {
-    uint64_t ep = canvas_paint_info(p).state_epoch;
+    uint64_t ep = canvas_paint_state_epoch(p);
     if (ep != c->epoch) {
         ctx2d_reset_styles_rt(JS_GetRuntime(ctx), c);
         c->epoch = ep;
@@ -97,7 +97,7 @@ static Canvas2DContext *ctx2d_get(JSContext *ctx, JSValueConst self, AsterNode *
     Canvas2DContext *c = JS_GetOpaque2(ctx, self, canvas2d_class);
     if (!c) return NULL;
     AsterNode *n = script_node(ctx, c->canvas);
-    if (!n || !dom_is(n, "canvas")) { JS_ThrowTypeError(ctx, "Illegal CanvasRenderingContext2D receiver"); return NULL; }
+    if (!n || (!n->canvas && !dom_is(n, "canvas"))) { JS_ThrowTypeError(ctx, "Illegal CanvasRenderingContext2D receiver"); return NULL; }
     if (node_out) *node_out = n;
     if (paint_out) {
         if (!n->canvas) { script_dom_error(ctx, "InvalidStateError", "No Canvas context"); return NULL; }
@@ -214,15 +214,28 @@ static JSValue ctx2d_rect_op(JSContext *ctx, JSValueConst self, int argc, JSValu
     AsterNode *n = NULL; CanvasPaint *p = NULL;
     if (!ctx2d_get(ctx, self, &n, &p)) return JS_EXCEPTION;
     if (argc < 4) return JS_ThrowTypeError(ctx, "Not enough arguments");
+    if (op == 6 &&
+        JS_VALUE_GET_TAG(argv[0]) == JS_TAG_INT &&
+        JS_VALUE_GET_TAG(argv[1]) == JS_TAG_INT &&
+        JS_VALUE_GET_TAG(argv[2]) == JS_TAG_INT &&
+        JS_VALUE_GET_TAG(argv[3]) == JS_TAG_INT) {
+        AsterStatus fst = ASTER_OK;
+        if (canvas_paint_try_fill_rect_i32(p,
+                JS_VALUE_GET_INT(argv[0]), JS_VALUE_GET_INT(argv[1]),
+                JS_VALUE_GET_INT(argv[2]), JS_VALUE_GET_INT(argv[3]), &fst)) {
+            if (canvas_paint_note_change(p)) dom_canvas_changed(n);
+            return script_status(ctx, fst);
+        }
+    }
     double v[4]; bool finite = true;
     for (unsigned i = 0; i < 4; ++i) {
         if (JS_ToFloat64(ctx, &v[i], argv[i]) < 0) return JS_EXCEPTION;
         finite = finite && isfinite(v[i]);
     }
-    if (canvas_paint_info(p).lost || !finite) return JS_UNDEFINED;
+    if (canvas_paint_is_lost(p) || !finite) return JS_UNDEFINED;
     AsterStatus st = op == 8 ? canvas_paint_clear_rect(p, v[0], v[1], v[2], v[3]) :
         canvas_paint_rect(p, (float)v[0], (float)v[1], (float)v[2], (float)v[3], op == 7);
-    dom_canvas_changed(n);
+    if (canvas_paint_note_change(p)) dom_canvas_changed(n);
     return script_status(ctx, st);
 }
 
@@ -510,11 +523,62 @@ static JSValue ctx2d_style_get(JSContext *ctx, JSValueConst self, int stroke)
     return serialize_color(ctx, stroke ? st.stroke : st.fill);
 }
 
+static int ctx2d_hex_digit(unsigned char ch)
+{
+    if (ch >= '0' && ch <= '9') return ch - '0';
+    if (ch >= 'a' && ch <= 'f') return ch - 'a' + 10;
+    if (ch >= 'A' && ch <= 'F') return ch - 'A' + 10;
+    return -1;
+}
+
+static bool ctx2d_parse_hex_fast(const char *s, size_t len, uint8_t rgba[4])
+{
+    if (len == 7 && s[0] == '#') {
+        int r0 = ctx2d_hex_digit((unsigned char)s[1]), r1 = ctx2d_hex_digit((unsigned char)s[2]);
+        int g0 = ctx2d_hex_digit((unsigned char)s[3]), g1 = ctx2d_hex_digit((unsigned char)s[4]);
+        int b0 = ctx2d_hex_digit((unsigned char)s[5]), b1 = ctx2d_hex_digit((unsigned char)s[6]);
+        if ((r0 | r1 | g0 | g1 | b0 | b1) < 0) return false;
+        rgba[0] = (uint8_t)((r0 << 4) | r1);
+        rgba[1] = (uint8_t)((g0 << 4) | g1);
+        rgba[2] = (uint8_t)((b0 << 4) | b1);
+        rgba[3] = 255u;
+        return true;
+    }
+    if (len == 4 && s[0] == '#') {
+        int r = ctx2d_hex_digit((unsigned char)s[1]);
+        int g = ctx2d_hex_digit((unsigned char)s[2]);
+        int b = ctx2d_hex_digit((unsigned char)s[3]);
+        if ((r | g | b) < 0) return false;
+        rgba[0] = (uint8_t)(r * 17);
+        rgba[1] = (uint8_t)(g * 17);
+        rgba[2] = (uint8_t)(b * 17);
+        rgba[3] = 255u;
+        return true;
+    }
+    return false;
+}
+
 static JSValue ctx2d_style_set_color(JSContext *ctx, Canvas2DContext *c, CanvasPaint *p, int stroke, JSValueConst val)
 {
     size_t len = 0;
     const char *text = JS_ToCStringLen(ctx, &len, val);
     if (!text) return JS_EXCEPTION;
+    uint8_t rgba[4];
+    if (ctx2d_parse_hex_fast(text, len, rgba)) {
+        JS_FreeCString(ctx, text);
+        ctx2d_sync_epoch(ctx, c, p);
+        if (canvas_paint_is_lost(p)) return JS_UNDEFINED;
+        AsterStatus st = canvas_paint_set_solid_rgba8(p, stroke != 0, rgba[0], rgba[1], rgba[2], rgba[3]);
+        if (st == ASTER_OK) {
+            JSValue *slot = stroke ? &c->stroke : &c->fill;
+            if (!JS_IsNull(*slot)) {
+                JS_FreeValue(ctx, *slot);
+                *slot = JS_NULL;
+            }
+        }
+        return script_status(ctx, st);
+    }
+    CanvasColor color;
     JSValue resolved = JS_UNDEFINED;
     bool cur = is_currentcolor(text, len);
     if (cur) {
@@ -532,12 +596,12 @@ static JSValue ctx2d_style_set_color(JSContext *ctx, Canvas2DContext *c, CanvasP
         val = resolved;
     }
     ctx2d_sync_epoch(ctx, c, p);
-    if (canvas_paint_info(p).lost) {
+    if (canvas_paint_is_lost(p)) {
         if (text) JS_FreeCString(ctx, text);
         JS_FreeValue(ctx, resolved);
         return JS_UNDEFINED;
     }
-    CanvasColor color; bool valid = false;
+    bool valid = false;
     AsterStatus st = text ?
         script_canvas_color_str(script_context(ctx)->owner, text, len, &color, &valid) :
         script_canvas_color(ctx, val, &color, &valid);
@@ -545,14 +609,13 @@ static JSValue ctx2d_style_set_color(JSContext *ctx, Canvas2DContext *c, CanvasP
     JS_FreeValue(ctx, resolved);
     if (st != ASTER_OK) return script_status(ctx, st);
     if (!valid) return JS_UNDEFINED;
-    CanvasPaintState state = canvas_paint_state(p);
-    if (stroke) { state.stroke = color; state.stroke_gradient = NULL; state.stroke_pattern = NULL; }
-    else { state.fill = color; state.fill_gradient = NULL; state.fill_pattern = NULL; }
-    st = canvas_paint_set_state(p, &state);
+    st = canvas_paint_set_solid_color(p, stroke != 0, color);
     if (st == ASTER_OK) {
         JSValue *slot = stroke ? &c->stroke : &c->fill;
-        JS_FreeValue(ctx, *slot);
-        *slot = JS_NULL;
+        if (!JS_IsNull(*slot)) {
+            JS_FreeValue(ctx, *slot);
+            *slot = JS_NULL;
+        }
     }
     return script_status(ctx, st);
 }

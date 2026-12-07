@@ -1,11 +1,13 @@
 /* Aster | A S T E R | 2026-11-16
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "gfx_internal.h"
+#include "acc2d_internal.h"
 #include "internal.h"
 #include "../canvas/renderer.h"
 #include "thorvg_alloc.hpp"
 #include <thorvg_capi.h>
 #include <atomic>
+#include <cmath>
 
 extern "C" {
 void aster_tvg_forget_initializer();
@@ -254,8 +256,340 @@ static Tvg_Paint update_node(AsterDrawNode *n, unsigned depth)
     }
     return p;
 }
+struct TvgAccRoundBox {
+    double ox1, oy1, ox2, oy2, rx, ry;
+};
+
+static bool extract_round_box_cmds(const AsterPathCommand *c, size_t count,
+                                   double sx, double sy, double tx, double ty,
+                                   TvgAccRoundBox *out)
+{
+    double lx1, ly1, lx2, ly2, lrx = 0.0, lry = 0.0;
+    if (count == 5 &&
+        c[0].op == ASTER_MOVE && c[1].op == ASTER_LINE &&
+        c[2].op == ASTER_LINE && c[3].op == ASTER_LINE && c[4].op == ASTER_CLOSE) {
+        lx1 = fmin(fmin(c[0].p[0], c[1].p[0]), fmin(c[2].p[0], c[3].p[0]));
+        lx2 = fmax(fmax(c[0].p[0], c[1].p[0]), fmax(c[2].p[0], c[3].p[0]));
+        ly1 = fmin(fmin(c[0].p[1], c[1].p[1]), fmin(c[2].p[1], c[3].p[1]));
+        ly2 = fmax(fmax(c[0].p[1], c[1].p[1]), fmax(c[2].p[1], c[3].p[1]));
+        for (int i = 0; i < 4; ++i) {
+            if ((fabs(c[i].p[0] - lx1) > 1e-3 && fabs(c[i].p[0] - lx2) > 1e-3) ||
+                (fabs(c[i].p[1] - ly1) > 1e-3 && fabs(c[i].p[1] - ly2) > 1e-3))
+                return false;
+        }
+    } else if (count == 10 &&
+               c[0].op == ASTER_MOVE && c[1].op == ASTER_LINE &&
+               c[2].op == ASTER_CUBIC && c[3].op == ASTER_LINE &&
+               c[4].op == ASTER_CUBIC && c[5].op == ASTER_LINE &&
+               c[6].op == ASTER_CUBIC && c[7].op == ASTER_LINE &&
+               c[8].op == ASTER_CUBIC && c[9].op == ASTER_CLOSE) {
+        ly1 = c[0].p[1];
+        lx2 = c[2].p[4];
+        ly2 = c[4].p[5];
+        lx1 = c[6].p[4];
+        if (fabs(c[1].p[1] - ly1) > 1e-3 || fabs(c[3].p[0] - lx2) > 1e-3 ||
+            fabs(c[5].p[1] - ly2) > 1e-3 || fabs(c[7].p[0] - lx1) > 1e-3 ||
+            lx2 <= lx1 || ly2 <= ly1)
+            return false;
+        double rx0 = c[0].p[0] - lx1, rx1 = lx2 - c[1].p[0];
+        double rx2 = lx2 - c[4].p[4], rx3 = c[5].p[0] - lx1;
+        double ry0 = c[7].p[1] - ly1, ry1 = c[2].p[5] - ly1;
+        double ry2 = ly2 - c[3].p[1], ry3 = ly2 - c[6].p[5];
+        if (rx0 < -1e-3 || rx1 < -1e-3 || rx2 < -1e-3 || rx3 < -1e-3 ||
+            ry0 < -1e-3 || ry1 < -1e-3 || ry2 < -1e-3 || ry3 < -1e-3)
+            return false;
+        lrx = fmax(fmax(rx0, rx1), fmax(rx2, rx3));
+        lry = fmax(fmax(ry0, ry1), fmax(ry2, ry3));
+    } else {
+        return false;
+    }
+    double p1x = sx * lx1 + tx, p2x = sx * lx2 + tx;
+    double p1y = sy * ly1 + ty, p2y = sy * ly2 + ty;
+    out->ox1 = fmin(p1x, p2x);
+    out->ox2 = fmax(p1x, p2x);
+    out->oy1 = fmin(p1y, p2y);
+    out->oy2 = fmax(p1y, p2y);
+    out->rx = fabs(sx) * lrx;
+    out->ry = fabs(sy) * lry;
+    return out->ox2 > out->ox1 && out->oy2 > out->oy1;
+}
+
+static bool rect_strictly_inside_round_box(const TvgAccRoundBox& b,
+                                           double x1, double y1, double x2, double y2,
+                                           double margin)
+{
+    double bx1 = b.ox1 + margin, by1 = b.oy1 + margin;
+    double bx2 = b.ox2 - margin, by2 = b.oy2 - margin;
+    if (x1 < bx1 - 1e-3 || y1 < by1 - 1e-3 || x2 > bx2 + 1e-3 || y2 > by2 + 1e-3)
+        return false;
+    double rx = b.rx > margin ? (b.rx - margin) : 0.0;
+    double ry = b.ry > margin ? (b.ry - margin) : 0.0;
+    if (rx <= 1e-3 || ry <= 1e-3) return true;
+    const double cx[4] = { x1, x2, x1, x2 };
+    const double cy[4] = { y1, y1, y2, y2 };
+    for (int i = 0; i < 4; ++i) {
+        double dx = 0.0, dy = 0.0;
+        if (cx[i] < bx1 + rx) dx = (bx1 + rx) - cx[i];
+        else if (cx[i] > bx2 - rx) dx = cx[i] - (bx2 - rx);
+        if (cy[i] < by1 + ry) dy = (by1 + ry) - cy[i];
+        else if (cy[i] > by2 - ry) dy = cy[i] - (by2 - ry);
+        if (dx > 0.0 && dy > 0.0) {
+            double u = dx / rx, v = dy / ry;
+            if (u * u + v * v > 1.0 - 1e-3) return false;
+        }
+    }
+    return true;
+}
+
+static bool intersect_px_rect(AsterPixelRect a, AsterPixelRect b, AsterPixelRect *out)
+{
+    uint32_t x0 = a.x > b.x ? a.x : b.x;
+    uint32_t y0 = a.y > b.y ? a.y : b.y;
+    uint32_t ax1 = a.x + a.width, bx1 = b.x + b.width;
+    uint32_t ay1 = a.y + a.height, by1 = b.y + b.height;
+    uint32_t x1 = ax1 < bx1 ? ax1 : bx1;
+    uint32_t y1 = ay1 < by1 ? ay1 : by1;
+    if (x1 <= x0 || y1 <= y0) return false;
+    *out = { x0, y0, x1 - x0, y1 - y0 };
+    return true;
+}
+
+struct TvgAccOp {
+    enum { FILL, BLIT } kind;
+    AsterPixelRect dst_rect;
+    AsterColor color;
+    bool opaque;
+    Aster2DSurface *src;
+    AsterPixelRect src_rect;
+    uint8_t global_alpha;
+    AsterImageSampling sampling;
+};
+
+struct TvgAccCollector {
+    AsterGraphics *g;
+    Aster2DSurface *dst;
+    TvgAccOp ops[64];
+    unsigned count;
+};
+
+static bool collect_acc2d_node(TvgAccCollector *col, AsterDrawNode *n, unsigned depth,
+                               double p_sx, double p_sy, double p_tx, double p_ty,
+                               uint8_t p_op, AsterPixelRect clip)
+{
+    if (!n || depth > 64) return false;
+    if (n->opacity == 0u || p_op == 0u) return true;
+    if (n->mask_source || n->persp || n->blend_mode != 0u) return false;
+
+    const AsterTransform& m = n->transform;
+    if (fabs(m.b) > 1e-5 || fabs(m.c) > 1e-5 || m.a < 0.0f || m.d < 0.0f) return false;
+    double sx = p_sx * (double)m.a;
+    double sy = p_sy * (double)m.d;
+    double tx = p_sx * (double)m.e + p_tx;
+    double ty = p_sy * (double)m.f + p_ty;
+    if (sx <= 1e-6 || sy <= 1e-6) return true;
+
+    AsterPixelRect cur_clip = clip;
+    if (n->clip_region) return false;
+    if (n->clip) {
+        TvgAccRoundBox cb;
+        if (!extract_round_box_cmds(n->clip->commands, n->clip->count, sx, sy, tx, ty, &cb))
+            return false;
+        int64_t ix1 = (int64_t)floor(cb.ox1), iy1 = (int64_t)floor(cb.oy1);
+        int64_t ix2 = (int64_t)ceil(cb.ox2), iy2 = (int64_t)ceil(cb.oy2);
+        if (ix1 < 0) ix1 = 0; if (iy1 < 0) iy1 = 0;
+        if (ix2 > (int64_t)col->dst->width) ix2 = col->dst->width;
+        if (iy2 > (int64_t)col->dst->height) iy2 = col->dst->height;
+        if (ix2 <= ix1 || iy2 <= iy1) return true;
+        AsterPixelRect cbox = { (uint32_t)ix1, (uint32_t)iy1, (uint32_t)(ix2 - ix1), (uint32_t)(iy2 - iy1) };
+        if (!intersect_px_rect(cur_clip, cbox, &cur_clip)) return true;
+        if (!rect_strictly_inside_round_box(cb, cur_clip.x, cur_clip.y,
+                                            cur_clip.x + cur_clip.width, cur_clip.y + cur_clip.height, 0.0))
+            return false;
+    }
+
+    uint8_t eff_op = (p_op == 255u) ? n->opacity : (uint8_t)(((unsigned)p_op * (unsigned)n->opacity + 127u) / 255u);
+    if (eff_op == 0u) return true;
+
+    if (n->kind == ASTER_NODE_GROUP) {
+        unsigned before = col->count;
+        for (AsterDrawNode *c = n->first; c; c = c->next) {
+            if (!collect_acc2d_node(col, c, depth + 1, sx, sy, tx, ty, eff_op, cur_clip))
+                return false;
+        }
+        /* Group opacity across multiple visible leaves is not distributive. */
+        if (n->opacity < 255u && (col->count - before) > 1u) return false;
+        return true;
+    }
+
+    if (n->kind == ASTER_NODE_PATH) {
+        if (!n->path || !n->path->count) return true;
+        /* Fast reject via local bounds before inspecting geometry. */
+        AsterBounds lb = aster_node_local_bounds(n);
+        if (lb.valid) {
+            double wx1 = sx * lb.x1 + tx, wy1 = sy * lb.y1 + ty;
+            double wx2 = sx * lb.x2 + tx, wy2 = sy * lb.y2 + ty;
+            if (wx2 <= (double)cur_clip.x - 1.0 || wx1 >= (double)(cur_clip.x + cur_clip.width) + 1.0 ||
+                wy2 <= (double)cur_clip.y - 1.0 || wy1 >= (double)(cur_clip.y + cur_clip.height) + 1.0)
+                return true;
+        }
+        if (n->style.stroke.kind != ASTER_BRUSH_NONE || n->style.dash) return false;
+        if (n->style.fill.kind == ASTER_BRUSH_NONE) return true;
+        if (n->style.fill.kind != ASTER_BRUSH_SOLID) return false;
+
+        /* Skip hollow CSS rounded-border rings (outer + inner view_round_rect EVENODD)
+         * when cur_clip lies strictly inside the hollow interior. */
+        if (n->path->count == 20 && n->style.rule == ASTER_FILL_EVENODD) {
+            TvgAccRoundBox outer_b, inner_b;
+            if (extract_round_box_cmds(n->path->commands, 10, sx, sy, tx, ty, &outer_b) &&
+                extract_round_box_cmds(n->path->commands + 10, 10, sx, sy, tx, ty, &inner_b) &&
+                rect_strictly_inside_round_box(inner_b, cur_clip.x, cur_clip.y,
+                                               cur_clip.x + cur_clip.width, cur_clip.y + cur_clip.height, 1.0)) {
+                return true;
+            }
+            return false;
+        }
+
+        TvgAccRoundBox rb;
+        if (!extract_round_box_cmds(n->path->commands, n->path->count, sx, sy, tx, ty, &rb))
+            return false;
+        double x1 = fmax(rb.ox1, (double)cur_clip.x);
+        double y1 = fmax(rb.oy1, (double)cur_clip.y);
+        double x2 = fmin(rb.ox2, (double)(cur_clip.x + cur_clip.width));
+        double y2 = fmin(rb.oy2, (double)(cur_clip.y + cur_clip.height));
+        if (x2 <= x1 || y2 <= y1) return true;
+        if (rb.rx > 1.001 || rb.ry > 1.001) {
+            if (!rect_strictly_inside_round_box(rb, x1, y1, x2, y2, 0.5))
+                return false;
+        }
+        if (fabs(x1 - round(x1)) > 1e-3 || fabs(x2 - round(x2)) > 1e-3 ||
+            fabs(y1 - round(y1)) > 1e-3 || fabs(y2 - round(y2)) > 1e-3)
+            return false;
+
+        AsterColor c = n->style.fill.color;
+        if (eff_op < 255u) c.a = (uint8_t)(((unsigned)c.a * (unsigned)eff_op + 127u) / 255u);
+        if (c.a == 0u) return true;
+        if (col->count >= 64) return false;
+        AsterPixelRect dr = {
+            (uint32_t)llround(x1), (uint32_t)llround(y1),
+            (uint32_t)(llround(x2) - llround(x1)), (uint32_t)(llround(y2) - llround(y1))
+        };
+        const Aster2DCaps& caps = col->g->domain->acc2d_caps;
+        uint64_t area = (uint64_t)dr.width * (uint64_t)dr.height;
+        if (caps.min_fill_area_px && area < caps.min_fill_area_px) return false;
+        if (c.a == 255u) {
+            if (!(caps.op_caps & ASTER_2D_CAP_SOLID_FILL)) return false;
+        } else {
+            if (!(caps.op_caps & ASTER_2D_CAP_SOLID_FILL_BLEND)) return false;
+            if (col->dst->format != ASTER_2D_FMT_XRGB8888 && !(col->dst->flags & ASTER_2D_SURFACE_OPAQUE))
+                return false;
+        }
+        col->ops[col->count++] = { TvgAccOp::FILL, dr, c, c.a == 255u, nullptr, {}, 255u, ASTER_IMAGE_NEAREST };
+        return true;
+    }
+
+    if (n->kind == ASTER_NODE_IMAGE) {
+        AsterImage *img = n->image;
+        if (!img || !img->width || !img->height) return true;
+        double wx1 = tx, wy1 = ty;
+        double wx2 = tx + sx * (double)img->width;
+        double wy2 = ty + sy * (double)img->height;
+        if (wx2 <= (double)cur_clip.x || wx1 >= (double)(cur_clip.x + cur_clip.width) ||
+            wy2 <= (double)cur_clip.y || wy1 >= (double)(cur_clip.y + cur_clip.height))
+            return true;
+        if (fabs(sx - 1.0) > 1e-4 || fabs(sy - 1.0) > 1e-4) return false;
+        if (fabs(tx - round(tx)) > 1e-3 || fabs(ty - round(ty)) > 1e-3) return false;
+
+        int64_t ix = llround(tx), iy = llround(ty);
+        int64_t ox1 = ix > (int64_t)cur_clip.x ? ix : (int64_t)cur_clip.x;
+        int64_t oy1 = iy > (int64_t)cur_clip.y ? iy : (int64_t)cur_clip.y;
+        int64_t ox2 = (ix + (int64_t)img->width) < (int64_t)(cur_clip.x + cur_clip.width)
+                          ? (ix + (int64_t)img->width) : (int64_t)(cur_clip.x + cur_clip.width);
+        int64_t oy2 = (iy + (int64_t)img->height) < (int64_t)(cur_clip.y + cur_clip.height)
+                          ? (iy + (int64_t)img->height) : (int64_t)(cur_clip.y + cur_clip.height);
+        if (ox2 <= ox1 || oy2 <= oy1) return true;
+
+        Aster2DSurface *src = aster_acc2d_resolve_image(col->g, img);
+        if (!src) return false;
+        const Aster2DCaps& caps = col->g->domain->acc2d_caps;
+        uint64_t area = (uint64_t)(ox2 - ox1) * (uint64_t)(oy2 - oy1);
+        bool need_blend = !img->opaque || eff_op < 255u;
+        uint32_t min_a = need_blend ? caps.min_blend_area_px : caps.min_blit_area_px;
+        if (min_a && area < min_a) return false;
+        if (!need_blend) {
+            if (!(caps.op_caps & ASTER_2D_CAP_COPY_BLIT)) return false;
+        } else if (img->opaque && eff_op < 255u) {
+            if (!(caps.op_caps & ASTER_2D_CAP_GLOBAL_ALPHA)) return false;
+            if (!(caps.op_caps & (ASTER_2D_CAP_BLEND_STRAIGHT_SRCOVER | ASTER_2D_CAP_BLEND_PREMUL_SRCOVER)))
+                return false;
+        } else if (!img->opaque && eff_op == 255u) {
+            if (!(caps.op_caps & ASTER_2D_CAP_BLEND_PREMUL_SRCOVER)) return false;
+        } else {
+            if (!(caps.op_caps & ASTER_2D_CAP_MULTI_ALPHA) ||
+                !(caps.op_caps & ASTER_2D_CAP_BLEND_PREMUL_SRCOVER))
+                return false;
+        }
+        if (col->count >= 64) return false;
+        AsterPixelRect sr = { (uint32_t)(ox1 - ix), (uint32_t)(oy1 - iy), (uint32_t)(ox2 - ox1), (uint32_t)(oy2 - oy1) };
+        AsterPixelRect dr = { (uint32_t)ox1, (uint32_t)oy1, (uint32_t)(ox2 - ox1), (uint32_t)(oy2 - oy1) };
+        col->ops[col->count++] = { TvgAccOp::BLIT, dr, {}, img->opaque && eff_op == 255u, src, sr, eff_op, ASTER_IMAGE_NEAREST };
+        return true;
+    }
+
+    return false;
+}
+
+static bool try_thorvg_acc2d_region(AsterGraphics *g, AsterColor clear, bool clear_target)
+{
+    Aster2DSurface *dst = aster_acc2d_active_target(g);
+    if (!dst || !g->root) return false;
+    AsterPixelRect region = g->region.width
+                                ? g->region
+                                : AsterPixelRect{ 0, 0, g->target.width, g->target.height };
+    if (!region.width || !region.height) return false;
+
+    TvgAccCollector col = { g, dst, {}, 0 };
+    if (!collect_acc2d_node(&col, g->root, 0, 1.0, 1.0, 0.0, 0.0, 255u, region))
+        return false;
+
+    /* Skip earlier occluded ops (and clear) if a later opaque op covers the entire region. */
+    unsigned start = 0;
+    bool need_clear = clear_target;
+    for (unsigned i = 0; i < col.count; ++i) {
+        const TvgAccOp& op = col.ops[i];
+        if (op.opaque &&
+            op.dst_rect.x <= region.x && op.dst_rect.y <= region.y &&
+            op.dst_rect.x + op.dst_rect.width >= region.x + region.width &&
+            op.dst_rect.y + op.dst_rect.height >= region.y + region.height) {
+            start = i;
+            need_clear = false;
+        }
+    }
+
+    if (need_clear) {
+        if (!aster_acc2d_try_fill(g, dst, region, nullptr, clear, true))
+            return false;
+    }
+    for (unsigned i = start; i < col.count; ++i) {
+        const TvgAccOp& op = col.ops[i];
+        bool ok = false;
+        if (op.kind == TvgAccOp::FILL) {
+            ok = aster_acc2d_try_fill(g, dst, op.dst_rect, nullptr, op.color, op.opaque);
+        } else {
+            ok = aster_acc2d_try_blit(g, op.src, op.src_rect, dst, op.dst_rect, nullptr,
+                                      op.opaque || (op.src->flags & ASTER_2D_SURFACE_OPAQUE) != 0u,
+                                      op.global_alpha, op.sampling, ASTER_2D_XFORM_NONE);
+        }
+        if (!ok) return false;
+    }
+    return true;
+}
+
 static AsterStatus render(AsterGraphics *g, AsterColor clear, bool clear_target)
 {
+    if (g->target_surface && g->domain && g->domain->acc2d_active &&
+        try_thorvg_acc2d_region(g, clear, clear_target)) {
+        return ASTER_OK;
+    }
     auto s = static_cast<TvgState *>(g->backend_data);
     uint32_t workers = aster_parallel_workers(g->domain->owner);
     if (workers > 4u) workers = 4u;

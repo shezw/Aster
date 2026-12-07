@@ -70,8 +70,14 @@ typedef struct {void *context;void (*reset)(void *);void (*destroy)(void *);} Ca
 void canvas_paint_observe(CanvasPaint *,CanvasStateObserver);
 void canvas_paint_destroy(CanvasPaint *);
 CanvasPaintInfo canvas_paint_info(const CanvasPaint *);
+bool canvas_paint_is_lost(const CanvasPaint *);
+uint64_t canvas_paint_state_epoch(const CanvasPaint *);
+bool canvas_paint_note_change(CanvasPaint *);
 CanvasPaintState canvas_paint_state(const CanvasPaint *);
 AsterStatus canvas_paint_set_state(CanvasPaint *,const CanvasPaintState *);
+AsterStatus canvas_paint_set_solid_color(CanvasPaint *,bool stroke,CanvasColor);
+AsterStatus canvas_paint_set_solid_rgba8(CanvasPaint *,bool stroke,uint8_t r,uint8_t g,uint8_t b,uint8_t a);
+bool canvas_paint_try_fill_rect_i32(CanvasPaint *,int32_t x,int32_t y,int32_t w,int32_t h,AsterStatus *status_out);
 AsterStatus canvas_paint_save(CanvasPaint *);
 AsterStatus canvas_paint_restore(CanvasPaint *);
 AsterStatus canvas_paint_build(CanvasPaint *,CanvasPathOperation,const double *);

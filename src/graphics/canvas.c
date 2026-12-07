@@ -26,6 +26,24 @@ static AsterStatus create(Aster *a,void **out)
     if(status!=ASTER_OK){aster_free(a,r);return status;}
     *out=r;return ASTER_OK;
 }
+static bool import_canvas_target(AsterGraphics *g,uint32_t *pixels,uint32_t width,uint32_t height,Aster2DSurface *out)
+{
+    if(!g || !g->domain || !pixels || !width || !height || !out)return false;
+    AsterGraphicsDomain *d=g->domain;
+    if(!d->acc2d_active || !(d->acc2d_caps.mem_caps & ASTER_2D_MEM_IMPORT_VADDR) || !d->acc2d.import_vaddr)
+        return false;
+    size_t stride=(size_t)width*4u;
+    size_t bytes=stride*(size_t)height;
+    return d->acc2d.import_vaddr(d->acc2d.context,pixels,width,height,(uint32_t)stride,bytes,
+                                 ASTER_2D_FMT_ARGB8888_PREMUL,out)==ASTER_OK;
+}
+static void release_canvas_target(AsterGraphics *g,Aster2DSurface *surf)
+{
+    if(!g || !g->domain || !surf)return;
+    AsterGraphicsDomain *d=g->domain;
+    if(d->acc2d_active && d->acc2d.release_import)
+        d->acc2d.release_import(d->acc2d.context,surf);
+}
 static void destroy(void *opaque)
 {CanvasRenderer *r=opaque;Aster *a=r->graphics->owner;aster_graphics_destroy(r->graphics);aster_free(a,r);}
 static void reset(void *opaque)
@@ -161,24 +179,115 @@ static bool try_fast_opaque_rects(AsterGraphics *g,uint32_t *pixels,uint32_t wid
     for(const AsterDrawNode *n=root->first;n;n=n->next){
         if(!extract_opaque_int_rect(n,rx,ry,&x0,&y0,&x1,&y1,&argb))return false;
     }
+    Aster2DSurface imported={0};
+    Aster2DSurface *hw_dst=import_canvas_target(g,pixels,width,height,&imported)?&imported:NULL;
+    uint64_t min_hw_area=hw_dst?(uint64_t)g->domain->acc2d_caps.min_fill_area_px:UINT64_MAX;
+    if(min_hw_area<512u)min_hw_area=512u;
+    bool cpu_mode=false;
     int32_t iw=(int32_t)width,ih=(int32_t)height;
     for(const AsterDrawNode *n=root->first;n;n=n->next){
         (void)extract_opaque_int_rect(n,rx,ry,&x0,&y0,&x1,&y1,&argb);
         if(x0<0)x0=0;if(y0<0)y0=0;if(x1>iw)x1=iw;if(y1>ih)y1=ih;
         if(x0>=x1 || y0>=y1)continue;
+        uint32_t rw=(uint32_t)(x1-x0),rh=(uint32_t)(y1-y0);
+        uint64_t area=(uint64_t)rw*(uint64_t)rh;
+        /* Avoid HW<->CPU D-Cache ping-pong: stay on HW while rects meet min_fill_area_px,
+         * drop to L1 CPU loop for small rects, and only re-enter HW for genuinely large fills. */
+        bool want_hw=hw_dst && (area>=(cpu_mode?4096u:min_hw_area));
+        if(want_hw){
+            AsterColor col={ (uint8_t)((argb>>16)&0xffu), (uint8_t)((argb>>8)&0xffu), (uint8_t)(argb&0xffu), 255u };
+            AsterPixelRect rect={ (uint32_t)x0, (uint32_t)y0, rw, rh };
+            if(x0==0 && y0==0 && rw==width && rh==height)
+                hw_dst->domain=ASTER_2D_DOMAIN_CLEAN;
+            if(aster_acc2d_try_fill(g,hw_dst,rect,NULL,col,true)){
+                cpu_mode=false;
+                continue;
+            }
+        }
+        if(hw_dst && hw_dst->domain==ASTER_2D_DOMAIN_HW_DIRTY){
+            (void)aster_acc2d_ensure_cpu(g,hw_dst,NULL);
+        }
+        cpu_mode=true;
         for(int32_t y=y0;y<y1;++y){
             uint32_t *row=pixels+(size_t)y*width+x0;
             for(int32_t x=x0;x<x1;++x)*row++=argb;
         }
+        if(hw_dst)hw_dst->domain=ASTER_2D_DOMAIN_CPU_DIRTY;
+    }
+    if(hw_dst){
+        if(hw_dst->domain==ASTER_2D_DOMAIN_HW_DIRTY){
+            (void)aster_acc2d_ensure_cpu(g,hw_dst,NULL);
+        }
+        release_canvas_target(g,hw_dst);
     }
     return true;
+}
+static AsterStatus fill_rects(void *opaque,uint32_t *pixels,uint32_t width,uint32_t height,
+                              const CanvasFastRect *rects,size_t count)
+{
+    if(!pixels || !width || !height || !rects || !count)return ASTER_OK;
+    AsterGraphics *g=((CanvasRenderer *)opaque)->graphics;
+    Aster2DSurface imported={0};
+    Aster2DSurface *hw_dst=import_canvas_target(g,pixels,width,height,&imported)?&imported:NULL;
+    uint64_t min_hw_area=hw_dst?(uint64_t)g->domain->acc2d_caps.min_fill_area_px:UINT64_MAX;
+    if(min_hw_area<512u)min_hw_area=512u;
+    bool cpu_mode=false;
+    int32_t iw=(int32_t)width,ih=(int32_t)height;
+    for(size_t i=0;i<count;++i){
+        int32_t x0=rects[i].x0,y0=rects[i].y0,x1=rects[i].x1,y1=rects[i].y1;
+        uint32_t argb=rects[i].argb;
+        if(x0<0)x0=0;if(y0<0)y0=0;if(x1>iw)x1=iw;if(y1>ih)y1=ih;
+        if(x0>=x1 || y0>=y1)continue;
+        uint32_t rw=(uint32_t)(x1-x0),rh=(uint32_t)(y1-y0);
+        uint64_t area=(uint64_t)rw*(uint64_t)rh;
+        bool want_hw=hw_dst && (area>=(cpu_mode?4096u:min_hw_area));
+        if(want_hw){
+            AsterColor col={ (uint8_t)((argb>>16)&0xffu), (uint8_t)((argb>>8)&0xffu), (uint8_t)(argb&0xffu), 255u };
+            AsterPixelRect rect={ (uint32_t)x0, (uint32_t)y0, rw, rh };
+            if(x0==0 && y0==0 && rw==width && rh==height)
+                hw_dst->domain=ASTER_2D_DOMAIN_CLEAN;
+            if(aster_acc2d_try_fill(g,hw_dst,rect,NULL,col,true)){
+                cpu_mode=false;
+                continue;
+            }
+        }
+        if(hw_dst && hw_dst->domain==ASTER_2D_DOMAIN_HW_DIRTY){
+            (void)aster_acc2d_ensure_cpu(g,hw_dst,NULL);
+        }
+        cpu_mode=true;
+        for(int32_t y=y0;y<y1;++y){
+            uint32_t *row=pixels+(size_t)y*width+x0;
+            for(int32_t x=x0;x<x1;++x)*row++=argb;
+        }
+        if(hw_dst)hw_dst->domain=ASTER_2D_DOMAIN_CPU_DIRTY;
+    }
+    if(hw_dst){
+        if(hw_dst->domain==ASTER_2D_DOMAIN_HW_DIRTY){
+            (void)aster_acc2d_ensure_cpu(g,hw_dst,NULL);
+        }
+        release_canvas_target(g,hw_dst);
+    }
+    return ASTER_OK;
 }
 static AsterStatus render(void *opaque,uint32_t *pixels,uint32_t width,uint32_t height)
 {
     AsterGraphics *g=((CanvasRenderer *)opaque)->graphics;
     if(try_fast_opaque_rects(g,pixels,width,height))return ASTER_OK;
     AsterStatus status=aster_graphics_target(g,(AsterDrawTarget){pixels,width,height,width});
-    return status==ASTER_OK?aster_graphics_render_over(g):status;
+    if(status!=ASTER_OK)return status;
+    Aster2DSurface imported={0};
+    Aster2DSurface *hw_dst=import_canvas_target(g,pixels,width,height,&imported)?&imported:NULL;
+    if(hw_dst)g->target_surface=hw_dst;
+    status=aster_graphics_render_over(g);
+    if(hw_dst){
+        if(hw_dst->domain==ASTER_2D_DOMAIN_HW_DIRTY){
+            AsterStatus sst=aster_acc2d_ensure_cpu(g,hw_dst,NULL);
+            if(status==ASTER_OK)status=sst;
+        }
+        g->target_surface=NULL;
+        release_canvas_target(g,hw_dst);
+    }
+    return status;
 }
 static AsterStatus render_region(void *opaque,uint32_t *pixels,uint32_t width,uint32_t height,uint32_t x,uint32_t y)
 {
@@ -235,4 +344,4 @@ static CanvasPatternShader pattern_shader(void *opaque,const CanvasPattern *patt
 #endif
     return shade_pixman;
 }
-const CanvasRendererOps aster_canvas_renderer={create,destroy,reset,path,image,render,vector,render_region,bounds,composite,pattern_shader};
+const CanvasRendererOps aster_canvas_renderer={create,destroy,reset,path,image,render,vector,render_region,bounds,composite,pattern_shader,fill_rects};
