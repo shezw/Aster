@@ -26,6 +26,7 @@
 
 - **内存能力**：`ASTER_2D_MEM_ALLOC_SURFACE`、`MEM_IMPORT_VADDR` *（仅限 IOMMU 零拷贝）*、`MEM_CACHE_COHERENT`、`MEM_EXTERNAL_TARGET`、`MEM_SYNC_RECT`。
 - **扩展视觉特效（v1 尾部可选钩子）**：`ASTER_2D_CAP_BLEND_MODES_EXT`（`PLUS_LIGHTER` / `SCREEN` / `MULTIPLY` 混合模式）、`ASTER_2D_CAP_COLOR_MATRIX`（`color_matrix()` 4×5 RGBA 颜色矩阵）、`ASTER_2D_CAP_MASK_BLIT`（`mask_blit()` A8 遮罩调制拷贝，用于圆角毛玻璃）、`ASTER_2D_CAP_PERSPECTIVE`（`persp_blit()` 2.5D 透视四边形拷贝）；卸载统计见 `Aster2DStats.{hw_mask_blits,hw_color_matrices,hw_persp_blits}`。
+- **硬件图像解码、光标契约与多矩形提交**：`ASTER_2D_CAP_DECODE_JPEG` / `ASTER_2D_CAP_DECODE_PNG`（`decode_image()` 零拷贝解码到驱动分配的 `Aster2DSurface`，不支持子格式时返回 `ASTER_UNSUPPORTED` 自动回退 CPU 解码）、`ASTER_2D_CAP_HW_CURSOR`（`set_cursor()` / `aster_graphics_set_cursor()` / `aster_view_set_cursor()` 适配硬件光标层，单平面显示则回退至刷屏前双脏区 save-under 软绘），以及多矩形脏区提交（`aster_graphics_present()` / `aster_view_present_acc2d()`）；统计见 `Aster2DStats.{hw_image_decodes,hw_batches,hw_waits}`。
 - **对齐与尺寸约束**：`addr_align_bytes`、`stride_align_bytes`、`size_align_bytes`、`rect_{x,y,w,h}_align`、`min_{width,height}`、`max_{src,dst}_{width,height}`、`min/max_scale_q16`。
 - **软硬调度阈值**：`min_fill_area_px`、`min_blit_area_px`、`min_blend_area_px`（避免极小矩形的 syscall/cache 开销倒挂 CPU NEON）。
 
