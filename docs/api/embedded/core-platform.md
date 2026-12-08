@@ -21,6 +21,20 @@ All runtime calls must run on the instance's **owner thread**. No POSIX, SDL, or
 | `clipboard_write_text` | Opt. | Plain-text UTF-8 clipboard write hook. |
 | `device_pixel_ratio`, `screen`, `identity`, `platform_name` | Opt. | Display density, `window.screen`, User-Agent (`os`, `architecture`, `form_factor`, `device_family`), `navigator.platform`. |
 | `parallel_workers` / `parallel_for` | Opt. | Synchronous fork-join helper across host CPU cores (caller = worker 0); `NULL` runs single-threaded. |
+| `sync` (`AsterSyncOps`) | Opt.\* | Platform-owned synchronization primitives (`create`/`destroy`/`lock`/`unlock`, optional `try_lock`, `read_lock`/`read_unlock`). **Required** when `parallel_workers > 1`. |
+
+## Platform Synchronization (`AsterSyncOps`)
+
+Aster never embeds lock state inside `struct Aster` (which often resides in external PSRAM without cross-core exclusive monitors). Multi-core hosts own lock storage via opaque `void *` handles:
+
+| `AsterLockKind` | Semantics | Fallback when Unsupported |
+| --- | --- | --- |
+| `ASTER_LOCK_MUTEX` | Non-recursive blocking mutex; may be held across `allocate()`/`deallocate()`; never used in ISRs. | Required when `parallel_workers > 1`. |
+| `ASTER_LOCK_FAST` | Short non-blocking critical section (no allocation or callbacks while held; e.g. `os_unfair_lock`, internal-SRAM spinlock). | `create()` returns `NULL` -> Aster automatically falls back to `ASTER_LOCK_MUTEX`. |
+| `ASTER_LOCK_RW` | Reader-writer lock (`lock`/`unlock` = exclusive writer, `read_lock`/`read_unlock` = shared reader). | `create()` returns `NULL` -> falls back to `ASTER_LOCK_MUTEX`; `read_lock`/`read_unlock == NULL` -> uses exclusive `lock`/`unlock`. |
+
+- **Fail-closed guard**: If `parallel_workers > 1` with `parallel_for != NULL`, but `sync` (`create`/`destroy`/`lock`/`unlock`) is incomplete or core lock creation fails, Aster clamps effective `parallel_workers` to `1` instead of running lockless.
+- **Single-threaded hosts** (`parallel_workers <= 1`) leave `sync` zero-initialized with zero lock overhead.
 
 ## `AsterConfig` & `AsterPolicy`
 

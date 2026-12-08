@@ -21,6 +21,20 @@
 | `clipboard_write_text` | 可选 | 纯文本 UTF-8 剪贴板写入钩子。 |
 | `device_pixel_ratio`、`screen`、`identity`、`platform_name` | 可选 | 显示倍率、`window.screen`、User-Agent（`os`/`architecture`/`form_factor`/`device_family`）与 `navigator.platform`。 |
 | `parallel_workers` / `parallel_for` | 可选 | 宿主多核同步分叉合并调度（调用线程为 worker 0）；置 `NULL` 则单线程执行。 |
+| `sync`（`AsterSyncOps`） | 可选\* | 平台托管的同步原语（`create`/`destroy`/`lock`/`unlock`，可选 `try_lock`、`read_lock`/`read_unlock`）。**`parallel_workers > 1` 时必需**。 |
+
+## 平台同步契约（`AsterSyncOps`）
+
+Aster 绝不将锁状态内嵌在 `struct Aster` 中（MCU 场景下其常位于缺乏跨核全局独占监视器的外置 PSRAM），所有锁体内存与放置策略完全由平台通过不透明 `void *` 句柄掌控：
+
+| `AsterLockKind` | 语义约定 | 平台不支持时的自动降级 |
+| --- | --- | --- |
+| `ASTER_LOCK_MUTEX` | 非递归阻塞互斥锁；允许跨 `allocate()`/`deallocate()` 持有；绝不在中断中使用。 | `parallel_workers > 1` 时必需。 |
+| `ASTER_LOCK_FAST` | 微秒级短临界区锁（持有期间不分配内存、不调回调；如 `os_unfair_lock`、内部 SRAM 自旋锁）。 | `create()` 返回 `NULL` 时自动降级为 `ASTER_LOCK_MUTEX`。 |
+| `ASTER_LOCK_RW` | 读写锁（`lock`/`unlock` 为独占写锁，`read_lock`/`read_unlock` 为共享读锁）。 | `create()` 返回 `NULL` 时降级为 `ASTER_LOCK_MUTEX`；省略 `read_lock`/`read_unlock` 时退化为独占 `lock`/`unlock`。 |
+
+- **Fail-Closed 保护**：当配置了 `parallel_workers > 1` 与 `parallel_for`，但 `sync`（`create`/`destroy`/`lock`/`unlock`）缺失或锁创建失败时，Aster 自动将有效并发度钳回 `1`，不会无锁裸跑。
+- **单线程宿主**（`parallel_workers <= 1`）无需填写 `sync`，零锁开销。
 
 ## `AsterConfig` 与 `AsterPolicy`
 

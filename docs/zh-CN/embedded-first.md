@@ -9,7 +9,7 @@ Aster 面向每一兆内存、每一毫秒启动耗时与每一条外设链路�
 `include/aster/aster.h` 不引入任何 POSIX、Win32、SDL 或 RTOS 头文件。宿主只需填写一张简洁的回调表即可完成接入：
 
 - **必需原语**：`allocate` / `deallocate`、单调时钟 `now_ns`、以及随机读文件回调（`file_open`、`file_read_at`、`file_close`）。
-- **可选能力**：`wake`（跨线程/中断唤醒）、`file_map`（Flash/XIP 只读零拷贝视图）、`file_mmap_ro` / `file_munmap`（按需分页 PBT 二进制包映射）、`wall_time_ms` + `timezone_offset_minutes`、`random_bytes`（供 TLS、XML 哈希盐与 `crypto.getRandomValues`）、`clipboard_write_text`、`screen` / `device_pixel_ratio`，以及 `parallel_for`（同步多核分叉合并加速）。
+- **可选能力**：`wake`（跨线程/中断唤醒）、`file_map`（Flash/XIP 只读零拷贝视图）、`file_mmap_ro` / `file_munmap`（按需分页 PBT 二进制包映射）、`wall_time_ms` + `timezone_offset_minutes`、`random_bytes`（供 TLS、XML 哈希盐与 `crypto.getRandomValues`）、`clipboard_write_text`、`screen` / `device_pixel_ratio`，以及 `parallel_for` + `sync`（`AsterSyncOps` 平台托管锁，支持 `MUTEX`/`FAST`/`RW` 能力自动降级与缺锁 Fail-Closed 钳回单线程）。
 - **显式安全策略（`AsterPolicy`）**：按实例独立控制 `local_files`、`network`、`remote_resources`、`remote_to_local` 与 `emb` 权限边界。
 
 ## 2. 细粒度编译期裁剪
@@ -30,7 +30,7 @@ Aster 面向每一兆内存、每一毫秒启动耗时与每一条外设链路�
 - **四条 L0 原语**：**Invoke**（支持 `AbortSignal` 的异步 `Promise` + 零 Promise 同步快路径 `callSync` / `*Sync`）、**State**（合并覆盖 `snapshot()`）、**Event**（按标准枚举订阅 `on()`）与 **Ring**（`openRing()`）。
 - **15 个标准域 + 一等 `custom(ns)`**：覆盖 `ble`（GAP + 动态 GATT）、`bt`、`wlan`、`uart`、`i2c`、`spi`、`gpio`、`pwm`、`adc`、`kv`、`storage`、`display`、`input`、`power`、`imu`，以及零改核接入产品专属能力的 `custom(ns)`；音视频与摄像头管线保持在独立多媒体层边界外。
 - **单一 Schema 强枚举与按域裁剪**：由 `tools/emb_catalog.py` 统一生成 [`docs/api/aster-emb.d.ts`](../api/aster-emb.d.ts) 与 `<aster/emb_config.h>`；支持 `-DEMB_<DOMAIN>_ENABLE=ON|OFF` 按域裁剪，`-DEMB_ENABLE=OFF` 时零符号编译。
-- **无锁 32 位 `AsterRing` SPSC 通道**：采用 `_Atomic uint32_t`（适配 Xtensa LX7 / Cortex-M33）、2 的幂容量、抗撕裂 `Overwrite` / `DropNew` / `Backpressure` 策略、3 字节紧凑 `I24Le`（省 25% RAM）以及零 GC `drainInto(TypedArray)` 批量消费。
+- **无锁 32 位 `AsterRing` SPSC 通道**：采用零 RMW 单写者加载/存储 `_Atomic uint32_t` 计数（即使外置 PSRAM 缺乏跨核独占监视器亦可安全运行）、2 的幂容量、抗撕裂 `Overwrite` / `DropNew` / `Backpressure` 策略、3 字节紧凑 `I24Le`（省 25% RAM）以及零 GC `drainInto(TypedArray)` 批量消费。
 
 ## 4. `MCU_OPTIMIZE` 性能档位
 

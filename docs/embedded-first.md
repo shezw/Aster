@@ -9,7 +9,7 @@ Aster is designed for products where every megabyte of RAM, every millisecond of
 No POSIX, Win32, SDL, or RTOS headers cross `include/aster/aster.h`. A host integrates Aster by filling a small callback table:
 
 - **Required primitives**: `allocate` / `deallocate`, monotonic clock `now_ns`, and random-access file callbacks (`file_open`, `file_read_at`, `file_close`).
-- **Optional capabilities**: `wake` (cross-thread/ISR wakeup), `file_map` (zero-copy XIP/Flash read-only view), `file_mmap_ro` / `file_munmap` (demand-paged PBT bundle mapping), `wall_time_ms` + `timezone_offset_minutes`, `random_bytes` (for TLS, XML hash salt, and `crypto.getRandomValues`), `clipboard_write_text`, `screen` / `device_pixel_ratio`, and `parallel_for` (synchronous multi-core dispatch).
+- **Optional capabilities**: `wake` (cross-thread/ISR wakeup), `file_map` (zero-copy XIP/Flash read-only view), `file_mmap_ro` / `file_munmap` (demand-paged PBT bundle mapping), `wall_time_ms` + `timezone_offset_minutes`, `random_bytes` (for TLS, XML hash salt, and `crypto.getRandomValues`), `clipboard_write_text`, `screen` / `device_pixel_ratio`, and `parallel_for` + `sync` (`AsterSyncOps` platform-owned locks with `MUTEX`/`FAST`/`RW` capability fallback and fail-closed single-thread clamping).
 - **Explicit security policy (`AsterPolicy`)**: Independently toggle `local_files`, `network`, `remote_resources`, `remote_to_local`, and `emb` per instance.
 
 ## 2. Granular Compile-Time Stripping
@@ -30,7 +30,7 @@ Embedded Web apps need safe, low-overhead hardware access without ad-hoc JSON br
 - **Four L0 primitives**: **Invoke** (async `Promise` w/ `AbortSignal` plus zero-promise sync-only fast path `callSync` / `*Sync`), **State** (coalesced `snapshot()`), **Event** (typed enum subscriptions via `on()`), and **Ring** (`openRing()`).
 - **15 standard domains + first-class `custom(ns)`**: `ble` (GAP + dynamic GATT), `bt`, `wlan`, `uart`, `i2c`, `spi`, `gpio`, `pwm`, `adc`, `kv`, `storage`, `display`, `input`, `power`, `imu`, plus open-namespace `custom(ns)` services with zero core edits. Audio/video/camera pipelines remain cleanly separated in the Media layer.
 - **Single-schema TypeScript & runtime frozen enums**: Generated from `tools/emb_catalog.py` into [`docs/api/aster-emb.d.ts`](api/aster-emb.d.ts) and `<aster/emb_config.h>`, with per-domain CMake toggles (`-DEMB_<DOMAIN>_ENABLE=ON|OFF`) and zero symbols when `-DEMB_ENABLE=OFF`.
-- **Lock-free 32-bit `AsterRing` SPSC channels**: Built on `_Atomic uint32_t` (Xtensa LX7 / Cortex-M33 friendly), power-of-two capacity, tear-free `Overwrite` / `DropNew` / `Backpressure` policies, compact 3-byte `I24Le` packing (25% RAM savings), and zero-GC `drainInto(TypedArray)` consumption.
+- **Lock-free 32-bit `AsterRing` SPSC channels**: Built on zero-RMW load/store `_Atomic uint32_t` counters (safe even on external PSRAM without cross-core exclusive monitors), power-of-two capacity, tear-free `Overwrite` / `DropNew` / `Backpressure` policies, compact 3-byte `I24Le` packing (25% RAM savings), and zero-GC `drainInto(TypedArray)` consumption.
 
 ## 4. `MCU_OPTIMIZE` Mode
 
