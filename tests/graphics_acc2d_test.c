@@ -2,6 +2,7 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "aster/acc2d.h"
 #include "aster/graphics.h"
+#include "aster/image.h"
 #include "posix.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,6 +29,9 @@ typedef struct {
     int waits;
     int fill_calls;
     int blit_calls;
+    int mask_fill_calls;
+    int decode_calls;
+    bool decode_unsupported;
 } Mock2D;
 
 static uint32_t premul_over(uint32_t src, uint32_t dst)
@@ -64,7 +68,9 @@ static AsterStatus mock_alloc(void *ctx, uint32_t w, uint32_t h, Aster2DPixelFor
                               uint32_t usage, Aster2DSurface *out)
 {
     Mock2D *m = ctx;
-    size_t sz = (size_t)w * (size_t)h * 4u;
+    uint32_t bpp = (fmt == ASTER_2D_FMT_A8) ? 1u : 4u;
+    size_t stride = (size_t)w * bpp;
+    size_t sz = stride * (size_t)h;
     void *p = calloc(1, sz);
     if (!p) return ASTER_NOMEM;
     m->alloc_count++;
@@ -73,7 +79,7 @@ static AsterStatus mock_alloc(void *ctx, uint32_t w, uint32_t h, Aster2DPixelFor
         .vaddr = p,
         .width = w,
         .height = h,
-        .stride_bytes = w * 4u,
+        .stride_bytes = (uint32_t)stride,
         .size_bytes = sz,
         .format = fmt,
         .usage = usage,
@@ -186,6 +192,59 @@ static AsterStatus mock_blit(void *ctx, const Aster2DBlitOp *op)
     return ASTER_OK;
 }
 
+static AsterStatus mock_mask_fill(void *ctx, const Aster2DMaskFillOp *op)
+{
+    Mock2D *m = ctx;
+    if (m->force_unsupported) return ASTER_UNSUPPORTED;
+    if (!op || !op->dst || !op->mask || op->mask->format != ASTER_2D_FMT_A8) return ASTER_INVALID;
+    m->mask_fill_calls++;
+    const uint8_t *mask = (const uint8_t *)op->mask->vaddr;
+    uint32_t *dst = (uint32_t *)op->dst->vaddr;
+    uint32_t d_stride = op->dst->stride_bytes / 4u;
+    uint32_t m_stride = op->mask->stride_bytes;
+    for (uint32_t y = 0; y < op->dst_rect.height; ++y) {
+        uint32_t dy = op->dst_rect.y + y;
+        uint32_t my = op->mask_rect.y + y;
+        for (uint32_t x = 0; x < op->dst_rect.width; ++x) {
+            uint32_t dx = op->dst_rect.x + x;
+            uint32_t mx = op->mask_rect.x + x;
+            if (op->clip && (dx < op->clip->x || dx >= op->clip->x + op->clip->width ||
+                             dy < op->clip->y || dy >= op->clip->y + op->clip->height))
+                continue;
+            uint32_t cov = mask[my * m_stride + mx];
+            if (cov == 0u) continue;
+            uint32_t sa = ((uint32_t)op->color.a * cov + 127u) / 255u;
+            uint32_t sr = ((uint32_t)op->color.r * sa + 127u) / 255u;
+            uint32_t sg = ((uint32_t)op->color.g * sa + 127u) / 255u;
+            uint32_t sb = ((uint32_t)op->color.b * sa + 127u) / 255u;
+            uint32_t sp = (sa << 24) | (sr << 16) | (sg << 8) | sb;
+            if (op->blend == ASTER_2D_BLEND_SRC) dst[dy * d_stride + dx] = sp;
+            else dst[dy * d_stride + dx] = premul_over(sp, dst[dy * d_stride + dx]);
+        }
+    }
+    return ASTER_OK;
+}
+
+static AsterStatus mock_decode_image(void *ctx, const Aster2DDecodeOp *op, Aster2DDecodeResult *out)
+{
+    Mock2D *m = ctx;
+    m->decode_calls++;
+    if (m->decode_unsupported) return ASTER_UNSUPPORTED;
+    if (!op || !op->data || op->size < 4u || !out) return ASTER_INVALID;
+    /* Produce a deterministic 4x4 HW surface for JPEG/PNG decode verification. */
+    uint32_t w = 4u, h = 4u;
+    AsterStatus st = mock_alloc(ctx, w, h, op->dst_format, ASTER_2D_USAGE_IMAGE, &out->surface);
+    if (st != ASTER_OK) return st;
+    uint32_t *px = (uint32_t *)out->surface.vaddr;
+    uint32_t fill = (op->format == ASTER_2D_DECODE_JPEG) ? 0xFF11AA22u : 0xFF3344DDu;
+    for (uint32_t i = 0; i < w * h; ++i) px[i] = fill;
+    out->natural_width = w;
+    out->natural_height = h;
+    out->opaque = true;
+    out->surface.domain = ASTER_2D_DOMAIN_HW_DIRTY;
+    return ASTER_OK;
+}
+
 static void assert_pixels_close(const uint32_t *a, const uint32_t *b, size_t n, int max_diff)
 {
     for (size_t i = 0; i < n; ++i) {
@@ -220,6 +279,8 @@ static Aster2DAccelerator make_acc(Mock2D *m, bool with_batch)
         .wait = with_batch ? mock_wait : NULL,
         .fill_rect = mock_fill,
         .blit = mock_blit,
+        .mask_fill = (m->caps.op_caps & ASTER_2D_CAP_MASK_A8_FILL) ? mock_mask_fill : NULL,
+        .decode_image = (m->caps.op_caps & (ASTER_2D_CAP_DECODE_JPEG | ASTER_2D_CAP_DECODE_PNG)) ? mock_decode_image : NULL,
     };
 }
 
@@ -525,6 +586,176 @@ int main(void)
         CHECK(aster_graphics_target_surface(g, NULL) == ASTER_OK);
         aster_graphics_reset(g);
         mock_free(&m, &hw_tgt);
+        CHECK(m.alloc_count == m.free_count);
+    }
+
+    /* 5. A8 mask_fill offload + Async Command-List Batching stats */
+    {
+        Mock2D m = {
+            .caps = {
+                .abi_version = ASTER_ACC2D_ABI_VERSION,
+                .struct_size = sizeof(Aster2DCaps),
+                .driver_name = "mock-a8-mask-batch",
+                .mem_caps = ASTER_2D_MEM_ALLOC_SURFACE,
+                .op_caps = ASTER_2D_CAP_SOLID_FILL | ASTER_2D_CAP_MASK_A8_FILL |
+                           ASTER_2D_CAP_BLEND_PREMUL_SRCOVER | ASTER_2D_CAP_ASYNC_BATCH,
+                .src_formats = ASTER_2D_FMT_ARGB8888_PREMUL | ASTER_2D_FMT_A8,
+                .dst_formats = ASTER_2D_FMT_ARGB8888_PREMUL,
+            },
+        };
+        Aster2DAccelerator acc = make_acc(&m, true);
+        Aster2DSurface hw_tgt = {0};
+        CHECK(mock_alloc(&m, 320, 320, ASTER_2D_FMT_ARGB8888_PREMUL, ASTER_2D_USAGE_TARGET, &hw_tgt) == ASTER_OK);
+
+        for (int pass = 0; pass < 2; ++pass) {
+            if (pass == 0) {
+                CHECK(aster_graphics_set_accelerator(g, NULL) == ASTER_OK);
+                CHECK(aster_graphics_target(g, ref_target) == ASTER_OK);
+            } else {
+                CHECK(aster_graphics_set_accelerator(g, &acc) == ASTER_OK);
+                CHECK(aster_graphics_target_surface(g, &hw_tgt) == ASTER_OK);
+            }
+            aster_graphics_reset(g);
+            AsterDrawNode *root = aster_graphics_root(g);
+
+            /* Large rounded rect (160x120, r=24) -> should offload to A8 mask_fill! */
+            AsterPath *rp = NULL;
+            CHECK(aster_path_create(g, &rp) == ASTER_OK);
+            CHECK(aster_path_round_rect(rp, 40, 40, 160, 120, 24) == ASTER_OK);
+            AsterPathStyle st = { .fill = { .kind = ASTER_BRUSH_SOLID, .color = { 60, 150, 230, 200 } } };
+            AsterDrawNode *pn = NULL;
+            CHECK(aster_draw_path(g, rp, &st, &pn) == ASTER_OK);
+            CHECK(aster_draw_append(root, pn) == ASTER_OK);
+
+            CHECK(aster_graphics_render(g, (AsterColor){ 24, 28, 36, 255 }) == ASTER_OK);
+            if (pass == 1) {
+                /* Async batch submitted without blocking wait until sync_target_cpu! */
+                CHECK(m.mask_fill_calls == 1);
+                CHECK(m.batch_submits >= 1);
+                CHECK(m.waits == 0);
+                CHECK(aster_graphics_sync_target_cpu(g) == ASTER_OK);
+                CHECK(m.waits >= 1);
+            }
+        }
+        Aster2DStats st = aster_graphics_acc2d_stats(g);
+        CHECK(st.hw_mask_fills == 1);
+        CHECK(st.hw_batches >= 1);
+        CHECK(st.hw_waits >= 1);
+        assert_pixels_close((const uint32_t *)hw_tgt.vaddr, ref, 320u * 320u, 2);
+
+        CHECK(aster_graphics_set_accelerator(g, NULL) == ASTER_OK);
+        CHECK(aster_graphics_target_surface(g, NULL) == ASTER_OK);
+        aster_graphics_reset(g);
+        mock_free(&m, &hw_tgt);
+        CHECK(m.alloc_count == m.free_count);
+    }
+
+    /* 6. HW JPEG/PNG decode hook + ASTER_UNSUPPORTED seamless CPU libpng fallback */
+    {
+        /* Valid minimal 1x1 red PNG (68 bytes). */
+        static const uint8_t png_1x1_red[] = {
+            0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A,
+            0x00,0x00,0x00,0x0D,0x49,0x48,0x44,0x52,
+            0x00,0x00,0x00,0x01,0x00,0x00,0x00,0x01,
+            0x08,0x02,0x00,0x00,0x00,0x90,0x77,0x53,0xDE,
+            0x00,0x00,0x00,0x0C,0x49,0x44,0x41,0x54,
+            0x08,0xD7,0x63,0xF8,0xCF,0xC0,0x00,0x00,0x03,0x01,0x01,0x00,
+            0x18,0xDD,0x8D,0xB0,
+            0x00,0x00,0x00,0x00,0x49,0x45,0x4E,0x44,0xAE,0x42,0x60,0x82
+        };
+        /* Valid minimal 2x2 solid blue JPEG (635 bytes). */
+        static const uint8_t jpeg_2x2_blue[] = {
+            0xFF,0xD8,0xFF,0xE0,0x00,0x10,0x4A,0x46,0x49,0x46,0x00,0x01,0x01,0x00,0x00,0x01,
+            0x00,0x01,0x00,0x00,0xFF,0xDB,0x00,0x43,0x00,0x02,0x01,0x01,0x01,0x01,0x01,0x02,
+            0x01,0x01,0x01,0x02,0x02,0x02,0x02,0x02,0x04,0x03,0x02,0x02,0x02,0x02,0x05,0x04,
+            0x04,0x03,0x04,0x06,0x05,0x06,0x06,0x06,0x05,0x06,0x06,0x06,0x07,0x09,0x08,0x06,
+            0x07,0x09,0x07,0x06,0x06,0x08,0x0B,0x08,0x09,0x0A,0x0A,0x0A,0x0A,0x0A,0x06,0x08,
+            0x0B,0x0C,0x0B,0x0A,0x0C,0x09,0x0A,0x0A,0x0A,0xFF,0xDB,0x00,0x43,0x01,0x02,0x02,
+            0x02,0x02,0x02,0x02,0x05,0x03,0x03,0x05,0x0A,0x07,0x06,0x07,0x0A,0x0A,0x0A,0x0A,
+            0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,
+            0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,
+            0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0x0A,0xFF,0xC0,
+            0x00,0x11,0x08,0x00,0x02,0x00,0x02,0x03,0x01,0x22,0x00,0x02,0x11,0x01,0x03,0x11,
+            0x01,0xFF,0xC4,0x00,0x1F,0x00,0x00,0x01,0x05,0x01,0x01,0x01,0x01,0x01,0x01,0x00,
+            0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x01,0x02,0x03,0x04,0x05,0x06,0x07,0x08,0x09,
+            0x0A,0x0B,0xFF,0xC4,0x00,0xB5,0x10,0x00,0x02,0x01,0x03,0x03,0x02,0x04,0x03,0x05,
+            0x05,0x04,0x04,0x00,0x00,0x01,0x7D,0x01,0x02,0x03,0x00,0x04,0x11,0x05,0x12,0x21,
+            0x31,0x41,0x06,0x13,0x51,0x61,0x07,0x22,0x71,0x14,0x32,0x81,0x91,0xA1,0x08,0x23,
+            0x42,0xB1,0xC1,0x15,0x52,0xD1,0xF0,0x24,0x33,0x62,0x72,0x82,0x09,0x0A,0x16,0x17,
+            0x18,0x19,0x1A,0x25,0x26,0x27,0x28,0x29,0x2A,0x34,0x35,0x36,0x37,0x38,0x39,0x3A,
+            0x43,0x44,0x45,0x46,0x47,0x48,0x49,0x4A,0x53,0x54,0x55,0x56,0x57,0x58,0x59,0x5A,
+            0x63,0x64,0x65,0x66,0x67,0x68,0x69,0x6A,0x73,0x74,0x75,0x76,0x77,0x78,0x79,0x7A,
+            0x83,0x84,0x85,0x86,0x87,0x88,0x89,0x8A,0x92,0x93,0x94,0x95,0x96,0x97,0x98,0x99,
+            0x9A,0xA2,0xA3,0xA4,0xA5,0xA6,0xA7,0xA8,0xA9,0xAA,0xB2,0xB3,0xB4,0xB5,0xB6,0xB7,
+            0xB8,0xB9,0xBA,0xC2,0xC3,0xC4,0xC5,0xC6,0xC7,0xC8,0xC9,0xCA,0xD2,0xD3,0xD4,0xD5,
+            0xD6,0xD7,0xD8,0xD9,0xDA,0xE1,0xE2,0xE3,0xE4,0xE5,0xE6,0xE7,0xE8,0xE9,0xEA,0xF1,
+            0xF2,0xF3,0xF4,0xF5,0xF6,0xF7,0xF8,0xF9,0xFA,0xFF,0xC4,0x00,0x1F,0x01,0x00,0x03,
+            0x01,0x01,0x01,0x01,0x01,0x01,0x01,0x01,0x01,0x00,0x00,0x00,0x00,0x00,0x00,0x01,
+            0x02,0x03,0x04,0x05,0x06,0x07,0x08,0x09,0x0A,0x0B,0xFF,0xC4,0x00,0xB5,0x11,0x00,
+            0x02,0x01,0x02,0x04,0x04,0x03,0x04,0x07,0x05,0x04,0x04,0x00,0x01,0x02,0x77,0x00,
+            0x01,0x02,0x03,0x11,0x04,0x05,0x21,0x31,0x06,0x12,0x41,0x51,0x07,0x61,0x71,0x13,
+            0x22,0x32,0x81,0x08,0x14,0x42,0x91,0xA1,0xB1,0xC1,0x09,0x23,0x33,0x52,0xF0,0x15,
+            0x62,0x72,0xD1,0x0A,0x16,0x24,0x34,0xE1,0x25,0xF1,0x17,0x18,0x19,0x1A,0x26,0x27,
+            0x28,0x29,0x2A,0x35,0x36,0x37,0x38,0x39,0x3A,0x43,0x44,0x45,0x46,0x47,0x48,0x49,
+            0x4A,0x53,0x54,0x55,0x56,0x57,0x58,0x59,0x5A,0x63,0x64,0x65,0x66,0x67,0x68,0x69,
+            0x6A,0x73,0x74,0x75,0x76,0x77,0x78,0x79,0x7A,0x82,0x83,0x84,0x85,0x86,0x87,0x88,
+            0x89,0x8A,0x92,0x93,0x94,0x95,0x96,0x97,0x98,0x99,0x9A,0xA2,0xA3,0xA4,0xA5,0xA6,
+            0xA7,0xA8,0xA9,0xAA,0xB2,0xB3,0xB4,0xB5,0xB6,0xB7,0xB8,0xB9,0xBA,0xC2,0xC3,0xC4,
+            0xC5,0xC6,0xC7,0xC8,0xC9,0xCA,0xD2,0xD3,0xD4,0xD5,0xD6,0xD7,0xD8,0xD9,0xDA,0xE2,
+            0xE3,0xE4,0xE5,0xE6,0xE7,0xE8,0xE9,0xEA,0xF2,0xF3,0xF4,0xF5,0xF6,0xF7,0xF8,0xF9,
+            0xFA,0xFF,0xDA,0x00,0x0C,0x03,0x01,0x00,0x02,0x11,0x03,0x11,0x00,0x3F,0x00,0xF2,
+            0xBA,0x28,0xA2,0xBF,0xD2,0xC3,0xFC,0xFB,0x3F,0xFF,0xD9
+        };
+
+        Mock2D m = {
+            .caps = {
+                .abi_version = ASTER_ACC2D_ABI_VERSION,
+                .struct_size = sizeof(Aster2DCaps),
+                .driver_name = "mock-bk7258-jpeg-png",
+                .mem_caps = ASTER_2D_MEM_ALLOC_SURFACE,
+                .op_caps = ASTER_2D_CAP_DECODE_JPEG | ASTER_2D_CAP_DECODE_PNG,
+                .src_formats = ASTER_2D_FMT_ARGB8888_PREMUL,
+                .dst_formats = ASTER_2D_FMT_ARGB8888_PREMUL,
+            },
+        };
+        Aster2DAccelerator acc = make_acc(&m, false);
+        CHECK(aster_graphics_set_accelerator(g, &acc) == ASTER_OK);
+
+        /* 6a. HW JPEG decode */
+        AsterBitmap *jpg_bm = NULL;
+        CHECK(aster_bitmap_decode(a, jpeg_2x2_blue, sizeof(jpeg_2x2_blue), &jpg_bm) == ASTER_OK);
+        CHECK(m.decode_calls == 1);
+        CHECK(aster_bitmap_size(jpg_bm).width == 4u && aster_bitmap_size(jpg_bm).height == 4u);
+        CHECK(aster_bitmap_pixels(jpg_bm)[0] == 0xFF11AA22u);
+        aster_bitmap_release(jpg_bm);
+
+        /* 6b. HW PNG decode */
+        AsterBitmap *png_bm = NULL;
+        CHECK(aster_bitmap_decode(a, png_1x1_red, sizeof(png_1x1_red), &png_bm) == ASTER_OK);
+        CHECK(m.decode_calls == 2);
+        CHECK(aster_bitmap_size(png_bm).width == 4u && aster_bitmap_size(png_bm).height == 4u);
+        CHECK(aster_bitmap_pixels(png_bm)[0] == 0xFF3344DDu);
+        aster_bitmap_release(png_bm);
+
+        CHECK(aster_graphics_acc2d_stats(g).hw_image_decodes == 2);
+
+        /* 6c. HW returns ASTER_UNSUPPORTED -> seamless CPU libpng + libjpeg-turbo fallback */
+        m.decode_unsupported = true;
+        AsterBitmap *fb_bm = NULL;
+        CHECK(aster_bitmap_decode(a, png_1x1_red, sizeof(png_1x1_red), &fb_bm) == ASTER_OK);
+        CHECK(m.decode_calls == 3);
+        CHECK(aster_bitmap_size(fb_bm).width == 1u && aster_bitmap_size(fb_bm).height == 1u);
+        CHECK(aster_bitmap_pixels(fb_bm)[0] == 0xFFFF0000u);
+        aster_bitmap_release(fb_bm);
+
+        AsterBitmap *fb_jpg = NULL;
+        CHECK(aster_bitmap_decode(a, jpeg_2x2_blue, sizeof(jpeg_2x2_blue), &fb_jpg) == ASTER_OK);
+        CHECK(m.decode_calls == 4);
+        CHECK(aster_bitmap_size(fb_jpg).width == 2u && aster_bitmap_size(fb_jpg).height == 2u);
+        CHECK((aster_bitmap_pixels(fb_jpg)[0] & 0xFFu) > 0xD0u); /* blue channel dominant */
+        aster_bitmap_release(fb_jpg);
+
+        CHECK(aster_graphics_set_accelerator(g, NULL) == ASTER_OK);
         CHECK(m.alloc_count == m.free_count);
     }
 

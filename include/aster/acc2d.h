@@ -120,6 +120,9 @@ typedef uint64_t Aster2DOpCaps;
 #define ASTER_2D_CAP_COLOR_MATRIX           (1ull << 23) /* 4x5 RGBA color matrix filter via color_matrix(). */
 #define ASTER_2D_CAP_MASK_BLIT              (1ull << 24) /* Source image modulated by A8 mask via mask_blit(). */
 #define ASTER_2D_CAP_PERSPECTIVE            (1ull << 25) /* 2.5D projective quad blit via persp_blit(). */
+#define ASTER_2D_CAP_DECODE_JPEG            (1ull << 26) /* Hardware JPEG decode via decode_image() (e.g. BK7258, ESP32-P4). */
+#define ASTER_2D_CAP_DECODE_PNG             (1ull << 27) /* Hardware PNG decode via decode_image(). */
+#define ASTER_2D_CAP_HW_CURSOR              (1ull << 28) /* Dedicated HW cursor plane / sprite layer via set_cursor(). */
 
 /* Static capability & hardware constraint descriptor queried once at attach time. */
 typedef struct {
@@ -262,6 +265,57 @@ typedef struct {
     bool wait_vsync;
 } Aster2DPresentOp;
 
+typedef enum {
+    ASTER_2D_DECODE_JPEG = 0,
+    ASTER_2D_DECODE_PNG  = 1
+} Aster2DDecodeFormat;
+
+/*
+ * Hardware image decode request (e.g. BK7258 HW JPEG decoder, ESP32-P4 JPEG,
+ * RK VPU/MPP JPEG, or platform image accelerator).
+ * Drivers decode directly into a HW-backed Aster2DSurface (zero intermediate
+ * CPU copy) and return ASTER_UNSUPPORTED on any unsupported sub-format
+ * (progressive/CMYK/EXIF rotation/interlaced/oversized) so Aster falls back
+ * seamlessly to libjpeg-turbo / libpng.
+ */
+typedef struct {
+    const void *data;               /* Encoded JPEG/PNG byte stream. */
+    size_t size;                    /* Encoded byte length. */
+    Aster2DDecodeFormat format;     /* ASTER_2D_DECODE_JPEG or ASTER_2D_DECODE_PNG. */
+    uint32_t max_width;             /* Optional downscale hint (0 = full natural size). */
+    uint32_t max_height;            /* Optional downscale hint (0 = full natural size). */
+    uint8_t orientation;            /* EXIF orientation 1..8 (0 or 1 = normal upright). */
+    Aster2DPixelFormat dst_format;  /* Requested pixel format (typically ARGB8888_PREMUL). */
+    uint32_t usage;                 /* Aster2DSurfaceUsage bitmask (typically IMAGE). */
+} Aster2DDecodeOp;
+
+typedef struct {
+    Aster2DSurface surface;         /* Driver-allocated surface (freed via free_surface). */
+    uint32_t natural_width;         /* Original image width before optional downscale. */
+    uint32_t natural_height;        /* Original image height before optional downscale. */
+    bool downsampled;               /* True if decoded smaller than natural dimensions. */
+    bool opaque;                    /* True if all decoded pixels have alpha == 0xFF. */
+} Aster2DDecodeResult;
+
+/*
+ * Display provider cursor contract.
+ * - Providers with a dedicated hardware cursor plane (DRM cursor plane, OS compositor,
+ *   display controller sprite layer) advertise ASTER_2D_CAP_HW_CURSOR and implement
+ *   set_cursor() to position/hide the pointer without touching the scene framebuffer.
+ * - Providers without a hardware cursor plane (e.g. single-plane VOP0 on RK3506, fbdev,
+ *   SPI/RGB LCD) leave ASTER_2D_CAP_HW_CURSOR unset (or return ASTER_UNSUPPORTED) and
+ *   fall back to a minimal-cost pre-present software overlay: restore the previous cursor
+ *   dirty rect and save-under + draw the new cursor rect immediately before scanout/flip.
+ */
+typedef struct {
+    bool visible;                   /* True to show pointer, false to hide. */
+    int32_t x;                      /* Display-space X of pointer hotspot. */
+    int32_t y;                      /* Display-space Y of pointer hotspot. */
+    int32_t hotspot_x;              /* Hotspot X offset inside sprite (0 for default arrow). */
+    int32_t hotspot_y;              /* Hotspot Y offset inside sprite (0 for default arrow). */
+    const Aster2DSurface *sprite;   /* Optional custom ARGB8888 sprite (NULL = default arrow). */
+} Aster2DCursorOp;
+
 /*
  * Satellite-implemented 2D hardware accelerator contract.
  * Rules:
@@ -334,6 +388,8 @@ typedef struct {
     AsterStatus (*mask_blit)(void *context, const Aster2DMaskBlitOp *op);
     AsterStatus (*color_matrix)(void *context, const Aster2DColorMatrixOp *op);
     AsterStatus (*persp_blit)(void *context, const Aster2DPerspBlitOp *op);
+    AsterStatus (*decode_image)(void *context, const Aster2DDecodeOp *op, Aster2DDecodeResult *out);
+    AsterStatus (*set_cursor)(void *context, const Aster2DCursorOp *op);
 } Aster2DAccelerator;
 
 /* Diagnostic counters for verifying HW offload coverage vs CPU fallback. */
@@ -346,6 +402,9 @@ typedef struct {
     uint64_t hw_mask_blits;
     uint64_t hw_color_matrices;
     uint64_t hw_persp_blits;
+    uint64_t hw_image_decodes;
+    uint64_t hw_batches;
+    uint64_t hw_waits;
     uint64_t cpu_fallbacks;
     uint64_t sync_for_hw_calls;
     uint64_t sync_for_cpu_calls;
@@ -374,6 +433,12 @@ AsterStatus aster_graphics_set_accelerator(AsterGraphics *graphics,
 AsterStatus aster_graphics_target_surface(AsterGraphics *graphics,
                                           Aster2DSurface *surface);
 AsterStatus aster_graphics_sync_target_cpu(AsterGraphics *graphics);
+AsterStatus aster_graphics_present(AsterGraphics *graphics,
+                                   const AsterPixelRect *dirty_rects,
+                                   size_t dirty_count,
+                                   bool wait_vsync);
+AsterStatus aster_graphics_set_cursor(AsterGraphics *graphics,
+                                      const Aster2DCursorOp *op);
 Aster2DStats aster_graphics_acc2d_stats(const AsterGraphics *graphics);
 
 AsterStatus aster_view_set_accelerator(AsterView *view,
@@ -383,6 +448,8 @@ AsterStatus aster_view_set_target_surface(AsterView *view,
 AsterStatus aster_view_swap_target_surface(AsterView *view,
                                            Aster2DSurface *surface);
 AsterStatus aster_view_sync_target_cpu(AsterView *view);
+AsterStatus aster_view_present_acc2d(AsterView *view, bool wait_vsync);
+AsterStatus aster_view_set_cursor(AsterView *view, const Aster2DCursorOp *op);
 Aster2DStats aster_view_acc2d_stats(const AsterView *view);
 
 #ifdef __cplusplus

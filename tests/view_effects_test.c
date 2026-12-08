@@ -556,12 +556,136 @@ static void test_easing_spring_blend_persp_scrollfx_and_hero(const char *assets)
     puts("  [PASS] linear()/spring() easing, velocity interrupts, mix-blend-mode, 2.5D perspective, parallax, Hero ViewTransition");
 }
 
+typedef struct {
+    int begins, submits, waits, fills, presents;
+    size_t last_present_count;
+} AsyncDamageAcc;
+
+static AsterStatus ad_caps(void *ctx, Aster2DCaps *c)
+{
+    (void)ctx;
+    *c = (Aster2DCaps){
+        .abi_version = ASTER_ACC2D_ABI_VERSION,
+        .struct_size = sizeof(*c),
+        .driver_name = "mock-async-multirect",
+        .mem_caps = ASTER_2D_MEM_ALLOC_SURFACE | ASTER_2D_MEM_CACHE_COHERENT,
+        .op_caps = ASTER_2D_CAP_SOLID_FILL | ASTER_2D_CAP_SOLID_FILL_BLEND |
+                   ASTER_2D_CAP_ASYNC_BATCH | ASTER_2D_CAP_PRESENT,
+        .src_formats = ASTER_2D_FMT_ARGB8888_PREMUL,
+        .dst_formats = ASTER_2D_FMT_ARGB8888_PREMUL,
+        .min_width = 2, .min_height = 2,
+        .max_src_width = 1280, .max_src_height = 720,
+        .max_dst_width = 1280, .max_dst_height = 720,
+        .min_fill_area_px = 64,
+    };
+    return ASTER_OK;
+}
+static AsterStatus ad_begin(void *ctx) { ((AsyncDamageAcc *)ctx)->begins++; return ASTER_OK; }
+static AsterStatus ad_submit(void *ctx) { ((AsyncDamageAcc *)ctx)->submits++; return ASTER_OK; }
+static AsterStatus ad_wait(void *ctx, uint64_t t) { (void)t; ((AsyncDamageAcc *)ctx)->waits++; return ASTER_OK; }
+static AsterStatus ad_fill(void *ctx, const Aster2DFillOp *op)
+{
+    ((AsyncDamageAcc *)ctx)->fills++;
+    uint32_t *dst = (uint32_t *)op->dst->vaddr;
+    uint32_t stride = op->dst->stride_bytes / 4u;
+    uint32_t px = ((uint32_t)op->color.a << 24) | ((uint32_t)op->color.r << 16) |
+                  ((uint32_t)op->color.g << 8) | op->color.b;
+    for (uint32_t y = op->rect.y; y < op->rect.y + op->rect.height; ++y)
+        for (uint32_t x = op->rect.x; x < op->rect.x + op->rect.width; ++x)
+            dst[y * stride + x] = px;
+    return ASTER_OK;
+}
+static AsterStatus ad_present(void *ctx, const Aster2DPresentOp *op)
+{
+    AsyncDamageAcc *a = (AsyncDamageAcc *)ctx;
+    a->presents++;
+    a->last_present_count = op->dirty_count;
+    return ASTER_OK;
+}
+
+static void test_multirect_damage_and_async_batching(const char *fixture_root)
+{
+    const char *html =
+        "<!doctype html><html><head><style>"
+        "html,body{margin:0;width:800px;height:480px;background:#10141c;overflow:hidden;}"
+        "#tl{position:fixed;left:10px;top:10px;width:40px;height:40px;background:#ff0000;}"
+        "#br{position:fixed;left:740px;top:420px;width:40px;height:40px;background:#00ff00;}"
+        "</style></head><body><div id='tl'></div><div id='br'></div></body></html>";
+
+    Harness h;
+    harness_init(&h, fixture_root, html);
+    OK(aster_view_resize(h.view, 800, 480));
+
+    AsyncDamageAcc drv = {0};
+    Aster2DAccelerator acc = {
+        .abi_version = ASTER_ACC2D_ABI_VERSION,
+        .struct_size = sizeof(acc),
+        .context = &drv,
+        .query_caps = ad_caps,
+        .begin_batch = ad_begin,
+        .submit_batch = ad_submit,
+        .wait = ad_wait,
+        .fill_rect = ad_fill,
+        .present = ad_present,
+    };
+    uint32_t *px = calloc(800u * 480u, 4u);
+    CHECK(px != NULL);
+    Aster2DSurface tgt = {
+        .hw_handle = px, .vaddr = px, .width = 800, .height = 480,
+        .stride_bytes = 800u * 4u, .size_bytes = 800u * 480u * 4u,
+        .format = ASTER_2D_FMT_ARGB8888_PREMUL, .flags = ASTER_2D_SURFACE_EXTERNAL,
+    };
+    OK(aster_view_set_accelerator(h.view, &acc));
+    OK(aster_view_set_target_surface(h.view, &tgt));
+    AsterDrawTarget dt = { .pixels = px, .width = 800, .height = 480, .stride_pixels = 800 };
+    AsterPixelRect dirty = {0};
+    OK(aster_view_render_changes(h.view, dt, true, &dirty));
+    aster_view_presented(h.view);
+    OK(aster_view_sync_target_cpu(h.view));
+
+    /* Reset counters and mutate BOTH far-apart corners in one frame! */
+    int prev_submits = drv.submits;
+    int prev_waits = drv.waits;
+    eval(&h, "document.getElementById('tl').style.background='#0000ff';"
+             "document.getElementById('br').style.background='#ffff00';");
+    OK(aster_pump(h.owner, 64, NULL));
+    OK(aster_view_render_changes(h.view, dt, false, &dirty));
+
+    /* Verify multi-rect damage preserved 2 disjoint rects instead of 1 full-screen 800x480 rect! */
+    const AsterPixelRect *regs = NULL;
+    size_t rcount = aster_view_present_regions(h.view, &regs);
+    CHECK(rcount == 2u);
+    uint64_t total_dirty_area = (uint64_t)regs[0].width * regs[0].height +
+                                (uint64_t)regs[1].width * regs[1].height;
+    CHECK(total_dirty_area < 20000u); /* << 800*480 = 384,000 px */
+
+    /* Verify BOTH disjoint regions batched into ONE async submit_batch with ZERO blocking wait! */
+    CHECK(drv.submits == prev_submits + 1);
+    CHECK(drv.waits == prev_waits);
+
+    /* Present multi-rect damage straight through acc2d.present() */
+    OK(aster_view_present_acc2d(h.view, false));
+    CHECK(drv.presents == 1 && drv.last_present_count == 2u);
+
+    /* Now sync CPU and verify exact rendered colors in both corners */
+    OK(aster_view_sync_target_cpu(h.view));
+    CHECK(drv.waits == prev_waits + 1);
+    CHECK((px[25u * 800u + 25u] & 0xFFFFFFu) == 0x0000FFu);
+    CHECK((px[435u * 800u + 755u] & 0xFFFFFFu) == 0xFFFF00u);
+
+    OK(aster_view_set_accelerator(h.view, NULL));
+    free(px);
+    harness_free(&h);
+    puts("  [PASS] multi-rect damage (disjoint far-apart rects) + single async command-list batching");
+}
+
 int main(int argc, char **argv)
 {
     CHECK(argc >= 2);
     test_frosted_glass_cpu_and_hw(argv[1]);
     test_scroll_physics_snap_and_trailing(argv[1]);
     test_easing_spring_blend_persp_scrollfx_and_hero(argv[1]);
+    test_multirect_damage_and_async_batching(argv[1]);
     puts("PASS: all visual & motion effects verified");
     return 0;
 }

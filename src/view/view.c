@@ -16,6 +16,7 @@
 #include "related.h"
 #include "scrollbar.h"
 #include "background_paint.h"
+#include "filter_layer.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -447,10 +448,10 @@ static uint64_t diff_style_ver(const AsterView *v, uint32_t i)
             for (const NodeStyle *p = ns->pseudos; p; p = p->pseudo_next)
                 if (p->pseudo == n->pseudo) { ns = p; break; }
         }
-        h = diff_fnv_u64(h, ns ? ns->computed_version : 0);
+        h = diff_fnv_u64(h, ns ? (ns->visual_version ? ns->visual_version : ns->computed_version) : 0);
     } else if (n->parent != UINT32_MAX) {
         const NodeStyle *pns = v->nodes[n->parent].node ? (const NodeStyle *)v->nodes[n->parent].node->style_data : NULL;
-        h = diff_fnv_u64(h, pns ? pns->computed_version : 0);
+        h = diff_fnv_u64(h, pns ? (pns->visual_version ? pns->visual_version : pns->computed_version) : 0);
     }
     if (n->style) {
         AsterColor fg = view_paint_color(n->style, CSS_COLOR);
@@ -723,14 +724,38 @@ static void diff_snap_apply_damage(AsterView *v, ViewDiffSnap *snaps, size_t old
             view_damage_box(v, (uint32_t)j);
         }
     }
-    aster_free(v->owner, mats);
-    aster_free(v->owner, clips);
     for (size_t i = 1; i < old_count && !v->damage_all; ++i) {
         if (snaps[i].matched) continue;
-        if (snaps[i].is_root_canvas) { view_damage_full(v); return; }
-        if (snaps[i].is_svg_unclipped) { view_damage_reason(v, "svg"); return; }
+        if (snaps[i].is_root_canvas) { view_damage_full(v); break; }
+        if (snaps[i].is_svg_unclipped) { view_damage_reason(v, "svg"); break; }
         view_damage_pixel_rect(v, snaps[i].screen_rect);
     }
+    /* If any damaged rect overlaps a backdrop-filter node, damage that backdrop
+     * node too so frosted glass stays consistent without forcing full-screen
+     * repaints when unrelated regions change. */
+    if (!v->damage_all && v->pending_regions.count > 0) {
+        size_t base_cnt = v->pending_regions.count;
+        for (size_t j = 1; j < v->count && !v->damage_all; ++j) {
+            const ViewNode *vn = &v->nodes[j];
+            if (!view_has_backdrop(vn)) continue;
+            bool br_ok = true;
+            AsterPixelRect br = diff_fast_screen_rect(v, (uint32_t)j, mats[j], clips[j], &br_ok);
+            if (!br_ok) { view_damage_full(v); break; }
+            if (!br.width || !br.height) continue;
+            bool hit = false;
+            for (size_t k = 0; k < base_cnt; ++k) {
+                AsterPixelRect dr = v->pending_regions.rects[k];
+                if (dr.x < br.x + br.width && dr.x + dr.width > br.x &&
+                    dr.y < br.y + br.height && dr.y + dr.height > br.y) {
+                    hit = true;
+                    break;
+                }
+            }
+            if (hit) view_damage_box(v, (uint32_t)j);
+        }
+    }
+    aster_free(v->owner, mats);
+    aster_free(v->owner, clips);
 }
 
 #if SVG_ENABLE
@@ -1023,7 +1048,7 @@ AsterStatus aster_view_update(AsterView *v)
     bool can_diff=v->retained_target.pixels!=NULL && !v->damage_all && v->count>1 &&
         v->layout_width==v->width && v->layout_height==v->height &&
         v->layout_environment==css_document_environment_revision(v->styles) &&
-        !v->filters && !v->backdrop_painted && !v->ui && !v->document_highlight &&
+        !v->filters && !v->ui && !v->document_highlight &&
         !v->has_sticky && !v->has_windows;
     if(can_diff) can_diff=diff_snap_capture(v,&diff_snaps,&diff_count,&diff_ht,&diff_mask);
     v->dirty=true;v->paint_dirty=true;
@@ -1078,7 +1103,7 @@ AsterStatus aster_view_update(AsterView *v)
     if (status==ASTER_OK) status=view_background_resources_sync(v);
     if (uprof) ut_post=aster_now_ns(v->owner)-tp;
     if (can_diff) {
-        if (status!=ASTER_OK || passes>1 || v->damage_all || v->filters || v->backdrop_painted ||
+        if (status!=ASTER_OK || passes>1 || v->damage_all || v->filters ||
             v->ui || v->has_sticky || v->has_windows || view_web_fonts_revision(v->web_fonts)!=diff_fonts) {
             view_damage_full(v);
         } else {
@@ -1190,6 +1215,19 @@ AsterStatus aster_view_sync_target_cpu(AsterView *v)
 {
     if (!v || !v->graphics) return ASTER_INVALID;
     return aster_graphics_sync_target_cpu(v->graphics);
+}
+AsterStatus aster_view_present_acc2d(AsterView *v, bool wait_vsync)
+{
+    if (!v || !v->graphics) return ASTER_INVALID;
+    const AsterPixelRect *regions = NULL;
+    size_t count = aster_view_present_regions(v, &regions);
+    if (!count) return ASTER_OK;
+    return aster_graphics_present(v->graphics, regions, count, wait_vsync);
+}
+AsterStatus aster_view_set_cursor(AsterView *v, const Aster2DCursorOp *op)
+{
+    if (!v || !v->graphics || !op) return ASTER_INVALID;
+    return aster_graphics_set_cursor(v->graphics, op);
 }
 Aster2DStats aster_view_acc2d_stats(const AsterView *v)
 {

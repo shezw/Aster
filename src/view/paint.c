@@ -163,6 +163,7 @@ void view_paint_clear(AsterView *v)
     view_range_draws_clear(v);
     v->overscan_ready=v->has_raster_ports=false;
     v->strip_root=0;
+    v->persp_root=0;
     v->strip_count=v->static_count=0;
     v->has_standalone_cards=false;
     for(size_t i=0;i<v->count;++i){
@@ -315,19 +316,28 @@ static void damage_old_persp_node(AsterView *v,uint32_t idx,const AsterPerspPayl
     if(px2>px1 && py2>py1)
         view_damage_pixel_rect(v,(AsterPixelRect){(uint32_t)px1,(uint32_t)py1,(uint32_t)(px2-px1),(uint32_t)(py2-py1)});
 }
-static AsterStatus apply_node_transform_draw(AsterView *v,uint32_t idx,AsterDrawNode *draw)
+static AsterStatus apply_node_transform_draw(AsterView *v,uint32_t idx,AsterDrawNode *draw,bool damage)
 {
     double h[9];AsterRect box={0};
     if(view_node_persp_homography(v,idx,h,&box)){
-        if(draw->persp)damage_old_persp_node(v,idx,draw->persp);
+        if(draw->persp){
+            bool same=fabs(draw->persp->bounds.x-box.x)<1e-3 &&
+                      fabs(draw->persp->bounds.y-box.y)<1e-3 &&
+                      fabs(draw->persp->bounds.width-box.width)<1e-3 &&
+                      fabs(draw->persp->bounds.height-box.height)<1e-3;
+            for(unsigned k=0;same && k<9;++k)
+                if(fabs(draw->persp->h[k]-h[k])>=1e-6)same=false;
+            if(same)return ASTER_OK;
+            if(damage)damage_old_persp_node(v,idx,draw->persp);
+        }
         AsterStatus st=aster_draw_transform(draw,ASTER_TRANSFORM_IDENTITY);
         if(st==ASTER_OK)st=aster_draw_perspective(draw,h,box);
         if(st==ASTER_OK)st=aster_draw_opacity(draw,255);
-        if(st==ASTER_OK && draw->persp)damage_old_persp_node(v,idx,draw->persp);
+        if(st==ASTER_OK && damage && draw->persp)damage_old_persp_node(v,idx,draw->persp);
         return st;
     }
     if(draw->persp){
-        damage_old_persp_node(v,idx,draw->persp);
+        if(damage)damage_old_persp_node(v,idx,draw->persp);
         aster_free(v->owner,draw->persp);
         draw->persp=NULL;
         ++draw->revision;
@@ -341,7 +351,7 @@ AsterStatus view_paint_motion(AsterView *v)
     if(v->paint_dirty)return ASTER_OK;
     if(v->paint_canvas!=canvas_source(v)){v->paint_dirty=true;return ASTER_OK;}
     for(ViewScrollDraw *r=v->scroll_draws;r;r=r->next){ViewNode *n=&v->nodes[r->node];AsterStatus status;
-        if(r->kind==1)status=apply_node_transform_draw(v,r->node,r->draw);
+        if(r->kind==1)status=apply_node_transform_draw(v,r->node,r->draw,true);
         else if(r->kind==2)status=aster_draw_opacity(r->draw,(uint8_t)lround(n->style->values[CSS_OPACITY].data.number*255));
         else if(r->kind==3 || r->kind==4)status=view_scrollbar_transform(v,r->node,r->kind-3,r->draw);
         else if(r->kind==5 || r->kind==6)status=apply_scroll_fx_node(v,r->node,r->draw,r->kind==6);
@@ -369,7 +379,7 @@ static bool prealloc_transform(const AsterView *v,uint32_t i)
 }
 static Effect effect(const AsterView *v,uint32_t i,bool content)
 {
-    while(i && i!=UINT32_MAX && i!=v->filter_root && i!=v->layer_root && i!=v->strip_root && !v->nodes[i].transform && !v->nodes[i].sticky_slot && !prealloc_transform(v,i) && !(content && (view_clips(v,i,0)||view_clips(v,i,1)))){
+    while(i && i!=UINT32_MAX && i!=v->filter_root && i!=v->layer_root && i!=v->strip_root && i!=v->persp_root && !v->nodes[i].transform && !v->nodes[i].sticky_slot && !prealloc_transform(v,i) && !(content && (view_clips(v,i,0)||view_clips(v,i,1)))){
         i=view_effect_parent(v,i);content=true;
     }
     return (Effect){i,content};
@@ -392,13 +402,13 @@ static AsterStatus effects(AsterView *v,Effect e,AsterDrawNode *parent,AsterDraw
     uint32_t index=e.index;if(index==UINT32_MAX){*out=parent;return ASTER_OK;}
     if(depth>256)return ASTER_LIMIT;
     AsterDrawNode *above=parent;AsterStatus status=ASTER_OK;
-    if(index && index!=v->filter_root && index!=v->layer_root && index!=v->strip_root)status=effects(v,effect(v,view_effect_parent(v,index),true),parent,&above,depth+1);
+    if(index && index!=v->filter_root && index!=v->layer_root && index!=v->strip_root && index!=v->persp_root)status=effects(v,effect(v,view_effect_parent(v,index),true),parent,&above,depth+1);
     if(status!=ASTER_OK)return status;
     ViewNode *n=&v->nodes[index];
-    if((n->transform || n->sticky_slot || prealloc_transform(v,index)) && index!=v->layer_root && index!=v->strip_root && (!v->filter_root || index!=v->filter_root)){AsterDrawNode *transformed;
+    if((n->transform || n->sticky_slot || prealloc_transform(v,index)) && index!=v->layer_root && index!=v->strip_root && index!=v->persp_root && (!v->filter_root || index!=v->filter_root)){AsterDrawNode *transformed;
         status=aster_draw_group(v->graphics,&transformed);
         if(status==ASTER_OK)status=aster_draw_append(above,transformed);
-        if(status==ASTER_OK)status=apply_node_transform_draw(v,index,transformed);
+        if(status==ASTER_OK)status=apply_node_transform_draw(v,index,transformed,false);
         if(status==ASTER_OK)status=record(v,transformed,index,1);
         if(status!=ASTER_OK)return status;above=transformed;
     }
@@ -726,6 +736,18 @@ static AsterStatus paint_group(AsterView *v,uint32_t index,AsterDrawNode *parent
     }
     if(!v->filter_root && !v->layer_root && !v->strip_root && index && card_eligible(v,index))
         v->has_standalone_cards=true;
+    if(!v->filter_root && !v->layer_root && !v->strip_root && !v->persp_root && index){
+        double h_tmp[9]; AsterRect b_tmp={0};
+        if(view_node_persp_homography(v,index,h_tmp,&b_tmp)){
+            AsterDrawNode *position=NULL;
+            AsterStatus status=effects(v,effect(v,index,false),parent,&position,0);
+            if(status!=ASTER_OK)return status;
+            v->persp_root=index;
+            status=paint_group_content(v,index,position,canvas,depth,scope);
+            v->persp_root=0;
+            return status;
+        }
+    }
     if(!v->filter_root && !v->layer_root && !v->strip_root && index && strip_eligible(v,index)){
         AsterDrawNode *position=NULL;
         AsterStatus status=effects(v,effect(v,index,false),parent,&position,0);
@@ -734,6 +756,7 @@ static AsterStatus paint_group(AsterView *v,uint32_t index,AsterDrawNode *parent
         v->strip_root=index;
         status=paint_group_content(v,index,position,canvas,depth,scope);
         v->strip_root=0;
+    v->persp_root=0;
         return status;
     }
     if(!v->layer_root && !v->filter_root && !v->strip_root && index && view_layer_candidate(v,index)){
@@ -1513,6 +1536,7 @@ AsterStatus view_strip_update_window(AsterView *v)
                 if(st==ASTER_OK && vis)
                     st=paint_group_content(v,c,cn->z_draw,v->paint_canvas,0,cn->z_draw);
                 v->strip_root=0;
+    v->persp_root=0;
                 if(st!=ASTER_OK)return st;
                 it->visible=vis;
             }else if(painted && !intersects(screen,evict_ov)){

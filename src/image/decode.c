@@ -165,25 +165,84 @@ static AsterStatus decode(Aster *owner,ImageStream *stream,const void *bytes,siz
     if(!bitmap)return ASTER_NOMEM;
     *bitmap=(AsterBitmap){.owner=owner,.references=1};
     AsterVendorScope scope={.owner=owner,.tag=bitmap};AsterVendorScope *previous=aster_vendor_enter(&scope);
-    MemoryInput memory={bytes,length};
-    AsterImageReader reader=stream?(AsterImageReader){stream,resource_read}:(AsterImageReader){&memory,memory_read};
-    unsigned char applied=0;
-    if(format==IMAGE_PNG)status=aster_png_decode(&reader,bitmap);
-    else if(format==IMAGE_JPEG)status=aster_jpeg_decode_scaled(&reader,bitmap,known?&known:stream?&stream->metadata.orientation:&metadata.orientation,&applied,max_dim);
-#if ASTER_WEBP_ENABLE
-    else {
-        int width=0,height=0;unsigned char *pixels=NULL;
-        status=decode_webp(stream,bytes,length,&pixels,&width,&height);
-        bitmap->width=(uint32_t)width;bitmap->height=(uint32_t)height;
-        if(status==ASTER_OK && pixels && owner->acc2d_alloc_bitmap &&
-           aster_bitmap_alloc_pixels(bitmap,(uint32_t)width,(uint32_t)height,1u<<2,false)){
-            memcpy(bitmap->pixels,pixels,(size_t)width*(size_t)height*4);
-            aster_free(owner,pixels);
-        } else {
-            bitmap->pixels=(uint32_t *)pixels;
+    unsigned char *stream_buf=NULL;
+    const void *hw_bytes=bytes;
+    size_t hw_len=length;
+    if(stream && owner->acc2d_decode_image && (format==IMAGE_JPEG || format==IMAGE_PNG)){
+        uint64_t rsize=aster_resource_size(stream->resource);
+        if(rsize>=stream->prefix_size && rsize<=8u*1024u*1024u){
+            stream_buf=aster_allocate(owner,(size_t)rsize);
+            if(stream_buf){
+                memcpy(stream_buf,stream->prefix,stream->prefix_size);
+                size_t pos=stream->prefix_size;
+                while(pos<(size_t)rsize && !stream->eof){
+                    int got=read_data(stream,(char *)(stream_buf+pos),(int)((size_t)rsize-pos));
+                    if(got<=0)break;
+                    pos+=(size_t)got;
+                }
+                if(stream->error==ASTER_OK && pos==(size_t)rsize){
+                    hw_bytes=stream_buf;
+                    hw_len=pos;
+                    stream->prefix_used=stream->prefix_size;
+                }else{
+                    aster_free(owner,stream_buf);
+                    stream_buf=NULL;
+                }
+            }
         }
     }
+    bool hw_decoded=false;
+    unsigned char applied=0;
+    if(owner->acc2d_decode_image && hw_bytes && hw_len && (format==IMAGE_JPEG || format==IMAGE_PNG)){
+        unsigned hw_fmt=(format==IMAGE_JPEG)?0u:1u;
+        uint8_t orient=0;
+        if(format==IMAGE_JPEG)
+            orient=known?known:(stream?stream->metadata.orientation:metadata.orientation);
+        uint32_t *pixels=NULL,w=0,h=0,nat_w=0,nat_h=0;
+        bool ds=false;
+        void *surf=NULL,*free_ctx=NULL;
+        void (*free_fn)(void *,void *)=NULL;
+        void (*dirty_fn)(void *)=NULL;
+        if(owner->acc2d_decode_image(owner->acc2d_state,hw_fmt,hw_bytes,hw_len,max_dim,orient,
+                                     &pixels,&w,&h,&nat_w,&nat_h,&ds,
+                                     &surf,&free_fn,&free_ctx,&dirty_fn)){
+            bitmap->pixels=pixels;
+            bitmap->width=w;
+            bitmap->height=h;
+            bitmap->natural_width=nat_w;
+            bitmap->natural_height=nat_h;
+            bitmap->downsampled=ds;
+            bitmap->hw_surface=surf;
+            bitmap->hw_free=free_fn;
+            bitmap->hw_ctx=free_ctx;
+            bitmap->hw_mark_dirty=dirty_fn;
+            applied=orient;
+            hw_decoded=true;
+        }
+    }
+    if(!hw_decoded){
+        MemoryInput memory={stream_buf?stream_buf:bytes,stream_buf?hw_len:length};
+        AsterImageReader reader=(stream && !stream_buf)
+            ?(AsterImageReader){stream,resource_read}
+            :(AsterImageReader){&memory,memory_read};
+        if(format==IMAGE_PNG)status=aster_png_decode(&reader,bitmap);
+        else if(format==IMAGE_JPEG)status=aster_jpeg_decode_scaled(&reader,bitmap,known?&known:stream?&stream->metadata.orientation:&metadata.orientation,&applied,max_dim);
+#if ASTER_WEBP_ENABLE
+        else {
+            int width=0,height=0;unsigned char *pixels=NULL;
+            status=decode_webp(stream,bytes,length,&pixels,&width,&height);
+            bitmap->width=(uint32_t)width;bitmap->height=(uint32_t)height;
+            if(status==ASTER_OK && pixels && owner->acc2d_alloc_bitmap &&
+               aster_bitmap_alloc_pixels(bitmap,(uint32_t)width,(uint32_t)height,1u<<2,false)){
+                memcpy(bitmap->pixels,pixels,(size_t)width*(size_t)height*4);
+                aster_free(owner,pixels);
+            } else {
+                bitmap->pixels=(uint32_t *)pixels;
+            }
+        }
 #endif
+    }
+    if(stream_buf)aster_free(owner,stream_buf);
     if(stream && stream->metadata.size_limit)status=ASTER_LIMIT;
     else if(scope.failed)status=ASTER_NOMEM;
     else if(stream && stream->error!=ASTER_OK)status=stream->error;

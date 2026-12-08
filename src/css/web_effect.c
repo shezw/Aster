@@ -1,6 +1,7 @@
 /* Aster | Script-controlled playback sampled by the CSS compositor | 2026-11-27
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "document_style_internal.h"
+#include "style_reuse.h"
 #include "web_effect.h"
 #include <math.h>
 static void invalidate(CssWebEffect *effect)
@@ -9,6 +10,10 @@ static void invalidate(CssWebEffect *effect)
     if (!style)
         return;
     style->animation_dirty = true;
+    if (effect->has_custom)
+        style->custom_animation_dirty = true;
+    if (effect->target && effect->target->style_data)
+        css_reuse_forget(style, effect->target->style_data);
     style->frame_valid = false;
     if (effect->owner->config.platform.wake)
         effect->owner->config.platform.wake(effect->owner->config.platform.context);
@@ -48,6 +53,8 @@ AsterStatus css_web_effect_set_properties(CssWebEffect *effect, const CssPropert
                                           bool has_custom)
 {
     effect->has_custom = has_custom;
+    if (has_custom && effect->style)
+        effect->style->custom_animation_dirty = true;
     if (!count)
         return ASTER_OK;
     CssProperty *copy = aster_allocate(effect->owner, count * sizeof(*copy));

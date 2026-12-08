@@ -79,6 +79,13 @@ struct Aster {
                                uint32_t **out_pixels, void **out_surface,
                                void (**out_free)(void *, void *), void **out_free_ctx,
                                void (**out_mark_dirty)(void *));
+    bool (*acc2d_decode_image)(void *acc2d_state, unsigned format, const void *data, size_t size,
+                               uint32_t max_dim, uint8_t orientation,
+                               uint32_t **out_pixels, uint32_t *out_w, uint32_t *out_h,
+                               uint32_t *out_nat_w, uint32_t *out_nat_h, bool *out_downsampled,
+                               void **out_surface,
+                               void (**out_free)(void *, void *), void **out_free_ctx,
+                               void (**out_mark_dirty)(void *));
     const struct CanvasRendererOps *canvas_renderer;
     void *canvases;
     void (*canvases_close)(Aster *);

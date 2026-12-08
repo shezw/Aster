@@ -314,6 +314,16 @@ enum {
     REPLACE_STATE,
     PERSIST
 };
+static uint64_t timeline_now(AsterScript *s)
+{
+    uint64_t now = aster_render_now_ns(s->owner);
+    if (now < s->time_origin)
+        now = s->time_origin;
+    if (s->web_timeline_time > now)
+        now = s->web_timeline_time;
+    s->web_timeline_time = now;
+    return now;
+}
 static JSValue command(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
 {
     (void)self;
@@ -322,7 +332,7 @@ static JSValue command(JSContext *ctx, JSValueConst self, int argc, JSValueConst
     int32_t op;
     if (JS_ToInt32(ctx, &op, argv[1]) < 0)
         return JS_EXCEPTION;
-    uint64_t now = s->web_timeline_time ? s->web_timeline_time : s->time_origin;
+    uint64_t now = timeline_now(s);
     if (op == TIMELINE_TIME)
         return JS_NewFloat64(ctx, now >= s->time_origin ? (double)(now - s->time_origin) / 1e6 : 0);
     if (op == PARSE_EASING) {
@@ -507,7 +517,7 @@ int script_motion_functions(AsterScript *s, JSValue *factory, JSValue *operation
 AsterStatus script_motion_objects(AsterScript *s, AsterNode *target, bool subtree, int pseudo, JSValue array,
                                   uint32_t index)
 {
-    uint64_t now = s->web_timeline_time ? s->web_timeline_time : s->time_origin;
+    uint64_t now = timeline_now(s);
     for (ScriptWebMotion *m = s->web_motions; m; m = m->next) {
         CssWebEffect *e = m->effect;
         if (e->idle || e->replace_state == CSS_WEB_REPLACE_REMOVED)
@@ -566,8 +576,7 @@ static AsterStatus remove_replaced(AsterScript *s, uint64_t now)
 }
 AsterStatus script_motion_events(AsterScript *s, size_t *remaining, bool *complete)
 {
-    uint64_t now = aster_render_now_ns(s->owner);
-    s->web_timeline_time = now;
+    uint64_t now = timeline_now(s);
     for (ScriptWebMotion *m = s->web_motions, *next; m; m = next) {
         next = m->next;
         if (m->finished_sent || !css_web_effect_finished(m->effect, now))

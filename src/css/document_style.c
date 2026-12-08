@@ -1628,9 +1628,10 @@ static bool style_hidden_by_opacity(const NodeStyle *n)
     }
     return false;
 }
-static void paint_difference(CssDocumentStyle *d,NodeStyle *node,const CssComputed *old,const CssComputed *next)
+static bool paint_difference(CssDocumentStyle *d,NodeStyle *node,const CssComputed *old,const CssComputed *next)
 {
-    if(!d->document->view_style_damage || !old){if(!old)d->paint_fast_only=false;return;}
+    if(!old){d->paint_fast_only=false;return true;}
+    bool notify=d->document->view_style_damage!=NULL;
     bool hidden_anc=style_hidden_by_opacity(node->style_parent);
     bool changed=false,fast_ok=!node->pseudo && (node->node->view_slot!=0 || node->node->ns==ASTER_NS_SVG),bg_grad=false,geom_only=false;
     unsigned scope=DOM_DAMAGE_PAINT;
@@ -1742,11 +1743,11 @@ static void paint_difference(CssDocumentStyle *d,NodeStyle *node,const CssComput
 #endif
     if(!css_sparse_style_equal(old->sparse,next->sparse)){changed=true;fast_ok=false;scope=DOM_DAMAGE_GLOBAL;}
     if(memcmp(&old->aster,&next->aster,sizeof(old->aster))!=0){changed=true;fast_ok=false;scope=DOM_DAMAGE_GLOBAL;}
-    if(changed){
+    if(changed && notify){
         if(hidden_anc && scope!=DOM_DAMAGE_GLOBAL && scope!=DOM_DAMAGE_GEOMETRY){
             /* Ancestor is non-animating opacity:0 (culled from scene); paint-only
              * edits cannot affect any drawn pixel or retained draw node. */
-            return;
+            return true;
         }
         if(!fast_ok){
             if(!(hidden_anc && scope==DOM_DAMAGE_GEOMETRY)){
@@ -1764,6 +1765,7 @@ static void paint_difference(CssDocumentStyle *d,NodeStyle *node,const CssComput
         }
         d->document->view_style_damage(d->document->view,node->node,node->pseudo,scope);
     }
+    return changed;
 }
 /* Ordinary children consume inherited properties, parent font metrics and the
  * parent's formatting mode. An explicit inherit on another property uses the
@@ -1876,7 +1878,10 @@ static AsterStatus compute_node(CssDocumentStyle *d,NodeStyle *data,NodeStyle *p
         if(!data->motion && !data->computed->animation_active)css_computed_intern(data->computed,&d->value_pool);
         if(old && !data->pseudo && d->document->anchor_style_changed)
             d->document->anchor_style_changed(d->document->view,data->node,old,data->computed);
+        bool visual_changed=!old || previously_rendered!=data->rendered ||
+            old->animation_active!=data->computed->animation_active;
         if(d->local_cascade && old && d->document->view_style_damage){
+            visual_changed=true;
             if(!css_computed_value_equal(&old->values[CSS_BACKGROUND_COLOR],&data->computed->values[CSS_BACKGROUND_COLOR]))
                 d->document->view_style_damage(d->document->view,data->node,data->pseudo,DOM_DAMAGE_BACKGROUND);
             if(!css_computed_value_equal(&old->values[CSS_TRANSFORM],&data->computed->values[CSS_TRANSFORM]) ||
@@ -1884,8 +1889,11 @@ static AsterStatus compute_node(CssDocumentStyle *d,NodeStyle *data,NodeStyle *p
                 d->local_motion_changes|=2;
                 d->document->view_style_damage(d->document->view,data->node,data->pseudo,DOM_DAMAGE_TRANSFORM);
             }
-        }else paint_difference(d,data,old,data->computed);
-        if(!(data->node->ns==ASTER_NS_SVG && data->node->parent && data->node->parent->ns==ASTER_NS_SVG) && !same_geometry(old,data->computed)){
+        }else if(paint_difference(d,data,old,data->computed)){
+            visual_changed=true;
+        }
+        bool geom_changed=!same_geometry(old,data->computed);
+        if(!(data->node->ns==ASTER_NS_SVG && data->node->parent && data->node->parent->ns==ASTER_NS_SVG) && geom_changed){
             ++d->geometry_revision;
             if(old){
                 ++d->existing_geometry_revision;
@@ -1894,7 +1902,8 @@ static AsterStatus compute_node(CssDocumentStyle *d,NodeStyle *data,NodeStyle *p
             }
         }
         data->computed_version=++d->computed_serial;
-        data->visual_version=data->computed_version;
+        if(visual_changed || geom_changed || !data->visual_version)
+            data->visual_version=data->computed_version;
         data->inherited_vis_pe_only=false;
         data->inherited_vars_only=false;
         data->vis_damaged=false;
@@ -2598,6 +2607,7 @@ static AsterStatus apply_vis_pe_inheritance(CssDocumentStyle *d,NodeStyle *data,
         d->document->view_style_damage(d->document->view,data->node,data->pseudo,DOM_DAMAGE_PAINT_REBUILD);
     uint64_t old_inherited=data->inherited_version;
     data->computed_version=++d->computed_serial;
+    if(ch_vis || !data->visual_version)data->visual_version=data->computed_version;
     data->inherited_version=data->computed_version;
     data->inherited_prev_version=old_inherited;
     data->inherited_vis_pe_only=true;
@@ -2639,6 +2649,12 @@ static void apply_vars_inheritance(CssDocumentStyle *d,NodeStyle *data,NodeStyle
 /* Static presentation hints have no matched-rule cache. With a known
  * invalidation scope, their previous values are still usable when their
  * flat-tree parent and root were preserved through this cascade. */
+static bool has_web_effect_target(const CssDocumentStyle *d,const AsterNode *n)
+{
+    for(const CssWebEffect *e=d->web_effects;e;e=e->next)
+        if(e->target==n)return true;
+    return false;
+}
 static bool static_inputs_unchanged(const CssDocumentStyle *d,const NodeStyle *data,
                                     const NodeStyle *parent,uint64_t previous_serial)
 {
@@ -2704,7 +2720,7 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
     if(structural || d->animation_dirty)input_changes=0;
     /* Direct paint effects do not invalidate static siblings. Animated
      * custom properties still require the full base/actual cascade. */
-    bool reuse_allowed=!d->animation_dirty;
+    bool reuse_allowed=!d->custom_animation_dirty;
     /* Advancing an animation is not a new declaration change. Recompute its
      * variable consumers, retaining existing transition targets and clocks. */
     bool animation_only=!d->interaction_states && !had_state_scopes && !d->dirty && d->revision==d->document->revision;
@@ -2831,7 +2847,7 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
                 }
                 uint64_t old_inherited=data->inherited_version;
                 bool old_rendered=data->rendered;
-                bool eligible=reuse_allowed && (!dom_is(n,"img") || dom_image_dimensions(n)==n) && !dom_shadow_root(n) && css_reuse_eligible(data);
+                bool eligible=reuse_allowed && (!dom_is(n,"img") || dom_image_dimensions(n)==n) && !dom_shadow_root(n) && !has_web_effect_target(d,n) && css_reuse_eligible(data);
                 CssReuseScan scan={0};bool reused=false,vis_pe_fast=false,vis_pe_changed=false,vars_fast=false;
                 bool cached=eligible && css_reuse_probe(d,data,parent,&scan);
                 if(!cached && eligible && css_reuse_probe_vis_pe(d,data,parent,&scan))vis_pe_fast=true;
@@ -2907,7 +2923,7 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
                         (unsigned)scope_count,sp_vis,sp_fast,sp_reu,sp_res,sp_m1/1e6,sp_src/1e6,(sp_m2_0-sp_t0)/1e6,sp_m2/1e6,d->motion_count,(int)d->motion_prev_inherited);
             }
             if(structural){d->paint_fast_only=false;if(d->non_topo_geometry_revision!=before_nt)d->existing_paint_fast_only=false;}
-            if(status==ASTER_OK){d->revision=d->document->revision;d->dirty=d->animation_dirty=false;d->interaction_states=0;}
+            if(status==ASTER_OK){d->revision=d->document->revision;d->dirty=d->animation_dirty=d->custom_animation_dirty=false;d->interaction_states=0;}
             else css_document_motion_reset(d);
             if(probe)probe->style_ns+=aster_now_ns(d->owner)-start;
 #if SVG_ENABLE
@@ -2936,7 +2952,7 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
             if (n->parent==root) d->selectors.scope=n;
             AsterNode *inherited=dom_flat_parent(n);
             NodeStyle *parent=inherited?inherited->style_data:NULL;
-            bool eligible=reuse_allowed && (!dom_is(n,"img") || dom_image_dimensions(n)==n) && !dom_shadow_root(n) && !animation_only && css_reuse_eligible(data);
+            bool eligible=reuse_allowed && (!dom_is(n,"img") || dom_image_dimensions(n)==n) && !dom_shadow_root(n) && !animation_only && !has_web_effect_target(d,n) && css_reuse_eligible(data);
             CssReuseScan scan={0};bool reused=false,vis_pe_fast=false,vis_pe_changed=false,vars_fast=false;
             bool cached=eligible && css_reuse_probe(d,data,parent,&scan);
             if(!cached && eligible && !pass && css_reuse_probe_vis_pe(d,data,parent,&scan))vis_pe_fast=true;
@@ -3042,7 +3058,7 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
     if(status==ASTER_OK)status=css_document_motion_apply(d,now,true,&changed,&structural);
     if(changed || structural)d->paint_fast_only=false;
     if(structural && d->non_topo_geometry_revision!=before_nt_full)d->existing_paint_fast_only=false;
-    if (status==ASTER_OK) { d->revision=d->document->revision; d->dirty=d->animation_dirty=false; d->interaction_states=0; }
+    if (status==ASTER_OK) { d->revision=d->document->revision; d->dirty=d->animation_dirty=d->custom_animation_dirty=false; d->interaction_states=0; }
     else css_document_motion_reset(d);
     if(sprof_env){
         uint64_t dt=aster_now_ns(d->owner)-sp_t0;

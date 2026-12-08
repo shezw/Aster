@@ -11,9 +11,9 @@
 
 typedef struct {
     bool enabled;
-    uint64_t t_path, t_raster, t_img_hw, t_img_cpu, t_opgrp_cpu, t_opgrp_hw, t_sync_cpu;
+    uint64_t t_path, t_raster, t_img_hw, t_img_cpu, t_opgrp_cpu, t_opgrp_hw, t_sync_cpu, t_backdrop, t_persp;
     uint64_t t_fill_solid, t_fill_grad, t_stroke_solid, t_stroke_grad;
-    unsigned n_path, n_raster, n_img_hw, n_img_cpu, n_opgrp, n_sync_cpu;
+    unsigned n_path, n_raster, n_img_hw, n_img_cpu, n_opgrp, n_sync_cpu, n_backdrop, n_persp;
     unsigned n_fill_solid, n_fill_grad, n_stroke_solid, n_stroke_grad;
 } CairoProf;
 static CairoProf g_cprof;
@@ -383,10 +383,12 @@ typedef struct {
     int stride_px;
     int ix0, ix1, iy0;
     const uint32_t *lut;
+    const uint32_t *inner_lut;
     uint32_t c_inner, c_outer;
     bool use_d2_lut;
     double r0_sq_d, dr2_d;
     float r0_f, r0_sq, r1_sq, inv_dr, inv_dr2, step_x;
+    float inner_r0_f, inner_r0_sq, inner_inv_dr;
     double cx_pat, cy_pat, inv_mxx;
     cairo_matrix_t M;
 } FastRadialJob;
@@ -440,7 +442,34 @@ static void fast_radial_rows(const FastRadialJob *j, int y_start, int y_end)
                 in1 = (int)floor(ihi) + 1;
                 if (in0 < sx0) in0 = sx0; if (in0 > sx1) in0 = sx1;
                 if (in1 < in0) in1 = in0; if (in1 > sx1) in1 = sx1;
-                blend_const_span(row, in0, in1, c_inner);
+                if (!j->inner_lut) {
+                    blend_const_span(row, in0, in1, c_inner);
+                } else if (in0 < in1) {
+                    enum { INNER_N = 128 };
+                    float idx_dx = (float)(M.xx * ((double)in0 + 0.5) + M.x0 - cx_pat);
+                    for (int px = in0; px < in1; ++px) {
+                        float d2 = idx_dx * idx_dx + dy2;
+                        idx_dx += step_x;
+                        uint32_t src;
+                        if (d2 <= j->inner_r0_sq) {
+                            src = c_inner;
+                        } else {
+                            float dist;
+#if defined(__arm__) && defined(__VFP_FP__) && !defined(__SOFTFP__)
+                            __asm__("vsqrt.f32 %0, %1" : "=t"(dist) : "t"(d2));
+#else
+                            dist = sqrtf(d2);
+#endif
+                            float fi = (dist - j->inner_r0_f) * j->inner_inv_dr + 0.5f;
+                            unsigned ii = fi <= 0.0f ? 0u : fi >= (float)INNER_N ? (unsigned)INNER_N : (unsigned)fi;
+                            src = j->inner_lut[ii];
+                        }
+                        if (src) {
+                            uint32_t dst = row[px];
+                            row[px] = (!dst || (src >> 24) == 255u) ? src : premul_over(dst, src);
+                        }
+                    }
+                }
             }
             double scale_q = (double)((int64_t)LUT_N << 16) / dr2_d;
             double ddu_d = 2.0 * M.xx * M.xx * scale_q;
@@ -611,22 +640,21 @@ static bool try_fast_concentric_radial(Aster *owner, cairo_t *cr, const AsterPat
     if (ix0 >= ix1 || iy0 >= iy1) return true;
 
     /* Build premultiplied ARGB32 color ramp LUT.
-     * When r0 >= 0.08 * r1 (common glows/halos), index directly by d^2 in [r0^2, r1^2]
-     * to avoid sqrtf() completely in the inner pixel loop (0.5 ms vs 7.5 ms on Cortex-A7). */
-    enum { LUT_N = 1024 };
+     * Index the outer annulus [r_split^2, r1^2] directly by d^2 (99.36%+ of disk area)
+     * so the inner loop uses pure integer forward-differencing with ZERO sqrtf().
+     * When r0 < 0.08*r1, a tiny 128-entry linear-r inner_lut keeps exact precision inside r < 0.08*r1. */
+    enum { LUT_N = 1024, INNER_N = 128 };
     uint32_t lut[LUT_N + 1];
-    bool use_d2_lut = (r0 >= 0.08 * r1);
-    double r0_sq_d = r0 * r0, r1_sq_d = r1 * r1, dr2_d = r1_sq_d - r0_sq_d;
+    uint32_t inner_lut_buf[INNER_N + 1];
+    bool need_inner = (r0 < 0.08 * r1);
+    double r_split = need_inner ? (0.08 * r1) : r0;
+    bool use_d2_lut = true;
+    double r0_sq_d = r_split * r_split, r1_sq_d = r1 * r1, dr2_d = r1_sq_d - r0_sq_d;
     size_t sc = b->stop_count;
     size_t seg = 0;
     for (unsigned i = 0; i <= LUT_N; ++i) {
-        double u;
-        if (use_d2_lut) {
-            double r = sqrt(r0_sq_d + dr2_d * ((double)i / (double)LUT_N));
-            u = (r - r0) / (r1 - r0);
-        } else {
-            u = (double)i / (double)LUT_N;
-        }
+        double r = sqrt(r0_sq_d + dr2_d * ((double)i / (double)LUT_N));
+        double u = (r - r0) / (r1 - r0);
         double pa, pr, pg, pb;
         if (u <= b->stops[0].offset) {
             AsterColor c = b->stops[0].color;
@@ -656,16 +684,53 @@ static bool try_fast_concentric_radial(Aster *owner, cairo_t *cr, const AsterPat
         if (qr > qa) qr = qa; if (qg > qa) qg = qa; if (qb > qa) qb = qa;
         lut[i] = (qa << 24) | (qr << 16) | (qg << 8) | qb;
     }
-    uint32_t c_inner = lut[0];
+    if (need_inner) {
+        size_t iseg = 0;
+        for (unsigned i = 0; i <= INNER_N; ++i) {
+            double r = r0 + (r_split - r0) * ((double)i / (double)INNER_N);
+            double u = (r - r0) / (r1 - r0);
+            double pa, pr, pg, pb;
+            if (u <= b->stops[0].offset) {
+                AsterColor c = b->stops[0].color;
+                pa = c.a * alpha;
+                pr = c.r * pa / 255.0; pg = c.g * pa / 255.0; pb = c.b * pa / 255.0;
+            } else if (u >= b->stops[sc - 1].offset) {
+                AsterColor c = b->stops[sc - 1].color;
+                pa = c.a * alpha;
+                pr = c.r * pa / 255.0; pg = c.g * pa / 255.0; pb = c.b * pa / 255.0;
+            } else {
+                while (iseg + 2 < sc && u > b->stops[iseg + 1].offset) ++iseg;
+                double o0 = b->stops[iseg].offset, o1 = b->stops[iseg + 1].offset;
+                double f = (o1 > o0) ? (u - o0) / (o1 - o0) : 0.0;
+                AsterColor c0 = b->stops[iseg].color, c1 = b->stops[iseg + 1].color;
+                double a0 = c0.a * alpha, a1 = c1.a * alpha;
+                double r0p = c0.r * a0 / 255.0, g0p = c0.g * a0 / 255.0, b0p = c0.b * a0 / 255.0;
+                double r1p = c1.r * a1 / 255.0, g1p = c1.g * a1 / 255.0, b1p = c1.b * a1 / 255.0;
+                pa = a0 + (a1 - a0) * f;
+                pr = r0p + (r1p - r0p) * f;
+                pg = g0p + (g1p - g0p) * f;
+                pb = b0p + (b1p - b0p) * f;
+            }
+            uint32_t qa = pa <= 0.0 ? 0u : pa >= 255.0 ? 255u : (uint32_t)(pa + 0.5);
+            uint32_t qr = pr <= 0.0 ? 0u : pr >= 255.0 ? 255u : (uint32_t)(pr + 0.5);
+            uint32_t qg = pg <= 0.0 ? 0u : pg >= 255.0 ? 255u : (uint32_t)(pg + 0.5);
+            uint32_t qb = pb <= 0.0 ? 0u : pb >= 255.0 ? 255u : (uint32_t)(pb + 0.5);
+            if (qr > qa) qr = qa; if (qg > qa) qg = qa; if (qb > qa) qb = qa;
+            inner_lut_buf[i] = (qa << 24) | (qr << 16) | (qg << 8) | qb;
+        }
+    }
+    uint32_t c_inner = need_inner ? inner_lut_buf[0] : lut[0];
     uint32_t c_outer = lut[LUT_N];
 
     cairo_surface_flush(surf);
     int stride_px = stride >> 2;
     uint32_t *pixels = (uint32_t *)data;
-    float r0_f = (float)r0, r1_f = (float)r1;
+    float r0_f = (float)r_split, r1_f = (float)r1;
     float r0_sq = r0_f * r0_f, r1_sq = r1_f * r1_f;
     float inv_dr = (float)LUT_N / (r1_f - r0_f);
     float inv_dr2 = (float)LUT_N / (r1_sq - r0_sq);
+    float inner_r0_f = (float)r0;
+    float inner_inv_dr = need_inner ? ((float)INNER_N / (float)(r_split - r0)) : 0.0f;
     float step_x = (float)M.xx;
     double cx_pat = b->x1, cy_pat = b->y1;
     double inv_mxx = 1.0 / M.xx;
@@ -677,6 +742,7 @@ static bool try_fast_concentric_radial(Aster *owner, cairo_t *cr, const AsterPat
         .ix1 = ix1,
         .iy0 = iy0,
         .lut = lut,
+        .inner_lut = need_inner ? inner_lut_buf : NULL,
         .c_inner = c_inner,
         .c_outer = c_outer,
         .use_d2_lut = use_d2_lut,
@@ -688,6 +754,9 @@ static bool try_fast_concentric_radial(Aster *owner, cairo_t *cr, const AsterPat
         .inv_dr = inv_dr,
         .inv_dr2 = inv_dr2,
         .step_x = step_x,
+        .inner_r0_f = inner_r0_f,
+        .inner_r0_sq = inner_r0_f * inner_r0_f,
+        .inner_inv_dr = inner_inv_dr,
         .cx_pat = cx_pat,
         .cy_pat = cy_pat,
         .inv_mxx = inv_mxx,
@@ -931,6 +1000,354 @@ static bool try_fast_line_stroke(cairo_t *cr, const AsterPath *p, const AsterPat
                 row[px] = premul_over(row[px], src);
             }
         }
+    }
+    cairo_surface_mark_dirty(surf);
+    return true;
+}
+
+typedef struct {
+    uint32_t *pixels;
+    int stride_px;
+    int ix0, ix1, iy0;
+    const uint32_t *lut;
+    uint32_t c_start, c_end;
+    bool all_opaque;
+    double t_origin, dt_dx, dt_dy;
+    double cx, cy, ix, iy, rx, ry;
+    int corner_top_end, corner_bot_start;
+    int corner_left_end, corner_right_start;
+} FastLinearJob;
+
+static inline void linear_blend_px(uint32_t *dst_p, uint32_t src, uint32_t cov)
+{
+    if (cov == 0u || src == 0u) return;
+    if (cov < 255u) src = scale_premul_cov(src, cov);
+    if (!src) return;
+    uint32_t dst = *dst_p;
+    if (!dst || (src >> 24) == 255u) *dst_p = src;
+    else *dst_p = premul_over(dst, src);
+}
+
+static inline float linear_corner_sdf(float ax, float ay, float rx, float ry)
+{
+    if (rx <= 0.5f && ry <= 0.5f) return fmaxf(ax, ay);
+    float qx = ax > 0.0f ? ax : 0.0f;
+    float qy = ay > 0.0f ? ay : 0.0f;
+    if (qx <= 0.0f && qy <= 0.0f) return fmaxf(ax - rx, ay - ry);
+    if (fabsf(rx - ry) <= 0.5f) return fast_sqrtf(qx * qx + qy * qy) - rx;
+    float nx = qx / rx, ny = qy / ry;
+    float d = fast_sqrtf(nx * nx + ny * ny);
+    float gx = nx / rx, gy = ny / ry;
+    float gl = fast_sqrtf(gx * gx + gy * gy);
+    return gl > 1e-6f ? ((d - 1.0f) * d / gl) : (d - 1.0f) * fminf(rx, ry);
+}
+
+static void fast_linear_rows(const FastLinearJob *j, int y_start, int y_end)
+{
+    enum { LUT_N = 1024 };
+    const uint32_t *lut = j->lut;
+    const uint32_t c_start = j->c_start, c_end = j->c_end;
+    const int ix0 = j->ix0, ix1 = j->ix1, stride_px = j->stride_px;
+    const double scale_q = (double)((int64_t)LUT_N << 16);
+    const int64_t du = (int64_t)llround(j->dt_dx * scale_q);
+    const bool has_r = j->rx > 0.5 || j->ry > 0.5 || j->corner_top_end > j->iy0 || j->corner_left_end > j->ix0;
+    const bool all_opaque = j->all_opaque;
+
+    for (int py = y_start; py < y_end; ++py) {
+        uint32_t *row = j->pixels + (size_t)py * (size_t)stride_px;
+        double t0 = j->t_origin + ((double)py + 0.5) * j->dt_dy + ((double)ix0 + 0.5) * j->dt_dx;
+        int64_t u = (int64_t)llround(t0 * scale_q) + 32768;
+
+        bool corner_row = has_r && (py < j->corner_top_end || py >= j->corner_bot_start);
+        int mid_lo = corner_row ? (j->corner_left_end > ix0 ? (j->corner_left_end < ix1 ? j->corner_left_end : ix1) : ix0) : ix0;
+        int mid_hi = corner_row ? (j->corner_right_start < ix1 ? (j->corner_right_start > mid_lo ? j->corner_right_start : mid_lo) : ix1) : ix1;
+
+        if (corner_row && ix0 < mid_lo) {
+            float ay = (float)(fabs(((double)py + 0.5) - j->cy) - j->iy);
+            float rxf = (float)j->rx, ryf = (float)j->ry;
+            for (int px = ix0; px < mid_lo; ++px) {
+                int64_t idx = u >> 16; u += du;
+                uint32_t src = idx <= 0 ? c_start : idx >= LUT_N ? c_end : lut[idx];
+                float ax = (float)(fabs(((double)px + 0.5) - j->cx) - j->ix);
+                float sdf = linear_corner_sdf(ax, ay, rxf, ryf);
+                float cov_f = 0.5f - sdf;
+                if (cov_f <= 0.0f) continue;
+                uint32_t cov = cov_f >= 1.0f ? 255u : (uint32_t)(cov_f * 255.0f + 0.5f);
+                linear_blend_px(&row[px], src, cov);
+            }
+        }
+
+        if (all_opaque) {
+            for (int px = mid_lo; px < mid_hi; ++px) {
+                int64_t idx = u >> 16; u += du;
+                row[px] = idx <= 0 ? c_start : idx >= LUT_N ? c_end : lut[idx];
+            }
+        } else {
+            for (int px = mid_lo; px < mid_hi; ++px) {
+                int64_t idx = u >> 16; u += du;
+                uint32_t src = idx <= 0 ? c_start : idx >= LUT_N ? c_end : lut[idx];
+                if (src) {
+                    uint32_t dst = row[px];
+                    row[px] = (!dst || (src >> 24) == 255u) ? src : premul_over(dst, src);
+                }
+            }
+        }
+
+        if (corner_row && mid_hi < ix1) {
+            float ay = (float)(fabs(((double)py + 0.5) - j->cy) - j->iy);
+            float rxf = (float)j->rx, ryf = (float)j->ry;
+            for (int px = mid_hi; px < ix1; ++px) {
+                int64_t idx = u >> 16; u += du;
+                uint32_t src = idx <= 0 ? c_start : idx >= LUT_N ? c_end : lut[idx];
+                float ax = (float)(fabs(((double)px + 0.5) - j->cx) - j->ix);
+                float sdf = linear_corner_sdf(ax, ay, rxf, ryf);
+                float cov_f = 0.5f - sdf;
+                if (cov_f <= 0.0f) continue;
+                uint32_t cov = cov_f >= 1.0f ? 255u : (uint32_t)(cov_f * 255.0f + 0.5f);
+                linear_blend_px(&row[px], src, cov);
+            }
+        }
+    }
+}
+
+static void fast_linear_slice(void *user, uint32_t begin, uint32_t end, uint32_t worker_id)
+{
+    (void)worker_id;
+    const FastLinearJob *j = (const FastLinearJob *)user;
+    fast_linear_rows(j, j->iy0 + (int)begin, j->iy0 + (int)end);
+}
+
+static const char *g_lin_skip_reason = NULL;
+static bool try_fast_linear_gradient(Aster *owner, const CairoState *state, cairo_t *cr, const AsterPath *p,
+                                     const AsterBrush *b, double alpha)
+{
+    g_lin_skip_reason = NULL;
+    if (!p || !b || b->kind != ASTER_BRUSH_LINEAR || b->stop_count < 2 || !b->stops)
+        { g_lin_skip_reason = "args"; return false; }
+    if (cairo_get_operator(cr) != CAIRO_OPERATOR_OVER) { g_lin_skip_reason = "op"; return false; }
+    const AsterGradientOptions *o = b->gradient;
+    if (o && o->spread != ASTER_SPREAD_PAD) { g_lin_skip_reason = "spread"; return false; }
+    double gx = b->x2 - b->x1, gy = b->y2 - b->y1;
+    double len2 = gx * gx + gy * gy;
+    if (!(len2 > 1e-6) || !isfinite(len2)) { g_lin_skip_reason = "len"; return false; }
+    for (size_t k = 0; k + 1 < b->stop_count; ++k) {
+        if (b->stops[k + 1].offset - b->stops[k].offset < 1e-4f) { g_lin_skip_reason = "disc"; return false; }
+    }
+
+    cairo_surface_t *surf = cairo_get_group_target(cr);
+    if (!surf || cairo_surface_get_type(surf) != CAIRO_SURFACE_TYPE_IMAGE ||
+        cairo_image_surface_get_format(surf) != CAIRO_FORMAT_ARGB32)
+        { g_lin_skip_reason = "surf"; return false; }
+    unsigned char *data = cairo_image_surface_get_data(surf);
+    int sw = cairo_image_surface_get_width(surf);
+    int sh = cairo_image_surface_get_height(surf);
+    int stride = cairo_image_surface_get_stride(surf);
+    if (!data || sw <= 0 || sh <= 0 || (stride & 3) != 0) { g_lin_skip_reason = "data"; return false; }
+    double dox = 0.0, doy = 0.0;
+    cairo_surface_get_device_offset(surf, &dox, &doy);
+    if (fabs(dox) > 1e-6 || fabs(doy) > 1e-6) { g_lin_skip_reason = "devoff"; return false; }
+
+    cairo_matrix_t ctm;
+    cairo_get_matrix(cr, &ctm);
+    DeviceRoundClip drc;
+    if (!extract_device_round_clip(p, &ctm, &drc)) { g_lin_skip_reason = "shape"; return false; }
+    /* extract_device_round_clip adds +1.0 conservative margin to rx/ry; recover true radius. */
+    double true_rx = drc.rx > 1.0 ? (drc.rx - 1.0) : 0.0;
+    double true_ry = drc.ry > 1.0 ? (drc.ry - 1.0) : 0.0;
+    drc.rx = true_rx;
+    drc.ry = true_ry;
+
+    cairo_matrix_t inv_ctm = ctm;
+    if (cairo_matrix_invert(&inv_ctm) != CAIRO_STATUS_SUCCESS) { g_lin_skip_reason = "inv"; return false; }
+    cairo_matrix_t M = inv_ctm;
+    if (o && o->has_transform) {
+        AsterTransform t = o->transform;
+        cairo_matrix_t ginv = { t.a, t.b, t.c, t.d, t.e, t.f };
+        if (cairo_matrix_invert(&ginv) != CAIRO_STATUS_SUCCESS) { g_lin_skip_reason = "ginv"; return false; }
+        cairo_matrix_multiply(&M, &inv_ctm, &ginv);
+    }
+
+    double cx1 = 0.0, cy1 = 0.0, cx2 = (double)sw, cy2 = (double)sh;
+    cairo_rectangle_list_t *clips = cairo_copy_clip_rectangle_list(cr);
+    if (!clips) { g_lin_skip_reason = "clipnull"; return false; }
+    if (clips->status == CAIRO_STATUS_SUCCESS) {
+        if (clips->num_rectangles > 1) {
+            cairo_rectangle_list_destroy(clips);
+            g_lin_skip_reason = "clipN";
+            return false;
+        }
+        if (clips->num_rectangles == 0) {
+            cairo_rectangle_list_destroy(clips);
+            return true;
+        }
+        cairo_rectangle_t ur = clips->rectangles[0];
+        cairo_rectangle_list_destroy(clips);
+        double ux[4] = { ur.x, ur.x + ur.width, ur.x + ur.width, ur.x };
+        double uy[4] = { ur.y, ur.y, ur.y + ur.height, ur.y + ur.height };
+        double cl = 1e30, ct = 1e30, cr_x = -1e30, cb = -1e30;
+        for (int k = 0; k < 4; ++k) {
+            double dx = ctm.xx * ux[k] + ctm.xy * uy[k] + ctm.x0;
+            double dy = ctm.yx * ux[k] + ctm.yy * uy[k] + ctm.y0;
+            if (dx < cl) cl = dx; if (dx > cr_x) cr_x = dx;
+            if (dy < ct) ct = dy; if (dy > cb) cb = dy;
+        }
+        cx1 = fmax(cx1, cl); cy1 = fmax(cy1, ct);
+        cx2 = fmin(cx2, cr_x); cy2 = fmin(cy2, cb);
+    } else {
+        cairo_rectangle_list_destroy(clips);
+        /* Intersect all axis-aligned rectangular clips in state->round_clips[],
+         * and allow at most one actual rounded-corner clip (true_rx/ry > 0.5). */
+        if (!state || state->non_round_clip || state->round_clip_count == 0u)
+            { g_lin_skip_reason = "rclip_cnt"; return false; }
+        bool has_round = false;
+        DeviceRoundClip rclip = {0};
+        for (unsigned ci = 0; ci < state->round_clip_count; ++ci) {
+            DeviceRoundClip rc = state->round_clips[ci];
+            rc.rx = rc.rx > 1.0 ? (rc.rx - 1.0) : 0.0;
+            rc.ry = rc.ry > 1.0 ? (rc.ry - 1.0) : 0.0;
+            cx1 = fmax(cx1, rc.ox1); cy1 = fmax(cy1, rc.oy1);
+            cx2 = fmin(cx2, rc.ox2); cy2 = fmin(cy2, rc.oy2);
+            if (rc.rx > 0.5 || rc.ry > 0.5) {
+                /* Skip ancestor rounded clips that strictly enclose the entire path without cutting corners. */
+                bool strictly_outside =
+                    (drc.ox1 >= rc.ox1 + rc.rx && drc.ox2 <= rc.ox2 - rc.rx) ||
+                    (drc.oy1 >= rc.oy1 + rc.ry && drc.oy2 <= rc.oy2 - rc.ry);
+                if (strictly_outside) continue;
+                if (has_round) { g_lin_skip_reason = "rclip_2"; return false; }
+                has_round = true;
+                rclip = rc;
+            }
+        }
+        if (has_round) {
+            if (drc.rx > 0.5 || drc.ry > 0.5) {
+                if (fabs(rclip.ox1 - drc.ox1) > 1.5 || fabs(rclip.oy1 - drc.oy1) > 1.5 ||
+                    fabs(rclip.ox2 - drc.ox2) > 1.5 || fabs(rclip.oy2 - drc.oy2) > 1.5 ||
+                    fabs(rclip.rx - drc.rx) > 1.5 || fabs(rclip.ry - drc.ry) > 1.5)
+                    { g_lin_skip_reason = "rclip_dbl"; return false; }
+                /* Use the tighter (inner) rounded rect. */
+                if (drc.ox1 >= rclip.ox1 - 0.5 && drc.ox2 <= rclip.ox2 + 0.5 &&
+                    drc.oy1 >= rclip.oy1 - 0.5 && drc.oy2 <= rclip.oy2 + 0.5) {
+                    /* keep drc */
+                } else {
+                    drc = rclip;
+                }
+            } else {
+                /* Rect(drc) ∩ RoundRect(rclip) ∩ Clip == RoundRect(rclip) ∩ (Rect(drc) ∩ Clip). */
+                cx1 = fmax(cx1, drc.ox1); cy1 = fmax(cy1, drc.oy1);
+                cx2 = fmin(cx2, drc.ox2); cy2 = fmin(cy2, drc.oy2);
+                drc = rclip;
+            }
+        }
+        double ex1 = 0.0, ey1 = 0.0, ex2 = 0.0, ey2 = 0.0;
+        cairo_clip_extents(cr, &ex1, &ey1, &ex2, &ey2);
+        double ux[4] = { ex1, ex2, ex2, ex1 };
+        double uy[4] = { ey1, ey1, ey2, ey2 };
+        double cl = 1e30, ct = 1e30, cr_x = -1e30, cb = -1e30;
+        for (int k = 0; k < 4; ++k) {
+            double dx = ctm.xx * ux[k] + ctm.xy * uy[k] + ctm.x0;
+            double dy = ctm.yx * ux[k] + ctm.yy * uy[k] + ctm.y0;
+            if (dx < cl) cl = dx; if (dx > cr_x) cr_x = dx;
+            if (dy < ct) ct = dy; if (dy > cb) cb = dy;
+        }
+        cx1 = fmax(cx1, cl); cy1 = fmax(cy1, ct);
+        cx2 = fmin(cx2, cr_x); cy2 = fmin(cy2, cb);
+    }
+
+    double x1 = fmax(drc.ox1, cx1), x2 = fmin(drc.ox2, cx2);
+    double y1 = fmax(drc.oy1, cy1), y2 = fmin(drc.oy2, cy2);
+    if (x2 <= x1 || y2 <= y1) return true;
+    int ix0 = (int)floor(x1), ix1 = (int)ceil(x2);
+    int iy0 = (int)floor(y1), iy1 = (int)ceil(y2);
+    if (ix0 < 0) ix0 = 0; if (ix1 > sw) ix1 = sw;
+    if (iy0 < 0) iy0 = 0; if (iy1 > sh) iy1 = sh;
+    if (ix0 >= ix1 || iy0 >= iy1) return true;
+    bool frac_edge =
+        fabs(drc.ox1 - round(drc.ox1)) > 1e-2 || fabs(drc.ox2 - round(drc.ox2)) > 1e-2 ||
+        fabs(drc.oy1 - round(drc.oy1)) > 1e-2 || fabs(drc.oy2 - round(drc.oy2)) > 1e-2;
+
+    double dt_dx = (M.xx * gx + M.yx * gy) / len2;
+    double dt_dy = (M.xy * gx + M.yy * gy) / len2;
+    double t_origin = ((M.x0 - b->x1) * gx + (M.y0 - b->y1) * gy) / len2;
+    if (!isfinite(dt_dx) || !isfinite(dt_dy) || !isfinite(t_origin) ||
+        fabs(dt_dx) > 100.0 || fabs(dt_dy) > 100.0)
+        return false;
+
+    enum { LUT_N = 1024 };
+    uint32_t lut[LUT_N + 1];
+    bool all_opaque = true;
+    size_t sc = b->stop_count, seg = 0;
+    for (unsigned i = 0; i <= LUT_N; ++i) {
+        double u = (double)i / (double)LUT_N;
+        double pa, pr, pg, pb;
+        if (u <= b->stops[0].offset) {
+            AsterColor c = b->stops[0].color;
+            pa = c.a * alpha;
+            pr = c.r * pa / 255.0; pg = c.g * pa / 255.0; pb = c.b * pa / 255.0;
+        } else if (u >= b->stops[sc - 1].offset) {
+            AsterColor c = b->stops[sc - 1].color;
+            pa = c.a * alpha;
+            pr = c.r * pa / 255.0; pg = c.g * pa / 255.0; pb = c.b * pa / 255.0;
+        } else {
+            while (seg + 2 < sc && u > b->stops[seg + 1].offset) ++seg;
+            double o0 = b->stops[seg].offset, o1 = b->stops[seg + 1].offset;
+            double t = o1 > o0 ? (u - o0) / (o1 - o0) : 0.0;
+            if (t < 0.0) t = 0.0; else if (t > 1.0) t = 1.0;
+            AsterColor c0 = b->stops[seg].color, c1 = b->stops[seg + 1].color;
+            double a0 = c0.a * alpha, a1 = c1.a * alpha;
+            pa = a0 + (a1 - a0) * t;
+            pr = (c0.r * a0 + (c1.r * a1 - c0.r * a0) * t) / 255.0;
+            pg = (c0.g * a0 + (c1.g * a1 - c0.g * a0) * t) / 255.0;
+            pb = (c0.b * a0 + (c1.b * a1 - c0.b * a0) * t) / 255.0;
+        }
+        if (pa < 0.0) pa = 0.0; else if (pa > 255.0) pa = 255.0;
+        uint32_t qa = (uint32_t)(pa + 0.5);
+        uint32_t qr = pr <= 0.0 ? 0u : pr >= 255.0 ? 255u : (uint32_t)(pr + 0.5);
+        uint32_t qg = pg <= 0.0 ? 0u : pg >= 255.0 ? 255u : (uint32_t)(pg + 0.5);
+        uint32_t qb = pb <= 0.0 ? 0u : pb >= 255.0 ? 255u : (uint32_t)(pb + 0.5);
+        if (qr > qa) qr = qa; if (qg > qa) qg = qa; if (qb > qa) qb = qa;
+        if (qa < 255u) all_opaque = false;
+        lut[i] = (qa << 24) | (qr << 16) | (qg << 8) | qb;
+    }
+
+    double hx = 0.5 * (drc.ox2 - drc.ox1), hy = 0.5 * (drc.oy2 - drc.oy1);
+    double rx = fmax(0.0, fmin(drc.rx, hx));
+    double ry = fmax(0.0, fmin(drc.ry, hy));
+    int rx_ceil = (int)ceil(rx) + 1;
+    int ry_ceil = (int)ceil(ry) + 1;
+    bool has_corner = (rx > 0.5 || ry > 0.5);
+    int c_top = has_corner ? ((int)floor(drc.oy1) + ry_ceil) : (frac_edge ? (iy0 + 1) : iy0);
+    int c_bot = has_corner ? ((int)ceil(drc.oy2) - ry_ceil) : (frac_edge ? (iy1 - 1) : iy1);
+    int c_left = has_corner ? ((int)floor(drc.ox1) + rx_ceil) : (frac_edge ? (ix0 + 1) : ix0);
+    int c_right = has_corner ? ((int)ceil(drc.ox2) - rx_ceil) : (frac_edge ? (ix1 - 1) : ix1);
+    if (frac_edge) {
+        if (c_top < iy0 + 1) c_top = iy0 + 1;
+        if (c_bot > iy1 - 1) c_bot = iy1 - 1;
+        if (c_left < ix0 + 1) c_left = ix0 + 1;
+        if (c_right > ix1 - 1) c_right = ix1 - 1;
+    }
+
+    cairo_surface_flush(surf);
+    FastLinearJob job = {
+        .pixels = (uint32_t *)data,
+        .stride_px = stride >> 2,
+        .ix0 = ix0, .ix1 = ix1, .iy0 = iy0,
+        .lut = lut,
+        .c_start = lut[0], .c_end = lut[LUT_N],
+        .all_opaque = all_opaque,
+        .t_origin = t_origin, .dt_dx = dt_dx, .dt_dy = dt_dy,
+        .cx = 0.5 * (drc.ox1 + drc.ox2), .cy = 0.5 * (drc.oy1 + drc.oy2),
+        .ix = hx - rx, .iy = hy - ry, .rx = rx, .ry = ry,
+        .corner_top_end = c_top,
+        .corner_bot_start = c_bot,
+        .corner_left_end = c_left,
+        .corner_right_start = c_right,
+    };
+    uint32_t rows = (uint32_t)(iy1 - iy0);
+    if (rows >= 32u && (uint64_t)(ix1 - ix0) * (uint64_t)rows >= 8192u &&
+        aster_parallel_workers(owner) > 1u) {
+        aster_parallel_for(owner, rows, 16u, fast_linear_slice, &job);
+    } else {
+        fast_linear_rows(&job, iy0, iy1);
     }
     cairo_surface_mark_dirty(surf);
     return true;
@@ -1448,6 +1865,125 @@ static bool try_hw_solid_rect_fill(AsterGraphics *g, CairoState *state, cairo_t 
     return aster_acc2d_try_fill(g, dst, rect, NULL, c, c.a == 255u);
 }
 
+static bool try_hw_a8_mask_fill(AsterGraphics *g, CairoState *state, cairo_t *cr,
+                                const AsterPath *p, AsterFillRule rule, AsterColor c, double alpha)
+{
+    Aster2DSurface *dst = state->active_hw_dst;
+    if (!dst || !g || !g->domain || !g->domain->acc2d_active || !p) return false;
+    if (cairo_get_group_target(cr) != state->active_cairo_surface) return false;
+    if (cairo_get_operator(cr) != CAIRO_OPERATOR_OVER) return false;
+    const Aster2DCaps *caps = &g->domain->acc2d_caps;
+    if (!(caps->op_caps & ASTER_2D_CAP_MASK_A8_FILL) || !g->domain->acc2d.mask_fill) return false;
+    if (state->non_round_clip || state->round_clip_count > 0u) return false;
+
+    cairo_matrix_t ctm;
+    cairo_get_matrix(cr, &ctm);
+    double cx1 = 0.0, cy1 = 0.0, cx2 = (double)dst->width, cy2 = (double)dst->height;
+    cairo_rectangle_list_t *clips = cairo_copy_clip_rectangle_list(cr);
+    if (!clips) return false;
+    if (clips->status != CAIRO_STATUS_SUCCESS || clips->num_rectangles > 1) {
+        cairo_rectangle_list_destroy(clips);
+        return false;
+    }
+    if (clips->num_rectangles == 0) {
+        cairo_rectangle_list_destroy(clips);
+        return true;
+    }
+    cairo_rectangle_t ur = clips->rectangles[0];
+    cairo_rectangle_list_destroy(clips);
+    double ux[4] = { ur.x, ur.x + ur.width, ur.x + ur.width, ur.x };
+    double uy[4] = { ur.y, ur.y, ur.y + ur.height, ur.y + ur.height };
+    double cl = 1e30, ct = 1e30, cr_x = -1e30, cb = -1e30;
+    for (int k = 0; k < 4; ++k) {
+        double dx = ctm.xx * ux[k] + ctm.xy * uy[k] + ctm.x0;
+        double dy = ctm.yx * ux[k] + ctm.yy * uy[k] + ctm.y0;
+        if (dx < cl) cl = dx;
+        if (dx > cr_x) cr_x = dx;
+        if (dy < ct) ct = dy;
+        if (dy > cb) cb = dy;
+    }
+    cx1 = fmax(cx1, cl); cy1 = fmax(cy1, ct);
+    cx2 = fmin(cx2, cr_x); cy2 = fmin(cy2, cb);
+    if (g->region.width) {
+        cx1 = fmax(cx1, (double)g->region.x);
+        cy1 = fmax(cy1, (double)g->region.y);
+        cx2 = fmin(cx2, (double)(g->region.x + g->region.width));
+        cy2 = fmin(cy2, (double)(g->region.y + g->region.height));
+    }
+
+    AsterBounds pb = aster_path_bounds(p);
+    if (!pb.valid) return true;
+    double px[4] = { pb.x1, pb.x2, pb.x2, pb.x1 };
+    double py[4] = { pb.y1, pb.y1, pb.y2, pb.y2 };
+    double pl = 1e30, pt = 1e30, pr = -1e30, pbt = -1e30;
+    for (int k = 0; k < 4; ++k) {
+        double dx = ctm.xx * px[k] + ctm.xy * py[k] + ctm.x0;
+        double dy = ctm.yx * px[k] + ctm.yy * py[k] + ctm.y0;
+        if (dx < pl) pl = dx;
+        if (dx > pr) pr = dx;
+        if (dy < pt) pt = dy;
+        if (dy > pbt) pbt = dy;
+    }
+    int64_t ix1 = (int64_t)floor(fmax(cx1, pl - 1.0));
+    int64_t iy1 = (int64_t)floor(fmax(cy1, pt - 1.0));
+    int64_t ix2 = (int64_t)ceil(fmin(cx2, pr + 1.0));
+    int64_t iy2 = (int64_t)ceil(fmin(cy2, pbt + 1.0));
+    if (ix1 < 0) ix1 = 0;
+    if (iy1 < 0) iy1 = 0;
+    if (ix2 > (int64_t)dst->width) ix2 = (int64_t)dst->width;
+    if (iy2 > (int64_t)dst->height) iy2 = (int64_t)dst->height;
+    if (ix2 <= ix1 || iy2 <= iy1) return true;
+
+    uint32_t w = (uint32_t)(ix2 - ix1);
+    uint32_t h = (uint32_t)(iy2 - iy1);
+    uint64_t area = (uint64_t)w * (uint64_t)h;
+    bool in_hw_flow = g->domain->acc2d_in_batch || dst->domain == ASTER_2D_DOMAIN_HW_DIRTY;
+    uint32_t min_area = in_hw_flow ? 256u : (caps->min_blend_area_px ? caps->min_blend_area_px : 1024u);
+    if (area < min_area) return false;
+
+    if (alpha < 1.0) {
+        double a = c.a * alpha;
+        c.a = a <= 0.0 ? 0u : a >= 255.0 ? 255u : (uint8_t)(a + 0.5);
+    }
+    if (!c.a) return true;
+
+    Aster2DSurface *a8 = aster_acc2d_acquire_a8_staging(g, w, h);
+    if (!a8 || !a8->vaddr) return false;
+    for (uint32_t y = 0; y < h; ++y)
+        memset((uint8_t *)a8->vaddr + (size_t)y * a8->stride_bytes, 0, w);
+
+    cairo_surface_t *ms = cairo_image_surface_create_for_data(
+        (unsigned char *)a8->vaddr, CAIRO_FORMAT_A8, (int)w, (int)h, (int)a8->stride_bytes);
+    if (cairo_surface_status(ms) != CAIRO_STATUS_SUCCESS) {
+        cairo_surface_destroy(ms);
+        return false;
+    }
+    cairo_t *mcr = cairo_create(ms);
+    if (cairo_status(mcr) != CAIRO_STATUS_SUCCESS) {
+        cairo_destroy(mcr);
+        cairo_surface_destroy(ms);
+        return false;
+    }
+    cairo_matrix_t local = ctm;
+    local.x0 -= (double)ix1;
+    local.y0 -= (double)iy1;
+    cairo_set_matrix(mcr, &local);
+    append_path(mcr, p);
+    cairo_set_fill_rule(mcr, rule == ASTER_FILL_EVENODD ? CAIRO_FILL_RULE_EVEN_ODD : CAIRO_FILL_RULE_WINDING);
+    cairo_set_source_rgba(mcr, 1.0, 1.0, 1.0, 1.0);
+    cairo_fill(mcr);
+    cairo_surface_flush(ms);
+    cairo_destroy(mcr);
+    cairo_surface_destroy(ms);
+    a8->domain = ASTER_2D_DOMAIN_CPU_DIRTY;
+
+    if (dst->domain == ASTER_2D_DOMAIN_CPU_DIRTY)
+        cairo_surface_flush(state->active_cairo_surface);
+    AsterPixelRect mrect = { 0u, 0u, w, h };
+    AsterPixelRect drect = { (uint32_t)ix1, (uint32_t)iy1, w, h };
+    return aster_acc2d_try_mask_fill(g, a8, mrect, dst, drect, NULL, c, ASTER_2D_BLEND_SRC_OVER_PREMUL);
+}
+
 static const char *g_blit_skip_reason = NULL;
 static bool try_hw_image_blit(AsterGraphics *g, CairoState *state, cairo_t *cr,
                               AsterDrawNode *n, double eff_alpha)
@@ -1793,6 +2329,215 @@ static AsterStatus bd_cpu_edge(void *ctx, AsterFilterRead read, void *prefix, bo
     return ASTER_OK;
 }
 
+static bool backdrop_ops_fast_capable(const AsterFilterOp *ops, size_t count, float *out_max_blur)
+{
+    if (!ops || !count) return false;
+    float max_b = 0.0f;
+    for (size_t i = 0; i < count; ++i) {
+        if (ops[i].kind == ASTER_FILTER_BLUR) {
+            if ((float)ops[i].amount > max_b) max_b = (float)ops[i].amount;
+        } else {
+            float mat[20];
+            if (!aster_filter_op_matrix(ops[i], mat)) return false;
+        }
+    }
+    if (max_b < 5.0f) return false;
+    *out_max_blur = max_b;
+    return true;
+}
+
+static void backdrop_box_blur_h(const uint32_t *src, uint32_t src_stride,
+                                uint32_t *dst, uint32_t dst_stride,
+                                uint32_t w, uint32_t h, uint32_t r)
+{
+    uint32_t win = 2u * r + 1u;
+    uint32_t inv = (uint32_t)(((1ull << 24) + (win >> 1)) / win);
+    int32_t iw = (int32_t)w, ir = (int32_t)r;
+    for (uint32_t y = 0; y < h; ++y) {
+        const uint32_t *srow = src + (size_t)y * src_stride;
+        uint32_t *drow = dst + (size_t)y * dst_stride;
+        uint32_t sa = 0, sr = 0, sg = 0, sb = 0;
+        for (int32_t k = -ir; k <= ir; ++k) {
+            int32_t x = k < 0 ? 0 : (k >= iw ? iw - 1 : k);
+            uint32_t p = srow[x];
+            sa += (p >> 24) & 0xFFu;
+            sr += (p >> 16) & 0xFFu;
+            sg += (p >> 8) & 0xFFu;
+            sb += p & 0xFFu;
+        }
+        for (int32_t x = 0; x < iw; ++x) {
+            uint32_t oa = (sa * inv + (1u << 23)) >> 24;
+            uint32_t or_ = (sr * inv + (1u << 23)) >> 24;
+            uint32_t og = (sg * inv + (1u << 23)) >> 24;
+            uint32_t ob = (sb * inv + (1u << 23)) >> 24;
+            drow[x] = (oa << 24) | (or_ << 16) | (og << 8) | ob;
+            int32_t x_rem = x - ir; if (x_rem < 0) x_rem = 0;
+            int32_t x_add = x + ir + 1; if (x_add >= iw) x_add = iw - 1;
+            uint32_t pr = srow[x_rem], pa = srow[x_add];
+            sa += ((pa >> 24) & 0xFFu) - ((pr >> 24) & 0xFFu);
+            sr += ((pa >> 16) & 0xFFu) - ((pr >> 16) & 0xFFu);
+            sg += ((pa >> 8) & 0xFFu) - ((pr >> 8) & 0xFFu);
+            sb += (pa & 0xFFu) - (pr & 0xFFu);
+        }
+    }
+}
+
+static void backdrop_box_blur_v(const uint32_t *src, uint32_t src_stride,
+                                uint32_t *dst, uint32_t dst_stride,
+                                uint32_t w, uint32_t h, uint32_t r)
+{
+    uint32_t win = 2u * r + 1u;
+    uint32_t inv = (uint32_t)(((1ull << 24) + (win >> 1)) / win);
+    int32_t ih = (int32_t)h, ir = (int32_t)r;
+    for (uint32_t x = 0; x < w; ++x) {
+        uint32_t sa = 0, sr = 0, sg = 0, sb = 0;
+        for (int32_t k = -ir; k <= ir; ++k) {
+            int32_t y = k < 0 ? 0 : (k >= ih ? ih - 1 : k);
+            uint32_t p = src[(size_t)y * src_stride + x];
+            sa += (p >> 24) & 0xFFu;
+            sr += (p >> 16) & 0xFFu;
+            sg += (p >> 8) & 0xFFu;
+            sb += p & 0xFFu;
+        }
+        for (int32_t y = 0; y < ih; ++y) {
+            uint32_t oa = (sa * inv + (1u << 23)) >> 24;
+            uint32_t or_ = (sr * inv + (1u << 23)) >> 24;
+            uint32_t og = (sg * inv + (1u << 23)) >> 24;
+            uint32_t ob = (sb * inv + (1u << 23)) >> 24;
+            dst[(size_t)y * dst_stride + x] = (oa << 24) | (or_ << 16) | (og << 8) | ob;
+            int32_t y_rem = y - ir; if (y_rem < 0) y_rem = 0;
+            int32_t y_add = y + ir + 1; if (y_add >= ih) y_add = ih - 1;
+            uint32_t pr = src[(size_t)y_rem * src_stride + x];
+            uint32_t pa = src[(size_t)y_add * src_stride + x];
+            sa += ((pa >> 24) & 0xFFu) - ((pr >> 24) & 0xFFu);
+            sr += ((pa >> 16) & 0xFFu) - ((pr >> 16) & 0xFFu);
+            sg += ((pa >> 8) & 0xFFu) - ((pr >> 8) & 0xFFu);
+            sb += (pa & 0xFFu) - (pr & 0xFFu);
+        }
+    }
+}
+
+/* Kovesi 3-pass symmetric box blur matching Gaussian sigma with clamp-to-edge. */
+static void backdrop_box_blur_clamp(uint32_t *px, uint32_t stride_px, uint32_t *tmp,
+                                    uint32_t w, uint32_t h, double sigma)
+{
+    if (!px || !tmp || !w || !h || sigma <= 0.2) return;
+    if (sigma > 64.0) sigma = 64.0;
+    double wl_f = floor(sqrt(4.0 * sigma * sigma + 1.0));
+    uint32_t wl = wl_f < 1.0 ? 1u : (uint32_t)wl_f;
+    if ((wl & 1u) == 0u && wl > 1u) wl--;
+    uint32_t r_lo = (wl - 1u) >> 1;
+    uint32_t r_hi = r_lo + 1u;
+    double denom = -4.0 * (double)wl - 4.0;
+    double m_f = (12.0 * sigma * sigma - 3.0 * (double)wl * (double)wl - 12.0 * (double)wl - 9.0) / denom;
+    int m = (int)llround(m_f);
+    if (m < 0) m = 0;
+    if (m > 3) m = 3;
+    for (int pass = 0; pass < 3; ++pass) {
+        uint32_t r = (pass < m) ? r_lo : r_hi;
+        if (r == 0u) continue;
+        backdrop_box_blur_h(px, stride_px, tmp, w, w, h, r);
+        backdrop_box_blur_v(tmp, w, px, stride_px, w, h, r);
+    }
+}
+
+/* Q12 fixed-point premultiplied ARGB8888 color matrix (zero float in pixel loop). */
+static void backdrop_apply_color_op_q12(uint32_t *px, uint32_t stride_px,
+                                        uint32_t w, uint32_t h, AsterFilterOp op)
+{
+    float fm[20];
+    if (!aster_filter_op_matrix(op, fm)) return;
+    if (op.kind == ASTER_FILTER_OPACITY) {
+        int32_t as = (int32_t)llround((double)fm[18] * 4096.0);
+        if (as < 0) as = 0;
+        if (as >= 4096) return;
+        for (uint32_t y = 0; y < h; ++y) {
+            uint32_t *row = px + (size_t)y * stride_px;
+            for (uint32_t x = 0; x < w; ++x) {
+                uint32_t p = row[x];
+                int32_t a = (((int32_t)((p >> 24) & 0xFFu) * as) + 2048) >> 12;
+                int32_t r = (((int32_t)((p >> 16) & 0xFFu) * as) + 2048) >> 12;
+                int32_t g = (((int32_t)((p >> 8) & 0xFFu) * as) + 2048) >> 12;
+                int32_t b = (((int32_t)(p & 0xFFu) * as) + 2048) >> 12;
+                if (a > 255) a = 255;
+                if (r > a) r = a; if (g > a) g = a; if (b > a) b = a;
+                row[x] = ((uint32_t)a << 24) | ((uint32_t)r << 16) | ((uint32_t)g << 8) | (uint32_t)b;
+            }
+        }
+        return;
+    }
+    int32_t m00 = (int32_t)llround((double)fm[0] * 4096.0);
+    int32_t m01 = (int32_t)llround((double)fm[1] * 4096.0);
+    int32_t m02 = (int32_t)llround((double)fm[2] * 4096.0);
+    int32_t b0  = (int32_t)llround((double)fm[4] * 4096.0);
+    int32_t m10 = (int32_t)llround((double)fm[5] * 4096.0);
+    int32_t m11 = (int32_t)llround((double)fm[6] * 4096.0);
+    int32_t m12 = (int32_t)llround((double)fm[7] * 4096.0);
+    int32_t b1  = (int32_t)llround((double)fm[9] * 4096.0);
+    int32_t m20 = (int32_t)llround((double)fm[10] * 4096.0);
+    int32_t m21 = (int32_t)llround((double)fm[11] * 4096.0);
+    int32_t m22 = (int32_t)llround((double)fm[12] * 4096.0);
+    int32_t b2  = (int32_t)llround((double)fm[14] * 4096.0);
+    for (uint32_t y = 0; y < h; ++y) {
+        uint32_t *row = px + (size_t)y * stride_px;
+        for (uint32_t x = 0; x < w; ++x) {
+            uint32_t p = row[x];
+            int32_t a = (int32_t)((p >> 24) & 0xFFu);
+            if (!a) continue;
+            int32_t r = (int32_t)((p >> 16) & 0xFFu);
+            int32_t g = (int32_t)((p >> 8) & 0xFFu);
+            int32_t b = (int32_t)(p & 0xFFu);
+            int32_t nr = (m00 * r + m01 * g + m02 * b + b0 * a + 2048) >> 12;
+            int32_t ng = (m10 * r + m11 * g + m12 * b + b1 * a + 2048) >> 12;
+            int32_t nb = (m20 * r + m21 * g + m22 * b + b2 * a + 2048) >> 12;
+            if (nr < 0) nr = 0; else if (nr > a) nr = a;
+            if (ng < 0) ng = 0; else if (ng > a) ng = a;
+            if (nb < 0) nb = 0; else if (nb > a) nb = a;
+            row[x] = ((uint32_t)a << 24) | ((uint32_t)nr << 16) | ((uint32_t)ng << 8) | (uint32_t)nb;
+        }
+    }
+}
+
+static void backdrop_downsample_cpu(const uint32_t *src_px, uint32_t src_stride,
+                                    int32_t surf_w, int32_t surf_h,
+                                    int32_t sx0, int32_t sy0, uint32_t bw, uint32_t bh,
+                                    uint32_t ds, uint32_t *dst_px, uint32_t sw, uint32_t sh)
+{
+    for (uint32_t dy = 0; dy < sh; ++dy) {
+        uint32_t y_base = dy * ds;
+        uint32_t y_end = y_base + ds;
+        if (y_end > bh) y_end = bh;
+        uint32_t *drow = dst_px + (size_t)dy * sw;
+        for (uint32_t dx = 0; dx < sw; ++dx) {
+            uint32_t x_base = dx * ds;
+            uint32_t x_end = x_base + ds;
+            if (x_end > bw) x_end = bw;
+            uint32_t sa = 0, sr = 0, sg = 0, sb = 0, cnt = 0;
+            for (uint32_t yy = y_base; yy < y_end; ++yy) {
+                int32_t py = sy0 + (int32_t)yy;
+                if (py < 0) py = 0; else if (py >= surf_h) py = surf_h - 1;
+                const uint32_t *srow = src_px + (size_t)py * src_stride;
+                for (uint32_t xx = x_base; xx < x_end; ++xx) {
+                    int32_t px_i = sx0 + (int32_t)xx;
+                    if (px_i < 0) px_i = 0; else if (px_i >= surf_w) px_i = surf_w - 1;
+                    uint32_t p = srow[px_i];
+                    sa += (p >> 24) & 0xFFu;
+                    sr += (p >> 16) & 0xFFu;
+                    sg += (p >> 8) & 0xFFu;
+                    sb += p & 0xFFu;
+                    cnt++;
+                }
+            }
+            if (!cnt) { drow[dx] = 0u; continue; }
+            uint32_t half = cnt >> 1;
+            drow[dx] = (((sa + half) / cnt) << 24) |
+                       (((sr + half) / cnt) << 16) |
+                       (((sg + half) / cnt) << 8) |
+                       ((sb + half) / cnt);
+        }
+    }
+}
+
 static bool backdrop_ops_hw_capable(AsterGraphics *g, const AsterFilterOp *ops, size_t count, float *out_max_blur)
 {
     if (!g || !g->domain || !g->domain->acc2d_active || !ops || !count) return false;
@@ -1871,7 +2616,8 @@ static void render_backdrop_node(cairo_t *cr, AsterDrawNode *n, CairoState *stat
     if (src_hw && fabs(dox) < 1e-6 && fabs(doy) < 1e-6 &&
         dx1 >= 0 && dy1 >= 0 && (uint32_t)dx2 <= src_hw->width && (uint32_t)dy2 <= src_hw->height &&
         backdrop_ops_hw_capable(g, bd->ops, bd->op_count, &max_blur)) {
-        uint32_t ds = (max_blur > 10.0f && bw >= 16u && bh >= 16u) ? 2u : 1u;
+        uint32_t ds = (max_blur >= 12.0f && bw >= 32u && bh >= 32u) ? 4u
+                    : (max_blur >= 5.0f && bw >= 16u && bh >= 16u) ? 2u : 1u;
         uint32_t sw = (bw + ds - 1u) / ds;
         uint32_t sh = (bh + ds - 1u) / ds;
         if (sw < 1u) sw = 1u;
@@ -1963,6 +2709,125 @@ static void render_backdrop_node(cairo_t *cr, AsterDrawNode *n, CairoState *stat
         if (tmp_a) aster_acc2d_release_group_surface(g, tmp_a);
     }
 
+    /* Fast hybrid/downsampled frosted-glass path (blur >= 5px + optional color matrices):
+     * Avoids full-res 128x64 halo tiling and fp64 Eigen transfers on embedded SoCs (e.g. RK3506).
+     * Uses HW bilinear downscale/upscale when surfaces live in HW domain, or direct L1-cache
+     * CPU 4x4 box downsample + 3-pass edge-clamped O(1) box blur + Q12 integer color matrix. */
+    if (backdrop_ops_fast_capable(bd->ops, bd->op_count, &max_blur)) {
+        uint32_t ds = (max_blur >= 12.0f && bw >= 32u && bh >= 32u) ? 4u
+                    : (bw >= 16u && bh >= 16u) ? 2u : 1u;
+        uint32_t sw = (bw + ds - 1u) / ds;
+        uint32_t sh = (bh + ds - 1u) / ds;
+        if (sw < 1u) sw = 1u;
+        if (sh < 1u) sh = 1u;
+        uint32_t *scratch = aster_allocate(g->owner, (size_t)sw * (size_t)sh * 4u);
+        if (scratch) {
+            Aster2DSurface *tmp_hw = NULL;
+            uint32_t *work_px = NULL;
+            uint32_t work_stride = sw;
+            bool hw_downscaled = false;
+
+            /* If src_hw is already HW_DIRTY, downscale via HW RGA/GPU to avoid full-FB sync_for_cpu. */
+            if (src_hw && src_hw->domain == ASTER_2D_DOMAIN_HW_DIRTY &&
+                fabs(dox) < 1e-6 && fabs(doy) < 1e-6 &&
+                dx1 >= 0 && dy1 >= 0 && (uint32_t)dx2 <= src_hw->width && (uint32_t)dy2 <= src_hw->height &&
+                (g->domain->acc2d_caps.op_caps & ASTER_2D_CAP_SCALE_BILINEAR)) {
+                tmp_hw = aster_acc2d_acquire_group_surface(g, sw, sh);
+                if (tmp_hw) {
+                    AsterPixelRect src_r = { (uint32_t)dx1, (uint32_t)dy1, bw, bh };
+                    AsterPixelRect full_s = { 0, 0, sw, sh };
+                    if (aster_acc2d_try_blit_blend(g, src_hw, src_r, tmp_hw, full_s, NULL, false, 255u,
+                                                   ds > 1u ? ASTER_IMAGE_BILINEAR : ASTER_IMAGE_NEAREST,
+                                                   ASTER_2D_XFORM_NONE, ASTER_2D_BLEND_SRC) &&
+                        aster_acc2d_ensure_cpu(g, tmp_hw, NULL) == ASTER_OK && tmp_hw->vaddr &&
+                        (tmp_hw->stride_bytes & 3u) == 0u) {
+                        work_px = (uint32_t *)tmp_hw->vaddr;
+                        work_stride = tmp_hw->stride_bytes >> 2;
+                        hw_downscaled = true;
+                    } else {
+                        aster_acc2d_release_group_surface(g, tmp_hw);
+                        tmp_hw = NULL;
+                    }
+                }
+            }
+
+            uint32_t *cpu_work = NULL;
+            if (!hw_downscaled) {
+                if (src_hw && src_hw->domain == ASTER_2D_DOMAIN_HW_DIRTY) {
+                    if (aster_acc2d_ensure_cpu(g, src_hw, NULL) != ASTER_OK) {
+                        aster_free(g->owner, scratch);
+                        state->error = ASTER_IO;
+                        return;
+                    }
+                    cairo_surface_mark_dirty(src_cs);
+                }
+                cairo_surface_flush(src_cs);
+                const uint32_t *spx = (const uint32_t *)cairo_image_surface_get_data(src_cs);
+                int sstride = cairo_image_surface_get_stride(src_cs);
+                if (spx && (sstride & 3) == 0) {
+                    cpu_work = aster_allocate(g->owner, (size_t)sw * (size_t)sh * 4u);
+                    if (cpu_work) {
+                        backdrop_downsample_cpu(spx, (uint32_t)(sstride >> 2), surf_w, surf_h,
+                                                dx1 + (int32_t)llround(dox), dy1 + (int32_t)llround(doy),
+                                                bw, bh, ds, cpu_work, sw, sh);
+                        work_px = cpu_work;
+                        work_stride = sw;
+                    }
+                }
+            }
+
+            if (work_px) {
+                for (size_t i = 0; i < bd->op_count; ++i) {
+                    if (bd->ops[i].kind == ASTER_FILTER_BLUR) {
+                        double sigma = bd->ops[i].amount / (double)ds;
+                        backdrop_box_blur_clamp(work_px, work_stride, scratch, sw, sh, sigma);
+                    } else {
+                        backdrop_apply_color_op_q12(work_px, work_stride, sw, sh, bd->ops[i]);
+                    }
+                }
+                bool composited = false;
+                if (tmp_hw) {
+                    tmp_hw->domain = ASTER_2D_DOMAIN_CPU_DIRTY;
+                    if (dst_hw && dst_hw->domain == ASTER_2D_DOMAIN_HW_DIRTY &&
+                        !state->non_round_clip && state->round_clip_count == 0u &&
+                        dx1 >= 0 && dy1 >= 0 && (uint32_t)dx2 <= dst_hw->width && (uint32_t)dy2 <= dst_hw->height) {
+                        uint8_t ga = eff_alpha >= 1.0 ? 255u : (uint8_t)llround(eff_alpha * 255.0);
+                        AsterPixelRect full_s = { 0, 0, sw, sh };
+                        AsterPixelRect dst_r = { (uint32_t)dx1, (uint32_t)dy1, bw, bh };
+                        composited = aster_acc2d_try_blit_blend(
+                            g, tmp_hw, full_s, dst_hw, dst_r, NULL, false, ga,
+                            ds > 1u ? ASTER_IMAGE_BILINEAR : ASTER_IMAGE_NEAREST,
+                            ASTER_2D_XFORM_NONE, ASTER_2D_BLEND_SRC_OVER_PREMUL);
+                    }
+                }
+                if (!composited) {
+                    ensure_cairo_cpu_write(g, state, cr);
+                    cairo_surface_t *cs = cairo_image_surface_create_for_data(
+                        (unsigned char *)work_px, CAIRO_FORMAT_ARGB32,
+                        (int)sw, (int)sh, (int)(work_stride * 4u));
+                    cairo_save(cr);
+                    cairo_identity_matrix(cr);
+                    cairo_translate(cr, (double)dx1, (double)dy1);
+                    if (ds > 1u) cairo_scale(cr, (double)bw / (double)sw, (double)bh / (double)sh);
+                    cairo_set_source_surface(cr, cs, 0.0, 0.0);
+                    cairo_pattern_set_filter(cairo_get_source(cr),
+                                             ds > 1u ? CAIRO_FILTER_BILINEAR : CAIRO_FILTER_NEAREST);
+                    cairo_pattern_set_extend(cairo_get_source(cr), CAIRO_EXTEND_PAD);
+                    if (eff_alpha < 1.0) cairo_paint_with_alpha(cr, eff_alpha);
+                    else cairo_paint(cr);
+                    cairo_restore(cr);
+                    cairo_surface_destroy(cs);
+                }
+                if (cpu_work) aster_free(g->owner, cpu_work);
+                if (tmp_hw) aster_acc2d_release_group_surface(g, tmp_hw);
+                aster_free(g->owner, scratch);
+                return;
+            }
+            if (tmp_hw) aster_acc2d_release_group_surface(g, tmp_hw);
+            aster_free(g->owner, scratch);
+        }
+    }
+
     /* Pure-CPU region compositing path: reads directly from src_cs (zero behind-scene re-renders). */
     if (src_hw) {
         if (aster_acc2d_ensure_cpu(g, src_hw, NULL) != ASTER_OK) { state->error = ASTER_IO; return; }
@@ -1989,7 +2854,7 @@ static void render_backdrop_node(cairo_t *cr, AsterDrawNode *n, CairoState *stat
         .bottom = dy2,
     };
 
-    uint32_t tw = bw < 128u ? bw : 128u, th = bh < 64u ? bh : 64u;
+    uint32_t tw = bw < 512u ? bw : 512u, th = bh < 256u ? bh : 256u;
     uint32_t *tile = aster_allocate(g->owner, (size_t)tw * (size_t)th * 4u);
     if (!tile) {
         aster_free(g->owner, out_px);
@@ -2049,11 +2914,87 @@ static bool invert_3x3(const double m[9], double inv[9])
     return true;
 }
 
+typedef struct {
+    const uint32_t *sp;
+    uint32_t *out_px;
+    uint32_t sw, sh, sstride;
+    int32_t ox1, oy1, tw, th;
+    /* Homography mapping device (dx, dy, 1) -> Q8 source coords (u/w, v/w). */
+    float m[9];
+} FastPerspJob;
+
+static void fast_persp_rows(const FastPerspJob *j, int32_t y_start, int32_t y_end)
+{
+    const uint32_t *sp = j->sp;
+    uint32_t *out = j->out_px;
+    const int32_t sw = (int32_t)j->sw, sh = (int32_t)j->sh;
+    const uint32_t sstride = j->sstride;
+    const int32_t tw = j->tw;
+    const float m0 = j->m[0], m1 = j->m[1], m2 = j->m[2];
+    const float m3 = j->m[3], m4 = j->m[4], m5 = j->m[5];
+    const float m6 = j->m[6], m7 = j->m[7], m8 = j->m[8];
+    const float dx0 = (float)j->ox1 + 0.5f;
+
+    for (int32_t y = y_start; y < y_end; ++y) {
+        float dy = (float)(j->oy1 + y) + 0.5f;
+        float u = m0 * dx0 + m1 * dy + m2;
+        float v = m3 * dx0 + m4 * dy + m5;
+        float w = m6 * dx0 + m7 * dy + m8;
+        uint32_t *drow = out + (size_t)y * (size_t)tw;
+        for (int32_t x = 0; x < tw; ++x, u += m0, v += m3, w += m6) {
+            if (fabsf(w) < 1e-6f) continue;
+            float inv_w = 1.0f / w;
+            float sxf = u * inv_w;
+            float syf = v * inv_w;
+            /* Fast integer floor via shift (handle negative coords up to -1 safely). */
+            int32_t sx_q8 = (int32_t)(sxf >= 0.0f ? (sxf + 0.5f) : (sxf - 0.5f));
+            int32_t sy_q8 = (int32_t)(syf >= 0.0f ? (syf + 0.5f) : (syf - 0.5f));
+            int32_t ix = sx_q8 >> 8;
+            int32_t iy = sy_q8 >> 8;
+            if (ix < -1 || iy < -1 || ix >= sw || iy >= sh) continue;
+            uint32_t fx = (uint32_t)(sx_q8 & 255);
+            uint32_t fy = (uint32_t)(sy_q8 & 255);
+            uint32_t p00, p10, p01, p11;
+            if (ix >= 0 && iy >= 0 && ix + 1 < sw && iy + 1 < sh) {
+                const uint32_t *r0 = sp + (size_t)iy * sstride + (uint32_t)ix;
+                const uint32_t *r1 = r0 + sstride;
+                p00 = r0[0]; p10 = r0[1];
+                p01 = r1[0]; p11 = r1[1];
+            } else {
+                p00 = (ix >= 0 && iy >= 0 && ix < sw && iy < sh) ? sp[(size_t)iy * sstride + (uint32_t)ix] : 0u;
+                p10 = (ix + 1 >= 0 && iy >= 0 && ix + 1 < sw && iy < sh) ? sp[(size_t)iy * sstride + (uint32_t)(ix + 1)] : 0u;
+                p01 = (ix >= 0 && iy + 1 >= 0 && ix < sw && iy + 1 < sh) ? sp[(size_t)(iy + 1) * sstride + (uint32_t)ix] : 0u;
+                p11 = (ix + 1 >= 0 && iy + 1 >= 0 && ix + 1 < sw && iy + 1 < sh) ? sp[(size_t)(iy + 1) * sstride + (uint32_t)(ix + 1)] : 0u;
+            }
+            if ((p00 | p10 | p01 | p11) == 0u) continue;
+            uint32_t wx0 = 256u - fx, wy0 = 256u - fy;
+            uint32_t w00 = (wx0 * wy0) >> 8;
+            uint32_t w10 = (fx  * wy0) >> 8;
+            uint32_t w01 = (wx0 * fy)  >> 8;
+            uint32_t w11 = 256u - w00 - w10 - w01;
+            uint32_t rb = (((p00 & 0x00FF00FFu) * w00 + (p10 & 0x00FF00FFu) * w10 +
+                            (p01 & 0x00FF00FFu) * w01 + (p11 & 0x00FF00FFu) * w11 +
+                            0x00800080u) >> 8) & 0x00FF00FFu;
+            uint32_t ag = ((((p00 >> 8) & 0x00FF00FFu) * w00 + ((p10 >> 8) & 0x00FF00FFu) * w10 +
+                            ((p01 >> 8) & 0x00FF00FFu) * w01 + ((p11 >> 8) & 0x00FF00FFu) * w11 +
+                            0x00800080u) >> 8) & 0x00FF00FFu;
+            drow[x] = rb | (ag << 8);
+        }
+    }
+}
+
+static void fast_persp_slice(void *user, uint32_t begin, uint32_t end, uint32_t worker_id)
+{
+    (void)worker_id;
+    const FastPerspJob *j = (const FastPerspJob *)user;
+    fast_persp_rows(j, (int32_t)begin, (int32_t)end);
+}
+
 static void render_persp_node(cairo_t *cr, AsterDrawNode *n, unsigned depth, CairoState *state,
                               double eff_alpha, AsterTransform world,
                               bool has_region, double rx1, double ry1, double rx2, double ry2)
 {
-    (void)has_region; (void)rx1; (void)ry1; (void)rx2; (void)ry2;
+    uint64_t ts_persp = g_cprof.enabled ? aster_now_ns(n->graphics->owner) : 0;
     AsterGraphics *g = n->graphics;
     const AsterPerspPayload *pp = n->persp;
     if (!pp || pp->bounds.width <= 0.0 || pp->bounds.height <= 0.0) return;
@@ -2167,10 +3108,16 @@ static void render_persp_node(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cai
         }
     }
 
-    /* Pure-CPU projective bilinear warp fallback. */
+    /* Fast parallel float32 + Q8 integer projective bilinear warp fallback. */
     if (state->error == ASTER_OK) {
         int32_t ox1 = (int32_t)floor(minx), oy1 = (int32_t)floor(miny);
         int32_t ox2 = (int32_t)ceil(maxx),  oy2 = (int32_t)ceil(maxy);
+        if (has_region) {
+            int32_t cl = (int32_t)floor(rx1), ct = (int32_t)floor(ry1);
+            int32_t cr_x = (int32_t)ceil(rx2), cb = (int32_t)ceil(ry2);
+            if (ox1 < cl) ox1 = cl; if (oy1 < ct) oy1 = ct;
+            if (ox2 > cr_x) ox2 = cr_x; if (oy2 > cb) oy2 = cb;
+        }
         int32_t tw = ox2 - ox1, th = oy2 - oy1;
         if (tw > 0 && th > 0 && tw <= 4096 && th <= 4096) {
             /* Compose total 3x3: device = CTM * H * local_from_src */
@@ -2187,32 +3134,29 @@ static void render_persp_node(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cai
                     uint32_t sstride = hw_src ? (hw_src->stride_bytes >> 2) : sw;
                     double scale_x = (double)sw / pp->bounds.width;
                     double scale_y = (double)sh / pp->bounds.height;
-                    for (int32_t y = 0; y < th; ++y) {
-                        double dy = (double)(oy1 + y) + 0.5;
-                        for (int32_t x = 0; x < tw; ++x) {
-                            double dx = (double)(ox1 + x) + 0.5;
-                            double lw = inv[6]*dx + inv[7]*dy + inv[8];
-                            if (fabs(lw) < 1e-9) continue;
-                            double lx_s = ((inv[0]*dx + inv[1]*dy + inv[2]) / lw - pp->bounds.x) * scale_x - 0.5;
-                            double ly_s = ((inv[3]*dx + inv[4]*dy + inv[5]) / lw - pp->bounds.y) * scale_y - 0.5;
-                            int32_t ix = (int32_t)floor(lx_s), iy = (int32_t)floor(ly_s);
-                            if (ix < -1 || iy < -1 || ix >= (int32_t)sw || iy >= (int32_t)sh) continue;
-                            double fx = lx_s - ix, fy = ly_s - iy;
-                            uint32_t p00 = (ix>=0 && iy>=0 && ix<(int32_t)sw && iy<(int32_t)sh) ? sp[(size_t)iy*sstride + ix] : 0u;
-                            uint32_t p10 = (ix+1>=0 && iy>=0 && ix+1<(int32_t)sw && iy<(int32_t)sh) ? sp[(size_t)iy*sstride + ix + 1] : 0u;
-                            uint32_t p01 = (ix>=0 && iy+1>=0 && ix<(int32_t)sw && iy+1<(int32_t)sh) ? sp[(size_t)(iy+1)*sstride + ix] : 0u;
-                            uint32_t p11 = (ix+1>=0 && iy+1>=0 && ix+1<(int32_t)sw && iy+1<(int32_t)sh) ? sp[(size_t)(iy+1)*sstride + ix + 1] : 0u;
-                            double w00 = (1.0 - fx) * (1.0 - fy), w10 = fx * (1.0 - fy);
-                            double w01 = (1.0 - fx) * fy,         w11 = fx * fy;
-                            uint32_t outc = 0u;
-                            for (int shift = 0; shift <= 24; shift += 8) {
-                                double cval = w00 * ((p00 >> shift) & 255u) + w10 * ((p10 >> shift) & 255u) +
-                                              w01 * ((p01 >> shift) & 255u) + w11 * ((p11 >> shift) & 255u);
-                                uint32_t ci = (uint32_t)llround(fmax(0.0, fmin(255.0, cval)));
-                                outc |= (ci << shift);
-                            }
-                            out_px[(size_t)y * (size_t)tw + (size_t)x] = outc;
-                        }
+                    /* Fold ((inv_x/w - bx)*scale_x - 0.5) * 256 directly into 3x3 matrix:
+                     * num_u = 256 * (scale_x * inv_x - (bx*scale_x + 0.5) * inv_w). */
+                    double off_x = pp->bounds.x * scale_x + 0.5;
+                    double off_y = pp->bounds.y * scale_y + 0.5;
+                    FastPerspJob pjob = {
+                        .sp = sp, .out_px = out_px,
+                        .sw = sw, .sh = sh, .sstride = sstride,
+                        .ox1 = ox1, .oy1 = oy1, .tw = tw, .th = th,
+                        .m = {
+                            (float)(256.0 * (scale_x * inv[0] - off_x * inv[6])),
+                            (float)(256.0 * (scale_x * inv[1] - off_x * inv[7])),
+                            (float)(256.0 * (scale_x * inv[2] - off_x * inv[8])),
+                            (float)(256.0 * (scale_y * inv[3] - off_y * inv[6])),
+                            (float)(256.0 * (scale_y * inv[4] - off_y * inv[7])),
+                            (float)(256.0 * (scale_y * inv[5] - off_y * inv[8])),
+                            (float)inv[6], (float)inv[7], (float)inv[8],
+                        },
+                    };
+                    if (th >= 24 && (uint64_t)tw * (uint64_t)th >= 4096u &&
+                        aster_parallel_workers(g->owner) > 1u) {
+                        aster_parallel_for(g->owner, (uint32_t)th, 12u, fast_persp_slice, &pjob);
+                    } else {
+                        fast_persp_rows(&pjob, 0, th);
                     }
                     ensure_cairo_cpu_write(g, state, cr);
                     cairo_surface_t *os = cairo_image_surface_create_for_data(
@@ -2231,6 +3175,7 @@ static void render_persp_node(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cai
             }
         }
     }
+    if (g_cprof.enabled) { g_cprof.t_persp += aster_now_ns(g->owner) - ts_persp; g_cprof.n_persp++; }
     cairo_surface_destroy(gcs);
     if (hw_src) aster_acc2d_release_group_surface(g, hw_src);
     aster_free(g->owner, cpu_src);
@@ -2639,7 +3584,9 @@ static void draw_node_alpha(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cairo
         for (AsterDrawNode *child = masked ? n->first->next : n->first; child; child = child->next)
             draw_node_alpha(cr, child, depth + 1, state, child_alpha, world, has_region, rx1, ry1, rx2, ry2);
     } else if (n->kind == ASTER_NODE_BACKDROP) {
+        uint64_t ts = g_cprof.enabled ? aster_now_ns(n->graphics->owner) : 0;
         render_backdrop_node(cr, n, state, direct_alpha ? eff_alpha : 1.0);
+        if (g_cprof.enabled) { g_cprof.t_backdrop += aster_now_ns(n->graphics->owner) - ts; g_cprof.n_backdrop++; }
     } else if(n->kind==ASTER_NODE_RASTER) {
         /* Restore the local matrix before applying a region mask or opacity
          * group which was created in that coordinate system. */
@@ -2654,12 +3601,20 @@ static void draw_node_alpha(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cairo
         bool has_fill = s->fill.kind != ASTER_BRUSH_NONE;
         bool has_stroke = s->stroke.kind != ASTER_BRUSH_NONE && s->stroke_width > 0;
         if (has_fill && !has_stroke && s->fill.kind == ASTER_BRUSH_SOLID &&
-            try_hw_solid_rect_fill(n->graphics, state, cr, n->path, s->fill.color, path_alpha)) {
+            (try_hw_solid_rect_fill(n->graphics, state, cr, n->path, s->fill.color, path_alpha) ||
+             try_hw_a8_mask_fill(n->graphics, state, cr, n->path, s->rule, s->fill.color, path_alpha))) {
             if (g_cprof.enabled) { g_cprof.t_path += aster_now_ns(n->graphics->owner) - ts; g_cprof.n_path++; }
         } else if (!n->graphics->scope.failed && cairo_status(cr) == CAIRO_STATUS_SUCCESS) {
             ensure_cairo_cpu_write(n->graphics, state, cr);
             if (has_fill && !has_stroke && s->fill.kind == ASTER_BRUSH_RADIAL &&
                 try_fast_concentric_radial(n->graphics->owner, cr, n->path, &s->fill, path_alpha)) {
+                if (g_cprof.enabled) {
+                    uint64_t df = aster_now_ns(n->graphics->owner) - ts;
+                    g_cprof.t_fill_grad += df; g_cprof.n_fill_grad++;
+                    g_cprof.t_path += df; g_cprof.n_path++;
+                }
+            } else if (has_fill && !has_stroke && s->fill.kind == ASTER_BRUSH_LINEAR &&
+                       try_fast_linear_gradient(n->graphics->owner, state, cr, n->path, &s->fill, path_alpha)) {
                 if (g_cprof.enabled) {
                     uint64_t df = aster_now_ns(n->graphics->owner) - ts;
                     g_cprof.t_fill_grad += df; g_cprof.n_fill_grad++;
@@ -2699,6 +3654,13 @@ static void draw_node_alpha(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cairo
                         uint64_t df = aster_now_ns(n->graphics->owner) - tf;
                         if (s->fill.kind == ASTER_BRUSH_SOLID) { g_cprof.t_fill_solid += df; g_cprof.n_fill_solid++; }
                         else { g_cprof.t_fill_grad += df; g_cprof.n_fill_grad++; }
+                        if (df > 5000000ULL) {
+                            AsterBounds pb = aster_path_bounds(n->path);
+                            fprintf(stderr, "    [SLOW_FILL] %.2fms kind=%d bounds=(%.0f,%.0f..%.0f,%.0f) op=%d lin_skip=%s rc=%u non_rc=%d pcnt=%zu\n",
+                                    df/1e6, (int)s->fill.kind, pb.x1, pb.y1, pb.x2, pb.y2, (int)cairo_get_operator(cr),
+                                    g_lin_skip_reason ? g_lin_skip_reason : "-",
+                                    state->round_clip_count, state->non_round_clip, n->path ? n->path->count : 0u);
+                        }
                     }
                 }
                 if (has_stroke && !n->graphics->scope.failed && cairo_status(cr) == CAIRO_STATUS_SUCCESS) {
@@ -2886,9 +3848,15 @@ static AsterStatus render(AsterGraphics *g, AsterColor clear, bool clear_target)
     s->error=ASTER_OK;draw_node(s->cr, g->root, 0, s, g->region);
     if (top_prof) {
         if (s->active_hw_dst) {
-            fprintf(stderr, "  [PROF:gfx] tgt=%ux%u reg=%ux%u | path=%.2fms(%u) raster=%.2fms(%u) img_hw=%.2fms(%u) img_cpu=%.2fms(%u) opgrp_hw=%.2fms(%u) sync_cpu=%.2fms(%u)\n",
+            fprintf(stderr, "  [PROF:gfx] tgt=%ux%u reg=%ux%u | path=%.2fms(%u: fs=%.1f/%u fg=%.1f/%u ss=%.1f/%u) backdrop=%.2fms(%u) persp=%.2fms(%u) raster=%.2fms(%u) img_hw=%.2fms(%u) img_cpu=%.2fms(%u) opgrp_hw=%.2fms(%u) sync_cpu=%.2fms(%u)\n",
                     g->target.width, g->target.height, g->region.width, g->region.height,
-                    g_cprof.t_path/1e6, g_cprof.n_path, g_cprof.t_raster/1e6, g_cprof.n_raster,
+                    g_cprof.t_path/1e6, g_cprof.n_path,
+                    g_cprof.t_fill_solid/1e6, g_cprof.n_fill_solid,
+                    g_cprof.t_fill_grad/1e6, g_cprof.n_fill_grad,
+                    g_cprof.t_stroke_solid/1e6, g_cprof.n_stroke_solid,
+                    g_cprof.t_backdrop/1e6, g_cprof.n_backdrop,
+                    g_cprof.t_persp/1e6, g_cprof.n_persp,
+                    g_cprof.t_raster/1e6, g_cprof.n_raster,
                     g_cprof.t_img_hw/1e6, g_cprof.n_img_hw, g_cprof.t_img_cpu/1e6, g_cprof.n_img_cpu,
                     g_cprof.t_opgrp_hw/1e6, g_cprof.n_opgrp, g_cprof.t_sync_cpu/1e6, g_cprof.n_sync_cpu);
         } else {
@@ -2906,8 +3874,11 @@ static AsterStatus render(AsterGraphics *g, AsterColor clear, bool clear_target)
     s->active_hw_dst = NULL;
     s->active_cairo_surface = NULL;
     cairo_surface_flush(s->surface);
-    if (g->domain->acc2d_active) {
-        AsterStatus bst = aster_acc2d_finish_batch(g->domain);
+    if (g->domain->acc2d_active && g->domain->acc2d_frame_depth == 0u) {
+        AsterStatus bst = ((g->domain->acc2d_caps.op_caps & ASTER_2D_CAP_ASYNC_BATCH) &&
+                           g->domain->acc2d.submit_batch)
+            ? aster_acc2d_submit_batch(g->domain)
+            : aster_acc2d_finish_batch(g->domain);
         if (s->error == ASTER_OK && bst != ASTER_OK) s->error = bst;
     }
     AsterStatus result = s->error!=ASTER_OK?s->error:status(cairo_status(s->cr));

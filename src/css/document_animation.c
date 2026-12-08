@@ -331,7 +331,7 @@ AsterStatus css_keyframe_playback_cancel(CssDocumentStyle *d,NodeStyle *node,uin
         css_playback_retire(&run->token,NAN);
         run->web_cancelled=true;
         run->sample=(CssAnimationSample){.phase=CSS_PHASE_IDLE};
-        if(run->custom_in_effect){run->custom_in_effect=false;d->animation_dirty=true;}
+        if(run->custom_in_effect){run->custom_in_effect=false;d->animation_dirty=true;d->custom_animation_dirty=true;}
         return ASTER_OK;
     }
     return ASTER_NOT_FOUND;

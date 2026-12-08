@@ -81,7 +81,7 @@ add_executable(aster_graphics_composite_test "${aster_root}/tests/graphics_compo
 target_link_libraries(aster_graphics_composite_test PRIVATE aster_graphics aster_posix)
 target_compile_options(aster_graphics_composite_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_executable(aster_graphics_acc2d_test "${aster_root}/tests/graphics_acc2d_test.c")
-target_link_libraries(aster_graphics_acc2d_test PRIVATE aster_graphics aster_posix)
+target_link_libraries(aster_graphics_acc2d_test PRIVATE aster_graphics aster_bitmap aster_posix)
 target_compile_options(aster_graphics_acc2d_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
 if(ASTER_BACKEND_CAIRO)
   add_test(NAME aster_graphics_acc2d_cairo COMMAND aster_graphics_acc2d_test)

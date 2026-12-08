@@ -123,7 +123,7 @@ struct CssDocumentStyle {
     size_t pending_sheets,active_sheet_downloads;
     struct CssSheetFile *sheet_wait_head,*sheet_wait_tail;
     AsterDeferred sheet_admission;
-    bool dirty,animation_dirty,busy,defaults_dirty,paint_fast_only,existing_paint_fast_only,paint_z_changed,has_containers,has_window_candidates;
+    bool dirty,animation_dirty,custom_animation_dirty,busy,defaults_dirty,paint_fast_only,existing_paint_fast_only,paint_z_changed,has_containers,has_window_candidates;
     unsigned pseudo_mask;
     AsterStatus motion_error; /* Deferred cancellation queue allocation failure. */
     /* CSS.1 Selector Invalidation Set per-scope filters (appended for ABI stability). */

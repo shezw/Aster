@@ -441,7 +441,7 @@ AsterStatus css_document_motion_apply(CssDocumentStyle *d,uint64_t now,bool forc
             for(size_t i=0;i<cnt;++i){
                 NodeStyle *n=items[i];
                 if(n->rendered && n->motion && css_document_animations_custom_dirty(n->motion->animations,now)){
-                    d->animation_dirty=true;*structural=true;++d->non_topo_geometry_revision;break;
+                    d->animation_dirty=true;d->custom_animation_dirty=true;*structural=true;++d->non_topo_geometry_revision;break;
                 }
             }
         }
@@ -469,7 +469,7 @@ AsterStatus css_document_motion_apply(CssDocumentStyle *d,uint64_t now,bool forc
     }else{
         if(!force)for(NodeStyle *n=d->ordered;n;n=n->style_next)
             if(n->rendered && n->motion && css_document_animations_custom_dirty(n->motion->animations,now)){
-                d->animation_dirty=true;*structural=true;++d->non_topo_geometry_revision;break;
+                d->animation_dirty=true;d->custom_animation_dirty=true;*structural=true;++d->non_topo_geometry_revision;break;
             }
         bool any_inherited=false;
         for(NodeStyle *n=d->ordered;n && status==ASTER_OK;n=n->style_next){

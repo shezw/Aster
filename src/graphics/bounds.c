@@ -7,7 +7,7 @@ static void point(AsterBounds *b, double x, double y)
     if (!b->valid) { *b=(AsterBounds){x,y,x,y,true}; return; }
     b->x1=fmin(b->x1,x); b->y1=fmin(b->y1,y); b->x2=fmax(b->x2,x); b->y2=fmax(b->y2,y);
 }
-static AsterBounds path_bounds(const AsterPath *path)
+AsterBounds aster_path_bounds(const AsterPath *path)
 {
     AsterBounds b={0};
     for (size_t i=0;i<path->count;++i) {
@@ -20,7 +20,7 @@ static AsterBounds path_bounds(const AsterPath *path)
 }
 AsterBounds aster_clip_bounds(const AsterClip *clip)
 {
-    if(clip->kind==ASTER_CLIP_PATH_NODE)return path_bounds(clip->path);
+    if(clip->kind==ASTER_CLIP_PATH_NODE)return aster_path_bounds(clip->path);
     AsterBounds out={0};
     for(size_t i=0;i<clip->count;++i){AsterBounds child=aster_clip_bounds(clip->children[i]);
         if(clip->kind==ASTER_CLIP_INTERSECTION_NODE){
@@ -54,7 +54,7 @@ AsterBounds aster_node_local_bounds(const AsterDrawNode *n)
         return b;
     }
     if (n->kind==ASTER_NODE_IMAGE) b=(AsterBounds){0,0,n->image->width,n->image->height,true};
-    else if (n->kind==ASTER_NODE_RASTER) b=path_bounds(n->path);
+    else if (n->kind==ASTER_NODE_RASTER) b=aster_path_bounds(n->path);
     else if (n->kind==ASTER_NODE_BACKDROP && n->backdrop) {
         AsterRect r=n->backdrop->bounds;
         if (r.width>0 && r.height>0) b=(AsterBounds){r.x,r.y,r.x+r.width,r.y+r.height,true};
@@ -64,7 +64,7 @@ AsterBounds aster_node_local_bounds(const AsterDrawNode *n)
             mut->cached_bounds=b; mut->cached_bounds_path_epoch=n->graphics->path_epoch; mut->bounds_valid=true;
             return b;
         }
-        b=path_bounds(n->path);
+        b=aster_path_bounds(n->path);
         if (n->style.stroke.kind!=ASTER_BRUSH_NONE) {
             double miter=n->style.join==ASTER_JOIN_MITER ? (n->style.miter_limit>0 ? n->style.miter_limit : 4) : 1;
             double pad=.5*n->style.stroke_width*fmax(miter,n->style.cap==ASTER_CAP_SQUARE ? 1.415 : 1);
@@ -107,7 +107,7 @@ AsterBounds aster_node_local_bounds(const AsterDrawNode *n)
         }
     }
     if (b.valid && n->clip) {
-        AsterBounds clip=path_bounds(n->clip);
+        AsterBounds clip=aster_path_bounds(n->clip);
         if (!clip.valid) b=(AsterBounds){0};
         else {
             b.x1=fmax(b.x1,clip.x1); b.y1=fmax(b.y1,clip.y1);

@@ -184,7 +184,7 @@ struct AsterView {
     struct ViewMotionSlot *motion_slots;
     struct ViewCanvasDraw *canvas_draws;
     struct ViewFilterLayer *filters;
-    uint32_t filter_root,layer_root,strip_root;
+    uint32_t filter_root,layer_root,strip_root,persp_root;
     uint32_t strip_nodes[16];
     uint32_t static_nodes[16];
     uint8_t strip_count,static_count;

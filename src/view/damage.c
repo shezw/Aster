@@ -2,6 +2,7 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "view_internal.h"
 #include "aster/acc2d.h"
+#include "../graphics/acc2d_internal.h"
 #include "ui.h"
 #include "shadow.h"
 #include "../css/shadow.h"
@@ -515,8 +516,8 @@ static unsigned cluster_regions(const ViewRegions *in,AsterPixelRect out[VIEW_DA
                 if(ov<best_ov){best_ov=ov;best_both=both;ba=i;bb=j;}
             }
         }
-        bool cheap=best_ov<=4096u || (best_ov<=48000u && best_ov*3<=best_both);
-        if(n<=4 && !cheap)break;
+        bool cheap=best_ov<=4096u || (best_ov<=32000u && best_ov*3<=best_both);
+        if(n<=VIEW_DAMAGE_LIMIT && !cheap)break;
         out[ba]=combine(out[ba],out[bb]);
         out[bb]=out[--n];
         for(unsigned k=0;k<n;){
@@ -567,15 +568,22 @@ AsterStatus aster_view_render_changes(AsterView *v,AsterDrawTarget t,bool lost,A
     unsigned reg_cnt = v->pending_regions.count;
     bool was_all = v->damage_all;
     const char *was_reason = v->damage_reason ? v->damage_reason : "-";
+    AsterPixelRect clusters[VIEW_DAMAGE_LIMIT];
+    unsigned nc = 0;
     if(status==ASTER_OK && region.width) {
+        aster_acc2d_begin_frame(v->graphics);
         if(v->damage_all)status=view_render_region(v,(AsterPixelRect){0});
         else if(v->pending_regions.count>1){
-            AsterPixelRect clusters[VIEW_DAMAGE_LIMIT];
-            unsigned nc=cluster_regions(&v->pending_regions,clusters);
+            nc=cluster_regions(&v->pending_regions,clusters);
             for(unsigned i=0;i<nc && status==ASTER_OK;++i)
                 status=view_render_region(v,clusters[i]);
-        }else if(v->pending_regions.count==1)
-            status=view_render_region(v,v->pending_regions.rects[0]);
+        }else if(v->pending_regions.count==1){
+            clusters[0]=v->pending_regions.rects[0];
+            nc=1;
+            status=view_render_region(v,clusters[0]);
+        }
+        AsterStatus est = aster_acc2d_end_frame(v->graphics);
+        if(status==ASTER_OK && est!=ASTER_OK)status=est;
         view_group_finish_frame(&v->compositor);
         if(status==ASTER_OK && v->ui){
             status=aster_graphics_sync_target_cpu(v->graphics);
@@ -584,8 +592,8 @@ AsterStatus aster_view_render_changes(AsterView *v,AsterDrawTarget t,bool lost,A
     }
     uint64_t t3 = prof ? aster_now_ns(v->owner) : 0;
     if (prof && region.width) {
-        fprintf(stderr, "[PROF:view] rect=%ux%u all=%d reason=%s nreg=%u | update=%.2fms prepare=%.2fms render=%.2fms\n",
-                (unsigned)region.width, (unsigned)region.height, (int)was_all, was_reason, reg_cnt,
+        fprintf(stderr, "[PROF:view] rect=%ux%u all=%d reason=%s nreg=%u clusters=%u | update=%.2fms prepare=%.2fms render=%.2fms\n",
+                (unsigned)region.width, (unsigned)region.height, (int)was_all, was_reason, reg_cnt, nc,
                 (t1-t0)/1e6, (t2-t1)/1e6, (t3-t2)/1e6);
     }
     if(status==ASTER_OK){
@@ -594,7 +602,7 @@ AsterStatus aster_view_render_changes(AsterView *v,AsterDrawTarget t,bool lost,A
         v->retained_target=t;
         v->awaiting_present=combine(v->awaiting_present,region);
         if(v->damage_all)insert_region(&v->present_regions,region);
-        else for(unsigned i=0;i<v->pending_regions.count;++i)insert_region(&v->present_regions,v->pending_regions.rects[i]);
+        else for(unsigned i=0;i<nc;++i)insert_region(&v->present_regions,clusters[i]);
         v->presented_effects=v->effect_bounds;v->pending_regions.count=0;
         v->damage_all=false;v->damage=(AsterPixelRect){0};
         *out=v->awaiting_present;

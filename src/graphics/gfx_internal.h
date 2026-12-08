@@ -43,6 +43,7 @@ AsterBounds aster_node_local_bounds(const AsterDrawNode *node);
 void aster_draw_invalidate_bounds(AsterDrawNode *node);
 void aster_draw_destroy_detached(AsterDrawNode *node);
 void aster_draw_move_after(AsterDrawNode *parent,AsterDrawNode *child,AsterDrawNode *after);
+AsterBounds aster_path_bounds(const AsterPath *);
 AsterBounds aster_clip_bounds(const AsterClip *);
 bool aster_clip_simple(const AsterClip *,AsterPath **,AsterFillRule *,AsterTransform *);
 /* Geometric region membership, independent of backend/pixel coverage. */
@@ -133,7 +134,9 @@ typedef struct AsterGraphicsDomain {
     AsterAcc2DOwnedSurface *acc2d_owned_surfaces;
     AsterAcc2DOwnedSurface *acc2d_group_pool[2];
     AsterAcc2DOwnedSurface *acc2d_recycle_pool[2];
+    AsterAcc2DOwnedSurface *acc2d_a8_pool;
     bool acc2d_group_in_use[2];
+    unsigned acc2d_frame_depth;
     bool acc2d_active, acc2d_in_batch, acc2d_pending_hw;
 } AsterGraphicsDomain;
 AsterStatus aster_graphics_recolor(AsterDrawNode *,bool stroke,AsterColor);

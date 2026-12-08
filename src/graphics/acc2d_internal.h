@@ -32,7 +32,10 @@ void aster_acc2d_trim_pools(AsterGraphicsDomain *domain);
 void aster_acc2d_detach_domain(AsterGraphicsDomain *domain);
 
 AsterStatus aster_acc2d_ensure_cpu(AsterGraphics *g, Aster2DSurface *surf, const AsterPixelRect *rect);
+AsterStatus aster_acc2d_submit_batch(AsterGraphicsDomain *domain);
 AsterStatus aster_acc2d_finish_batch(AsterGraphicsDomain *domain);
+void aster_acc2d_begin_frame(AsterGraphics *g);
+AsterStatus aster_acc2d_end_frame(AsterGraphics *g);
 
 bool aster_acc2d_try_fill(AsterGraphics *g,
                           Aster2DSurface *dst,
@@ -79,6 +82,15 @@ bool aster_acc2d_try_blur(AsterGraphics *g,
                           float radius_x,
                           float radius_y);
 
+bool aster_acc2d_try_mask_fill(AsterGraphics *g,
+                               Aster2DSurface *mask,
+                               AsterPixelRect mask_rect,
+                               Aster2DSurface *dst,
+                               AsterPixelRect dst_rect,
+                               const AsterPixelRect *clip,
+                               AsterColor color,
+                               Aster2DBlendMode blend);
+
 bool aster_acc2d_try_mask_blit(AsterGraphics *g,
                                Aster2DSurface *src,
                                AsterPixelRect src_rect,
@@ -113,6 +125,8 @@ bool aster_acc2d_alloc_a8_surface(AsterGraphics *g,
                                   uint32_t width,
                                   uint32_t height,
                                   AsterAcc2DOwnedSurface **out_owned);
+
+Aster2DSurface *aster_acc2d_acquire_a8_staging(AsterGraphics *g, uint32_t width, uint32_t height);
 
 bool aster_acc2d_alloc_image_surface(AsterGraphics *g,
                                      uint32_t width,
