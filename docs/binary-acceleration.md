@@ -12,18 +12,18 @@ Aster's answer is a **transparent, fail-closed binary acceleration stack**. Your
 
 | Artifact | Magic / Format | What It Accelerates | Status in Core |
 | --- | --- | --- | --- |
-| **`.astp`** | Streaming ZIP (`STORE` fonts + `DEFLATE` assets) | Single-file app delivery with random-access font streaming and zero full-RAM unpack. | Stable (`tools/pack.py`) |
-| **`.astbc`** | `ASBC` (QuickJS ROM bytecode + 64B verification header) | Eliminates JS lexing/parsing/bytecode-gen at cold boot; executes directly from Flash / read-only `mmap`. | Stable (`tools/precompile_app.py`) |
-| **`.astb`** | `ASTB` (**Kernel SLOT ABI v1**) | Framework-agnostic static DOM blueprint + 16-byte packed batch commit opcodes + zero-wrapper action bitmask dispatch. | Landed (`include/aster/slot_abi.h`) |
-| **`.astf`** | `ASTF` (Static Bitmap Font) | Pre-baked ASCII/UI bitmap glyph tables bypassing runtime FreeType/HarfBuzz shaping for fixed UI text. | Landed (`src/text/static_font.h`) |
-| **`CSSB` / `JSB` / `PBTB`** | **PBT** (Prebuilt Binary Turbo) | Pre-expanded typed CSS cascade tables (`CSSB`) + QuickJS bytecode with optional 4 KB-aligned PIC native code sections (`NATV.<arch>`). | Core wire + ARM32/ARM64 emitters in `src/`; bench in `Playground/PBT/` |
+| **`.astp`** | Streaming ZIP (`STORE` fonts & binary accel + `DEFLATE` text) | Single-file app delivery with random-access font streaming and zero-copy `mmap` for `.pbt`/`.astbc`/`.astf`/`.astb`. | Stable (`tools/pack.py`) |
+| **`.astbc`** | `ASBC` (QuickJS ROM bytecode + 64B verification header) | Eliminates JS lexing/parsing/bytecode-gen at cold boot; executes directly from Flash / read-only `mmap`. | Stable (`include/aster/astbc.h`, `tools/precompile_app.py`) |
+| **`.astb`** | `ASTB` (**Kernel SLOT ABI v1**) | Framework-agnostic static DOM blueprint + 16-byte packed batch commit opcodes + zero-wrapper action bitmask dispatch + wire validator. | Stable (`include/aster/slot_abi.h`, `src/core/pbt_wire.c`) |
+| **`.astf`** | `ASTF` (Static Bitmap Font + trailing SHA-256) | Pre-baked ASCII/UI bitmap glyph tables with source TTF/OTF SHA-256 verification (`ASTF_FLAG_HAS_SHA256`), bypassing runtime FreeType/HarfBuzz shaping. | Stable (`include/aster/astf.h`, `tools/compile_font.c`) |
+| **`CSSB` / `JSB` / `PBTB`** | **PBT** (Prebuilt Binary Turbo) | Pre-expanded typed CSS cascade tables (`CSSB`) + QuickJS bytecode with 4 KB-aligned PIC native code (`NATV.<arch>` for `arm64`, `arm32`, `x86_64`, `riscv64`, `riscv32`) bundled in `app.pbt`. | Stable (`include/aster/pbt.h`, `tools/compile_pbt.c`, `tools/aster_accel.py`) |
 
 ---
 
 ## 1. `.astp` — Streaming Application Package
 
 Built with `tools/pack.py`, an `.astp` archive is a standard ZIP container tailored for embedded RAM budgets:
-- Fonts (`.ttf`, `.otf`, `.woff2`) are stored uncompressed (`ZIP_STORED`) so FreeType/HarfBuzz seek directly into the archive without ever loading a multi-megabyte CJK font into heap.
+- Fonts (`.ttf`, `.otf`, `.woff2`) and binary acceleration artifacts (`.pbt`, `.cssb`, `.jsb`, `.astbc`, `.astb`, `.astf`, `.astc`) are stored uncompressed (`ZIP_STORED`) so FreeType/HarfBuzz and the PBT/bytecode loaders map or seek directly into the archive without heap decompression.
 - HTML, CSS, JS, JSON, and SVG assets use `DEFLATE` and stream on demand through `AsterPlatform.file_read_at` (or zero-copy `AsterPlatform.file_map` for ROM/XIP storage).
 
 ## 2. `.astbc` — Precompiled QuickJS Bytecode (Strongly Recommended)
@@ -50,16 +50,16 @@ Modern component frameworks spend substantial CPU building Virtual DOM trees, cr
 
 ## 4. `.astf` — Static Bitmap Font Fast Path
 
-For fixed-size numeric readouts, labels, and compact MCU UIs, `.astf` (`src/text/static_font.h`) embeds pre-rasterized bitmap glyph tables so Aster can lay out and blit glyphs directly without invoking full outline rasterization or shaping.
+For fixed-size numeric readouts, labels, and compact MCU UIs, `.astf` (`include/aster/astf.h`, compiled with `aster-compile-font`) embeds pre-rasterized bitmap glyph tables and a trailing 32-byte source TTF/OTF SHA-256 (`ASTF_FLAG_HAS_SHA256`), verified at load time before bypassing FreeType outline rasterization.
 
 ## 5. PBT — Prebuilt Binary Turbo (`CSSB`, `JSB`, `PBTB`)
 
-**PBT** pushes Web binary acceleration to its logical conclusion without sacrificing Web compatibility (full wire spec in [Playground/PBT/SPEC.md](../Playground/PBT/SPEC.md)):
+**PBT** (`include/aster/pbt.h`) pushes Web binary acceleration to its logical conclusion without sacrificing Web compatibility:
 - **`CSSB` (Compiled Stylesheet Binary)**: Pre-parses selectors, specificity, invalidation sets, and pre-expands ~80–90% of static declarations (shorthands, colors, `px` lengths, keywords) into fixed-width typed structs applied straight into `CssComputed`, while keeping dynamic declarations (`var()`, `calc()`, `%`) seamlessly evaluated on demand.
-- **`JSB` (JS Accelerated Binary)**: Combines a portable QuickJS bytecode section (`SEC_JS_BC`) with lazy per-function indexing and optional 4 KB-aligned, zero-relocation Position-Independent Code sections (`SEC_JS_NATV` for `arm32`, `thumb2`, `arm64`, `x86_64`, `riscv64`) that `mmap` directly as `PROT_READ | PROT_EXEC` and call into QuickJS via a fixed `AsterJsAbiTable`.
-- **`PBTB` Bundle**: Packages `CSSB` + `JSB` + optional `Ed25519` signature block into a single file or `ZIP_STORED` entry inside `.astp`.
+- **`JSB` (JS Accelerated Binary)**: Combines a portable QuickJS bytecode section (`SEC_JS_BC`) with per-arch function directories (`SEC_JS_FUNC_DIR`) and 4 KB-aligned, zero-relocation PIC native code sections (`SEC_JS_NATV` for **`arm64`**, **`arm32`**, **`x86_64`**, **`riscv64`**, and **`riscv32`**) that `mmap` directly as `PROT_READ | PROT_EXEC` and call into QuickJS via a fixed `AsterJsAbiTable`. Bidirectional LP64/ILP32 layout resolution enables cross-compiling any of the 5 target ISAs from any host.
+- **`PBTB` Bundle (`app.pbt`)**: Packages page-aligned `CSSB` + `JSB` entries into a single zero-copy bundle, built and validated via `aster-compile-pbt` and the unified `tools/aster_accel.py` driver.
 
-Core wire helpers (`src/core/pbt_wire.c`) and ARM32/ARM64 native emitters (`aster_pbt_natv`) are already built into `main`, while benchmarks and validation scripts live in [Playground/PBT/](../Playground/PBT/README.md).
+Core wire validators (`src/core/pbt_wire.c`) and all 5 native emitters (`aster_pbt_natv`) are built into `main` with CTest coverage (`aster_pbt_wire`, `aster_pbt_natv`, `aster_accel_toolchain`), while benchmarks remain in [Playground/PBT/](../Playground/PBT/README.md).
 
 ## Related API Reference
 

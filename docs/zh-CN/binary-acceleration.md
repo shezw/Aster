@@ -12,18 +12,18 @@ Aster 给出的解法是一套**透明、安全（fail-closed）的二进制加�
 
 | 产物 | 魔数 / 形态 | 加速环节 | 当前内核状态 |
 | --- | --- | --- | --- |
-| **`.astp`** | 流式 ZIP（字体 `STORE` + 资源 `DEFLATE`） | 单文件应用交付，字体按需随机读，绝不整包展开进 RAM。 | 已稳定（`tools/pack.py`） |
-| **`.astbc`** | `ASBC`（QuickJS ROM 字节码 + 64B 校验头） | 跳过冷启动 JS 解析与字节码生成，从 Flash 或只读 `mmap` 直接执行。 | 已稳定（`tools/precompile_app.py`） |
-| **`.astb`** | `ASTB`（**Kernel SLOT ABI v1**） | 框架无关的静态 DOM 蓝图 + 16 字节紧凑批量提交指令 + 零包装事件派发。 | 已合入主线（`include/aster/slot_abi.h`） |
-| **`.astf`** | `ASTF`（静态位图字体） | 预烘焙 UI 位图字形表，固定界面文字跳过运行时轮廓光栅化与整形开销。 | 已合入主线（`src/text/static_font.h`） |
-| **`CSSB` / `JSB` / `PBTB`** | **PBT**（Prebuilt Binary Turbo） | 预展开类型化静态 CSS 层叠表（`CSSB`）+ 带 4 KB 对齐多架构 PIC 原生代码段（`NATV.<arch>`）的 `JSB` 容器。 | 核心线缆与 ARM32/ARM64 发射器已在 `src/`；实验基准见 `Playground/PBT/` |
+| **`.astp`** | 流式 ZIP（字体与二进制加速产物 `STORE` + 文本 `DEFLATE`） | 单文件应用交付，字体随机读与 `.pbt`/`.astbc`/`.astf`/`.astb` 零拷贝 `mmap`。 | 已稳定（`tools/pack.py`） |
+| **`.astbc`** | `ASBC`（QuickJS ROM 字节码 + 64B 校验头） | 跳过冷启动 JS 解析与字节码生成，从 Flash 或只读 `mmap` 直接执行。 | 已稳定（`include/aster/astbc.h`、`tools/precompile_app.py`） |
+| **`.astb`** | `ASTB`（**Kernel SLOT ABI v1**） | 框架无关的静态 DOM 蓝图 + 16 字节紧凑批量提交指令 + 零包装事件派发 + 线缆校验器。 | 已稳定（`include/aster/slot_abi.h`、`src/core/pbt_wire.c`） |
+| **`.astf`** | `ASTF`（静态位图字体 + 尾部 SHA-256） | 预烘焙 UI 位图字形表并附带源 TTF/OTF SHA-256 校验（`ASTF_FLAG_HAS_SHA256`），跳过运行时轮廓光栅化与整形开销。 | 已稳定（`include/aster/astf.h`、`tools/compile_font.c`） |
+| **`CSSB` / `JSB` / `PBTB`** | **PBT**（Prebuilt Binary Turbo） | 预展开类型化静态 CSS 层叠表（`CSSB`）+ 4 KB 对齐 5 架构 PIC 原生代码段（`NATV.<arch>`：`arm64` / `arm32` / `x86_64` / `riscv64` / `riscv32`）并聚合至 `app.pbt`。 | 已稳定（`include/aster/pbt.h`、`tools/compile_pbt.c`、`tools/aster_accel.py`） |
 
 ---
 
 ## 1. `.astp` —— 流式免解压应用包
 
 通过 `tools/pack.py` 打包的 `.astp` 是面向嵌入式内存预算定制的标准 ZIP 容器：
-- 字体文件（`.ttf` / `.otf` / `.woff2`）默认以无压缩 `ZIP_STORED` 存放，使 FreeType/HarfBuzz 可直接定位随机读，避免几兆的中文字体进入 RAM。
+- 字体文件（`.ttf` / `.otf` / `.woff2`）与二进制加速产物（`.pbt` / `.cssb` / `.jsb` / `.astbc` / `.astb` / `.astf` / `.astc`）默认以无压缩 `ZIP_STORED` 存放，支持 FreeType/HarfBuzz 与 PBT/字节码加载器直接定位或零拷贝 `mmap`。
 - HTML、CSS、JS、JSON、SVG 等文本资源采用 `DEFLATE` 压缩，经 `AsterPlatform.file_read_at`（或 ROM/XIP 零拷贝 `AsterPlatform.file_map`）按需流式读取。
 
 ## 2. `.astbc` —— 本地 JS 字节码预编译（强烈推荐）
@@ -50,16 +50,16 @@ Aster 给出的解法是一套**透明、安全（fail-closed）的二进制加�
 
 ## 4. `.astf` —— 静态位图字体快速路径
 
-面向仪表盘数字、固定字号标签与极低资源 MCU 界面，`.astf`（`src/text/static_font.h`）提供预光栅化位图字形表，直接跳过运行时字形轮廓光栅化与复杂整形。
+面向仪表盘数字、固定字号标签与极低资源 MCU 界面，`.astf`（`include/aster/astf.h`，由 `aster-compile-font` 生成）提供预光栅化位图字形表与尾部 32 字节源 TTF/OTF SHA-256 校验（`ASTF_FLAG_HAS_SHA256`），加载校验通过后直接跳过运行时 FreeType 轮廓光栅化。
 
 ## 5. PBT —— Prebuilt Binary Turbo（`CSSB` / `JSB` / `PBTB`）
 
-**PBT** 探索在不牺牲 Web 兼容性的前提下，将 CSS 与 JS 进一步推进到二进制直达执行（完整规范见 [Playground/PBT/SPEC.md](../../Playground/PBT/SPEC.md)）：
+**PBT**（`include/aster/pbt.h`）在不牺牲 Web 兼容性的前提下，将 CSS 与 JS 推进到二进制直达执行：
 - **`CSSB`（编译样式表二进制）**：构建期预解析选择器、特异度与失效索引，并将约 80%–90% 静态声明（简写展开、颜色、`px` 长度、关键字）预求值为定宽类型结构直接写入 `CssComputed`；`var()`、`calc()`、`%` 等动态声明按需无缝求值。
-- **`JSB`（JS 加速二进制）**：在可移植 QuickJS 字节码段（`SEC_JS_BC`）与按需惰性函数索引之外，支持追加 4 KB 对齐的零重定位 PIC 原生机器码段（`SEC_JS_NATV`，支持 `arm32` / `thumb2` / `arm64` / `x86_64` / `riscv64`），直接 `PROT_READ | PROT_EXEC` 映射执行，通过固定 `AsterJsAbiTable` 与 QuickJS 共享栈帧与 GC 安全点。
-- **`PBTB` 单文件包**：将 `CSSB`、`JSB` 与可选 `Ed25519` 签名块聚合打包，或直接以 `ZIP_STORED` 嵌入 `.astp`。
+- **`JSB`（JS 加速二进制）**：在可移植 QuickJS 字节码段（`SEC_JS_BC`）与按架构函数索引（`SEC_JS_FUNC_DIR`）之外，支持 4 KB 对齐的零重定位 PIC 原生机器码段（`SEC_JS_NATV`，完整覆盖 **`arm64` / `arm32` / `x86_64` / `riscv64` / `riscv32`**），直接 `PROT_READ | PROT_EXEC` 映射执行并通过固定 `AsterJsAbiTable` 与 QuickJS 共享栈帧与安全点；支持 LP64/ILP32 双向交叉编译。
+- **`PBTB` 单文件包（`app.pbt`）**：将 4 KB 页对齐的 `CSSB` 与 `JSB` 聚合打包为单文件，由 `aster-compile-pbt` 与统一构建驱动 `tools/aster_accel.py` 生成与校验。
 
-目前核心二进制线缆（`src/core/pbt_wire.c`）与 ARM32/ARM64 原生代码发射器（`aster_pbt_natv`）已进入 `main`，基准工具保留在 [Playground/PBT/](../../Playground/PBT/README.md)。
+核心统一校验层（`src/core/pbt_wire.c`）与全部 5 架构发射器（`aster_pbt_natv`）均已合入 `main` 并接入自动化 CTest（`aster_pbt_wire`、`aster_pbt_natv`、`aster_accel_toolchain`），基准工具保留在 [Playground/PBT/](../../Playground/PBT/README.md)。
 
 ## 相关 API 速查
 

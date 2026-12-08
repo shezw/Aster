@@ -2,7 +2,7 @@
 
 English | [简体中文](../../zh-CN/api/embedded/binary-acceleration.md)
 
-Headers: `include/aster/script.h`, `include/aster/slot_abi.h`, `src/text/static_font.h` · Tools: `tools/pack.py`, `tools/precompile_app.py`, `Playground/PBT/`
+Headers: `include/aster/pbt.h`, `include/aster/astbc.h`, `include/aster/astf.h`, `include/aster/slot_abi.h`, `include/aster/script.h` · Tools: `tools/aster_accel.py`, `tools/compile_pbt.c`, `tools/compile_css.c`, `tools/compile_font.c`, `tools/precompile_app.py`, `tools/pack.py`
 
 ## 1. `.astp` App Packaging (`tools/pack.py`)
 
@@ -10,7 +10,7 @@ Headers: `include/aster/script.h`, `include/aster/slot_abi.h`, `src/text/static_
 python3 tools/pack.py path/to/app_dir output/app.astp
 ```
 
-- Stores font files (`TTF`/`OTF`/`WOFF2`) as `ZIP_STORED` for random-access streaming; compresses app sources via `DEFLATE`.
+- Stores fonts (`TTF`/`OTF`/`WOFF2`) and binary acceleration artifacts (`.pbt`, `.cssb`, `.jsb`, `.astbc`, `.astb`, `.astf`, `.astc`) as `ZIP_STORED` for zero-copy `mmap` and random-access streaming; compresses text sources via `DEFLATE`.
 - Pass the `.astp` path directly to `aster_mount(aster, "app.astp")`. Supply `AsterPlatform.file_map` on ROM/XIP targets for zero-copy reads.
 
 ## 2. `.astbc` JS Bytecode Precompilation (`tools/precompile_app.py`)
@@ -27,14 +27,17 @@ python3 tools/precompile_app.py \
 - Profiles: `LINES` *(recommended default)*, `FULL`, `NONE`.
 - For MCU/Flash firmware, use the CMake helper `aster_precompile_classic(target source logical_name symbol "LINES")` to embed bytecode as a C `const uint8_t[]` array in Flash.
 
-### Wiring `AsterScriptConfig.lookup_classic`
+### Wiring `AsterScriptConfig.lookup_classic` with `include/aster/astbc.h`
 ```c
+#include "aster/astbc.h"
+
 static AsterScriptBytecode lookup_trusted_bytecode(void *ctx, const char *name,
                                                    const uint8_t *source, size_t len) {
-    /* 1. Reject path traversal / non-local names
-     * 2. Verify ASBC magic, endianness, QuickJS build ID, len, and SHA-256(source)
-     * 3. Return read-only Flash/mmap slice valid until aster_script_destroy()
-     * Return {0} on any mismatch to fall back silently to source evaluation. */
+    /* 1. Reject path traversal / non-local names and load sidecar bytes
+     * 2. Validate ASBC magic, endianness, QuickJS version, len, and SHA-256(source):
+     *      AsterAstbcInfo info;
+     *      if (!aster_astbc_verify(buf, buf_len, source, len, &info)) return (AsterScriptBytecode){0};
+     * 3. Return read-only Flash/mmap slice valid until aster_script_destroy() */
     return host_lookup_verified_astbc(ctx, name, source, len);
 }
 
@@ -55,7 +58,24 @@ Compact C-level primitives for framework compilers to bypass Virtual DOM & JS wr
   - SVG: `SET_SVG_F32` (`STROKE_DASHOFFSET`, `ROTATE_3`, `CX`/`CY`/`R`/`X`/`Y`/`WIDTH`/`HEIGHT`)
 - **Action Bitmask**: `ASTER_SLOT_ACT_CLICK | POINTER_DOWN | POINTER_MOVE | POINTER_UP | INPUT | CHANGE | KEY_DOWN`.
 
-## 4. `.astf` Static Font & PBT (`CSSB` / `JSB` / `PBTB`)
+## 4. Unified Offline Toolchain (`tools/aster_accel.py`, `aster-compile-pbt`, `aster-compile-font`)
 
-- **`.astf`** (`src/text/static_font.h`, magic `ASTF` v1): Pre-baked bitmap glyphs for fixed embedded UI typography.
-- **PBT** ([Playground/PBT/SPEC.md](../../../Playground/PBT/SPEC.md)): Build `pbt_cssb_bench` and `pbt_jsb_bench` (enabled with `ASTER_BUILD_PLAYGROUNDS=ON`) to compile and benchmark `CSSB` typed static cascades and `JSB` multi-arch `NATV` containers (`arm32`, `thumb2`, `arm64`, `x86_64`, `riscv64`).
+Build all binary acceleration artifacts (`app.pbt` with `CSSB` + 5-arch `JSB`/`NATV`, `.astf` with `ASTF_FLAG_HAS_SHA256`, optional `.astbc`, and `.astp`) in a single command:
+
+```sh
+# Build PBTB (CSSB + JSB/NATV), static bitmap fonts (.astf), .astbc, and .astp:
+python3 tools/aster_accel.py build path/to/app/dist \
+  --arch arm32 \
+  --astbc \
+  --astp output/app.astp
+
+# Validate & inspect any single artifact or app directory (PBTB/CSSB/JSB/ASBC/ASTB/ASTF):
+python3 tools/aster_accel.py inspect path/to/app/dist
+```
+
+Supported `--arch` NATV targets: `host`, `arm64`, `arm32`, `x86_64`, `riscv64`, `riscv32`, `none`.
+
+### Direct Native Host Compilers
+- **`aster-compile-pbt`** (`tools/compile_pbt.c`): `compile-jsb`, `bundle`, and `inspect` (backed by public validators in `include/aster/pbt.h`, `include/aster/astbc.h`, `include/aster/astf.h`, `include/aster/slot_abi.h`).
+- **`aster-compile-css`** (`tools/compile_css.c`): emits `CSSB` (`--cssb`) or legacy `styles.astc`.
+- **`aster-compile-font`** (`tools/compile_font.c`): scans repeatable `--html` and `--css` inputs and writes `.astf` (`ASTF` v1) with trailing 32-byte source TTF/OTF SHA-256 (`ASTF_FLAG_HAS_SHA256`).

@@ -2,7 +2,7 @@
 
 [English](../../../api/embedded/binary-acceleration.md) | 简体中文
 
-头文件：`include/aster/script.h`、`include/aster/slot_abi.h`、`src/text/static_font.h` · 工具：`tools/pack.py`、`tools/precompile_app.py`、`Playground/PBT/`
+头文件：`include/aster/pbt.h`、`include/aster/astbc.h`、`include/aster/astf.h`、`include/aster/slot_abi.h`、`include/aster/script.h` · 工具：`tools/aster_accel.py`、`tools/compile_pbt.c`、`tools/compile_css.c`、`tools/compile_font.c`、`tools/precompile_app.py`、`tools/pack.py`
 
 ## 1. `.astp` 应用打包（`tools/pack.py`）
 
@@ -10,7 +10,7 @@
 python3 tools/pack.py path/to/app_dir output/app.astp
 ```
 
-- 字体文件（`TTF`/`OTF`/`WOFF2`）以 `ZIP_STORED` 存放，支持随机流式读取；其余文本与素材使用 `DEFLATE` 压缩。
+- 字体文件（`TTF`/`OTF`/`WOFF2`）与二进制加速产物（`.pbt` / `.cssb` / `.jsb` / `.astbc` / `.astb` / `.astf` / `.astc`）以 `ZIP_STORED` 存放，支持随机流式读取与零拷贝 `mmap`；其余文本与素材使用 `DEFLATE` 压缩。
 - 直接传给 `aster_mount(aster, "app.astp")`；若在 Flash/ROM 上运行，实现 `AsterPlatform.file_map` 即可零拷贝直读。
 
 ## 2. `.astbc` JS 字节码预编译（`tools/precompile_app.py`）
@@ -27,14 +27,17 @@ python3 tools/precompile_app.py \
 - 档位：`LINES` *（推荐默认）*、`FULL`、`NONE`。
 - MCU/固件场景可使用 CMake 函数 `aster_precompile_classic(target source logical_name symbol "LINES")` 直接生成 C 字节码常量数组编入 Flash。
 
-### 接入 `AsterScriptConfig.lookup_classic`
+### 通过 `include/aster/astbc.h` 接入 `AsterScriptConfig.lookup_classic`
 ```c
+#include "aster/astbc.h"
+
 static AsterScriptBytecode lookup_trusted_bytecode(void *ctx, const char *name,
                                                    const uint8_t *source, size_t len) {
-    /* 1. 拒绝路径穿越与非本地脚本
-     * 2. 校验 ASBC 魔数、字节序、QuickJS 版本、精确长度与 SHA-256(source)
-     * 3. 返回在 aster_script_destroy() 前始终有效的只读 Flash/mmap 指针
-     * 任意校验不匹配返回 {0}，自动无感回退源码执行。 */
+    /* 1. 拒绝路径穿越与非本地脚本并读取 sidecar 字节
+     * 2. 使用公共校验器校验 ASBC 魔数、字节序、QuickJS 版本、长度与 SHA-256(source)：
+     *      AsterAstbcInfo info;
+     *      if (!aster_astbc_verify(buf, buf_len, source, len, &info)) return (AsterScriptBytecode){0};
+     * 3. 返回在 aster_script_destroy() 前始终有效的只读 Flash/mmap 指针 */
     return host_lookup_verified_astbc(ctx, name, source, len);
 }
 
@@ -55,7 +58,24 @@ AsterScriptConfig scfg = { .lookup_classic = lookup_trusted_bytecode, .context =
   - SVG：`SET_SVG_F32`（`STROKE_DASHOFFSET`、`ROTATE_3`、`CX`/`CY`/`R`/`X`/`Y`/`WIDTH`/`HEIGHT`）
 - **零包装事件掩码**：`ASTER_SLOT_ACT_CLICK | POINTER_DOWN | POINTER_MOVE | POINTER_UP | INPUT | CHANGE | KEY_DOWN`。
 
-## 4. `.astf` 静态字体与 PBT（`CSSB` / `JSB` / `PBTB`）
+## 4. 统一离线构建与校验工具链（`tools/aster_accel.py`、`aster-compile-pbt`、`aster-compile-font`）
 
-- **`.astf`**（`src/text/static_font.h`，魔数 `ASTF` v1）：面向固定界面文字的预烘焙位图字形快速路径。
-- **PBT**（[Playground/PBT/SPEC.md](../../../../Playground/PBT/SPEC.md)）：开启 `ASTER_BUILD_PLAYGROUNDS=ON` 构建 `pbt_cssb_bench` 与 `pbt_jsb_bench`，验证 `CSSB` 静态样式二进制与 `JSB` 多架构 `NATV` 容器（`arm32`、`thumb2`、`arm64`、`x86_64`、`riscv64`）。
+一条命令完成全部二进制加速产物构建（`app.pbt` 含 `CSSB` + 5 架构 `JSB`/`NATV`、带 `ASTF_FLAG_HAS_SHA256` 的 `.astf`、可选 `.astbc` 与 `.astp`）：
+
+```sh
+# 统一构建 PBTB（CSSB + JSB/NATV）、静态位图字体（.astf）、.astbc 与 .astp：
+python3 tools/aster_accel.py build path/to/app/dist \
+  --arch arm32 \
+  --astbc \
+  --astp output/app.astp
+
+# 校验并检查单个产物或整个应用目录（PBTB/CSSB/JSB/ASBC/ASTB/ASTF）：
+python3 tools/aster_accel.py inspect path/to/app/dist
+```
+
+`--arch` 支持的目标 NATV 架构：`host`、`arm64`、`arm32`、`x86_64`、`riscv64`、`riscv32`、`none`。
+
+### 底层宿主机原生编译器
+- **`aster-compile-pbt`**（`tools/compile_pbt.c`）：提供 `compile-jsb`、`bundle` 与 `inspect` 子命令（复用 `include/aster/pbt.h`、`astbc.h`、`astf.h`、`slot_abi.h` 公共校验器）。
+- **`aster-compile-css`**（`tools/compile_css.c`）：输出 `CSSB`（`--cssb`）或兼容 `styles.astc`。
+- **`aster-compile-font`**（`tools/compile_font.c`）：支持多个 `--html` 与 `--css` 扫描，并写入尾部 32 字节源 TTF/OTF SHA-256（`ASTF_FLAG_HAS_SHA256`）。
