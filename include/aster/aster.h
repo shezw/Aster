@@ -46,6 +46,41 @@ typedef struct {
 
 /* Callbacks and context must outlive the instance. File reads may be short;
  * read_at must report the actual byte count. No POSIX/SDL types cross this API. */
+/* Semantic lock classes requested by Aster core and owned by the platform.
+ * The platform controls lock storage and memory placement (e.g. internal shared
+ * SRAM on SMP MCUs rather than non-shareable external PSRAM).
+ *
+ * Capability & degradation contract:
+ *  - ASTER_LOCK_MUTEX: non-recursive blocking mutex; required when
+ *    parallel_workers > 1. Holding it may call platform allocators; never used
+ *    from ISRs.
+ *  - ASTER_LOCK_FAST: optional short critical-section lock (microsecond pure
+ *    memory updates; core never allocates, blocks, or invokes callbacks while
+ *    holding it). Platforms may map this to an IRQ-safe shared-SRAM spinlock
+ *    (RTOS SMP), IRQ/scheduler disable (single-core RTOS), os_unfair_lock
+ *    (macOS), or futex mutex (Linux). Returning NULL from create() falls back
+ *    to ASTER_LOCK_MUTEX.
+ *  - ASTER_LOCK_RW: optional reader-writer lock. If create() returns NULL or
+ *    read_lock/read_unlock are NULL, core falls back to ASTER_LOCK_MUTEX or
+ *    exclusive lock/unlock. */
+typedef enum {
+    ASTER_LOCK_MUTEX = 0,
+    ASTER_LOCK_FAST  = 1,
+    ASTER_LOCK_RW    = 2
+} AsterLockKind;
+
+typedef struct {
+    void *(*create)(void *context, AsterLockKind kind);
+    void  (*destroy)(void *context, void *lock, AsterLockKind kind);
+    void  (*lock)(void *context, void *lock, AsterLockKind kind);
+    void  (*unlock)(void *context, void *lock, AsterLockKind kind);
+    /* Optional non-blocking try-lock; NULL reports unsupported (returns false). */
+    bool  (*try_lock)(void *context, void *lock, AsterLockKind kind);
+    /* Optional shared reader hooks for ASTER_LOCK_RW; NULL falls back to lock/unlock. */
+    void  (*read_lock)(void *context, void *lock);
+    void  (*read_unlock)(void *context, void *lock);
+} AsterSyncOps;
+
 typedef struct {
     void *context;
     void *(*allocate)(void *context, size_t bytes);
@@ -97,6 +132,11 @@ typedef struct {
                          const void **base, size_t *size, int *fd, void **handle);
     void (*file_munmap)(void *context, void *handle,
                         const void *base, size_t size, int fd);
+    /* Optional platform synchronization primitives. Required when
+     * parallel_workers > 1: if create/destroy/lock/unlock are absent (or core
+     * lock creation fails), Aster fails closed by clamping effective
+     * parallel_workers to 1 rather than running lockless or spinning on PSRAM. */
+    AsterSyncOps sync;
 } AsterPlatform;
 
 typedef struct {

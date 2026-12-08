@@ -49,3 +49,17 @@ char *aster_vendor_strndup(const char *text, size_t limit)
     return copy;
 }
 char *aster_vendor_strdup(const char *text) { return aster_vendor_strndup(text, strlen(text)); }
+void *aster_vendor_lock_acquire(void)
+{
+    Aster *a = active ? active->owner : NULL;
+    if (!a || !__atomic_load_n(&a->parallel_depth, __ATOMIC_ACQUIRE) || !a->vendor_lock.handle)
+        return NULL;
+    aster_lock_acquire(a, &a->vendor_lock);
+    return a;
+}
+void aster_vendor_lock_release(void *token)
+{
+    if (!token) return;
+    Aster *a = (Aster *)token;
+    aster_lock_release(a, &a->vendor_lock);
+}

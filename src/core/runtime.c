@@ -111,6 +111,13 @@ AsterStatus aster_create(const AsterConfig *c, Aster **out)
     a->memory.live_bytes = a->memory.peak_bytes = sizeof(*a);
     a->memory.live_blocks = a->memory.allocation_calls = 1;
     a->next_timer_id = 1;
+    /* Fail-closed multi-core guard: parallel_workers > 1 requires working
+     * platform sync hooks; otherwise clamp to single-threaded execution. */
+    if (a->config.platform.parallel_workers > 1u && a->config.platform.parallel_for) {
+        if (!aster_sync_ensure_parallel_locks(a)) {
+            a->config.platform.parallel_workers = 1u;
+        }
+    }
     *out = a;
     return ASTER_OK;
 }
@@ -196,26 +203,10 @@ static AsterSlabPage *aster_slab_new_page(Aster *a, unsigned cls, bool *out_oom)
     return pg;
 }
 
-/* Both acquire and release must use __atomic_exchange_n (not __atomic_clear):
- * on ESP32-S3 with PSRAM, S32C1I is software-emulated via a spinlock inside
- * __atomic_exchange_1, whereas GCC emits an unlocked store for __atomic_clear
- * which can race between the software RMW's load and store and lose an unlock. */
-static inline void alloc_lock_acquire(Aster *a)
-{
-    for (;;) {
-        if (!__atomic_exchange_n(&a->alloc_lock, (unsigned char)1u, __ATOMIC_ACQUIRE))
-            return;
-        while (__atomic_load_n(&a->alloc_lock, __ATOMIC_RELAXED)) {}
-    }
-}
-static inline void alloc_lock_release(Aster *a)
-{
-    (void)__atomic_exchange_n(&a->alloc_lock, (unsigned char)0u, __ATOMIC_RELEASE);
-}
-
 uint32_t aster_parallel_workers(const Aster *a)
 {
-    if (!a || !a->config.platform.parallel_for || a->config.platform.parallel_workers <= 1u)
+    if (!a || !a->config.platform.parallel_for || a->config.platform.parallel_workers <= 1u ||
+        !aster_sync_available(a))
         return 1u;
     return a->config.platform.parallel_workers;
 }
@@ -226,7 +217,8 @@ void aster_parallel_for(Aster *a, uint32_t count, uint32_t min_grain,
 {
     if (!count || !fn) return;
     if (!a || !a->config.platform.parallel_for || a->config.platform.parallel_workers <= 1u ||
-        count <= min_grain || __atomic_load_n(&a->parallel_depth, __ATOMIC_ACQUIRE) > 0u) {
+        count <= min_grain || __atomic_load_n(&a->parallel_depth, __ATOMIC_ACQUIRE) > 0u ||
+        !aster_sync_ensure_parallel_locks(a)) {
         fn(user, 0u, count, 0u);
         return;
     }
@@ -245,7 +237,7 @@ void *aster_allocate_tagged(Aster *a, size_t bytes, void *tag)
     if (!a || a->closed) return NULL;
     if (!bytes) bytes = 1;
     bool locked = a->parallel_depth > 0u;
-    if (locked) alloc_lock_acquire(a);
+    if (locked) aster_lock_acquire(a, &a->alloc_lock);
     a->memory.allocation_calls++;
     size_t available = a->memory.limit_bytes - a->memory.reserved_bytes - a->memory.live_bytes;
     if(!locked && bytes<=SIZE_MAX-sizeof(AsterAllocation) && bytes+sizeof(AsterAllocation)>available && a->view_trim){
@@ -255,7 +247,7 @@ void *aster_allocate_tagged(Aster *a, size_t bytes, void *tag)
     if (bytes > SIZE_MAX - sizeof(AsterAllocation) ||
         bytes + sizeof(AsterAllocation) > available) {
         a->memory.allocation_failures++;
-        if (locked) alloc_lock_release(a);
+        if (locked) aster_lock_release(a, &a->alloc_lock);
         return NULL;
     }
     /* Only pool small objects when the platform allocator is stateless
@@ -269,7 +261,7 @@ void *aster_allocate_tagged(Aster *a, size_t bytes, void *tag)
             pg = aster_slab_new_page(a, cls, &oom);
             if (oom) {
                 a->memory.allocation_failures++;
-                if (locked) alloc_lock_release(a);
+                if (locked) aster_lock_release(a, &a->alloc_lock);
                 return NULL;
             }
         }
@@ -287,7 +279,7 @@ void *aster_allocate_tagged(Aster *a, size_t bytes, void *tag)
             a->memory.live_blocks++;
             if (a->memory.live_bytes > a->memory.peak_bytes)
                 a->memory.peak_bytes = a->memory.live_bytes;
-            if (locked) alloc_lock_release(a);
+            if (locked) aster_lock_release(a, &a->alloc_lock);
             return p + 1;
         }
     }
@@ -295,7 +287,7 @@ void *aster_allocate_tagged(Aster *a, size_t bytes, void *tag)
                                                      sizeof(*p) + bytes);
     if (!p) {
         a->memory.allocation_failures++;
-        if (locked) alloc_lock_release(a);
+        if (locked) aster_lock_release(a, &a->alloc_lock);
         return NULL;
     }
     p->data.size = bytes;
@@ -309,7 +301,7 @@ void *aster_allocate_tagged(Aster *a, size_t bytes, void *tag)
     a->memory.live_blocks++;
     if (a->memory.live_bytes > a->memory.peak_bytes)
         a->memory.peak_bytes = a->memory.live_bytes;
-    if (locked) alloc_lock_release(a);
+    if (locked) aster_lock_release(a, &a->alloc_lock);
     return p + 1;
 }
 
@@ -317,7 +309,7 @@ void aster_free(Aster *a, void *memory)
 {
     if (!a || !memory) return;
     bool locked = a->parallel_depth > 0u;
-    if (locked) alloc_lock_acquire(a);
+    if (locked) aster_lock_acquire(a, &a->alloc_lock);
     AsterAllocation *p = (AsterAllocation *)memory - 1;
     uintptr_t stag = (uintptr_t)p->data.tag;
     if (stag >= 1u && stag <= ASTER_SLAB_CLASSES) {
@@ -335,7 +327,7 @@ void aster_free(Aster *a, void *memory)
         } else if (!pg->on_avail) {
             aster_slab_avail_push(a, pg);
         }
-        if (locked) alloc_lock_release(a);
+        if (locked) aster_lock_release(a, &a->alloc_lock);
         return;
     }
     if (p->data.prev) p->data.prev->data.next = p->data.next;
@@ -344,7 +336,7 @@ void aster_free(Aster *a, void *memory)
     a->memory.live_bytes -= sizeof(*p) + p->data.size;
     a->memory.live_blocks--;
     a->config.platform.deallocate(a->config.platform.context, p);
-    if (locked) alloc_lock_release(a);
+    if (locked) aster_lock_release(a, &a->alloc_lock);
 }
 
 void *aster_reallocate(Aster *a, void *memory, size_t bytes)
@@ -359,7 +351,7 @@ void *aster_reallocate(Aster *a, void *memory, size_t bytes)
         size_t cap = aster_slab_sizes[stag - 1u];
         if (bytes <= cap) {
             bool locked = a->parallel_depth > 0u;
-            if (locked) alloc_lock_acquire(a);
+            if (locked) aster_lock_acquire(a, &a->alloc_lock);
             size_t delta = bytes - p->data.size;
             size_t available = a->memory.limit_bytes - a->memory.reserved_bytes - a->memory.live_bytes;
             if (!locked && delta > available && a->view_trim) {
@@ -368,14 +360,14 @@ void *aster_reallocate(Aster *a, void *memory, size_t bytes)
             }
             if (delta > available) {
                 a->memory.allocation_failures++;
-                if (locked) alloc_lock_release(a);
+                if (locked) aster_lock_release(a, &a->alloc_lock);
                 return NULL;
             }
             p->data.size = bytes;
             a->memory.live_bytes += delta;
             if (a->memory.live_bytes > a->memory.peak_bytes)
                 a->memory.peak_bytes = a->memory.live_bytes;
-            if (locked) alloc_lock_release(a);
+            if (locked) aster_lock_release(a, &a->alloc_lock);
             return memory;
         }
         void *next = aster_allocate_tagged(a, bytes, NULL);
@@ -451,6 +443,7 @@ AsterStatus aster_destroy(Aster *a)
         p.deallocate(p.context, sp);
         sp = next;
     }
+    aster_sync_shutdown(a);
     p.deallocate(p.context, a);
     return ASTER_OK;
 }

@@ -15,17 +15,19 @@ struct AsterRing {
     size_t capacity_bytes;
     uint8_t *buffer;
 
-    /* Strict single-writer 32-bit atomics (100% lock-free on 32-bit ESP32-S3 / BK7258).
-     * Producer owns: write_begin, write_end, prod_written, prod_dropped,
-     *                prod_overruns, prod_backpressure, high_watermark.
-     * Consumer owns: read_pos, cons_read_total, cons_dropped_total, cons_overrun_total,
-     *                last_prod_dropped, last_prod_overruns. */
+    /* Strict single-writer 32-bit atomics (100% zero-RMW load/store only, safe
+     * even on external non-shareable PSRAM without a hardware exclusive monitor).
+     * Producer owns: write_begin, write_end, wm_fire_seq, prod_written,
+     *                prod_dropped, prod_overruns, prod_backpressure, high_watermark.
+     * Consumer owns: read_pos, wm_arm_seq, wm_ack_seq, cons_read_total,
+     *                cons_dropped_total, cons_overrun_total, last_prod_*. */
     _Atomic uint32_t write_begin;
     _Atomic uint32_t write_end;
     _Atomic uint32_t read_pos;
 
-    _Atomic uint32_t watermark_armed;
-    _Atomic uint32_t watermark_pending;
+    _Atomic uint32_t wm_arm_seq;
+    _Atomic uint32_t wm_fire_seq;
+    uint32_t wm_ack_seq;
 
     _Atomic uint32_t prod_written;
     _Atomic uint32_t prod_dropped;
@@ -123,8 +125,9 @@ AsterStatus aster_ring_create(Aster *a, const AsterRingConfig *cfg, AsterRing **
     atomic_init(&r->write_begin, 0u);
     atomic_init(&r->write_end, 0u);
     atomic_init(&r->read_pos, 0u);
-    atomic_init(&r->watermark_armed, r->cfg.watermark_frames ? 1u : 0u);
-    atomic_init(&r->watermark_pending, 0u);
+    atomic_init(&r->wm_arm_seq, r->cfg.watermark_frames ? 1u : 0u);
+    atomic_init(&r->wm_fire_seq, 0u);
+    r->wm_ack_seq = 0u;
     atomic_init(&r->prod_written, 0u);
     atomic_init(&r->prod_dropped, 0u);
     atomic_init(&r->prod_overruns, 0u);
@@ -161,8 +164,10 @@ static void ring_update_high_watermark(AsterRing *r, uint32_t used)
 static void ring_check_watermark(AsterRing *r, uint32_t used)
 {
     if (!r->cfg.watermark_frames || used < r->cfg.watermark_frames) return;
-    if (atomic_exchange_explicit(&r->watermark_armed, 0u, memory_order_acq_rel) != 0u) {
-        atomic_store_explicit(&r->watermark_pending, 1u, memory_order_release);
+    uint32_t armed = atomic_load_explicit(&r->wm_arm_seq, memory_order_acquire);
+    uint32_t fired = atomic_load_explicit(&r->wm_fire_seq, memory_order_relaxed);
+    if (armed != fired) {
+        atomic_store_explicit(&r->wm_fire_seq, armed, memory_order_release);
         if (r->cfg.wake) r->cfg.wake(r->cfg.wake_context);
     }
 }
@@ -206,8 +211,9 @@ uint32_t aster_ring_write(AsterRing *r, const void *frames, uint32_t frame_count
         }
         uint32_t next_w = w + to_write;
         /* Publish write_begin strictly before mutating payload slots so consumer
-         * detects any wrap-around overlap without locks. */
-        (void)atomic_exchange_explicit(&r->write_begin, next_w, memory_order_acq_rel);
+         * detects any wrap-around overlap without locks or RMW instructions. */
+        atomic_store_explicit(&r->write_begin, next_w, memory_order_release);
+        atomic_thread_fence(memory_order_seq_cst);
         copy_into_ring(r, w, src, to_write);
         atomic_store_explicit(&r->write_end, next_w, memory_order_release);
         atomic_store_explicit(&r->prod_written,
@@ -326,7 +332,7 @@ static uint32_t ring_drain_common(AsterRing *r, void *dst, uint32_t max_frames,
         sync_prod_counters(r);
         uint32_t rem = avail - n;
         if (r->cfg.watermark_frames && rem < r->cfg.watermark_frames) {
-            atomic_store_explicit(&r->watermark_armed, 1u, memory_order_release);
+            aster_ring_rearm_watermark(r);
         }
         if (out_res) {
             uint64_t tot_drop = r->cons_dropped_total + r->prod_dropped_acc;
@@ -390,7 +396,7 @@ static uint32_t ring_drain_common(AsterRing *r, void *dst, uint32_t max_frames,
     sync_prod_counters(r);
     uint32_t rem = aster_ring_available(r);
     if (r->cfg.watermark_frames && rem < r->cfg.watermark_frames) {
-        atomic_store_explicit(&r->watermark_armed, 1u, memory_order_release);
+        aster_ring_rearm_watermark(r);
     }
     if (out_res) {
         uint64_t tot_drop = r->cons_dropped_total + r->prod_dropped_acc;
@@ -489,22 +495,33 @@ void aster_ring_reset(AsterRing *r)
     if (!r) return;
     uint32_t w = atomic_load_explicit(&r->write_end, memory_order_acquire);
     atomic_store_explicit(&r->read_pos, w, memory_order_release);
-    atomic_store_explicit(&r->watermark_pending, 0u, memory_order_release);
+    uint32_t fired = atomic_load_explicit(&r->wm_fire_seq, memory_order_acquire);
+    r->wm_ack_seq = fired;
     if (r->cfg.watermark_frames) {
-        atomic_store_explicit(&r->watermark_armed, 1u, memory_order_release);
+        uint32_t armed = atomic_load_explicit(&r->wm_arm_seq, memory_order_relaxed);
+        if (armed == fired) {
+            atomic_store_explicit(&r->wm_arm_seq, fired + 1u, memory_order_release);
+        }
     }
 }
 
 bool aster_ring_take_watermark(AsterRing *r)
 {
     if (!r) return false;
-    return atomic_exchange_explicit(&r->watermark_pending, 0u, memory_order_acq_rel) != 0u;
+    uint32_t fired = atomic_load_explicit(&r->wm_fire_seq, memory_order_acquire);
+    if (fired == r->wm_ack_seq) return false;
+    r->wm_ack_seq = fired;
+    return true;
 }
 
 void aster_ring_rearm_watermark(AsterRing *r)
 {
     if (!r || !r->cfg.watermark_frames) return;
-    atomic_store_explicit(&r->watermark_armed, 1u, memory_order_release);
+    uint32_t armed = atomic_load_explicit(&r->wm_arm_seq, memory_order_relaxed);
+    uint32_t fired = atomic_load_explicit(&r->wm_fire_seq, memory_order_acquire);
+    if (armed == fired) {
+        atomic_store_explicit(&r->wm_arm_seq, armed + 1u, memory_order_release);
+    }
 }
 
 const char *aster_ring_overflow_name(AsterRingOverflow policy)

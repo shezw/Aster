@@ -48,6 +48,12 @@ struct AsterUpdateProbe {
     uint64_t style_ns,layout_ns,style_nodes,input_ns,binding_ns,reads,dirty_reads;
     const char *read_reason;
 };
+typedef struct AsterLock {
+    void *handle;
+    AsterLockKind requested;
+    AsterLockKind effective;
+    bool rw_native;
+} AsterLock;
 struct Aster {
     struct StorageArea *storage_areas;
     Aster *storage_parent;
@@ -133,7 +139,9 @@ struct Aster {
     uint64_t pump_epoch;
     /* Synchronous fork-join parallel section state (appended for ABI stability). */
     uint32_t parallel_depth;
-    unsigned char alloc_lock;
+    /* Platform-owned locks (opaque handles stored in Aster; lock storage lives
+     * in platform-selected memory such as internal shared SRAM / OS heap). */
+    AsterLock alloc_lock, vendor_lock;
 };
 enum { ASTER_FRAME_EVENTS, ASTER_FRAME_CALLBACKS, ASTER_FRAME_LAYOUT, ASTER_FRAME_RESIZE };
 /* Render operations share a frozen snapshot; performance.now/timers use the
@@ -168,6 +176,17 @@ uint32_t aster_parallel_workers(const Aster *instance);
 void aster_parallel_for(Aster *instance, uint32_t count, uint32_t min_grain,
                         void (*fn)(void *user, uint32_t begin, uint32_t end, uint32_t worker_id),
                         void *user);
+bool aster_sync_available(const Aster *instance);
+bool aster_sync_has_try_lock(const Aster *instance);
+bool aster_lock_init(Aster *instance, AsterLock *lock, AsterLockKind kind);
+void aster_lock_destroy(Aster *instance, AsterLock *lock);
+void aster_lock_acquire(Aster *instance, AsterLock *lock);
+void aster_lock_release(Aster *instance, AsterLock *lock);
+bool aster_lock_try_acquire(Aster *instance, AsterLock *lock);
+void aster_lock_read_acquire(Aster *instance, AsterLock *lock);
+void aster_lock_read_release(Aster *instance, AsterLock *lock);
+bool aster_sync_ensure_parallel_locks(Aster *instance);
+void aster_sync_shutdown(Aster *instance);
 #ifdef __cplusplus
 }
 #endif

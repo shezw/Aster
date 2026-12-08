@@ -103,6 +103,98 @@ def thorvg(build, radial_source):
                 text = replace_once(text, "return static_cast<T*>(std::calloc(nmem, size));", "auto p = aster_vendor_calloc(nmem, size);\n        if (!p) throw AsterTvgOutOfMemory{};\n        return static_cast<T*>(p);")
                 text = replace_once(text, "return static_cast<T*>(std::realloc(ptr, size));", "auto p = aster_vendor_realloc(ptr, size);\n        if (!p && size) throw AsterTvgOutOfMemory{};\n        return static_cast<T*>(p);")
                 text = replace_once(text, "std::free(ptr)", "aster_vendor_free(ptr)")
+            if path.name == "tvgLock.h":
+                # Route ThorVG Key/StrictKey locks through Aster's platform-delegated
+                # vendor_lock when parallel_for is active, avoiding no-op races on
+                # RenderDirtyRegion/SwMpool/RenderSurface and avoiding std::mutex on bare-metal.
+                text = replace_once(text,
+                    """#else //THORVG_THREAD_SUPPORT
+    struct Key {};
+
+    struct StrictKey : Key
+    {
+#ifdef __STDCPP_THREADS__
+        std::mutex mtx;
+#endif
+
+        void lock()
+        {
+#ifdef __STDCPP_THREADS__
+            mtx.lock();
+#endif
+        }
+
+        void unlock()
+        {
+#ifdef __STDCPP_THREADS__
+            mtx.unlock();
+#endif
+        }
+    };
+
+    struct ScopedLock
+    {
+        StrictKey* key = nullptr;
+
+        ScopedLock(Key& k) {}
+
+        ScopedLock(StrictKey& k)
+        {
+            k.lock();
+            key = &k;
+        }
+
+        ~ScopedLock()
+        {
+            if (key) key->unlock();
+        }
+    };
+#endif //THORVG_THREAD_SUPPORT""",
+                    """#else //THORVG_THREAD_SUPPORT
+    extern "C" {
+        void* aster_vendor_lock_acquire(void);
+        void  aster_vendor_lock_release(void* token);
+    }
+
+    struct Key {};
+
+    struct StrictKey : Key
+    {
+        void* token = nullptr;
+
+        void lock()
+        {
+            token = aster_vendor_lock_acquire();
+        }
+
+        void unlock()
+        {
+            void* t = token;
+            token = nullptr;
+            aster_vendor_lock_release(t);
+        }
+    };
+
+    struct ScopedLock
+    {
+        void* token = nullptr;
+
+        ScopedLock(Key&)
+        {
+            token = aster_vendor_lock_acquire();
+        }
+
+        ScopedLock(StrictKey&)
+        {
+            token = aster_vendor_lock_acquire();
+        }
+
+        ~ScopedLock()
+        {
+            aster_vendor_lock_release(token);
+        }
+    };
+#endif //THORVG_THREAD_SUPPORT""")
             if path.name == "tvgTaskScheduler.h":
                 text = replace_once(text,
                     "    virtual ~Task() = default;\n    void done() {}\n\nprotected:\n    virtual void run(unsigned tid) = 0;\n\nprivate:\n    friend struct TaskSchedulerImpl;",

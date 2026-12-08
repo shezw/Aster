@@ -16,6 +16,8 @@ void *aster_vendor_realloc(void *memory, size_t bytes);
 void aster_vendor_free(void *memory);
 char *aster_vendor_strdup(const char *text);
 char *aster_vendor_strndup(const char *text, size_t length);
+void *aster_vendor_lock_acquire(void);
+void aster_vendor_lock_release(void *token);
 #ifdef __cplusplus
 }
 #endif

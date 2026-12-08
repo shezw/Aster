@@ -40,7 +40,8 @@ target_compile_definitions(aster_miniz PUBLIC MINIZ_NO_STDIO
 
 set(aster_root "${CMAKE_CURRENT_SOURCE_DIR}/..")
 add_library(aster STATIC
-  "${aster_root}/src/core/runtime.c" "${aster_root}/src/core/event.c"
+  "${aster_root}/src/core/runtime.c" "${aster_root}/src/core/sync.c"
+  "${aster_root}/src/core/event.c"
   "${aster_root}/src/core/input.c"
   "${aster_root}/src/core/deferred.c"
   "${aster_root}/src/core/pbt_wire.c"
@@ -81,6 +82,14 @@ target_link_libraries(aster_deferred_test PRIVATE aster_posix)
 target_include_directories(aster_deferred_test PRIVATE "${aster_root}/src/core")
 target_compile_options(aster_deferred_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME aster_deferred_completions COMMAND aster_deferred_test)
+if(NOT ESP_PLATFORM AND NOT CMAKE_CROSSCOMPILING)
+  find_package(Threads REQUIRED)
+  add_executable(aster_sync_test "${aster_root}/tests/sync_test.c")
+  target_link_libraries(aster_sync_test PRIVATE aster_posix Threads::Threads)
+  target_include_directories(aster_sync_test PRIVATE "${aster_root}/src/core")
+  target_compile_options(aster_sync_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+  add_test(NAME aster_sync COMMAND aster_sync_test)
+endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 if(NET_ENABLE)

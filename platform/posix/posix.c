@@ -5,10 +5,12 @@
 #include "posix.h"
 #ifdef __APPLE__
 #include <TargetConditionals.h>
+#include <os/lock.h>
 #endif
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <pthread.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -122,6 +124,110 @@ static AsterStatus random_bytes(void *context,void *output,size_t length)
     }
     close(fd); return status;
 }
+static void *sync_create(void *ctx, AsterLockKind kind)
+{
+    (void)ctx;
+    if (kind == ASTER_LOCK_RW) {
+        pthread_rwlock_t *rw = malloc(sizeof(*rw));
+        if (!rw) return NULL;
+        if (pthread_rwlock_init(rw, NULL) != 0) {
+            free(rw);
+            return NULL;
+        }
+        return rw;
+    }
+#if defined(__APPLE__)
+    if (kind == ASTER_LOCK_FAST) {
+        os_unfair_lock *l = malloc(sizeof(*l));
+        if (!l) return NULL;
+        *l = OS_UNFAIR_LOCK_INIT;
+        return l;
+    }
+#endif
+    if (kind == ASTER_LOCK_MUTEX || kind == ASTER_LOCK_FAST) {
+        pthread_mutex_t *m = malloc(sizeof(*m));
+        if (!m) return NULL;
+        if (pthread_mutex_init(m, NULL) != 0) {
+            free(m);
+            return NULL;
+        }
+        return m;
+    }
+    return NULL;
+}
+static void sync_destroy(void *ctx, void *lock, AsterLockKind kind)
+{
+    (void)ctx;
+    if (!lock) return;
+    if (kind == ASTER_LOCK_RW) {
+        pthread_rwlock_t *rw = lock;
+        (void)pthread_rwlock_destroy(rw);
+        free(rw);
+        return;
+    }
+#if defined(__APPLE__)
+    if (kind == ASTER_LOCK_FAST) {
+        free(lock);
+        return;
+    }
+#endif
+    pthread_mutex_t *m = lock;
+    (void)pthread_mutex_destroy(m);
+    free(m);
+}
+static void sync_lock(void *ctx, void *lock, AsterLockKind kind)
+{
+    (void)ctx;
+    if (kind == ASTER_LOCK_RW) {
+        (void)pthread_rwlock_wrlock((pthread_rwlock_t *)lock);
+        return;
+    }
+#if defined(__APPLE__)
+    if (kind == ASTER_LOCK_FAST) {
+        os_unfair_lock_lock((os_unfair_lock *)lock);
+        return;
+    }
+#endif
+    (void)pthread_mutex_lock((pthread_mutex_t *)lock);
+}
+static void sync_unlock(void *ctx, void *lock, AsterLockKind kind)
+{
+    (void)ctx;
+    if (kind == ASTER_LOCK_RW) {
+        (void)pthread_rwlock_unlock((pthread_rwlock_t *)lock);
+        return;
+    }
+#if defined(__APPLE__)
+    if (kind == ASTER_LOCK_FAST) {
+        os_unfair_lock_unlock((os_unfair_lock *)lock);
+        return;
+    }
+#endif
+    (void)pthread_mutex_unlock((pthread_mutex_t *)lock);
+}
+static bool sync_try_lock(void *ctx, void *lock, AsterLockKind kind)
+{
+    (void)ctx;
+    if (kind == ASTER_LOCK_RW) {
+        return pthread_rwlock_trywrlock((pthread_rwlock_t *)lock) == 0;
+    }
+#if defined(__APPLE__)
+    if (kind == ASTER_LOCK_FAST) {
+        return os_unfair_lock_trylock((os_unfair_lock *)lock);
+    }
+#endif
+    return pthread_mutex_trylock((pthread_mutex_t *)lock) == 0;
+}
+static void sync_read_lock(void *ctx, void *lock)
+{
+    (void)ctx;
+    (void)pthread_rwlock_rdlock((pthread_rwlock_t *)lock);
+}
+static void sync_read_unlock(void *ctx, void *lock)
+{
+    (void)ctx;
+    (void)pthread_rwlock_unlock((pthread_rwlock_t *)lock);
+}
 AsterStatus aster_posix_apply_environment(AsterConfig *config)
 {
     if (!config) return ASTER_INVALID;
@@ -170,5 +276,7 @@ AsterPlatform aster_posix_platform(void)
         .now_ns = now_ns, .file_open = file_open, .file_read_at = file_read,
         .file_close = file_close, .wall_time_ms=wall_time_ms, .timezone_offset_minutes=timezone_offset,
         .random_bytes=random_bytes,.platform_name=name,.device_pixel_ratio=1,.identity=identity,
-        .file_mmap_ro=file_mmap_ro,.file_munmap=file_munmap};
+        .file_mmap_ro=file_mmap_ro,.file_munmap=file_munmap,
+        .sync={.create=sync_create,.destroy=sync_destroy,.lock=sync_lock,.unlock=sync_unlock,
+               .try_lock=sync_try_lock,.read_lock=sync_read_lock,.read_unlock=sync_read_unlock}};
 }
