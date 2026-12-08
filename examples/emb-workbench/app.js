@@ -7,6 +7,7 @@
   const badge = document.getElementById("status-badge");
   const hdrTitle = document.getElementById("hdr-title");
   const logEl = document.getElementById("log");
+  const scopeLabel = document.getElementById("scope-label");
   const scopeStats = document.getElementById("scope-stats");
   const canvas = document.getElementById("scope");
   const ctx = canvas ? canvas.getContext("2d") : null;
@@ -94,13 +95,15 @@
 
   const HIST_LEN = 34;
   const histRmsDb = new Float32Array(HIST_LEN);
+  const histRawDb = new Float32Array(HIST_LEN);
   const histPkDb = new Float32Array(HIST_LEN);
-  for (let i = 0; i < HIST_LEN; ++i) { histRmsDb[i] = -70; histPkDb[i] = -70; }
+  for (let i = 0; i < HIST_LEN; ++i) { histRmsDb[i] = -84; histRawDb[i] = -84; histPkDb[i] = -84; }
   const SPEC_BANDS = [125, 250, 500, 1000, 1600, 2500, 4000, 6000];
   const specDb = new Float32Array(SPEC_BANDS.length);
   const specHold = new Float32Array(SPEC_BANDS.length);
-  for (let i = 0; i < SPEC_BANDS.length; ++i) { specDb[i] = -70; specHold[i] = -70; }
-  let vuHoldDb = -70;
+  for (let i = 0; i < SPEC_BANDS.length; ++i) { specDb[i] = -84; specHold[i] = -84; }
+  let vuHoldDb = -84;
+  let lastLabelText = "";
   let lastStatsText = "";
 
   function toDbfs(v) {
@@ -112,22 +115,26 @@
     return f < 0 ? 0 : (f > 1 ? 1 : f);
   }
 
-  function drawScope(latestBuf, latestCount, rms, pk, cBands) {
+  function drawScope(latestBuf, latestCount, rms, pk, cBands, meta) {
     if (!ctx || !canvas) return;
     const W = canvas.width | 0, H = canvas.height | 0;
     const rmsDb = toDbfs(rms);
     const pkDb = toDbfs(pk);
+    const hasRaw = !!(meta && meta.rawRms > 0 && meta.aec);
+    const rawDb = hasRaw ? toDbfs(meta.rawRms) : rmsDb;
 
-    /* Shift scrolling envelope history left by 1 slot and push current frame's fixed-dBFS level. */
+    /* Shift scrolling envelope history left by 1 slot and push current frame's honest dBFS level. */
     for (let i = 0; i < HIST_LEN - 1; ++i) {
       histRmsDb[i] = histRmsDb[i + 1];
+      histRawDb[i] = histRawDb[i + 1];
       histPkDb[i] = histPkDb[i + 1];
     }
     histRmsDb[HIST_LEN - 1] = rmsDb;
+    histRawDb[HIST_LEN - 1] = rawDb;
     histPkDb[HIST_LEN - 1] = pkDb;
 
     if (pkDb > vuHoldDb) vuHoldDb = pkDb;
-    else vuHoldDb = Math.max(-70, vuHoldDb - 1.4);
+    else vuHoldDb = Math.max(-84, vuHoldDb - 1.5);
 
     let lastFill = "";
     function setFill(col) {
@@ -138,54 +145,81 @@
     ctx.fillRect(0, 0, W, H);
 
     const isMic = viewMode === "mic";
-    const waveH = isMic ? 66 : H;
-    const midY = (waveH >> 1);
+    const waveH = isMic ? 68 : H;
+    const baseY = waveH - 2;
+    const maxH = waveH - 4;
 
-    /* Center baseline */
+    /* Honest bottom-up dBFS bar meter (-78 .. -6 dBFS) with reference gridlines at -60 / -40 / -20 dB.
+     * Pre-AEC raw energy draws in dim steel-blue behind bright post-AEC output so NS suppression
+     * never looks like a dead mic, and voice peaks clearly show full dynamic range. */
+    const DB_LO = -78, DB_HI = -6;
+    setFill("#15202e");
+    for (const refDb of [-60, -40, -20]) {
+      const gy = baseY - ((dbToFrac(refDb, DB_LO, DB_HI) * maxH + 0.5) | 0);
+      ctx.fillRect(0, gy, W, 1);
+    }
     setFill("#1c2836");
-    ctx.fillRect(0, midY, W, 1);
+    ctx.fillRect(0, baseY, W, 1);
 
-    /* Fixed-dBFS scrolling waveform bars calibrated to Brook BLE-free quiet floor (~-53 dBFS RMS,
-     * ~-43 dBFS peak): silence stays calm at baseline; speech/claps immediately spike tall & bright.
-     * All coordinates are exact integers so Aster Canvas2D hits its direct pixel fill fast path. */
     const barStep = 6;
     const barW = 4;
     const xOff = ((W - HIST_LEN * barStep) >> 1) + 1;
-    const maxHalf = midY - 2;
     for (let i = 0; i < HIST_LEN; ++i) {
-      const pkFrac = dbToFrac(histPkDb[i], -41, -6);
-      const rmsFrac = dbToFrac(histRmsDb[i], -51, -14);
-      const pkH = Math.max(1, (pkFrac * maxHalf + 0.5) | 0);
-      const rmsH = Math.max(1, (rmsFrac * maxHalf + 0.5) | 0);
       const x = xOff + i * barStep;
-      if (pkH > rmsH + 3) {
-        setFill(pkFrac > 0.78 ? "#7a2c29" : (pkFrac > 0.45 ? "#5a4a18" : "#183928"));
-        ctx.fillRect(x, midY - pkH, barW, (pkH << 1) + 1);
+      const rawFrac = dbToFrac(histRawDb[i], DB_LO, DB_HI);
+      const outFrac = dbToFrac(histRmsDb[i], DB_LO, DB_HI);
+      const pkFrac = dbToFrac(histPkDb[i], DB_LO, DB_HI);
+      const rawH = Math.max(1, (rawFrac * maxH + 0.5) | 0);
+      const outH = Math.max(1, (outFrac * maxH + 0.5) | 0);
+      const pkH = Math.max(1, (pkFrac * maxH + 0.5) | 0);
+
+      if (hasRaw && rawH > outH + 1) {
+        setFill("#26466d");
+        ctx.fillRect(x, baseY - rawH, barW, rawH);
       }
-      setFill(rmsFrac > 0.75 ? "#f85149" : (rmsFrac > 0.45 ? "#e3b341" : (rmsFrac > 0.10 ? "#39d353" : "#1f4d36")));
-      ctx.fillRect(x, midY - rmsH, barW, (rmsH << 1) + 1);
+      if (pkH > outH + 2) {
+        setFill(pkFrac > 0.80 ? "#7a2c29" : (pkFrac > 0.55 ? "#5a4a18" : "#1c4a35"));
+        ctx.fillRect(x, baseY - pkH, barW, pkH - outH);
+      }
+      setFill(outFrac > 0.80 ? "#f85149" : (outFrac > 0.55 ? "#e3b341" : (outFrac > 0.12 ? "#39d353" : "#1f5e3b")));
+      ctx.fillRect(x, baseY - outH, barW, outH);
+      if (pkH > outH + 1) {
+        setFill("#c9d1d9");
+        ctx.fillRect(x, baseY - pkH, barW, 1);
+      }
     }
 
     if (isMic) {
-      /* Middle fixed-dBFS VU meter (-54..-6 dBFS) with peak-hold marker */
-      const vuY = waveH + 4;
-      const vuH = 10;
+      /* Middle honest dual-layer VU meter (-78..-6 dBFS) with raw underlay + out bar + peak hold */
+      const vuY = waveH + 3;
+      const vuH = 11;
       const vuW = W - 8;
       setFill("#121a24");
       ctx.fillRect(4, vuY, vuW, vuH);
-      const vuFrac = dbToFrac(rmsDb, -54, -6);
+      if (hasRaw) {
+        const rawW = (dbToFrac(rawDb, DB_LO, DB_HI) * vuW + 0.5) | 0;
+        if (rawW > 0) {
+          setFill("#26466d");
+          ctx.fillRect(4, vuY + 1, rawW, vuH - 2);
+        }
+      }
+      const vuFrac = dbToFrac(rmsDb, DB_LO, DB_HI);
       const fillW = (vuFrac * vuW + 0.5) | 0;
       if (fillW > 0) {
-        setFill(vuFrac > 0.8 ? "#f85149" : (vuFrac > 0.55 ? "#e3b341" : "#39d353"));
-        ctx.fillRect(4, vuY + 1, fillW, vuH - 2);
+        setFill(vuFrac > 0.80 ? "#f85149" : (vuFrac > 0.55 ? "#e3b341" : "#39d353"));
+        ctx.fillRect(4, vuY + 2, fillW, vuH - 4);
       }
-      const holdX = 4 + Math.min(vuW - 2, (dbToFrac(vuHoldDb, -54, -6) * (vuW - 2) + 0.5) | 0);
+      setFill("#223244");
+      for (const refDb of [-60, -40, -20]) {
+        const tx = 4 + ((dbToFrac(refDb, DB_LO, DB_HI) * vuW + 0.5) | 0);
+        ctx.fillRect(tx, vuY, 1, vuH);
+      }
+      const holdX = 4 + Math.min(vuW - 2, (dbToFrac(vuHoldDb, DB_LO, DB_HI) * (vuW - 2) + 0.5) | 0);
       setFill("#f0f6fc");
       ctx.fillRect(holdX, vuY, 2, vuH);
 
-      /* Bottom 8-band fixed-dBFS spectrum (125 Hz .. 6 kHz); uses hardware-FPU C bands when
-       * available (all 8 bands every frame, <0.2 ms), falling back to JS Goertzel on host mock. */
-      const specTop = vuY + vuH + 6;
+      /* Bottom 8-band honest dBFS spectrum (-78..-12 dBFS, 125 Hz .. 6 kHz) */
+      const specTop = vuY + vuH + 5;
       const specH = H - specTop - 4;
       const bw = ((W - 12) / SPEC_BANDS.length) | 0;
       const sx0 = ((W - bw * SPEC_BANDS.length) >> 1);
@@ -209,25 +243,39 @@
         for (let i = 0; i < SPEC_BANDS.length; ++i) {
           const db = specDb[i];
           if (db > specHold[i]) specHold[i] = db;
-          else specHold[i] = Math.max(-70, specHold[i] - 1.6);
-          const frac = dbToFrac(db, -64, -18);
+          else specHold[i] = Math.max(-84, specHold[i] - 1.6);
+          const frac = dbToFrac(db, -78, -12);
           const bh = Math.max(2, (frac * (specH - 2) + 0.5) | 0);
           const bx = sx0 + i * bw + 1;
-          setFill(frac > 0.72 ? "#f85149" : (frac > 0.42 ? "#e3b341" : "#58a6ff"));
+          setFill(frac > 0.78 ? "#f85149" : (frac > 0.48 ? "#e3b341" : "#58a6ff"));
           ctx.fillRect(bx, H - 4 - bh, bw - 3, bh);
-          const holdY = H - 4 - Math.max(2, (dbToFrac(specHold[i], -64, -18) * (specH - 2) + 0.5) | 0);
+          const holdY = H - 4 - Math.max(2, (dbToFrac(specHold[i], -78, -12) * (specH - 2) + 0.5) | 0);
           setFill("#e6edf3");
           ctx.fillRect(bx, holdY, bw - 3, 2);
         }
       }
     }
 
-    /* Update fixed-width header readout at ~3 Hz (zero reflow due to fixed 96px CSS width) */
-    if (scopeStats && (micFrames % 4 === 1)) {
-      const txt = rmsDb.toFixed(0) + "dB pk:" + Math.round(pk);
-      if (txt !== lastStatsText) {
-        lastStatsText = txt;
-        scopeStats.textContent = txt;
+    /* Update fixed-width header mode + raw/out dB readout at ~5 Hz (zero layout reflow) */
+    if (micFrames % 3 === 1) {
+      if (scopeLabel && meta && typeof meta.anaGain === "number") {
+        const digDb = (meta.digGain | 0) - 45;
+        const mTag = !meta.aec ? "RAW" : (!meta.ns ? "NO-NS" : (meta.ains ? "AI-NS" : "TRAD"));
+        const dTag = (meta.aec && meta.drc > 0) ? (" D" + meta.drc) : "";
+        const lbl = mTag + " A" + meta.anaGain + "/" + (digDb >= 0 ? "+" : "") + digDb + "dB" + dTag;
+        if (lbl !== lastLabelText) {
+          lastLabelText = lbl;
+          scopeLabel.textContent = lbl;
+        }
+      }
+      if (scopeStats) {
+        const txt = hasRaw
+          ? ("R:" + Math.round(rawDb) + " O:" + Math.round(rmsDb) + "dB")
+          : (rmsDb.toFixed(0) + "dB pk:" + Math.round(pk));
+        if (txt !== lastStatsText) {
+          lastStatsText = txt;
+          scopeStats.textContent = txt;
+        }
       }
     }
   }
@@ -273,7 +321,7 @@
     function scheduleNext() {
       if (micClosed || !micRing) return;
       if (hasDisplay && viewMode !== "log") {
-        micTimer = setTimeout(pollOnce, 20);
+        micTimer = setTimeout(pollOnce, 35);
       } else if (reported || !hasDisplay) {
         closeMicLive();
       }
@@ -304,7 +352,7 @@
       if (totCnt > 0) {
         micFrames++;
         const rms = Math.sqrt(totSq / totCnt);
-        drawScope(pcm, latestN, rms, maxPk, null);
+        drawScope(pcm, latestN, rms, maxPk, null, null);
         if (!reported && latestN >= 160) {
           reported = true;
           const p1k = goertzelMag(pcm, Math.min(latestN, 512), 16000, 1000);
@@ -327,7 +375,7 @@
         pollFrameMode = 1;
         if (st && st.samples > 0) {
           micFrames++;
-          drawScope(null, 0, st.rms || 0, st.peak || 0, st.bands && st.bands.length ? st.bands : null);
+          drawScope(null, 0, st.rms || 0, st.peak || 0, st.bands && st.bands.length ? st.bands : null, st);
         }
         scheduleNext();
       }).catch(() => {
