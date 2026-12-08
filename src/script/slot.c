@@ -1559,7 +1559,7 @@ int script_slot_init(AsterScript *s)
             JS_CFUNC_DEF("instantiate", 3, js_slot_instantiate),
             JS_CFUNC_DEF("destroyInstance", 2, js_slot_destroy_instance),
             JS_CFUNC_DEF("commit", 4, js_slot_commit),
-            JS_CFUNC_DEF("listSync", 6, js_slot_list_sync),
+            JS_CFUNC_DEF("listSync", 7, js_slot_list_sync),
             JS_CFUNC_DEF("branchSwitch", 5, js_slot_branch_switch),
             JS_CFUNC_DEF("setAction", 4, js_slot_set_action),
             JS_CFUNC_DEF("setActionHandler", 1, js_slot_set_action_handler),

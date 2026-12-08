@@ -3,17 +3,44 @@
 #ifndef ASTER_SLOT_ABI_H
 #define ASTER_SLOT_ABI_H
 
+#include <stdbool.h>
+#include <stddef.h>
 #include <stdint.h>
 
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-#define ASTER_SLOT_ABI_VERSION 1u
-#define ASTER_SLOT_ASTB_MAGIC0 'A'
-#define ASTER_SLOT_ASTB_MAGIC1 'S'
-#define ASTER_SLOT_ASTB_MAGIC2 'T'
-#define ASTER_SLOT_ASTB_MAGIC3 'B'
+#define ASTER_SLOT_ABI_VERSION          1u
+#define ASTER_SLOT_ASTB_MAGIC0          'A'
+#define ASTER_SLOT_ASTB_MAGIC1          'S'
+#define ASTER_SLOT_ASTB_MAGIC2          'T'
+#define ASTER_SLOT_ASTB_MAGIC3          'B'
+#define ASTER_SLOT_ASTB_MAGIC           UINT32_C(0x42545341) /* "ASTB" LE */
+#define ASTER_SLOT_ASTB_HEADER_SIZE     20u
+#define ASTER_SLOT_ASTB_NODE_HDR_SIZE   12u
+#define ASTER_SLOT_ASTB_NO_PARENT       UINT16_C(0xFFFF)
+#define ASTER_SLOT_ASTB_NO_STR          UINT16_C(0xFFFF)
+
+/* Decoded summary of a validated .astb Blueprint binary (little-endian):
+ *   Header (20B): magic[4], u16 version, u16 flags, u16 node_count, u16 slot_count,
+ *                 u16 str_count, u32 str_bytes, u16 reserved(0)
+ *   String table: u32 str_offsets[str_count + 1], u8 utf8_blob[str_bytes]
+ *   Node records: node_count x (12B hdr + attr_count x (u16 name_str, u16 val_str))
+ *   Slot map    : u16 slot_map[slot_count]
+ */
+typedef struct AsterSlotAstbInfo {
+    uint16_t version;
+    uint16_t flags;
+    uint16_t node_count;
+    uint16_t slot_count;
+    uint16_t str_count;
+    uint32_t str_bytes;
+    uint32_t total_size;
+} AsterSlotAstbInfo;
+
+/* Validate structural integrity, string bounds, parent topology, and slot indices of .astb. */
+bool aster_slot_astb_validate(const uint8_t *buf, size_t len, AsterSlotAstbInfo *out);
 
 /* Blueprint (.astb) node kinds */
 typedef enum AsterSlotNodeKind {

@@ -1,4 +1,4 @@
-/* Aster | PBT Multi-Arch NATV Runtime Loader & Executable Pool | 2026-11-29
+/* Aster | PBT Multi-Arch NATV Runtime Loader, JSB Builder & Executable Pool | 2026-12-08
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #if defined(__linux__) && !defined(_GNU_SOURCE)
 #define _GNU_SOURCE
@@ -58,6 +58,7 @@ void pbt_nb_init(PbtNatvBuf *b, uint32_t bc_len)
 void pbt_nb_free(PbtNatvBuf *b)
 {
     free(b->code);
+    free(b->bytes);
     free(b->fixups);
     free(b->bc_to_ins);
     memset(b, 0, sizeof(*b));
@@ -74,6 +75,63 @@ void pbt_nb_emit(PbtNatvBuf *b, uint32_t ins)
         b->cap = ncap;
     }
     b->code[b->count++] = ins;
+}
+
+static bool pbt_nb_reserve_bytes(PbtNatvBuf *b, uint32_t add)
+{
+    if (b->oom || b->failed) return false;
+    if (add > UINT32_MAX - b->byte_len) { b->oom = true; return false; }
+    uint32_t need = b->byte_len + add;
+    if (need <= b->byte_cap) return true;
+    uint32_t ncap = b->byte_cap ? b->byte_cap * 2u : 512u;
+    while (ncap < need) {
+        if (ncap > UINT32_MAX / 2u) { ncap = need; break; }
+        ncap *= 2u;
+    }
+    uint8_t *nb = (uint8_t *)realloc(b->bytes, ncap);
+    if (!nb) { b->oom = true; return false; }
+    b->bytes = nb;
+    b->byte_cap = ncap;
+    return true;
+}
+
+void pbt_nb_emit8(PbtNatvBuf *b, uint8_t v)
+{
+    if (!pbt_nb_reserve_bytes(b, 1u)) return;
+    b->bytes[b->byte_len++] = v;
+}
+
+void pbt_nb_emit16(PbtNatvBuf *b, uint16_t v)
+{
+    if (!pbt_nb_reserve_bytes(b, 2u)) return;
+    b->bytes[b->byte_len++] = (uint8_t)(v & 0xffu);
+    b->bytes[b->byte_len++] = (uint8_t)((v >> 8) & 0xffu);
+}
+
+void pbt_nb_emit32_le(PbtNatvBuf *b, uint32_t v)
+{
+    if (!pbt_nb_reserve_bytes(b, 4u)) return;
+    b->bytes[b->byte_len++] = (uint8_t)(v & 0xffu);
+    b->bytes[b->byte_len++] = (uint8_t)((v >> 8) & 0xffu);
+    b->bytes[b->byte_len++] = (uint8_t)((v >> 16) & 0xffu);
+    b->bytes[b->byte_len++] = (uint8_t)((v >> 24) & 0xffu);
+}
+
+void pbt_nb_emit64_le(PbtNatvBuf *b, uint64_t v)
+{
+    pbt_nb_emit32_le(b, (uint32_t)(v & 0xffffffffu));
+    pbt_nb_emit32_le(b, (uint32_t)(v >> 32));
+}
+
+void pbt_nb_patch_i32_le(PbtNatvBuf *b, uint32_t byte_off, int32_t val)
+{
+    if (b->oom || b->failed) return;
+    if (byte_off > b->byte_len || b->byte_len - byte_off < 4u) { b->failed = true; return; }
+    uint32_t u = (uint32_t)val;
+    b->bytes[byte_off + 0] = (uint8_t)(u & 0xffu);
+    b->bytes[byte_off + 1] = (uint8_t)((u >> 8) & 0xffu);
+    b->bytes[byte_off + 2] = (uint8_t)((u >> 16) & 0xffu);
+    b->bytes[byte_off + 3] = (uint8_t)((u >> 24) & 0xffu);
 }
 
 void pbt_nb_add_fixup(PbtNatvBuf *b, uint32_t ins_idx, uint32_t target_bc, uint8_t kind, uint8_t epilogue_id)
@@ -97,10 +155,105 @@ void pbt_nb_add_fixup(PbtNatvBuf *b, uint32_t ins_idx, uint32_t target_bc, uint8
 const PbtNatvBackend *pbt_natv_backend(PbtArch arch)
 {
     switch (arch) {
-    case PBT_ARCH_ARM64: return &pbt_backend_arm64;
-    case PBT_ARCH_ARM32: return &pbt_backend_arm32;
-    default:             return NULL;
+    case PBT_ARCH_ARM64:   return &pbt_backend_arm64;
+    case PBT_ARCH_ARM32:   return &pbt_backend_arm32;
+    case PBT_ARCH_X86_64:  return &pbt_backend_x86_64;
+    case PBT_ARCH_RISCV64: return &pbt_backend_riscv64;
+    case PBT_ARCH_RISCV32: return &pbt_backend_riscv32;
+    default:               return NULL;
     }
+}
+
+bool pbt_natv_layout_for_arch(PbtArch target_arch, AsterQJSLayout *out)
+{
+    if (!out) return false;
+    AsterQJSLayout host;
+    aster_qjs_get_layout(&host);
+    bool target_64 = (target_arch == PBT_ARCH_ARM64 ||
+                      target_arch == PBT_ARCH_X86_64 ||
+                      target_arch == PBT_ARCH_RISCV64);
+    bool target_32 = (target_arch == PBT_ARCH_ARM32 ||
+                      target_arch == PBT_ARCH_THUMB2 ||
+                      target_arch == PBT_ARCH_RISCV32);
+    if (target_arch == PBT_ARCH_NONE ||
+        (target_64 && host.ptr_size == 8) ||
+        (target_32 && host.ptr_size == 4)) {
+        *out = host;
+        return true;
+    }
+    if (target_32) {
+        /* Exact 32-bit ILP32 NaN-boxed QuickJS layout (verified against ARM32 ELF quickjs.c.o;
+         * identical alignment rules for ARM32 EABI and RISC-V RV32 ILP32):
+         * ptr_size=4, jsvalue_size=8, jsvalue_tag_off=4, prop_ic_size=12. */
+        *out = (AsterQJSLayout){
+            .ptr_size        = 4,
+            .jsvalue_size    = 8,
+            .jsvalue_tag_off = 4,
+            .prop_ic_size    = 12,
+            .st_ctx          = 0,
+            .st_sf           = 4,
+            .st_sp           = 8,
+            .st_b            = 12,
+            .st_abi          = 16,
+            .st_var_refs     = 20,
+            .st_bailout_pc   = 28,
+            .st_status       = 36,
+            .st_ret_val      = 40,
+            .sf_arg_buf      = 16,
+            .sf_var_buf      = 20,
+            .sf_cur_pc       = 28,
+            .bc_buf          = 12,
+            .bc_cpool        = 72,
+            .bc_ic           = 52,
+            .bc_ic_count     = 42,
+            .obj_shape       = 16,
+            .obj_prop        = 20,
+            .shape_id        = 12,
+            .ic_shape_id     = 0,
+            .ic_idx          = 4,
+            .ic_flags        = 6,
+            .var_ref_pvalue  = 12,
+            .ctx_interrupt_counter = 296
+        };
+        return true;
+    }
+    if (target_64) {
+        /* Exact 64-bit LP64 QuickJS layout (verified on ARM64 & x86_64 LP64;
+         * identical alignment rules for ARM64, x86_64 System V, and RISC-V RV64 LP64):
+         * ptr_size=8, jsvalue_size=16, jsvalue_tag_off=8, prop_ic_size=16. */
+        *out = (AsterQJSLayout){
+            .ptr_size        = 8,
+            .jsvalue_size    = 16,
+            .jsvalue_tag_off = 8,
+            .prop_ic_size    = 16,
+            .st_ctx          = 0,
+            .st_sf           = 8,
+            .st_sp           = 16,
+            .st_b            = 24,
+            .st_abi          = 32,
+            .st_var_refs     = 40,
+            .st_bailout_pc   = 56,
+            .st_status       = 68,
+            .st_ret_val      = 72,
+            .sf_arg_buf      = 24,
+            .sf_var_buf      = 32,
+            .sf_cur_pc       = 48,
+            .bc_buf          = 24,
+            .bc_cpool        = 120,
+            .bc_ic           = 80,
+            .bc_ic_count     = 66,
+            .obj_shape       = 24,
+            .obj_prop        = 32,
+            .shape_id        = 20,
+            .ic_shape_id     = 0,
+            .ic_idx          = 4,
+            .ic_flags        = 6,
+            .var_ref_pvalue  = 24,
+            .ctx_interrupt_counter = 544
+        };
+        return true;
+    }
+    return false;
 }
 
 static inline int16_t  rt_rd_i16(const uint8_t *p) { return (int16_t)(p[0] | ((uint16_t)p[1] << 8)); }
@@ -152,10 +305,10 @@ static bool pbt_natv_should_compile(const AsterQJSTreeFunc *fn, uint32_t *out_sc
         case OP_push_3: case OP_push_4: case OP_push_5: case OP_push_6: case OP_push_7:
         case OP_push_i8: case OP_push_i16:
         case OP_undefined: case OP_null: case OP_push_false: case OP_push_true:
-        case OP_drop: case OP_nip: case OP_nip1: case OP_dup: case OP_dup1: case OP_dup2: case OP_dup3:
-        case OP_insert2: case OP_insert3: case OP_insert4:
-        case OP_perm3: case OP_perm4: case OP_perm5:
-        case OP_swap: case OP_swap2: case OP_rot3l: case OP_rot3r:
+        case OP_drop: case OP_nip: case OP_nip1: case OP_dup: case OP_dup1: case OP_dup2:
+        case OP_insert2: case OP_insert3:
+        case OP_perm3:
+        case OP_swap: case OP_rot3l: case OP_rot3r:
         case OP_get_loc0: case OP_get_loc1: case OP_get_loc2: case OP_get_loc3:
         case OP_get_loc8: case OP_get_loc:
         case OP_put_loc0: case OP_put_loc1: case OP_put_loc2: case OP_put_loc3:
@@ -234,10 +387,11 @@ static int cmp_cand_desc(const void *a, const void *b)
     return (ca->idx > cb->idx) ? 1 : (ca->idx < cb->idx ? -1 : 0);
 }
 
-bool pbt_natv_compile_tree(JSContext *ctx, JSValueConst obj,
-                           PbtArch target_arch, const AsterQJSLayout *lay,
-                           uint8_t **out_code, size_t *out_code_len,
-                           PbtJsFuncEntry **out_fdir, uint32_t *out_fcount)
+static bool pbt_natv_compile_tree_ex(JSContext *ctx, JSValueConst obj,
+                                     PbtArch target_arch, const AsterQJSLayout *lay,
+                                     bool force_all,
+                                     uint8_t **out_code, size_t *out_code_len,
+                                     PbtJsFuncEntry **out_fdir, uint32_t *out_fcount)
 {
     if (out_code) *out_code = NULL;
     if (out_code_len) *out_code_len = 0;
@@ -258,7 +412,7 @@ bool pbt_natv_compile_tree(JSContext *ctx, JSValueConst obj,
         return false;
     }
 
-    bool force_all = getenv("ASTER_PBT_FORCE_JIT") != NULL;
+    if (getenv("ASTER_PBT_FORCE_JIT") != NULL) force_all = true;
     size_t total_bc_len = 0;
     PbtCand *cands = fcount ? (PbtCand *)malloc((size_t)fcount * sizeof(*cands)) : NULL;
     uint32_t cand_cnt = 0;
@@ -308,7 +462,8 @@ bool pbt_natv_compile_tree(JSContext *ctx, JSValueConst obj,
         /* Emit shared per-image runtime stubs at offset 0 of SEC_JS_NATV. */
         PbtNatvBuf sb;
         pbt_nb_init(&sb, 0);
-        bool sok = !sb.oom && be->emit_stubs(&sb, lay, &stubs) && !sb.oom && !sb.failed && sb.count > 0;
+        bool sok = !sb.oom && be->emit_stubs(&sb, lay, &stubs) && !sb.oom && !sb.failed &&
+                   (be->byte_addressed ? (sb.byte_len > 0) : (sb.count > 0));
         if (!sok) {
             pbt_nb_free(&sb);
             free(cands);
@@ -316,7 +471,7 @@ bool pbt_natv_compile_tree(JSContext *ctx, JSValueConst obj,
             aster_qjs_free_funcs(ctx, funcs);
             return false;
         }
-        size_t stub_bytes = (size_t)sb.count * 4u;
+        size_t stub_bytes = be->byte_addressed ? (size_t)sb.byte_len : (size_t)sb.count * 4u;
         blob_cap = stub_bytes + 4096u;
         blob = (uint8_t *)malloc(blob_cap);
         if (!blob) {
@@ -326,7 +481,7 @@ bool pbt_natv_compile_tree(JSContext *ctx, JSValueConst obj,
             aster_qjs_free_funcs(ctx, funcs);
             return false;
         }
-        memcpy(blob, sb.code, stub_bytes);
+        memcpy(blob, be->byte_addressed ? (const void *)sb.bytes : (const void *)sb.code, stub_bytes);
         blob_len = stub_bytes;
         pbt_nb_free(&sb);
     }
@@ -341,10 +496,12 @@ bool pbt_natv_compile_tree(JSContext *ctx, JSValueConst obj,
 
         PbtNatvBuf nb;
         pbt_nb_init(&nb, fn->bc_len);
-        bool ok = !nb.oom && be->emit_func(&nb, fn, lay, &stubs, (uint32_t)(aligned_off / 4u)) &&
-                  !nb.oom && !nb.failed && nb.count > 0;
+        uint32_t func_base = be->byte_addressed ? (uint32_t)aligned_off : (uint32_t)(aligned_off / 4u);
+        bool ok = !nb.oom && be->emit_func(&nb, fn, lay, &stubs, func_base) &&
+                  !nb.oom && !nb.failed &&
+                  (be->byte_addressed ? (nb.byte_len > 0) : (nb.count > 0));
         if (ok) {
-            size_t code_bytes = (size_t)nb.count * 4u;
+            size_t code_bytes = be->byte_addressed ? (size_t)nb.byte_len : (size_t)nb.count * 4u;
             size_t need = aligned_off + code_bytes;
             if (need <= max_natv_bytes) {
                 if (need > blob_cap) {
@@ -362,9 +519,21 @@ bool pbt_natv_compile_tree(JSContext *ctx, JSValueConst obj,
                     blob = nbuf;
                     blob_cap = ncap;
                 }
-                if (aligned_off > blob_len)
-                    memset(blob + blob_len, 0, aligned_off - blob_len);
-                memcpy(blob + aligned_off, nb.code, code_bytes);
+                if (aligned_off > blob_len) {
+                    if (be->byte_addressed) {
+                        memset(blob + blob_len, 0x90, aligned_off - blob_len);
+                    } else {
+                        uint32_t nop = 0x00000000u;
+                        if (target_arch == PBT_ARCH_ARM64) nop = 0xD503201Fu;
+                        else if (target_arch == PBT_ARCH_ARM32) nop = 0xE320F000u;
+                        else if (target_arch == PBT_ARCH_RISCV64 || target_arch == PBT_ARCH_RISCV32) nop = 0x00000013u;
+                        for (size_t p = blob_len; p + 4u <= aligned_off; p += 4u)
+                            memcpy(blob + p, &nop, 4u);
+                    }
+                }
+                memcpy(blob + aligned_off,
+                       be->byte_addressed ? (const void *)nb.bytes : (const void *)nb.code,
+                       code_bytes);
                 blob_len = need;
                 fdir[i].natv_offset = (uint32_t)aligned_off;
                 fdir[i].natv_len = (uint32_t)code_bytes;
@@ -387,6 +556,137 @@ bool pbt_natv_compile_tree(JSContext *ctx, JSValueConst obj,
     if (out_code_len) *out_code_len = blob_len;
     if (out_fdir) *out_fdir = fdir; else free(fdir);
     if (out_fcount) *out_fcount = fcount;
+    return true;
+}
+
+bool pbt_natv_compile_tree(JSContext *ctx, JSValueConst obj,
+                           PbtArch target_arch, const AsterQJSLayout *lay,
+                           uint8_t **out_code, size_t *out_code_len,
+                           PbtJsFuncEntry **out_fdir, uint32_t *out_fcount)
+{
+    return pbt_natv_compile_tree_ex(ctx, obj, target_arch, lay, false,
+                                    out_code, out_code_len, out_fdir, out_fcount);
+}
+
+static size_t jsb_align_up(size_t v, size_t a) { return (v + a - 1u) & ~(a - 1u); }
+
+bool pbt_script_build_jsb(JSContext *ctx, const char *source, size_t source_len,
+                          const char *filename, bool is_module,
+                          PbtArch target_arch, bool force_jit,
+                          uint8_t **out_jsb, size_t *out_jsb_len)
+{
+    if (out_jsb) *out_jsb = NULL;
+    if (out_jsb_len) *out_jsb_len = 0;
+    if (!ctx || !source || !out_jsb || !out_jsb_len) return false;
+
+    int eval_flags = JS_EVAL_FLAG_COMPILE_ONLY | (is_module ? JS_EVAL_TYPE_MODULE : JS_EVAL_TYPE_GLOBAL);
+    JSValue obj = JS_Eval(ctx, source, source_len, filename ? filename : "<jsb>", eval_flags);
+    if (JS_IsException(obj)) {
+        JSValue exc = JS_GetException(ctx);
+        JS_FreeValue(ctx, exc);
+        return false;
+    }
+
+    size_t bc_len = 0;
+    uint8_t *bc_buf = JS_WriteObject(ctx, &bc_len, obj, JS_WRITE_OBJ_BYTECODE);
+    if (!bc_buf || !bc_len) {
+        JS_FreeValue(ctx, obj);
+        return false;
+    }
+
+    AsterQJSLayout lay;
+    if (!pbt_natv_layout_for_arch(target_arch, &lay)) {
+        js_free(ctx, bc_buf);
+        JS_FreeValue(ctx, obj);
+        return false;
+    }
+    uint64_t abi_hash = aster_qjs_layout_hash(&lay);
+
+    uint8_t *natv_code = NULL;
+    size_t natv_len = 0;
+    PbtJsFuncEntry *fdir = NULL;
+    uint32_t fcount = 0;
+    bool has_natv = false;
+    if (target_arch != PBT_ARCH_NONE && pbt_natv_backend(target_arch) != NULL) {
+        if (pbt_natv_compile_tree_ex(ctx, obj, target_arch, &lay, force_jit,
+                                     &natv_code, &natv_len, &fdir, &fcount) &&
+            natv_code && natv_len > 0 && fdir && fcount > 0) {
+            has_natv = true;
+        }
+    }
+    JS_FreeValue(ctx, obj);
+
+    uint16_t sec_count = has_natv ? 3u : 1u;
+    size_t dir_end = sizeof(PbtJsbHeader) + (size_t)sec_count * sizeof(PbtSectionEntry);
+    size_t bc_off = jsb_align_up(dir_end, 16u);
+    size_t cursor = bc_off + bc_len;
+    size_t fdir_off = 0, fdir_size = 0, natv_off = 0;
+    if (has_natv) {
+        fdir_off = jsb_align_up(cursor, 16u);
+        fdir_size = (size_t)fcount * sizeof(PbtJsFuncEntry);
+        natv_off = jsb_align_up(fdir_off + fdir_size, PBT_PAGE_ALIGN);
+        cursor = natv_off + natv_len;
+    }
+
+    uint8_t *buf = (uint8_t *)calloc(1, cursor);
+    if (!buf) {
+        js_free(ctx, bc_buf);
+        free(natv_code);
+        free(fdir);
+        return false;
+    }
+
+    PbtJsbHeader h = {
+        .magic = PBT_MAGIC_JSB,
+        .version = PBT_FORMAT_VER,
+        .section_count = sec_count,
+        .flags = (is_module ? PBT_JS_FLAG_MODULE : 0u) | (has_natv ? PBT_JS_FLAG_HAS_NATV : 0u),
+        .total_size = (uint32_t)cursor,
+        .js_abi_hash = abi_hash,
+        .func_count = fcount,
+        .arch_mask = has_natv ? (1u << (unsigned)target_arch) : 0u,
+        .entry_func_id = 0,
+        .reserved = 0
+    };
+    pbt_sha256(source, source_len, h.source_sha256);
+    memcpy(buf, &h, sizeof(h));
+
+    PbtSectionEntry *secs = (PbtSectionEntry *)(buf + sizeof(h));
+    secs[0] = (PbtSectionEntry){
+        .kind = PBT_SEC_JS_BC,
+        .arch = PBT_ARCH_NONE,
+        .flags = 0,
+        .offset = (uint32_t)bc_off,
+        .size = (uint32_t)bc_len,
+        .count = 1u
+    };
+    memcpy(buf + bc_off, bc_buf, bc_len);
+    if (has_natv) {
+        secs[1] = (PbtSectionEntry){
+            .kind = PBT_SEC_JS_FUNC_DIR,
+            .arch = (uint16_t)target_arch,
+            .flags = 0,
+            .offset = (uint32_t)fdir_off,
+            .size = (uint32_t)fdir_size,
+            .count = fcount
+        };
+        memcpy(buf + fdir_off, fdir, fdir_size);
+        secs[2] = (PbtSectionEntry){
+            .kind = PBT_SEC_JS_NATV,
+            .arch = (uint16_t)target_arch,
+            .flags = 0,
+            .offset = (uint32_t)natv_off,
+            .size = (uint32_t)natv_len,
+            .count = fcount
+        };
+        memcpy(buf + natv_off, natv_code, natv_len);
+    }
+
+    js_free(ctx, bc_buf);
+    free(natv_code);
+    free(fdir);
+    *out_jsb = buf;
+    *out_jsb_len = cursor;
     return true;
 }
 
@@ -426,7 +726,7 @@ static void *pbt_alloc_exec_copy(const uint8_t *code, size_t len, size_t *out_ma
     sys_icache_invalidate(mem, len);
     *out_map_len = map_len;
     return mem;
-#elif defined(__linux__) || defined(__unix__)
+#elif defined(__linux__) || defined(__unix__) || defined(__APPLE__)
     void *mem = mmap(NULL, map_len, PROT_READ | PROT_WRITE,
                      MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     if (mem == MAP_FAILED) return NULL;
@@ -435,7 +735,11 @@ static void *pbt_alloc_exec_copy(const uint8_t *code, size_t len, size_t *out_ma
         munmap(mem, map_len);
         return NULL;
     }
+#if defined(__APPLE__)
+    sys_icache_invalidate(mem, len);
+#else
     __builtin___clear_cache((char *)mem, (char *)mem + len);
+#endif
     *out_map_len = map_len;
     return mem;
 #else
@@ -587,7 +891,7 @@ JSValue pbt_script_load_jsb_fd(JSContext *ctx, const uint8_t *jsb, size_t jsb_le
         return JS_UNDEFINED;
 
     PbtArch host = pbt_host_arch();
-    const PbtSectionEntry *fdir_sec = pbt_find_section(secs, h.section_count, PBT_SEC_JS_FUNC_DIR, PBT_ARCH_NONE);
+    const PbtSectionEntry *fdir_sec = pbt_find_section_arch_or_portable(secs, h.section_count, PBT_SEC_JS_FUNC_DIR, host);
     const PbtSectionEntry *natv_sec = pbt_find_section(secs, h.section_count, PBT_SEC_JS_NATV, host);
     if (fdir_sec && natv_sec && natv_sec->size > 0 &&
         fdir_sec->size == (uint32_t)fdir_sec->count * (uint32_t)sizeof(PbtJsFuncEntry)) {

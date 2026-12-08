@@ -79,11 +79,41 @@ endif()
 add_library(aster_pbt_natv STATIC
   "${aster_root}/src/script/pbt_natv_rt.c"
   "${aster_root}/src/script/pbt_emit_arm64.c"
-  "${aster_root}/src/script/pbt_emit_arm32.c")
+  "${aster_root}/src/script/pbt_emit_arm32.c"
+  "${aster_root}/src/script/pbt_emit_x86_64.c"
+  "${aster_root}/src/script/pbt_emit_riscv64.c"
+  "${aster_root}/src/script/pbt_emit_riscv32.c")
 target_include_directories(aster_pbt_natv PUBLIC "${aster_root}/src/script" "${aster_root}/src/core")
 target_include_directories(aster_pbt_natv SYSTEM PRIVATE "${aster_quickjs_source}")
 target_link_libraries(aster_pbt_natv PUBLIC aster aster_quickjs)
-target_compile_options(aster_pbt_natv PRIVATE -Wall -Wextra)
+target_compile_options(aster_pbt_natv PRIVATE -Wall -Wextra -Werror)
+if(NOT CMAKE_CROSSCOMPILING)
+  add_executable(aster-compile-pbt "${aster_root}/tools/compile_pbt.c")
+  target_link_libraries(aster-compile-pbt PRIVATE aster_pbt_natv aster aster_quickjs)
+  target_include_directories(aster-compile-pbt PRIVATE "${aster_root}/include" "${aster_root}/src/script" "${aster_root}/src/core")
+  target_include_directories(aster-compile-pbt SYSTEM PRIVATE "${aster_quickjs_source}")
+  target_compile_options(aster-compile-pbt PRIVATE -Wall -Wextra -Wpedantic -Werror)
+  set_target_properties(aster-compile-pbt PROPERTIES C_EXTENSIONS OFF)
+
+  add_executable(aster_pbt_wire_test "${aster_root}/tests/pbt_wire_test.c")
+  target_link_libraries(aster_pbt_wire_test PRIVATE aster)
+  target_include_directories(aster_pbt_wire_test PRIVATE "${aster_root}/include")
+  target_compile_options(aster_pbt_wire_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+  set_target_properties(aster_pbt_wire_test PROPERTIES C_EXTENSIONS OFF)
+  add_test(NAME aster_pbt_wire COMMAND aster_pbt_wire_test)
+
+  add_executable(aster_pbt_natv_test "${aster_root}/tests/pbt_natv_test.c")
+  target_link_libraries(aster_pbt_natv_test PRIVATE aster_pbt_natv aster aster_quickjs)
+  target_include_directories(aster_pbt_natv_test PRIVATE "${aster_root}/include" "${aster_root}/src/script" "${aster_root}/src/core")
+  target_include_directories(aster_pbt_natv_test SYSTEM PRIVATE "${aster_quickjs_source}")
+  target_compile_options(aster_pbt_natv_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+  set_target_properties(aster_pbt_natv_test PROPERTIES C_EXTENSIONS OFF)
+  add_test(NAME aster_pbt_natv COMMAND aster_pbt_natv_test)
+
+  add_test(NAME aster_accel_toolchain COMMAND "${Python3_EXECUTABLE}"
+    "${aster_root}/tests/accel_toolchain_test.py"
+    "${CMAKE_CURRENT_BINARY_DIR}" "$<TARGET_FILE:aster_pbt_natv_test>" "${aster_root}")
+endif()
 
 add_library(aster_script STATIC "${aster_root}/src/script/encoding.c" "${aster_root}/src/script/base64.c" "${aster_root}/src/script/link.c"
   "${aster_root}/src/script/runtime.c"

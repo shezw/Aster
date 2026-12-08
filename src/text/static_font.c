@@ -1,55 +1,52 @@
-/* Aster | A S T E R | Static Bitmap Font (.astf) Loader | 2026-12-03
+/* Aster | A S T E R | Static Bitmap Font (.astf) Loader | 2026-12-08
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "static_font.h"
+#include "aster/pbt.h"
 #include "internal.h"
 #include <string.h>
 
 bool astf_validate(const uint8_t *data, size_t size, AstfFont *out)
 {
-    if (!data || !out || size < sizeof(AstfHeader)) return false;
-    if (((uintptr_t)data & 3u) != 0) return false;
+    if (!out || !aster_astf_validate_bytes(data, size)) return false;
     const AstfHeader *h = (const AstfHeader *)data;
-    if (h->magic != ASTF_MAGIC || h->version != ASTF_VERSION) return false;
-    if (!h->face_count || h->total_bytes > size || h->total_bytes < sizeof(AstfHeader)) return false;
-    if (!h->units_per_em) return false;
-
-    size_t map_len = (size_t)h->max_glyph_id + 1u;
-    if (h->glyph_map_off < sizeof(AstfHeader) || h->glyph_map_off > h->total_bytes ||
-        map_len > h->total_bytes - h->glyph_map_off)
-        return false;
-
-    if ((h->faces_off & 3u) != 0 || h->faces_off < sizeof(AstfHeader) || h->faces_off > h->total_bytes)
-        return false;
-    size_t faces_bytes = (size_t)h->face_count * sizeof(AstfFace);
-    if (faces_bytes > h->total_bytes - h->faces_off) return false;
-
-    const AstfFace *faces = (const AstfFace *)(data + h->faces_off);
-    for (uint16_t i = 0; i < h->face_count; ++i) {
-        const AstfFace *f = &faces[i];
-        if (i > 0) {
-            const AstfFace *prev = &faces[i - 1u];
-            if (prev->size_26_6 > f->size_26_6 ||
-                (prev->size_26_6 == f->size_26_6 && prev->bold >= f->bold))
-                return false;
-        }
-        for (unsigned c = 0; c < ASTF_ASCII_COUNT; ++c) {
-            const AstfGlyph *g = &f->glyphs[c];
-            if (g->width && g->height) {
-                size_t stride = ((size_t)g->width + 3u) & ~(size_t)3u;
-                size_t bytes = stride * (size_t)g->height;
-                if (!g->bitmap_off || (g->bitmap_off & 3u) != 0 ||
-                    g->bitmap_off > h->total_bytes || bytes > h->total_bytes - g->bitmap_off)
-                    return false;
-            }
-        }
-    }
-
     out->base = data;
     out->size = h->total_bytes;
     out->header = h;
     out->glyph_map = data + h->glyph_map_off;
-    out->faces = faces;
+    out->faces = (const AstfFace *)(data + h->faces_off);
     return true;
+}
+
+static bool astf_verify_source_font(Aster *owner, const char *font_path, const uint8_t expected[32])
+{
+    AsterResource *src = NULL;
+    if (aster_resource_open(owner, font_path, &src) != ASTER_OK || !src)
+        return false;
+    uint64_t fsize = aster_resource_size(src);
+    uint8_t digest[32];
+    const void *mapped = aster_resource_map(src);
+    if (mapped) {
+        pbt_sha256(mapped, (size_t)fsize, digest);
+        aster_resource_close(src);
+        return memcmp(digest, expected, 32) == 0;
+    }
+    PbtSha256Ctx sha;
+    pbt_sha256_init(&sha);
+    uint8_t chunk[4096];
+    uint64_t remaining = fsize;
+    bool ok = true;
+    while (remaining > 0) {
+        size_t want = remaining > sizeof(chunk) ? sizeof(chunk) : (size_t)remaining;
+        size_t got = 0;
+        AsterStatus st = aster_resource_read(src, chunk, want, &got);
+        if ((st != ASTER_OK && st != ASTER_EOF) || got == 0) { ok = false; break; }
+        pbt_sha256_update(&sha, chunk, got);
+        remaining -= got;
+    }
+    aster_resource_close(src);
+    if (!ok) return false;
+    pbt_sha256_final(&sha, digest);
+    return memcmp(digest, expected, 32) == 0;
 }
 
 AsterStatus astf_load_sidecar(Aster *owner, const char *font_path, AstfFont *out)
@@ -81,8 +78,11 @@ AsterStatus astf_load_sidecar(Aster *owner, const char *font_path, AstfFont *out
     const void *mapped = aster_resource_map(r);
     if (mapped && (((uintptr_t)mapped & 3u) == 0)) {
         if (astf_validate((const uint8_t *)mapped, (size_t)rsize, out)) {
-            out->mapped_resource = r;
-            return ASTER_OK;
+            const uint8_t *sha = astf_source_sha256(out->base, out->header);
+            if (!sha || astf_verify_source_font(owner, font_path, sha)) {
+                out->mapped_resource = r;
+                return ASTER_OK;
+            }
         }
         aster_resource_close(r);
         memset(out, 0, sizeof(*out));
@@ -102,6 +102,12 @@ AsterStatus astf_load_sidecar(Aster *owner, const char *font_path, AstfFont *out
         aster_free(owner, buf);
         memset(out, 0, sizeof(*out));
         return st == ASTER_NOMEM ? ASTER_NOMEM : ASTER_OK;
+    }
+    const uint8_t *sha = astf_source_sha256(out->base, out->header);
+    if (sha && !astf_verify_source_font(owner, font_path, sha)) {
+        aster_free(owner, buf);
+        memset(out, 0, sizeof(*out));
+        return ASTER_OK;
     }
     out->owned_copy = buf;
     return ASTER_OK;

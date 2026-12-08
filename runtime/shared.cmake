@@ -18,6 +18,7 @@ foreach(_opt_target
   aster_css
   aster_graphics
   aster_text
+  aster_pbt_natv
   aster_script
   aster_view
   aster_svg_geometry

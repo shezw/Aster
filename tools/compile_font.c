@@ -1,6 +1,7 @@
-/* Aster | A S T E R | Offline Static Bitmap Font Compiler (.astf) | 2026-12-03
+/* Aster | A S T E R | Offline Static Bitmap Font Compiler (.astf) | 2026-12-08
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "static_font.h"
+#include "aster/pbt.h"
 #include "posix.h"
 #include "vendor_memory.h"
 #include <ft2build.h>
@@ -273,16 +274,24 @@ int main(int argc, char **argv)
 {
     const char *ttf_path = NULL;
     const char *out_path = NULL;
-    const char *html_path = NULL;
     const char *sizes_arg = NULL;
+    const char *html_paths[64];
+    size_t html_count = 0;
+    const char *css_paths[64];
+    size_t css_count = 0;
 
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--ttf") == 0 && i + 1 < argc) ttf_path = argv[++i];
         else if (strcmp(argv[i], "--out") == 0 && i + 1 < argc) out_path = argv[++i];
-        else if (strcmp(argv[i], "--html") == 0 && i + 1 < argc) html_path = argv[++i];
-        else if (strcmp(argv[i], "--sizes") == 0 && i + 1 < argc) sizes_arg = argv[++i];
+        else if (strcmp(argv[i], "--html") == 0 && i + 1 < argc) {
+            if (html_count < 64u) html_paths[html_count++] = argv[++i];
+            else ++i;
+        } else if (strcmp(argv[i], "--css") == 0 && i + 1 < argc) {
+            if (css_count < 64u) css_paths[css_count++] = argv[++i];
+            else ++i;
+        } else if (strcmp(argv[i], "--sizes") == 0 && i + 1 < argc) sizes_arg = argv[++i];
         else {
-            fprintf(stderr, "usage: aster-compile-font --ttf FONT.ttf --out FONT.astf [--html index.html] [--sizes 11,15b,...]\n");
+            fprintf(stderr, "usage: aster-compile-font --ttf FONT.ttf --out FONT.astf [--html file.html ...] [--css file.css ...] [--sizes 11,15b,...]\n");
             return 2;
         }
     }
@@ -292,15 +301,27 @@ int main(int argc, char **argv)
     }
 
     FaceList list = {0};
-    if (html_path) {
+    for (size_t hi = 0; hi < html_count; ++hi) {
         size_t hlen = 0;
-        char *html = read_file_all(html_path, &hlen);
+        char *html = read_file_all(html_paths[hi], &hlen);
         if (!html) {
-            fprintf(stderr, "aster-compile-font: failed to read %s\n", html_path);
+            fprintf(stderr, "aster-compile-font: failed to read %s\n", html_paths[hi]);
+            free(list.items);
             return 1;
         }
         extract_html_faces(html, hlen, &list);
         free(html);
+    }
+    for (size_t ci = 0; ci < css_count; ++ci) {
+        size_t clen = 0;
+        char *css = read_file_all(css_paths[ci], &clen);
+        if (!css) {
+            fprintf(stderr, "aster-compile-font: failed to read %s\n", css_paths[ci]);
+            free(list.items);
+            return 1;
+        }
+        extract_css_faces(css, clen, &list);
+        free(css);
     }
     if (sizes_arg && !parse_sizes_arg(sizes_arg, &list)) {
         fprintf(stderr, "aster-compile-font: invalid --sizes '%s'\n", sizes_arg);
@@ -392,7 +413,8 @@ int main(int argc, char **argv)
     hdr.version = ASTF_VERSION;
     hdr.face_count = (uint16_t)list.count;
     hdr.flags = (FT_HAS_KERNING(face) ? 0u : ASTF_FLAG_NO_KERNING) |
-                ((face->style_flags & FT_STYLE_FLAG_BOLD) ? ASTF_FLAG_BOLD_FACE : 0u);
+                ((face->style_flags & FT_STYLE_FLAG_BOLD) ? ASTF_FLAG_BOLD_FACE : 0u) |
+                ASTF_FLAG_HAS_SHA256;
     hdr.units_per_em = (uint16_t)face->units_per_EM;
     hdr.max_glyph_id = max_gid;
     hdr.bbox_xmin = (int16_t)face->bbox.xMin;
@@ -493,14 +515,17 @@ int main(int argc, char **argv)
     }
 
     if (ok) {
+        uint8_t ttf_sha[ASTF_SHA256_SIZE];
+        pbt_sha256(ttf_bytes, ttf_len, ttf_sha);
         ByteBuf out = {0};
-        hdr.total_bytes = (uint32_t)(bitmap_base_off + bitmaps.len);
+        hdr.total_bytes = (uint32_t)(bitmap_base_off + bitmaps.len + ASTF_SHA256_SIZE);
         ok = buf_append(&out, &hdr, sizeof(hdr)) &&
              buf_append(&out, glyph_map, map_len) &&
              buf_align4(&out) &&
              buf_append(&out, faces, faces_bytes) &&
-             buf_append(&out, bitmaps.data, bitmaps.len);
-        if (ok && out.len == hdr.total_bytes) {
+             buf_append(&out, bitmaps.data, bitmaps.len) &&
+             buf_append(&out, ttf_sha, ASTF_SHA256_SIZE);
+        if (ok && out.len == hdr.total_bytes && aster_astf_validate_bytes(out.data, out.len)) {
             FILE *wf = fopen(out_path, "wb");
             if (!wf || fwrite(out.data, 1, out.len, wf) != out.len || fclose(wf) != 0) {
                 fprintf(stderr, "aster-compile-font: failed to write %s\n", out_path);

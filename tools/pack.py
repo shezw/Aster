@@ -20,7 +20,9 @@ def pack(source, destination):
             if path.is_symlink():
                 raise ValueError("package symlinks are not supported")
             info = zipfile.ZipInfo(path.relative_to(source).as_posix(), (1980, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_STORED if path.suffix.lower() in {".ttf", ".otf", ".woff2", ".astc", ".astbc"} else zipfile.ZIP_DEFLATED
+            info.compress_type = zipfile.ZIP_STORED if path.suffix.lower() in {
+                ".ttf", ".otf", ".woff2", ".astc", ".astbc", ".astf", ".astb", ".cssb", ".jsb", ".pbt"
+            } else zipfile.ZIP_DEFLATED
             info.external_attr = 0o100644 << 16
             with path.open("rb") as src, archive.open(info, "w") as dst:
                 while True:

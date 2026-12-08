@@ -1,6 +1,9 @@
-/* Aster | PBT Container Validation & SHA-256 Core | 2026-11-29
+/* Aster | Unified Binary Wire Validation, SHA-256, PBTB Packer, ASBC & ASTB Core | 2026-12-08
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
-#include "pbt_format.h"
+#include "aster/pbt.h"
+#include "aster/astbc.h"
+#include "aster/astf.h"
+#include "aster/slot_abi.h"
 #include <string.h>
 
 static uint32_t rotr32(uint32_t x, unsigned n) { return (x >> n) | (x << (32u - n)); }
@@ -42,31 +45,70 @@ static void sha256_transform(uint32_t st[8], const uint8_t blk[64])
     st[4] += e; st[5] += f; st[6] += g; st[7] += h;
 }
 
-void pbt_sha256(const void *data, size_t len, uint8_t out[32])
+void pbt_sha256_init(PbtSha256Ctx *ctx)
 {
-    uint32_t st[8] = {
-        0x6a09e667u,0xbb67ae85u,0x3c6ef372u,0xa54ff53au,
-        0x510e527fu,0x9b05688cu,0x1f83d9abu,0x5be0cd19u
-    };
+    ctx->state[0] = 0x6a09e667u; ctx->state[1] = 0xbb67ae85u;
+    ctx->state[2] = 0x3c6ef372u; ctx->state[3] = 0xa54ff53au;
+    ctx->state[4] = 0x510e527fu; ctx->state[5] = 0x9b05688cu;
+    ctx->state[6] = 0x1f83d9abu; ctx->state[7] = 0x5be0cd19u;
+    ctx->total_bytes = 0;
+    ctx->block_len = 0;
+}
+
+void pbt_sha256_update(PbtSha256Ctx *ctx, const void *data, size_t len)
+{
+    if (!len || !data) return;
     const uint8_t *p = (const uint8_t *)data;
-    size_t rem = len;
-    while (rem >= 64) { sha256_transform(st, p); p += 64; rem -= 64; }
+    ctx->total_bytes += (uint64_t)len;
+    if (ctx->block_len > 0) {
+        size_t take = 64u - ctx->block_len;
+        if (take > len) take = len;
+        memcpy(ctx->block + ctx->block_len, p, take);
+        ctx->block_len += take;
+        p += take;
+        len -= take;
+        if (ctx->block_len == 64u) {
+            sha256_transform(ctx->state, ctx->block);
+            ctx->block_len = 0;
+        }
+    }
+    while (len >= 64u) {
+        sha256_transform(ctx->state, p);
+        p += 64u;
+        len -= 64u;
+    }
+    if (len > 0) {
+        memcpy(ctx->block, p, len);
+        ctx->block_len = len;
+    }
+}
+
+void pbt_sha256_final(PbtSha256Ctx *ctx, uint8_t out[32])
+{
     uint8_t tail[128];
     memset(tail, 0, sizeof(tail));
-    if (rem) memcpy(tail, p, rem);
-    tail[rem] = 0x80u;
-    size_t total_blk = (rem < 56) ? 64 : 128;
-    uint64_t bits = (uint64_t)len * 8u;
+    if (ctx->block_len) memcpy(tail, ctx->block, ctx->block_len);
+    tail[ctx->block_len] = 0x80u;
+    size_t total_blk = (ctx->block_len < 56u) ? 64u : 128u;
+    uint64_t bits = ctx->total_bytes * 8u;
     for (int i = 0; i < 8; ++i)
         tail[total_blk - 1 - i] = (uint8_t)(bits >> (i * 8));
-    sha256_transform(st, tail);
-    if (total_blk == 128) sha256_transform(st, tail + 64);
+    sha256_transform(ctx->state, tail);
+    if (total_blk == 128u) sha256_transform(ctx->state, tail + 64);
     for (int i = 0; i < 8; ++i) {
-        out[i * 4 + 0] = (uint8_t)(st[i] >> 24);
-        out[i * 4 + 1] = (uint8_t)(st[i] >> 16);
-        out[i * 4 + 2] = (uint8_t)(st[i] >> 8);
-        out[i * 4 + 3] = (uint8_t)(st[i]);
+        out[i * 4 + 0] = (uint8_t)(ctx->state[i] >> 24);
+        out[i * 4 + 1] = (uint8_t)(ctx->state[i] >> 16);
+        out[i * 4 + 2] = (uint8_t)(ctx->state[i] >> 8);
+        out[i * 4 + 3] = (uint8_t)(ctx->state[i]);
     }
+}
+
+void pbt_sha256(const void *data, size_t len, uint8_t out[32])
+{
+    PbtSha256Ctx ctx;
+    pbt_sha256_init(&ctx);
+    pbt_sha256_update(&ctx, data, len);
+    pbt_sha256_final(&ctx, out);
 }
 
 uint64_t pbt_fnv1a64(const void *data, size_t len)
@@ -78,6 +120,20 @@ uint64_t pbt_fnv1a64(const void *data, size_t len)
         h *= UINT64_C(1099511628211);
     }
     return h;
+}
+
+bool pbt_arch_from_name(const char *name, PbtArch *out)
+{
+    if (!name || !out) return false;
+    if (strcmp(name, "portable") == 0 || strcmp(name, "none") == 0) { *out = PBT_ARCH_NONE; return true; }
+    if (strcmp(name, "arm32") == 0 || strcmp(name, "armv7") == 0 || strcmp(name, "armhf") == 0) { *out = PBT_ARCH_ARM32; return true; }
+    if (strcmp(name, "thumb2") == 0) { *out = PBT_ARCH_THUMB2; return true; }
+    if (strcmp(name, "arm64") == 0 || strcmp(name, "aarch64") == 0) { *out = PBT_ARCH_ARM64; return true; }
+    if (strcmp(name, "x86_64") == 0 || strcmp(name, "amd64") == 0 || strcmp(name, "x64") == 0) { *out = PBT_ARCH_X86_64; return true; }
+    if (strcmp(name, "riscv64") == 0 || strcmp(name, "rv64") == 0) { *out = PBT_ARCH_RISCV64; return true; }
+    if (strcmp(name, "riscv32") == 0 || strcmp(name, "rv32") == 0) { *out = PBT_ARCH_RISCV32; return true; }
+    if (strcmp(name, "host") == 0) { *out = pbt_host_arch(); return true; }
+    return false;
 }
 
 static bool validate_sections(const PbtSectionEntry *secs, uint16_t count, size_t header_end, size_t total)
@@ -161,6 +217,22 @@ const PbtSectionEntry *pbt_find_section(const PbtSectionEntry *secs, uint16_t co
     return NULL;
 }
 
+const PbtSectionEntry *pbt_find_section_arch_or_portable(const PbtSectionEntry *secs, uint16_t count,
+                                                         PbtSectionKind kind, PbtArch arch)
+{
+    if (arch != PBT_ARCH_NONE) {
+        for (uint16_t i = 0; i < count; ++i) {
+            if (secs[i].kind == (uint16_t)kind && secs[i].arch == (uint16_t)arch)
+                return &secs[i];
+        }
+    }
+    for (uint16_t i = 0; i < count; ++i) {
+        if (secs[i].kind == (uint16_t)kind && secs[i].arch == (uint16_t)PBT_ARCH_NONE)
+            return &secs[i];
+    }
+    return NULL;
+}
+
 const PbtBundleEntry *pbt_bundle_find(const uint8_t *bundle, size_t len,
                                       const char *key, const uint8_t *source_sha256)
 {
@@ -181,4 +253,311 @@ const PbtBundleEntry *pbt_bundle_find(const uint8_t *bundle, size_t len,
         return &entries[i];
     }
     return NULL;
+}
+
+static bool align_up_checked(size_t v, size_t a, size_t *out)
+{
+    if (v > SIZE_MAX - (a - 1u)) return false;
+    *out = (v + a - 1u) & ~(a - 1u);
+    return true;
+}
+
+bool pbt_bundle_size(const PbtBundleInput *inputs, uint32_t count, size_t *out_size)
+{
+    if (!out_size || (count && !inputs)) return false;
+    size_t key_pool_size = 0;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (!inputs[i].key || (inputs[i].payload_size && !inputs[i].payload)) return false;
+        size_t klen = strlen(inputs[i].key) + 1u;
+        if (klen > SIZE_MAX - key_pool_size) return false;
+        key_pool_size += klen;
+    }
+    size_t entries_bytes = (size_t)count * sizeof(PbtBundleEntry);
+    if (entries_bytes > SIZE_MAX - sizeof(PbtBundleHeader)) return false;
+    size_t key_pool_off = sizeof(PbtBundleHeader) + entries_bytes;
+    if (key_pool_size > SIZE_MAX - key_pool_off) return false;
+    size_t cursor = 0;
+    if (!align_up_checked(key_pool_off + key_pool_size, PBT_PAGE_ALIGN, &cursor)) return false;
+    for (uint32_t i = 0; i < count; ++i) {
+        if (inputs[i].payload_size > SIZE_MAX - cursor) return false;
+        if (!align_up_checked(cursor + inputs[i].payload_size, PBT_PAGE_ALIGN, &cursor)) return false;
+    }
+    if (cursor > UINT32_MAX) return false;
+    *out_size = cursor;
+    return true;
+}
+
+bool pbt_bundle_write(const PbtBundleInput *inputs, uint32_t count,
+                      uint64_t css_schema_hash, uint64_t js_abi_hash,
+                      uint8_t *out_buf, size_t out_cap, size_t *out_size)
+{
+    size_t needed = 0;
+    if (!pbt_bundle_size(inputs, count, &needed)) return false;
+    if (out_size) *out_size = needed;
+    if (!out_buf || out_cap < needed) return false;
+    memset(out_buf, 0, needed);
+
+    size_t key_pool_size = 0;
+    for (uint32_t i = 0; i < count; ++i) key_pool_size += strlen(inputs[i].key) + 1u;
+    size_t key_pool_off = sizeof(PbtBundleHeader) + (size_t)count * sizeof(PbtBundleEntry);
+    size_t cursor = (key_pool_off + key_pool_size + PBT_PAGE_ALIGN - 1u) & ~(size_t)(PBT_PAGE_ALIGN - 1u);
+
+    PbtBundleHeader h = {
+        .magic = PBT_MAGIC_BUNDLE,
+        .version = PBT_FORMAT_VER,
+        .entry_count = count,
+        .total_size = (uint32_t)needed,
+        .css_schema_hash = css_schema_hash,
+        .js_abi_hash = js_abi_hash,
+        .key_pool_offset = (uint32_t)key_pool_off,
+        .key_pool_size = (uint32_t)key_pool_size
+    };
+    memcpy(out_buf, &h, sizeof(h));
+
+    size_t kcur = 0;
+    PbtBundleEntry *entries = (PbtBundleEntry *)(out_buf + sizeof(h));
+    for (uint32_t i = 0; i < count; ++i) {
+        size_t klen = strlen(inputs[i].key);
+        entries[i] = (PbtBundleEntry){
+            .kind = (uint16_t)inputs[i].kind,
+            .arch_mask = inputs[i].arch_mask,
+            .key_hash = pbt_fnv1a64(inputs[i].key, klen),
+            .key_offset = (uint32_t)kcur,
+            .key_len = (uint32_t)klen,
+            .payload_offset = (uint32_t)cursor,
+            .payload_size = inputs[i].payload_size
+        };
+        memcpy(entries[i].source_sha256, inputs[i].source_sha256, 32);
+        memcpy(out_buf + key_pool_off + kcur, inputs[i].key, klen + 1u);
+        kcur += klen + 1u;
+        if (inputs[i].payload_size)
+            memcpy(out_buf + cursor, inputs[i].payload, inputs[i].payload_size);
+        cursor = (cursor + inputs[i].payload_size + PBT_PAGE_ALIGN - 1u) & ~(size_t)(PBT_PAGE_ALIGN - 1u);
+    }
+    return true;
+}
+
+/* ---- .astbc (ASBC v1) Verification & Encoding ---- */
+
+static uint16_t read_u16_le(const uint8_t *p)
+{
+    return (uint16_t)((uint16_t)p[0] | ((uint16_t)p[1] << 8));
+}
+
+static uint32_t read_u32_le(const uint8_t *p)
+{
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static uint64_t read_u64_le(const uint8_t *p)
+{
+    return (uint64_t)read_u32_le(p) | ((uint64_t)read_u32_le(p + 4) << 32);
+}
+
+static void write_u32_le(uint8_t *p, uint32_t v)
+{
+    p[0] = (uint8_t)(v); p[1] = (uint8_t)(v >> 8);
+    p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24);
+}
+
+static void write_u64_le(uint8_t *p, uint64_t v)
+{
+    write_u32_le(p, (uint32_t)v);
+    write_u32_le(p + 4, (uint32_t)(v >> 32));
+}
+
+static bool host_is_little_endian(void)
+{
+#if defined(__BYTE_ORDER__) && defined(__ORDER_BIG_ENDIAN__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__
+    return false;
+#else
+    return true;
+#endif
+}
+
+bool aster_astbc_parse(const uint8_t *buf, size_t len, AsterAstbcInfo *out)
+{
+    if (!buf || len < ASTER_ASTBC_HEADER_SIZE) return false;
+    if (buf[0] != ASTER_ASTBC_MAGIC0 || buf[1] != ASTER_ASTBC_MAGIC1 ||
+        buf[2] != ASTER_ASTBC_MAGIC2 || buf[3] != ASTER_ASTBC_MAGIC3)
+        return false;
+    uint32_t ver = read_u32_le(buf + 4);
+    uint32_t flags = read_u32_le(buf + 8);
+    uint32_t payload_sz = read_u32_le(buf + 12);
+    uint64_t source_sz = read_u64_le(buf + 16);
+    if (ver != ASTER_ASTBC_VERSION) return false;
+    if (((flags & ASTER_ASTBC_FLAG_LITTLE_ENDIAN) != 0) != host_is_little_endian()) return false;
+    if (memcmp(buf + 56, ASTER_ASTBC_QJS_VERSION, 8) != 0) return false;
+    if (payload_sz == 0 || (uint64_t)payload_sz + ASTER_ASTBC_HEADER_SIZE != (uint64_t)len)
+        return false;
+    if (out) {
+        out->version = ver;
+        out->flags = flags;
+        out->profile = (flags >> 1) & 0x7u;
+        out->payload_size = payload_sz;
+        out->source_size = source_sz;
+        memcpy(out->source_sha256, buf + 24, 32);
+        memcpy(out->qjs_version, buf + 56, 8);
+        out->qjs_version[8] = '\0';
+        out->payload = buf + ASTER_ASTBC_HEADER_SIZE;
+    }
+    return true;
+}
+
+bool aster_astbc_verify(const uint8_t *buf, size_t len,
+                        const uint8_t *source, size_t source_len,
+                        AsterAstbcInfo *out)
+{
+    AsterAstbcInfo info;
+    if (!aster_astbc_parse(buf, len, &info)) return false;
+    if (!source && source_len) return false;
+    if (info.source_size != (uint64_t)source_len) return false;
+    uint8_t digest[32];
+    pbt_sha256(source, source_len, digest);
+    if (memcmp(digest, info.source_sha256, 32) != 0) return false;
+    if (out) *out = info;
+    return true;
+}
+
+bool aster_astbc_encode_header(uint8_t out_hdr[ASTER_ASTBC_HEADER_SIZE],
+                               AsterAstbcProfile profile, uint32_t payload_size,
+                               const uint8_t *source, size_t source_len)
+{
+    if (!out_hdr || !payload_size || (!source && source_len)) return false;
+    memset(out_hdr, 0, ASTER_ASTBC_HEADER_SIZE);
+    out_hdr[0] = ASTER_ASTBC_MAGIC0;
+    out_hdr[1] = ASTER_ASTBC_MAGIC1;
+    out_hdr[2] = ASTER_ASTBC_MAGIC2;
+    out_hdr[3] = ASTER_ASTBC_MAGIC3;
+    write_u32_le(out_hdr + 4, ASTER_ASTBC_VERSION);
+    uint32_t flags = (host_is_little_endian() ? ASTER_ASTBC_FLAG_LITTLE_ENDIAN : 0u) |
+                     (((uint32_t)profile & 0x7u) << 1);
+    write_u32_le(out_hdr + 8, flags);
+    write_u32_le(out_hdr + 12, payload_size);
+    write_u64_le(out_hdr + 16, (uint64_t)source_len);
+    pbt_sha256(source, source_len, out_hdr + 24);
+    memcpy(out_hdr + 56, ASTER_ASTBC_QJS_VERSION, 8);
+    return true;
+}
+
+/* ---- .astb (Kernel SLOT ABI v1) Structural Validator ---- */
+
+bool aster_slot_astb_validate(const uint8_t *buf, size_t len, AsterSlotAstbInfo *out)
+{
+    if (!buf || len < ASTER_SLOT_ASTB_HEADER_SIZE) return false;
+    if (buf[0] != ASTER_SLOT_ASTB_MAGIC0 || buf[1] != ASTER_SLOT_ASTB_MAGIC1 ||
+        buf[2] != ASTER_SLOT_ASTB_MAGIC2 || buf[3] != ASTER_SLOT_ASTB_MAGIC3)
+        return false;
+    uint16_t ver = read_u16_le(buf + 4);
+    uint16_t flags = read_u16_le(buf + 6);
+    uint16_t node_count = read_u16_le(buf + 8);
+    uint16_t slot_count = read_u16_le(buf + 10);
+    uint16_t str_count = read_u16_le(buf + 12);
+    uint32_t str_bytes = read_u32_le(buf + 14);
+    if (ver != ASTER_SLOT_ABI_VERSION) return false;
+
+    size_t pos = ASTER_SLOT_ASTB_HEADER_SIZE;
+    size_t offs_bytes = ((size_t)str_count + 1u) * 4u;
+    if (offs_bytes > len - pos) return false;
+    uint32_t prev_off = 0;
+    for (size_t i = 0; i <= str_count; ++i) {
+        uint32_t off = read_u32_le(buf + pos + i * 4u);
+        if (i == 0 && off != 0) return false;
+        if (off < prev_off || off > str_bytes) return false;
+        prev_off = off;
+    }
+    if (prev_off != str_bytes) return false;
+    pos += offs_bytes;
+    if (str_bytes > len - pos) return false;
+    pos += str_bytes;
+
+    for (uint16_t i = 0; i < node_count; ++i) {
+        if (ASTER_SLOT_ASTB_NODE_HDR_SIZE > len - pos) return false;
+        uint8_t kind = buf[pos];
+        uint8_t attr_count = buf[pos + 1];
+        uint16_t parent_idx = read_u16_le(buf + pos + 2);
+        uint16_t name_str = read_u16_le(buf + pos + 4);
+        uint16_t class_str = read_u16_le(buf + pos + 6);
+        if (kind > ASTER_SLOT_NODE_COMMENT) return false;
+        if (parent_idx != ASTER_SLOT_ASTB_NO_PARENT && parent_idx >= i) return false;
+        if (name_str >= str_count) return false;
+        if (class_str != ASTER_SLOT_ASTB_NO_STR && class_str >= str_count) return false;
+        pos += ASTER_SLOT_ASTB_NODE_HDR_SIZE;
+        size_t attrs_bytes = (size_t)attr_count * 4u;
+        if (attrs_bytes > len - pos) return false;
+        for (uint8_t a = 0; a < attr_count; ++a) {
+            uint16_t an = read_u16_le(buf + pos + a * 4u);
+            uint16_t av = read_u16_le(buf + pos + a * 4u + 2u);
+            if (an >= str_count || av >= str_count) return false;
+        }
+        pos += attrs_bytes;
+    }
+
+    size_t slot_map_bytes = (size_t)slot_count * 2u;
+    if (slot_map_bytes > len - pos) return false;
+    for (uint16_t s = 0; s < slot_count; ++s) {
+        uint16_t nidx = read_u16_le(buf + pos + s * 2u);
+        if (nidx >= node_count) return false;
+    }
+    pos += slot_map_bytes;
+    if (pos != len) return false;
+
+    if (out) {
+        out->version = ver;
+        out->flags = flags;
+        out->node_count = node_count;
+        out->slot_count = slot_count;
+        out->str_count = str_count;
+        out->str_bytes = str_bytes;
+        out->total_size = (uint32_t)pos;
+    }
+    return true;
+}
+
+bool aster_astf_validate_bytes(const uint8_t *data, size_t size)
+{
+    if (!data || size < sizeof(AstfHeader)) return false;
+    if (((uintptr_t)data & 3u) != 0) return false;
+    const AstfHeader *h = (const AstfHeader *)data;
+    if (h->magic != ASTF_MAGIC || h->version != ASTF_VERSION) return false;
+    if (!h->face_count || h->total_bytes > size || h->total_bytes < sizeof(AstfHeader)) return false;
+    if (!h->units_per_em) return false;
+
+    size_t payload_end = h->total_bytes;
+    if ((h->flags & ASTF_FLAG_HAS_SHA256) != 0) {
+        if (payload_end < sizeof(AstfHeader) + ASTF_SHA256_SIZE) return false;
+        payload_end -= ASTF_SHA256_SIZE;
+    }
+
+    size_t map_len = (size_t)h->max_glyph_id + 1u;
+    if (h->glyph_map_off < sizeof(AstfHeader) || h->glyph_map_off > payload_end ||
+        map_len > payload_end - h->glyph_map_off)
+        return false;
+
+    if ((h->faces_off & 3u) != 0 || h->faces_off < sizeof(AstfHeader) || h->faces_off > payload_end)
+        return false;
+    size_t faces_bytes = (size_t)h->face_count * sizeof(AstfFace);
+    if (faces_bytes > payload_end - h->faces_off) return false;
+
+    const AstfFace *faces = (const AstfFace *)(data + h->faces_off);
+    for (uint16_t i = 0; i < h->face_count; ++i) {
+        const AstfFace *f = &faces[i];
+        if (i > 0) {
+            const AstfFace *prev = &faces[i - 1u];
+            if (prev->size_26_6 > f->size_26_6 ||
+                (prev->size_26_6 == f->size_26_6 && prev->bold >= f->bold))
+                return false;
+        }
+        for (unsigned c = 0; c < ASTF_ASCII_COUNT; ++c) {
+            const AstfGlyph *g = &f->glyphs[c];
+            if (g->width && g->height) {
+                size_t stride = ((size_t)g->width + 3u) & ~(size_t)3u;
+                size_t bytes = stride * (size_t)g->height;
+                if (!g->bitmap_off || (g->bitmap_off & 3u) != 0 ||
+                    g->bitmap_off > payload_end || bytes > payload_end - g->bitmap_off)
+                    return false;
+            }
+        }
+    }
+    return true;
 }
