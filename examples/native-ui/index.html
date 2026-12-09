@@ -1,0 +1,173 @@
+<!doctype html>
+<!-- Aster | A S T E R | 2026-12-09
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8">
+<title>Aster Native UI — 1. Controls Specimen (Light)</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  html { color-scheme: light; }
+  textarea { width: 100%; height: 104px; }
+  select[multiple] { width: 224px; }
+</style>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-dot"></span>
+    <span class="brand-title">Aster Native UI</span>
+    <span class="brand-sub">Porcelain &amp; Celadon · Light</span>
+  </div>
+  <nav class="nav">
+    <a class="active" href="index.html">1. Controls (Light)</a>
+    <a href="overlays.html">2. Overlays &amp; Pickers</a>
+    <a href="dark.html">3. Dark Mode</a>
+    <a href="compact.html">4. 390px Embedded</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="card">
+    <div class="card-hdr">
+      <h2>Palette &amp; Buttons（零自定义控件样式，纯内核 UA 默认态）</h2>
+      <div class="swatch-strip">
+        <span class="sw" style="background:#f4f5f3"></span>
+        <span class="sw" style="background:#fdfdfc"></span>
+        <span class="sw" style="background:#e9ecea"></span>
+        <span class="sw" style="background:#2f6973"></span>
+        <span class="sw" style="background:#e5eff1"></span>
+        <span class="sw" style="background:#2e826e"></span>
+        <span class="sw" style="background:#d98a2b"></span>
+        <span class="sw" style="background:#c63d30"></span>
+      </div>
+    </div>
+    <div class="row">
+      <input type="submit" value="Apply Glaze (Primary)">
+      <button type="button" id="btn-ping">Secondary Button</button>
+      <input type="button" value="Input Button">
+      <input type="reset" value="Reset">
+      <button type="button" disabled>Disabled Button</button>
+      <input type="submit" value="Disabled Submit" disabled>
+    </div>
+    <div class="meta">用 Tab 键遍历验收 :focus-visible 影青焦框，鼠标悬停/按下验收白瓷触觉态。</div>
+  </div>
+
+  <div class="grid-2">
+    <section class="card">
+      <div class="card-hdr">
+        <h2>Text, Password, Number &amp; Textarea</h2>
+        <span class="meta">Recessed #E9ECEA → Focus #FDFDFC</span>
+      </div>
+      <div class="row">
+        <div class="col">
+          <span class="field-lbl">Hostname</span>
+          <input type="text" value="aster-porcelain.local" style="width:175px">
+        </div>
+        <div class="col">
+          <span class="field-lbl">Placeholder</span>
+          <input type="text" placeholder="输入设备名称..." style="width:140px">
+        </div>
+        <div class="col">
+          <span class="field-lbl">Number Spin</span>
+          <input type="number" value="68" min="0" max="100" style="width:96px">
+        </div>
+      </div>
+      <div class="row">
+        <div class="col">
+          <span class="field-lbl">Password</span>
+          <input type="password" value="porcelain-2026" style="width:160px">
+        </div>
+        <div class="col">
+          <span class="field-lbl">Error Input</span>
+          <input type="text" value="80" aria-invalid="true" style="width:110px">
+        </div>
+        <div class="col">
+          <span class="field-lbl">Disabled Input</span>
+          <input type="text" value="read-only-node" disabled style="width:150px">
+        </div>
+      </div>
+      <div class="col">
+        <span class="field-lbl">Scrollable Textarea（验证细瓷胶囊滚动条与中英文混排）</span>
+        <textarea>Aster Native UI — Porcelain &amp; Celadon
+Line 2: 影青沉青 #2F6973 配定窑白瓷底盘 #F4F5F3
+Line 3: 拖选本段文字验收粉青选区高亮
+Line 4: 鼠标滚轮或拖动右侧胶囊滑块滚动
+Line 5: Cairo / ThorVG 双后端一致渲染</textarea>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-hdr">
+        <h2>Choice, Range, Progress &amp; Select</h2>
+        <span class="meta">Celadon #2F6973 · Pill Tracks</span>
+      </div>
+      <div class="row">
+        <label class="inline-lbl"><input type="checkbox" checked> Checked</label>
+        <label class="inline-lbl"><input type="checkbox" id="cb-indet"> Indeterminate</label>
+        <label class="inline-lbl"><input type="checkbox"> Unchecked</label>
+        <label class="inline-lbl"><input type="checkbox" checked disabled> Disabled</label>
+      </div>
+      <div class="row">
+        <label class="inline-lbl"><input type="radio" name="mode" checked> Porcelain Light</label>
+        <label class="inline-lbl"><input type="radio" name="mode"> Tenmoku Dark</label>
+        <label class="inline-lbl"><input type="radio" name="mode" disabled> Locked</label>
+      </div>
+      <div class="row">
+        <span class="field-lbl">Range:</span>
+        <input id="rng" type="range" min="0" max="100" value="68" style="width:190px">
+        <span id="rng-val" class="meta">68%</span>
+        <input type="range" min="0" max="100" value="45" style="width:110px;accent-color:#c63d30">
+      </div>
+      <div class="row">
+        <span class="field-lbl">Progress:</span>
+        <progress id="prg" value="68" max="100" style="width:170px"></progress>
+        <progress style="width:110px"></progress>
+      </div>
+      <div class="row" style="align-items:flex-start">
+        <div class="col">
+          <span class="field-lbl">Dropdown Select</span>
+          <select style="width:180px">
+            <optgroup label="Graphics Backends">
+              <option selected>Cairo / Pixman</option>
+              <option>ThorVG Software</option>
+            </optgroup>
+            <optgroup label="Profiles">
+              <option>Desktop HiDPI (2x)</option>
+              <option disabled>Legacy (Disabled)</option>
+            </optgroup>
+          </select>
+        </div>
+        <div class="col">
+          <span class="field-lbl">Multi-select Listbox</span>
+          <select multiple size="4">
+            <option selected>Porcelain Surface</option>
+            <option>Imperial Celadon</option>
+            <option selected>Hairline Border</option>
+            <option>Tenmoku Dark</option>
+            <option disabled>Backdrop Blur (Off)</option>
+          </select>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="card-hdr">
+      <h2>Text Selection &amp; Link（拖选验收文档选区影青高亮）</h2>
+      <span class="meta">Drag to select text</span>
+    </div>
+    <div class="sel-sample">
+      请直接用鼠标拖选这一段中英文混排正文：Aster 是面向资源受限与桌面端的极简 Web 运行时内核，默认使用白瓷影青（Porcelain &amp; Celadon）视觉语言，同时保留完整的原生 <a href="overlays.html">系统浮层与选择器</a> 体验。
+    </div>
+  </section>
+</main>
+
+<script>
+  document.getElementById('cb-indet').indeterminate = true;
+  const rng = document.getElementById('rng');
+  const prg = document.getElementById('prg');
+  const val = document.getElementById('rng-val');
+  rng.addEventListener('input', () => {
+    prg.value = Number(rng.value);
+    val.textContent = rng.value + '%';
+  });
+  document.getElementById('btn-ping').onclick = () => aster.ui.toast('Secondary button clicked');
+</script>

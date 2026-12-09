@@ -20,6 +20,7 @@ static void ready(DomWidget *w)
 }
 static void release(AsterScript *s,ScriptWidget *r)
 {
+    html_buffer_free(s->owner,&r->widget.title);
     html_buffer_free(s->owner,&r->widget.message);
     html_buffer_free(s->owner,&r->widget.value);
     html_buffer_free(s->owner,&r->widget.preedit);
@@ -87,12 +88,17 @@ static JSValue service(JSContext *ctx,JSValueConst self,int argc,JSValueConst *a
     (void)self;AsterScript *s=script_context(ctx);int32_t op;
     if (!argc || JS_ToInt32(ctx,&op,argv[0])<0) return JS_EXCEPTION;
     if (op==5 || op==6) return change(s,op,argc,argv);
-    if (op<UI_ALERT || op>UI_PROGRESS || argc!=7 || !JS_IsFunction(ctx,argv[6])) return JS_ThrowTypeError(ctx,"Invalid UI request");
+    if (op<UI_ALERT || op>UI_PROGRESS || (argc!=7 && argc!=10) || !JS_IsFunction(ctx,argv[6])) return JS_ThrowTypeError(ctx,"Invalid UI request");
     ScriptWidget *r=aster_allocate(s->owner,sizeof(*r));if (!r) return JS_ThrowOutOfMemory(ctx);
     *r=(ScriptWidget){.script=s,.resolve=JS_DupValue(ctx,argv[6]),.widget={.finished=ready,.kind=(UiKind)op,.cancellable=JS_ToBool(ctx,argv[4])}};
-    double ms;JSValue value=JS_EXCEPTION;
+    double ms;int32_t tone=0;JSValue value=JS_EXCEPTION;
     if (string_arg(s,argc,argv,1,&r->widget.message)<0 || string_arg(s,argc,argv,2,&r->widget.value)<0 ||
         JS_ToFloat64(ctx,&r->widget.fraction,argv[3])<0 || JS_ToFloat64(ctx,&ms,argv[5])<0) goto fail;
+    if (argc==10) {
+        if (string_arg(s,argc,argv,7,&r->widget.title)<0 || JS_ToInt32(ctx,&tone,argv[8])<0) goto fail;
+        if (tone>=UI_TONE_NONE && tone<=UI_TONE_ERROR) r->widget.tone=(UiTone)tone;
+        r->widget.closable=JS_ToBool(ctx,argv[9]);
+    }
     if (ms>0) {
         uint64_t now=aster_now_ns(s->owner),delta=(uint64_t)(ms*1000000);
         r->widget.expires=UINT64_MAX-now<delta?UINT64_MAX:now+delta;

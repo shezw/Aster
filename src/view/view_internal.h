@@ -123,7 +123,7 @@ static inline bool view_svg(const ViewNode *n)
 #endif
 }
 static inline bool view_bitmap_box(const ViewNode *n)
-{return !n->pseudo && (dom_name_in(n->node,"img canvas") || dom_image_input(n->node));}
+{return !n->pseudo && (dom_name_in(n->node,"img canvas video") || dom_image_input(n->node));}
 static inline bool view_replaced(const ViewNode *n){return view_bitmap_box(n) || (!n->pseudo && view_svg(n));}
 typedef struct { uint32_t node; float ascent,descent; uint32_t begin,end; AsterTextSpanKind kind; } ViewRunInfo;
 struct ViewParagraph {
@@ -210,6 +210,7 @@ struct AsterView {
     int spin_direction;
     ViewComposition *composition;
     ViewSelect *selects,*picker;
+    struct ViewMediaState *media_states;
     AsterNode *focus,*space_target,*focus_start;
     AsterNode *loading_fragment;
     bool fragment_geometry_changed;
@@ -343,6 +344,7 @@ AsterStatus view_paint_styled_label(AsterView *,uint32_t,AsterDrawNode *,AsterTe
 AsterStatus view_paint_label(AsterView *,uint32_t,AsterDrawNode *,AsterTextLayout *,bool owned,AsterColor,bool current_color,AsterRect clip,double x,double y);
 uint32_t view_input_state(void *,const AsterNode *);
 AsterStatus view_input(void *,const AsterInput *);
+void view_input_clear_hover(AsterView *);
 void view_input_clear(AsterView *);
 void view_scroll_edges(const CssComputed *,CssProperty,double,double,double edges[4]);
 AsterRect view_padding_rect(const ViewNode *);

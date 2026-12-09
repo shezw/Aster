@@ -104,8 +104,8 @@ with ExitStack() as resources:
         if not output.exists():summary['failures'].append('missing overlay raster')
         else:
             pixels=output.read_bytes()
-            colors=[struct.unpack_from('=I',pixels,(800*445+x)*4)[0]&0xffffff for x in (350,540)]
-            if colors!=[0x20568c,0xdfe6ed]:summary['failures'].append('progress overlay fill and track')
+            colors=[struct.unpack_from('=I',pixels,(800*77+x)*4)[0]&0xffffff for x in (350,540)]
+            if colors!=[0x2f6973,0xe9ecea]:summary['failures'].append('progress overlay fill and track')
     if payloads:
         observed=payloads[-1];state=observed['state'];expected=dict(revision=1,saves=1,rows=50,nodes=888,theme='dark',name='GUI 北区你好',notes='GUI notes\n第二行',alerts=False,quiet=True,mode='eco',level='100',locale='ar')
         for k,v in expected.items():

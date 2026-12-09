@@ -50,14 +50,14 @@ def run(binary, backend, fonts, out, export_png):
     color_changed = actions.count
     actions.click(60,290)
     first_save = actions.count
-    # Complete a second edit solely on the DEW-compatible on-screen keypad.
+    # Complete a second edit solely on the native porcelain touch time drum picker.
     tap(actions,180,174)
-    for x,y in [(332,158),(68,158),(68,158),(265,191),(135,158),(68,191)]:
-        tap(actions,x,y)            # Clear, 1, 1, colon, 2, 4
-    tap(actions,326,300)            # OK
+    for x,y in [(128,111),(299,249)]:
+        tap(actions,x,y)            # Hour -1 (23 -> 22), preset :45
+    tap(actions,292,292)            # OK
     tap(actions,180,249)
     palette = actions.count
-    tap(actions,302,114)            # blue in the visible swatch row
+    tap(actions,302,114)            # celadon in the visible swatch row
     tap(actions,326,300)
     tap(actions,60,290)
     with TemporaryDirectory() as tmp:
@@ -91,9 +91,9 @@ def run(binary, backend, fonts, out, export_png):
         assert row['changes']==[[event,name,value,True] for name,value in zip(names,values)
                                 for event in ('input','change')],row
         touch_values=list(values)
-        touch_values[3],touch_values[5]='11:24','#287ac8'
+        touch_values[3],touch_values[5]='22:45','#2f6973'
         assert second['values']==touch_values and second['valid'],second
-        assert second['changes']==row['changes']+[[e,k,v,True] for k,v in [('time','11:24'),('color','#287ac8')] for e in ('input','change')],second
+        assert second['changes']==row['changes']+[[e,k,v,True] for k,v in [('time','22:45'),('color','#2f6973')] for e in ('input','change')],second
         screenshots={}
         for number,label in [(initial,'initial'),(picker,'picker'),(date_changed,'edited-date'),
                              (color_changed,'edited-color'),(first_save,'saved'),(palette,'color-picker'),(actions.count,'touch-saved')]:
@@ -107,8 +107,8 @@ def run(binary, backend, fonts, out, export_png):
         assert screenshots['initial'][sample:sample+3]==bytes([162,111,18])
         assert screenshots['edited-color'][sample:sample+3]==bytes([114,128,250])
         swatch=4*(114*width+302)
-        assert screenshots['color-picker'][swatch:swatch+3]==bytes([200,122,40])
-        assert screenshots['touch-saved'][sample:sample+3]==bytes([200,122,40])
+        assert screenshots['color-picker'][swatch:swatch+3]==bytes([115,105,47])
+        assert screenshots['touch-saved'][sample:sample+3]==bytes([115,105,47])
         def text_pixels(frame):
             return b''.join(frame[4*(width*y+130):4*(width*y+250)] for y in range(55,75))
         assert text_pixels(screenshots['initial'])!=text_pixels(screenshots['edited-date'])

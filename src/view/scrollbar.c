@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-20
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "scrollbar.h"
+#include "ui_theme.h"
 #include <math.h>
 
 static const CssComputed *bar_style(const AsterView *view,uint32_t i)
@@ -92,8 +93,9 @@ AsterStatus view_scrollbar_transform(const AsterView *view,uint32_t i,unsigned a
 static AsterStatus rounded(AsterView *view,AsterDrawNode *parent,AsterRect rect,AsterColor color,AsterDrawNode **out)
 {
     AsterPath *path=NULL;
+    float radius=(float)(fmin(rect.width,rect.height)*.5);
     AsterStatus status=aster_path_create(view->graphics,&path);
-    if (status==ASTER_OK) status=aster_path_round_rect(path,(float)rect.x,(float)rect.y,(float)rect.width,(float)rect.height,3);
+    if (status==ASTER_OK) status=aster_path_round_rect(path,(float)rect.x,(float)rect.y,(float)rect.width,(float)rect.height,radius);
     AsterPathStyle style={.fill={.kind=ASTER_BRUSH_SOLID,.color=color}};
     if (status==ASTER_OK) status=aster_draw_path(view->graphics,path,&style,out);
     if (status==ASTER_OK) status=aster_draw_append(parent,*out);
@@ -103,16 +105,20 @@ static AsterStatus rounded(AsterView *view,AsterDrawNode *parent,AsterRect rect,
 AsterStatus view_scrollbar_paint(AsterView *view,uint32_t i,AsterDrawNode *parent)
 {
     if (i && !css_computed_keyword(view->nodes[i].style,CSS_VISIBILITY,"visible")) return ASTER_OK;
+    const AsterUiTheme *t=aster_ui_theme_for_style(view,bar_style(view,i));
     for (unsigned axis=0;axis<2;++axis) {
         ViewScrollbar bar;
         if (!view_scrollbar_geometry(view,i,axis,&bar)) continue;
         AsterDrawNode *draw=NULL;
-        AsterStatus status=rounded(view,parent,bar.track,(AsterColor){124,130,136,80},&draw);
-        if (status!=ASTER_OK) return status;
+        AsterStatus status=ASTER_OK;
+        if (t->scrollbar_track.a) {
+            status=rounded(view,parent,bar.track,t->scrollbar_track,&draw);
+            if (status!=ASTER_OK) return status;
+        }
         if (!bar.travel) continue;
         AsterRect thumb=bar.track;
         if (axis) thumb.height=bar.thumb_length; else thumb.width=bar.thumb_length;
-        status=rounded(view,parent,thumb,(AsterColor){70,78,87,200},&draw);
+        status=rounded(view,parent,thumb,t->scrollbar_thumb,&draw);
         if (status==ASTER_OK) status=view_scrollbar_bind(view,i,axis,draw);
         if (status!=ASTER_OK) return status;
     }

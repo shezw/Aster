@@ -18,7 +18,7 @@ static void finish(AsterView *v,DomWidget *w,bool accepted)
     if (!*slot) return;
     *slot=w->next;w->next=NULL;w->done=true;w->accepted=accepted;
     if (ui->captured==w) ui->captured=NULL;
-    ui->dirty=true;view_damage_full(v);
+    ui->dirty=true;ui->presented=false;view_damage_full(v);
     if (!ui->first) {
         aster_text_layout_destroy(ui->field_layout);aster_graphics_destroy(ui->scene);aster_free(v->owner,ui);v->ui=NULL;
     }
@@ -43,7 +43,8 @@ AsterStatus view_ui_request(void *context,UiAction action,DomWidget *w)
     DomWidget **slot=&ui->first;
     if (!w->synchronous) while (*slot) slot=&(*slot)->next;
     w->next=*slot;*slot=w;w->selected=w->kind==UI_PROMPT;w->caret=w->value.length;
-    w->focus=w->kind==UI_PROMPT?0:1;ui->dirty=true;
+    w->focus=w->kind==UI_PROMPT?0:1;ui->dirty=true;ui->presented=false;
+    if (w->kind<=UI_PROMPT) view_input_clear_hover(v);
     aster_wake(v->owner);
     if (!w->synchronous) return ASTER_OK;
     AsterStatus status=v->wait_dialog(v->dialog_context,v);
@@ -64,6 +65,7 @@ static void release_notice(DomWidget *widget)
     ValidationNotice *notice=(ValidationNotice *)widget;
     AsterView *v=notice->view;
     if(v->ui && v->ui->validation==notice)v->ui->validation=NULL;
+    html_buffer_free(v->owner,&widget->title);
     html_buffer_free(v->owner,&widget->message);
     aster_node_release(notice->control);
     aster_free(v->owner,notice);
@@ -86,7 +88,7 @@ AsterStatus view_validation_notice(void *context,AsterNode *control,bool *shown)
     ValidationNotice *notice=aster_allocate(v->owner,sizeof(*notice));
     if(!notice)return ASTER_NOMEM;
     *notice=(ValidationNotice){.view=v,.revision=v->document->revision,
-        .widget={.kind=UI_TOAST,.finished=release_notice}};
+        .widget={.kind=UI_TOAST,.tone=UI_TONE_WARNING,.closable=true,.finished=release_notice}};
     status=aster_node_retain(control);
     if(status!=ASTER_OK){aster_free(v->owner,notice);return status;}
     notice->control=control;
@@ -117,6 +119,75 @@ static void refresh_notice(AsterView *v,ValidationNotice *notice)
     }
     notice->revision=v->document->revision;
 }
+static AsterStatus write_temporal_value(AsterView *v,DomWidget *w);
+static void reset_wheel_state(ViewUI *ui)
+{
+    if (!ui) return;
+    ui->wheel_off[0]=ui->wheel_off[1]=0;
+    ui->wheel_vel[0]=ui->wheel_vel[1]=0;
+    ui->wheel_last_ns=ui->drag_last_ns=0;
+    ui->drum_dragged=false;
+}
+static bool wheel_active(const ViewUI *ui)
+{
+    if (!ui) return false;
+    return fabs(ui->wheel_off[0])>0.002 || fabs(ui->wheel_off[1])>0.002 ||
+           fabs(ui->wheel_vel[0])>0.05 || fabs(ui->wheel_vel[1])>0.05;
+}
+static bool wrap_wheel_column(DomWidget *w,ViewUI *ui,int col)
+{
+    bool changed=false;
+    int mod=col==0?24:60;
+    int *val=col==0?&w->time_hour:&w->time_min;
+    while (ui->wheel_off[col]>=0.5) {
+        ui->wheel_off[col]-=1.0;
+        *val=(*val+1)%mod;
+        changed=true;
+    }
+    while (ui->wheel_off[col]<-0.5) {
+        ui->wheel_off[col]+=1.0;
+        *val=(*val+mod-1)%mod;
+        changed=true;
+    }
+    return changed;
+}
+static void step_wheel_physics(AsterView *v)
+{
+    ViewUI *ui=v->ui;
+    if (!ui) return;
+    DomWidget *w=view_ui_modal(ui);
+    if (!w || w->picker_mode!=UI_PICKER_TIME) {
+        if (wheel_active(ui)) reset_wheel_state(ui);
+        return;
+    }
+    if (!wheel_active(ui)) return;
+    uint64_t now=aster_now_ns(v->owner);
+    double dt=ui->wheel_last_ns && now>ui->wheel_last_ns?(double)(now-ui->wheel_last_ns)/1e9:0.016;
+    if (dt>0.05) dt=0.05;
+    if (dt<0.001) dt=0.001;
+    ui->wheel_last_ns=now;
+    int dragged_col=-1;
+    if (ui->captured==w && ui->drum_dragged) {
+        if (ui->button>=110 && ui->button<=114) dragged_col=0;
+        else if (ui->button>=120 && ui->button<=124) dragged_col=1;
+    }
+    bool value_changed=false;
+    for (int col=0;col<2;++col) {
+        if (col==dragged_col) continue;
+        if (fabs(ui->wheel_vel[col])>0.35) {
+            ui->wheel_off[col]+=ui->wheel_vel[col]*dt;
+            ui->wheel_vel[col]*=exp(-dt*5.8);
+            if (wrap_wheel_column(w,ui,col)) value_changed=true;
+            ui->dirty=true;
+        } else if (fabs(ui->wheel_off[col])>0.002 || fabs(ui->wheel_vel[col])>0.0) {
+            ui->wheel_vel[col]=0;
+            ui->wheel_off[col]*=exp(-dt*18.0);
+            if (fabs(ui->wheel_off[col])<0.004) ui->wheel_off[col]=0;
+            ui->dirty=true;
+        }
+    }
+    if (value_changed) (void)write_temporal_value(v,w);
+}
 void view_ui_tick(AsterView *v)
 {
     if (!v->ui) return;
@@ -126,6 +197,7 @@ void view_ui_tick(AsterView *v)
         refresh_notice(v,v->ui->validation);
         if(!v->ui)return;
     }
+    step_wheel_physics(v);
     uint64_t now=aster_now_ns(v->owner);
     for (DomWidget *w=v->ui->first,*next;w;w=next) {
         next=w->next;if (w->expires && w->expires<=now) finish(v,w,true);
@@ -137,7 +209,10 @@ uint64_t view_ui_delay(AsterView *v)
     uint64_t now=aster_now_ns(v->owner),delay=UINT64_MAX;
     for (DomWidget *w=v->ui->first;w;w=w->next)
         if (w->expires) { uint64_t d=w->expires>now?w->expires-now:0;if (d<delay) delay=d; }
-    if (!view_ui_modal(v->ui)) {
+    DomWidget *modal=view_ui_modal(v->ui);
+    if (modal && modal->picker_mode==UI_PICKER_TIME && wheel_active(v->ui) && delay>UINT64_C(16000000))
+        delay=UINT64_C(16000000);
+    if (!modal) {
         DomWidget *visible=v->ui->first;while (visible->next) visible=visible->next;
         if (visible->kind==UI_PROGRESS && visible->fraction<0 && delay>UINT64_C(16000000)) delay=UINT64_C(16000000);
     }
@@ -148,6 +223,48 @@ static bool inside(AsterRect r,const AsterInput *e)
 
 static unsigned button_at(const DomWidget *w,UiGeometry g,const AsterInput *e)
 {
+    if (w->picker_mode==UI_PICKER_COLOR_2D) {
+        if (g.color_plane.width>0 && inside(g.color_plane,e)) return 40;
+        if (g.hue_bar.width>0 && inside((AsterRect){g.hue_bar.x,g.hue_bar.y-4,g.hue_bar.width,g.hue_bar.height+8},e)) return 41;
+    }
+    if (w->picker_mode==UI_PICKER_CALENDAR || w->picker_mode==UI_PICKER_DATETIME) {
+        if (g.cal_prev.width>0 && inside(g.cal_prev,e)) return 50;
+        if (g.cal_next.width>0 && inside(g.cal_next,e)) return 51;
+        if (g.cal_grid.width>0 && inside(g.cal_grid,e)) {
+            int col=(int)((e->x-g.cal_grid.x)/(g.cal_grid.width/7.0));
+            int row=(int)((e->y-g.cal_grid.y)/(g.cal_grid.height/6.0));
+            if (col>=0 && col<7 && row>=0 && row<6) return (unsigned)(60+row*7+col);
+        }
+        if (w->picker_mode==UI_PICKER_DATETIME) {
+            if (g.time_hour_col.width>0 && inside(g.time_hour_col,e))
+                return e->x<g.time_hour_col.x+g.time_hour_col.width*.5?110:114;
+            if (g.time_min_col.width>0 && inside(g.time_min_col,e))
+                return e->x<g.time_min_col.x+g.time_min_col.width*.5?120:124;
+        }
+    }
+    if (w->picker_mode==UI_PICKER_MONTH) {
+        if (g.cal_prev.width>0 && inside(g.cal_prev,e)) return 50;
+        if (g.cal_next.width>0 && inside(g.cal_next,e)) return 51;
+        if (g.cal_grid.width>0 && inside(g.cal_grid,e)) {
+            int col=(int)((e->x-g.cal_grid.x)/(g.cal_grid.width/4.0));
+            int row=(int)((e->y-g.cal_grid.y)/(g.cal_grid.height/3.0));
+            if (col>=0 && col<4 && row>=0 && row<3) return (unsigned)(60+row*4+col);
+        }
+    }
+    if (w->picker_mode==UI_PICKER_TIME) {
+        if (g.time_hour_col.width>0 && inside(g.time_hour_col,e)) {
+            int z=(int)((e->y-g.time_hour_col.y)/(g.time_hour_col.height/5.0));
+            if (z>=0 && z<5) return (unsigned)(110+z);
+        }
+        if (g.time_min_col.width>0 && inside(g.time_min_col,e)) {
+            int z=(int)((e->y-g.time_min_col.y)/(g.time_min_col.height/5.0));
+            if (z>=0 && z<5) return (unsigned)(120+z);
+        }
+        if (g.time_presets.width>0 && inside(g.time_presets,e)) {
+            int i=(int)((e->x-g.time_presets.x)/(g.time_presets.width/4.0));
+            if (i>=0 && i<4) return (unsigned)(130+i);
+        }
+    }
     if (w->kind==UI_PROMPT && inside(g.field,e)) return 3;
     if(w->palette && g.palette.height>=4 && inside(g.palette,e))
         for(unsigned i=0;i<8;++i)
@@ -224,6 +341,89 @@ static AsterStatus edit(AsterView *v,DomWidget *w,const AsterInput *e)
     if (e->type==ASTER_KEY_DOWN && !w->editing) return edit_key(v,w,e);
     return ASTER_OK;
 }
+static AsterStatus apply_color_drag(AsterView *v,DomWidget *w,UiGeometry g,unsigned part,const AsterInput *e)
+{
+    if (part==40 && g.color_plane.width>0 && g.color_plane.height>0) {
+        w->color_s=(float)fmin(1.0,fmax(0.0,(e->x-g.color_plane.x)/g.color_plane.width));
+        w->color_v=(float)fmin(1.0,fmax(0.0,1.0-(e->y-g.color_plane.y)/g.color_plane.height));
+    } else if (part==41 && g.hue_bar.width>0) {
+        w->color_h=(float)(fmin(1.0,fmax(0.0,(e->x-g.hue_bar.x)/g.hue_bar.width))*360.0);
+    } else return ASTER_OK;
+    uint32_t c=view_ui_hsv_to_rgb(w->color_h,w->color_s,w->color_v);
+    char hex[8];
+    snprintf(hex,sizeof(hex),"#%06x",(unsigned)c);
+    w->focus=0;w->selected=true;v->ui->dirty=true;
+    return replace_selection(v,w,hex,7);
+}
+static AsterStatus write_temporal_value(AsterView *v,DomWidget *w)
+{
+    char buf[32];
+    int n=0;
+    if (w->picker_mode==UI_PICKER_TIME)
+        n=snprintf(buf,sizeof(buf),"%02d:%02d",w->time_hour,w->time_min);
+    else if (w->picker_mode==UI_PICKER_MONTH)
+        n=snprintf(buf,sizeof(buf),"%04d-%02d",w->cal_year,w->cal_month);
+    else if (w->picker_mode==UI_PICKER_DATETIME)
+        n=snprintf(buf,sizeof(buf),"%04d-%02d-%02dT%02d:%02d",w->cal_year,w->cal_month,w->cal_day,w->time_hour,w->time_min);
+    else
+        n=snprintf(buf,sizeof(buf),"%04d-%02d-%02d",w->cal_year,w->cal_month,w->cal_day);
+    w->focus=0;w->selected=true;v->ui->dirty=true;
+    return n>0?replace_selection(v,w,buf,(size_t)n):ASTER_OK;
+}
+static AsterStatus apply_cal_click(AsterView *v,DomWidget *w,unsigned button)
+{
+    if (w->picker_mode==UI_PICKER_MONTH) {
+        if (button==50) { if (w->cal_year>1) --w->cal_year; v->ui->dirty=true; return ASTER_OK; }
+        if (button==51) { if (w->cal_year<9999) ++w->cal_year; v->ui->dirty=true; return ASTER_OK; }
+        w->cal_month=(int)(button-60)+1;
+        return write_temporal_value(v,w);
+    }
+    if (button==50) {
+        if (--w->cal_month<1) { w->cal_month=12; if (w->cal_year>1) --w->cal_year; }
+        v->ui->dirty=true;
+        return ASTER_OK;
+    }
+    if (button==51) {
+        if (++w->cal_month>12) { w->cal_month=1; if (w->cal_year<9999) ++w->cal_year; }
+        v->ui->dirty=true;
+        return ASTER_OK;
+    }
+    int cell=(int)(button-60);
+    int first=view_ui_cal_first_weekday(w->cal_year,w->cal_month);
+    int days=view_ui_cal_days(w->cal_year,w->cal_month);
+    int y=w->cal_year,m=w->cal_month,d=cell-first+1;
+    if (d<1) {
+        if (--m<1) { m=12; if (y>1) --y; }
+        d+=view_ui_cal_days(y,m);
+    } else if (d>days) {
+        d-=days;
+        if (++m>12) { m=1; if (y<9999) ++y; }
+    }
+    w->cal_year=y;w->cal_month=m;w->cal_day=d;
+    return write_temporal_value(v,w);
+}
+static AsterStatus apply_time_click(AsterView *v,DomWidget *w,unsigned button)
+{
+    static const int mins[4]={0,15,30,45};
+    ViewUI *ui=v->ui;
+    if (button==110 || button==111) {
+        w->time_hour=(w->time_hour+23)%24;
+        if (ui && w->picker_mode==UI_PICKER_TIME) { ui->wheel_off[0]=0.85; ui->wheel_vel[0]=0; ui->wheel_last_ns=aster_now_ns(v->owner); }
+    } else if (button==113 || button==114) {
+        w->time_hour=(w->time_hour+1)%24;
+        if (ui && w->picker_mode==UI_PICKER_TIME) { ui->wheel_off[0]=-0.85; ui->wheel_vel[0]=0; ui->wheel_last_ns=aster_now_ns(v->owner); }
+    } else if (button==120 || button==121) {
+        w->time_min=(w->time_min+59)%60;
+        if (ui && w->picker_mode==UI_PICKER_TIME) { ui->wheel_off[1]=0.85; ui->wheel_vel[1]=0; ui->wheel_last_ns=aster_now_ns(v->owner); }
+    } else if (button==123 || button==124) {
+        w->time_min=(w->time_min+1)%60;
+        if (ui && w->picker_mode==UI_PICKER_TIME) { ui->wheel_off[1]=-0.85; ui->wheel_vel[1]=0; ui->wheel_last_ns=aster_now_ns(v->owner); }
+    } else if (button>=130 && button<=133) {
+        w->time_min=mins[button-130];
+        if (ui) { ui->wheel_off[1]=0; ui->wheel_vel[1]=0; }
+    } else return ASTER_OK;
+    return write_temporal_value(v,w);
+}
 AsterStatus view_ui_input(AsterView *v,const AsterInput *e,bool *used)
 {
     *used=false;
@@ -237,21 +437,66 @@ AsterStatus view_ui_input(AsterView *v,const AsterInput *e,bool *used)
         return view_ui_request(v,UI_REMOVE,w);
     if (e->type==ASTER_VIEWPORT_RESIZE) return ASTER_OK;
     if (!w) { w=ui->first;while (w->next) w=w->next; }
-    UiGeometry g=view_ui_geometry(w,ui->width,ui->height);
+    UiGeometry g=view_ui_geometry(v,w,ui->width,ui->height);
     *used=modal;
     if (e->type<=ASTER_POINTER_CANCEL) {
         unsigned button=button_at(w,g,e);
         if (e->type==ASTER_POINTER_DOWN && (modal || button) && e->button==0 && !ui->captured) {
-            ui->captured=w;ui->pointer=e->pointer_id;ui->button=button;ui->touch_y=e->y;*used=true;
+            ui->captured=w;ui->pointer=e->pointer_id;ui->button=button;ui->touch_y=e->y;ui->drag_start_y=e->y;ui->drag_last_ns=aster_now_ns(v->owner);ui->drum_dragged=false;*used=true;
+            if (w->picker_mode==UI_PICKER_TIME) {
+                if (button>=110 && button<=114) ui->wheel_vel[0]=0;
+                else if (button>=120 && button<=124) ui->wheel_vel[1]=0;
+            }
+            if ((button==40 || button==41) && w->picker_mode==UI_PICKER_COLOR_2D)
+                return apply_color_drag(v,w,g,button,e);
         } else if (ui->captured && ui->pointer==e->pointer_id) {
             *used=true;
+            if (e->type==ASTER_POINTER_MOVE && (ui->button==40 || ui->button==41) && w->picker_mode==UI_PICKER_COLOR_2D)
+                return apply_color_drag(v,w,g,ui->button,e);
+            if (e->type==ASTER_POINTER_MOVE && w->picker_mode==UI_PICKER_TIME &&
+                ((ui->button>=110 && ui->button<=114) || (ui->button>=120 && ui->button<=124))) {
+                int col=ui->button<=114?0:1;
+                if (!ui->drum_dragged && fabs(e->y-ui->drag_start_y)>4.0) ui->drum_dragged=true;
+                if (ui->drum_dragged) {
+                    double row_px=fmax(20.0,g.time_hour_col.height*0.26);
+                    double dy=e->y-ui->touch_y;
+                    double drow=-dy/row_px;
+                    uint64_t now=aster_now_ns(v->owner);
+                    double dt=ui->drag_last_ns && now>ui->drag_last_ns?(double)(now-ui->drag_last_ns)/1e9:0.016;
+                    if (dt<0.004) dt=0.004;
+                    double inst=fmax(-28.0,fmin(28.0,drow/dt));
+                    ui->wheel_vel[col]=0.65*inst+0.35*ui->wheel_vel[col];
+                    ui->wheel_off[col]+=drow;
+                    ui->touch_y=e->y;
+                    ui->drag_last_ns=now;
+                    ui->wheel_last_ns=now;
+                    ui->dirty=true;
+                    if (wrap_wheel_column(w,ui,col)) return write_temporal_value(v,w);
+                    return ASTER_OK;
+                }
+            }
             if (e->type==ASTER_POINTER_MOVE && e->pointer_type==ASTER_POINTER_TOUCH && !ui->button && ui->message_limit>0) {
                 w->message_scroll=fmin(ui->message_limit,fmax(0,w->message_scroll+ui->touch_y-e->y));
                 ui->touch_y=e->y;ui->dirty=true;
             }
             if (e->type==ASTER_POINTER_UP || e->type==ASTER_POINTER_CANCEL) {
                 bool click=e->type==ASTER_POINTER_UP && ui->captured==w && ui->button==button && button;
+                unsigned cap_btn=ui->button;
+                bool dragged=ui->drum_dragged;
                 ui->captured=NULL;
+                ui->drum_dragged=false;
+                if (dragged && w->picker_mode==UI_PICKER_TIME) {
+                    int col=cap_btn<=114?0:1;
+                    uint64_t now=aster_now_ns(v->owner);
+                    if (e->type==ASTER_POINTER_CANCEL || (ui->drag_last_ns && now>ui->drag_last_ns+UINT64_C(90000000)))
+                        ui->wheel_vel[col]=0;
+                    ui->wheel_last_ns=now;
+                    ui->dirty=true;
+                    return ASTER_OK;
+                }
+                if (cap_btn==40 || cap_btn==41) return ASTER_OK;
+                if (e->type==ASTER_POINTER_UP && cap_btn==0 && w==ui->field_picker && !inside(g.panel,e))
+                    return view_ui_request(v,UI_REMOVE,w);
                 if (click && button==3) {
                     w->focus=0;ui->dirty=true;
                     AsterTextPosition pos;
@@ -259,11 +504,17 @@ AsterStatus view_ui_input(AsterView *v,const AsterInput *e,bool *used)
                         aster_text_hit_test(ui->field_layout,e->x-ui->field_x,e->y-ui->field_y,&pos)==ASTER_OK &&
                         pos.offset<=w->value.length) {w->caret=pos.offset;w->selected=false;}
                 }
-                else if(click && button>=24 && w->palette){
+                else if(click && button>=50 && button<102 && (w->picker_mode==UI_PICKER_CALENDAR || w->picker_mode==UI_PICKER_MONTH || w->picker_mode==UI_PICKER_DATETIME))
+                    return apply_cal_click(v,w,button);
+                else if(click && button>=110 && button<=133 && (w->picker_mode==UI_PICKER_TIME || w->picker_mode==UI_PICKER_DATETIME))
+                    return apply_time_click(v,w,button);
+                else if(click && button>=24 && button<32 && w->palette){
                     char hex[8];
                     snprintf(hex,sizeof(hex),"#%06x",(unsigned)w->palette[button-24]);
                     w->focus=0;w->selected=true;ui->dirty=true;
-                    return replace_selection(v,w,hex,7);
+                    AsterStatus st=replace_selection(v,w,hex,7);
+                    if(st==ASTER_OK && w->picker_mode==UI_PICKER_COLOR_2D)view_ui_color_sync_from_hex(w);
+                    return st;
                 }
                 else if(click && button>=4 && button<24 && w->keys){
                     const char *key=w->keys[button-4];
@@ -282,6 +533,19 @@ AsterStatus view_ui_input(AsterView *v,const AsterInput *e,bool *used)
         return ASTER_OK;
     }
     if (!modal) return ASTER_OK;
+    if (e->type==ASTER_WHEEL && (w->picker_mode==UI_PICKER_TIME || w->picker_mode==UI_PICKER_DATETIME) && e->delta_y) {
+        int step=e->delta_y>0?1:-1;
+        if (g.time_hour_col.width>0 && inside(g.time_hour_col,e)) {
+            w->time_hour=(w->time_hour+24+step)%24;
+            if (w->picker_mode==UI_PICKER_TIME) { ui->wheel_off[0]=-step*0.65; ui->wheel_vel[0]=0; ui->wheel_last_ns=aster_now_ns(v->owner); }
+            return write_temporal_value(v,w);
+        }
+        if (g.time_min_col.width>0 && inside(g.time_min_col,e)) {
+            w->time_min=(w->time_min+60+step)%60;
+            if (w->picker_mode==UI_PICKER_TIME) { ui->wheel_off[1]=-step*0.65; ui->wheel_vel[1]=0; ui->wheel_last_ns=aster_now_ns(v->owner); }
+            return write_temporal_value(v,w);
+        }
+    }
     if (ui->message_limit>0 && (e->type==ASTER_WHEEL || e->type==ASTER_KEY_DOWN)) {
         double delta=e->type==ASTER_WHEEL?e->delta_y:!strcmp(e->key,"PageDown")?g.message.height:
             !strcmp(e->key,"PageUp")?-g.message.height:0;
@@ -302,7 +566,15 @@ AsterStatus view_ui_input(AsterView *v,const AsterInput *e,bool *used)
         }
     }
     if (w->kind==UI_PROMPT && !w->focus) {
-        ui->dirty=true;return edit(v,w,e);
+        ui->dirty=true;
+        AsterStatus st=edit(v,w,e);
+        if (st==ASTER_OK) {
+            if (w->picker_mode==UI_PICKER_COLOR_2D) view_ui_color_sync_from_hex(w);
+            else if (w->picker_mode==UI_PICKER_CALENDAR || w->picker_mode==UI_PICKER_MONTH) view_ui_cal_sync_from_text(w);
+            else if (w->picker_mode==UI_PICKER_TIME) view_ui_time_sync_from_text(w);
+            else if (w->picker_mode==UI_PICKER_DATETIME) { view_ui_cal_sync_from_text(w); view_ui_time_sync_from_text(w); }
+        }
+        return st;
     }
     return ASTER_OK;
 }

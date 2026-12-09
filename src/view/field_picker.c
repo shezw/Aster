@@ -2,6 +2,7 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "control.h"
 #include "ui.h"
+#include "ui_theme.h"
 #include <math.h>
 
 typedef struct {
@@ -82,15 +83,25 @@ AsterStatus view_field_decoration(AsterView *v,ViewNode *n,AsterDrawNode *parent
 {
     AsterRect rect=field_part(n);
     if(rect.width<=0 || rect.height<=0)return ASTER_OK;
+    const AsterUiTheme *t=aster_ui_theme_for_node(v,n);
     if(dom_input_type(n->node)!=DOM_INPUT_COLOR)
-        return view_control_arrow(v,parent,&rect,-1,view_paint_color(n->style,CSS_COLOR));
+        return view_control_arrow(v,parent,&rect,-1,t->on_surface_muted);
     AsterStringView value;
     AsterStatus status=dom_edit_get(n->node,&value);
     if(status!=ASTER_OK)return status;
     uint32_t rgb=0;
     dom_simple_color(value,&rgb);
     AsterColor color={(uint8_t)(rgb>>16),(uint8_t)(rgb>>8),(uint8_t)rgb,255};
-    return view_fill_rectangle(v,parent,rect.x,rect.y,rect.width,rect.height,color,UINT32_MAX);
+    AsterPath *path=NULL;AsterDrawNode *draw=NULL;
+    status=aster_path_create(v->graphics,&path);
+    if(status==ASTER_OK)status=aster_path_round_rect(path,(float)rect.x,(float)rect.y,(float)rect.width,(float)rect.height,4.f);
+    AsterPathStyle style={
+        .fill={.kind=ASTER_BRUSH_SOLID,.color=color},
+        .stroke={.kind=ASTER_BRUSH_SOLID,.color=t->outline_strong},
+        .stroke_width=1.f,
+    };
+    if(status==ASTER_OK)status=aster_draw_path(v->graphics,path,&style,&draw);
+    return status==ASTER_OK?aster_draw_append(parent,draw):status;
 }
 
 static bool editable_field(AsterView *v,AsterNode *node)
@@ -104,6 +115,7 @@ static void release_picker(DomWidget *widget)
     FieldPicker *p=(FieldPicker *)widget;
     Aster *owner=p->view->owner;
     if(p->view->ui && p->view->ui->field_picker==widget)p->view->ui->field_picker=NULL;
+    html_buffer_free(owner,&widget->title);
     html_buffer_free(owner,&widget->value);
     html_buffer_free(owner,&widget->message);
     html_buffer_free(owner,&widget->preedit);
@@ -127,9 +139,7 @@ void view_field_refresh(AsterView *v)
 static const char *const calendar_keys[20]={
     "1","2","3","-","Clear","4","5","6",":","Back","7","8","9",".","W","0","T",NULL,NULL,NULL};
 static const uint32_t basic_colors[8]={
-    0x000000,0xffffff,0xc52d48,0xee841b,0xf6c638,0x21875a,0x287ac8,0x8251b0};
-static const char *const color_keys[20]={
-    "1","2","3","A","Clear","4","5","6","B","Back","7","8","9","C","D","0","#","E","F",NULL};
+    0x1e2321,0xfdfdfc,0xc63d30,0xd98a2b,0x2e826e,0x6eb0bc,0x2f6973,0x646d69};
 
 AsterStatus view_field_open(AsterView *v,AsterNode *node,const AsterInput *e)
 {
@@ -137,14 +147,6 @@ AsterStatus view_field_open(AsterView *v,AsterNode *node,const AsterInput *e)
     bool connected=view_ancestor(v->document->root,node);
     if(e && !connected)return ASTER_OK;
     DomInputType type=dom_input_type(node);
-    if(e && e->type==ASTER_POINTER_UP && e->pointer_type!=ASTER_POINTER_TOUCH && type!=DOM_INPUT_COLOR){
-        if(!node->view_slot || node->view_slot>v->count)return ASTER_OK;
-        uint32_t i=node->view_slot-1;
-        double x=e->x,y=e->y;
-        AsterRect part=field_part(&v->nodes[i]);
-        if(!view_local_point(v,i,&x,&y) || x<part.x || x>=part.x+part.width ||
-           y<part.y || y>=part.y+part.height)return ASTER_OK;
-    }
     if(e && e->type==ASTER_KEY_DOWN){
         if(e->modifiers&(ASTER_MOD_CONTROL|ASTER_MOD_META))return ASTER_OK;
         if(strcmp(e->key,"Enter") && strcmp(e->key," ") &&
@@ -160,22 +162,35 @@ AsterStatus view_field_open(AsterView *v,AsterNode *node,const AsterInput *e)
     status=aster_node_retain(node);
     if(status!=ASTER_OK){aster_free(v->owner,p);return status;}
     *p=(FieldPicker){.initially_connected=connected,.view=v,.node=node,.type=type,.revision=node->edit->value_revision,
-        .widget={.kind=UI_PROMPT,.finished=release_picker}};
-    memcpy(p->keys,type==DOM_INPUT_COLOR?color_keys:calendar_keys,sizeof(p->keys));
-    if(type!=DOM_INPUT_COLOR){
-        bool clock=type==DOM_INPUT_TIME || type==DOM_INPUT_DATETIME;
-        if(!clock){p->keys[8]=NULL;p->keys[13]=NULL;}
-        if(type==DOM_INPUT_TIME)p->keys[3]=NULL;
+        .widget={.kind=UI_PROMPT,.finished=release_picker,.opened_by_touch=(e && e->pointer_type==ASTER_POINTER_TOUCH)}};
+    if(type==DOM_INPUT_COLOR){
+        p->widget.picker_mode=UI_PICKER_COLOR_2D;
+        p->widget.palette=basic_colors;
+    }else if(type==DOM_INPUT_DATE){
+        p->widget.picker_mode=UI_PICKER_CALENDAR;
+    }else if(type==DOM_INPUT_TIME){
+        p->widget.picker_mode=UI_PICKER_TIME;
+    }else if(type==DOM_INPUT_MONTH){
+        p->widget.picker_mode=UI_PICKER_MONTH;
+    }else if(type==DOM_INPUT_DATETIME){
+        p->widget.picker_mode=UI_PICKER_DATETIME;
+    }else{
+        memcpy(p->keys,calendar_keys,sizeof(p->keys));
+        p->keys[8]=NULL;p->keys[13]=NULL;p->keys[16]=NULL;
         if(type!=DOM_INPUT_WEEK)p->keys[14]=NULL;
-        if(type!=DOM_INPUT_DATETIME)p->keys[16]=NULL;
+        p->widget.keys=p->keys;
     }
-    p->widget.keys=p->keys;
-    if(type==DOM_INPUT_COLOR)p->widget.palette=basic_colors;
     const char *format=field_format(type);
     if(e && e->type==ASTER_TEXT_INPUT)raw=(AsterStringView){e->text,e->text_length};
     if(!html_buffer_append(v->owner,&p->widget.message,format,strlen(format)) ||
        !html_buffer_append(v->owner,&p->widget.value,raw.data,raw.length))status=ASTER_NOMEM;
-    if(status==ASTER_OK)status=view_ui_request(v,UI_OPEN,&p->widget);
+    if(status==ASTER_OK){
+        if(type==DOM_INPUT_COLOR)view_ui_color_sync_from_hex(&p->widget);
+        else if(type==DOM_INPUT_DATE || type==DOM_INPUT_MONTH)view_ui_cal_sync_from_text(&p->widget);
+        else if(type==DOM_INPUT_TIME)view_ui_time_sync_from_text(&p->widget);
+        else if(type==DOM_INPUT_DATETIME){view_ui_cal_sync_from_text(&p->widget);view_ui_time_sync_from_text(&p->widget);}
+        status=view_ui_request(v,UI_OPEN,&p->widget);
+    }
     if(status!=ASTER_OK){release_picker(&p->widget);return status;}
     v->ui->field_picker=&p->widget;
     if(e && e->type==ASTER_TEXT_INPUT)p->widget.selected=false;

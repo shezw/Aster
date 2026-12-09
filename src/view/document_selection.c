@@ -3,6 +3,7 @@
 #include "document_selection.h"
 #include "paragraph.h"
 #include "control.h"
+#include "ui_theme.h"
 #include <float.h>
 #include <math.h>
 
@@ -312,8 +313,10 @@ AsterStatus view_selection_background(AsterView *v,const ViewPaintItem *item,Ast
     CssComputedValue colors[2];bool authored=false;
     status=css_document_selection_colors(v->styles,n->node->parent,colors,&authored);
     if(status!=ASTER_OK)return status;
-    ink->foreground=authored?highlight_color(&colors[0]):(AsterColor){255,255,255,255};
-    AsterColor bg=authored?highlight_color(&colors[1]):(AsterColor){50,105,180,255};
+    const AsterUiTheme *t=aster_ui_theme_for_node(v,n);
+    bool dark=aster_ui_style_is_dark(v,n->style);
+    ink->foreground=authored?highlight_color(&colors[0]):(dark?t->primary:t->on_surface);
+    AsterColor bg=authored?highlight_color(&colors[1]):t->primary_tint;
     for(size_t i=0;bg.a && i<ink->count && status==ASTER_OK;++i){
         const AsterRect *r=&ink->rects[i];
         status=view_fill_rectangle(v,group,p->x+r->x,p->y+r->y,r->width,r->height,bg,UINT32_MAX);

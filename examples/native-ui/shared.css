@@ -1,0 +1,154 @@
+/* Aster Native UI Review Pages — Shared Chrome Only (Zero Control Overrides) */
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  font: 14px/1.5 Test, CJK, sans-serif;
+  background: light-dark(#f4f5f3, #141716);
+  color: light-dark(#1e2321, #eef1ef);
+}
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 20px;
+  background: light-dark(#fdfdfc, #1d2220);
+  border-bottom: 1px solid light-dark(#d7dcd8, #2f3633);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.brand-dot {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: light-dark(#2f6973, #6eb0bc);
+}
+.brand-title {
+  font-size: 15px;
+  font-weight: bold;
+  letter-spacing: -0.2px;
+}
+.brand-sub {
+  font-size: 12px;
+  color: light-dark(#646d69, #97a29d);
+}
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.nav a {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  text-decoration: none;
+  color: light-dark(#1e2321, #eef1ef);
+  border: 1px solid transparent;
+}
+.nav a:hover {
+  background: light-dark(#e9ecea, #262c29);
+}
+.nav a.active {
+  background: light-dark(#2f6973, #6eb0bc);
+  color: light-dark(#fdfdfc, #141716);
+  font-weight: bold;
+}
+.wrap {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 20px 24px 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.grid-2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: stretch;
+}
+.grid-2 > .card {
+  flex: 1 1 460px;
+}
+.card {
+  background: light-dark(#fdfdfc, #1d2220);
+  border: 1px solid light-dark(#d7dcd8, #2f3633);
+  border-radius: 10px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.card-hdr {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  padding-bottom: 8px;
+  border-bottom: 1px solid light-dark(#d7dcd8, #2f3633);
+}
+.card-hdr h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: bold;
+}
+.meta {
+  font-size: 11px;
+  color: light-dark(#646d69, #97a29d);
+}
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.field-lbl {
+  font-size: 12px;
+  color: light-dark(#646d69, #97a29d);
+}
+.inline-lbl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.swatch-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.sw {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  border: 1px solid light-dark(#d7dcd8, #2f3633);
+}
+.log-box {
+  background: light-dark(#e9ecea, #0f1211);
+  border: 1px solid light-dark(#d7dcd8, #2f3633);
+  border-radius: 6px;
+  padding: 10px 12px;
+  font: 12px/1.5 monospace;
+  color: light-dark(#1e2321, #eef1ef);
+  min-height: 44px;
+}
+.sel-sample {
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: light-dark(#f4f5f3, #141716);
+  border: 1px solid light-dark(#d7dcd8, #2f3633);
+  font-size: 13px;
+  line-height: 1.6;
+}

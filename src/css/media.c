@@ -147,6 +147,27 @@ static Match feature(const CssSyntax *s,CssRange r,const QueryEnv *q)
         if(word(s,value.begin,motion?"no-preference":"light"))return truth(!active);
         return UNKNOWN;
     }
+    if(!q->container && (word(s,first,"pointer") || word(s,first,"any-pointer"))){
+        AsterFormFactor ff=s->owner->config.platform.identity.form_factor;
+        bool coarse=(ff==ASTER_FORM_MOBILE || ff==ASTER_FORM_EMBEDDED);
+        if(next==r.end)return YES;
+        CssRange value=trimmed(s,(CssRange){next+1,r.end});
+        if(value.end-value.begin!=1)return UNKNOWN;
+        if(word(s,value.begin,"coarse"))return truth(coarse);
+        if(word(s,value.begin,"fine"))return truth(!coarse);
+        if(word(s,value.begin,"none"))return NO;
+        return UNKNOWN;
+    }
+    if(!q->container && (word(s,first,"hover") || word(s,first,"any-hover"))){
+        AsterFormFactor ff=s->owner->config.platform.identity.form_factor;
+        bool coarse=(ff==ASTER_FORM_MOBILE || ff==ASTER_FORM_EMBEDDED);
+        if(next==r.end)return truth(!coarse);
+        CssRange value=trimmed(s,(CssRange){next+1,r.end});
+        if(value.end-value.begin!=1)return UNKNOWN;
+        if(word(s,value.begin,"hover"))return truth(!coarse);
+        if(word(s,value.begin,"none"))return truth(coarse);
+        return UNKNOWN;
+    }
     if(next==r.end){
         double value;
         if(viewport_value(s,r,q,&value))return truth(value>0);

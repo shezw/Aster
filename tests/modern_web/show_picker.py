@@ -43,7 +43,7 @@ def run(binary, fonts, backend, work, out):
     result,=[json.loads(s[8:]) for s in log.splitlines() if s.startswith('BOOKING ')]
     assert result['start']==dict(stable=True,initial=False,sticky=False,script='NotAllowedError'),result
     ids=['date','color','service']
-    assert result['values']==['2028-03-01','#287ac8','priority'] and result['trusted'],result
+    assert result['values']==['2028-03-01','#2f6973','priority'] and result['trusted'],result
     assert result['opened']==[[i,True,False,True,True,'NotAllowedError'] for i in ids],result
     assert result['changes']==[[i,t,True] for i in ids for t in ['input','change']],result
     def frame(index):
@@ -55,8 +55,8 @@ def run(binary, fonts, backend, work, out):
         return raw[i:i+3][::-1]
     pictures={name:frame(i) for name,i in [('initial',0),('date',date_open),('palette',color_open),
               ('list',menu),('highlighted',highlighted),('saved',actions.count)]}
-    assert pixel(pictures['palette'],302,114)==bytes.fromhex('287ac8')
-    assert pixel(pictures['saved'],45,140)==bytes.fromhex('287ac8')
+    assert pixel(pictures['palette'],302,114)==bytes.fromhex('2f6973')
+    assert pixel(pictures['saved'],45,140)==bytes.fromhex('2f6973')
     def crop(raw,x,y,w,h):
         return b''.join(raw[(400*i+x)*4:(400*i+x+w)*4] for i in range(y,y+h))
     assert crop(pictures['list'],14,211,195,65)!=crop(pictures['highlighted'],14,211,195,65)

@@ -30,40 +30,76 @@ static bool style_element(const AsterNode *node)
 #endif
     return dom_is(node,"style");
 }
-static const char ua_css[]=
+static const char ua_css_base[]=
     "html,body,div,p,section,article,aside,header,footer,nav,main,form,fieldset,legend,ul,ol,dl,dt,dd,h1,h2,h3,h4,h5,h6,pre,blockquote,hr,option,optgroup,details,summary{display:block}"
     "li,details>summary:first-of-type{display:list-item}"
     "table{display:table;border-spacing:2px}thead{display:table-header-group}tbody{display:table-row-group}tfoot{display:table-footer-group}"
     "thead,tbody,tfoot{vertical-align:middle}tr{display:table-row;vertical-align:inherit}td,th{display:table-cell;vertical-align:inherit;padding:1px}"
     "caption{display:table-caption;text-align:center}col{display:table-column}colgroup{display:table-column-group}th{font-weight:bold;text-align:center}"
-    "dialog{display:block;position:absolute;left:0;right:0;width:fit-content;height:fit-content;margin:auto;"
-    "border:3px solid black;padding:1em;color:black;background:white}dialog:not([open]){display:none}"
-    "dialog:modal{position:fixed;top:0;bottom:0;overflow:auto}dialog::backdrop{display:block;position:fixed;"
-    "left:0;top:0;right:0;bottom:0;background-color:rgba(0,0,0,.1)}"
-    "[popover]{position:fixed;left:0;top:0;right:0;bottom:0;width:fit-content;height:fit-content;margin:auto;border:2px solid black;padding:.25em;overflow:auto;color:black;background-color:white}"
+    "dialog{display:block;position:absolute;left:12px;right:12px;width:fit-content;height:fit-content;margin:auto;"
+    "border:1px solid light-dark(#d7dcd8,#2f3633);border-radius:10px;padding:20px 24px;color:light-dark(#1e2321,#eef1ef);"
+    "background-color:light-dark(#fdfdfc,#1d2220);box-shadow:0 2px 0 1px light-dark(rgba(30,35,33,.06),rgba(0,0,0,.28)),0 5px 0 2px light-dark(rgba(30,35,33,.04),rgba(0,0,0,.18))}dialog:not([open]){display:none}"
+    "dialog:modal{position:fixed;top:12px;bottom:12px;max-height:calc(100% - 66px);overflow:auto}dialog::backdrop{display:block;position:fixed;"
+    "left:0;top:0;right:0;bottom:0;background-color:light-dark(rgba(30,35,33,.18),rgba(10,12,11,.48))}"
+    "[popover]{position:fixed;left:12px;top:12px;right:12px;bottom:12px;width:fit-content;height:fit-content;max-height:calc(100% - 46px);margin:auto;"
+    "border:1px solid light-dark(#d7dcd8,#2f3633);border-radius:10px;padding:10px 14px;overflow:auto;"
+    "color:light-dark(#1e2321,#eef1ef);background-color:light-dark(#fdfdfc,#1d2220);"
+    "box-shadow:0 2px 0 1px light-dark(rgba(30,35,33,.06),rgba(0,0,0,.28)),0 5px 0 2px light-dark(rgba(30,35,33,.04),rgba(0,0,0,.18))}"
     "[popover]:not(:popover-open):not(dialog[open]){display:none}"
-    "[popover]::backdrop{display:block;position:fixed;left:0;top:0;right:0;bottom:0;background-color:transparent}"
+    "[popover]::backdrop{display:block;position:fixed;left:0;top:0;right:0;bottom:0;background-color:transparent;pointer-events:none}"
     "slot{display:contents}head,style,title,link,meta,script,template,rp{display:none}body{margin:8px}p,blockquote,pre,ul,ol,dl{margin:1em 0}"
     "h1{font-size:2em;font-weight:bold;margin:.67em 0}h2{font-size:1.5em;font-weight:bold;margin:.83em 0}"
     "h3{font-size:1.17em;font-weight:bold;margin:1em 0}h4,h5,h6,b,strong{font-weight:bold}i,em{font-style:italic}"
-    "a:any-link,area:any-link{text-decoration:underline}u,ins{text-decoration:underline}s,strike,del{text-decoration:line-through}"
-    "pre{white-space:pre;font-family:monospace}code,kbd,samp{font-family:monospace}"
-    "button,input,select,textarea{display:inline-block;font-family:sans-serif;font-size:13.333333px;line-height:normal;"
-    "color:black;background-color:white;border:2px solid #777;padding:2px}button{background-color:#efefef;border:1px solid #767676;border-radius:2px;text-align:center}input{overflow:hidden}input[type=hidden i]{display:none!important}textarea{white-space:pre-wrap;overflow:auto}textarea[wrap=off i]{white-space:pre}"
-    "input::placeholder,textarea::placeholder{color:#757575}"
-    "input[type=number i]{appearance:auto}input[type=number i]::-webkit-inner-spin-button{appearance:auto;display:inline-block;opacity:0}"
-    "input[type=number i]:hover::-webkit-inner-spin-button,input[type=number i]:focus::-webkit-inner-spin-button{opacity:1}"
+    "a:any-link,area:any-link{text-decoration:underline;color:light-dark(#2f6973,#6eb0bc)}u,ins{text-decoration:underline}s,strike,del{text-decoration:line-through}"
+    "pre{white-space:pre;font-family:monospace}code,kbd,samp{font-family:monospace}";
+static const char ua_css_controls[]=
+    "button,input,select,textarea{display:inline-block;font-family:sans-serif;font-size:13.333333px;line-height:1.4;"
+    "color:light-dark(#1e2321,#eef1ef);background-color:light-dark(#e9ecea,#0f1211);"
+    "border:1px solid light-dark(#d7dcd8,#2f3633);border-radius:6px;padding:7px 12px}"
+    "select{background-color:light-dark(#fdfdfc,#1d2220);padding:5px 12px;box-shadow:inset 0 1px 0 light-dark(rgba(255,255,255,.85),rgba(255,255,255,.06))}"
+    "select[multiple]{padding:4px;border-radius:10px;box-shadow:none}"
+    "button{box-sizing:border-box;background-color:light-dark(#fdfdfc,#1d2220);border:1px solid light-dark(#b0b9b4,#525e59);"
+    "border-radius:6px;padding:7px 14px;text-align:center;box-shadow:inset 0 1px 0 light-dark(rgba(255,255,255,.95),rgba(255,255,255,.06))}"
+    "input{overflow:hidden}input[type=hidden i]{display:none!important}textarea{white-space:pre-wrap;overflow:auto;padding:10px 12px;line-height:1.5}textarea[wrap=off i]{white-space:pre}"
+    "input::placeholder,textarea::placeholder{color:light-dark(#646d69,#97a29d)}"
+    "input[type=number i]{appearance:auto}input[type=number i]::-webkit-inner-spin-button{appearance:auto;display:inline-block;opacity:1}"
     "input[type=file i]{border:0;padding:0;white-space:nowrap;background-color:transparent;overflow:visible}"
-    "input[type=file i]::file-selector-button{display:inline-block;border:1px solid #767676;border-radius:3px;padding:2px 6px;margin-inline-end:4px;background-color:#eee;color:#171717;white-space:nowrap}"
+    "input[type=file i]::file-selector-button{display:inline-block;border:1px solid light-dark(#b0b9b4,#525e59);border-radius:6px;"
+    "padding:6px 12px;margin-inline-end:8px;background-color:light-dark(#fdfdfc,#1d2220);color:light-dark(#1e2321,#eef1ef);"
+    "box-shadow:inset 0 1px 0 light-dark(rgba(255,255,255,.9),rgba(255,255,255,.06));white-space:nowrap}"
     "input[type=image i]{padding:0;border:0;background-color:transparent}"
-    "input[type=button i],input[type=submit i],input[type=reset i]{box-sizing:border-box;background-color:#eee;text-align:center;padding:1px 6px}"
-    "input[type=checkbox i],input[type=radio i]{box-sizing:border-box;width:18px;height:18px;padding:3px;border-width:1px;border-radius:3px}"
-    "input[type=radio i]{border-radius:50%}input:checked{background-color:#1469df;border-color:#1469df;color:white}"
-    "input:focus{border-color:#1469df}input:disabled{opacity:.5}"
-    ":focus-visible{outline:2px auto #1469df}"
-    "input[type=range i]{touch-action:pan-y;margin:2px;border:0;padding:0;background-color:transparent;color:#0075ff;overflow:visible}"
-    "input[type=range i]:hover{color:#005cc8}input[type=range i]:active{color:#3793ff}"
-    "progress{display:inline-block;width:10em;height:1em;color:#1469df}"
+    "input[type=color i]{background-color:light-dark(#fdfdfc,#1d2220);padding:4px}"
+    "input[type=button i],input[type=submit i],input[type=reset i]{box-sizing:border-box;background-color:light-dark(#fdfdfc,#1d2220);"
+    "border:1px solid light-dark(#b0b9b4,#525e59);border-radius:6px;text-align:center;padding:7px 14px;"
+    "box-shadow:inset 0 1px 0 light-dark(rgba(255,255,255,.95),rgba(255,255,255,.06))}";
+static const char ua_css_states[]=
+    "button:not(:disabled):hover,input[type=button i]:not(:disabled):hover,input[type=reset i]:not(:disabled):hover,select:not(:disabled):hover,"
+    "input[type=date i]:not(:disabled):hover,input[type=time i]:not(:disabled):hover,input[type=month i]:not(:disabled):hover,"
+    "input[type=week i]:not(:disabled):hover,input[type=datetime-local i]:not(:disabled):hover,input[type=color i]:not(:disabled):hover"
+    "{background-color:light-dark(#e9ecea,#262c29);border-color:light-dark(#b0b9b4,#525e59)}"
+    "button:not(:disabled):active,input[type=button i]:not(:disabled):active,input[type=reset i]:not(:disabled):active{background-color:light-dark(#dfe4e1,#141716);box-shadow:inset 0 1px 2px light-dark(rgba(30,35,33,.10),rgba(0,0,0,.32))}"
+    "input[type=submit i]{background-color:light-dark(#2f6973,#6eb0bc);border-color:light-dark(#2f6973,#6eb0bc);color:light-dark(#fdfdfc,#141716);"
+    "box-shadow:inset 0 1px 0 light-dark(rgba(255,255,255,.22),rgba(255,255,255,.28))}"
+    "input[type=submit i]:not(:disabled):hover{background-color:light-dark(#25555e,#82beca);border-color:light-dark(#25555e,#82beca)}"
+    "input[type=submit i]:not(:disabled):active{background-color:light-dark(#1c434a,#5a9aa6);border-color:light-dark(#1c434a,#5a9aa6)}"
+    "input:not([type=checkbox i]):not([type=radio i]):not([type=submit i]):not([type=button i]):not([type=reset i]):not([type=range i]):not([type=file i]):not([type=image i]):not([type=color i]):focus,textarea:focus{background-color:light-dark(#fdfdfc,#1d2220);border-color:light-dark(#2f6973,#6eb0bc);outline:2px solid light-dark(rgba(47,105,115,.30),rgba(110,176,188,.35))}"
+    "select:focus{background-color:light-dark(#fdfdfc,#1d2220);border-color:light-dark(#2f6973,#6eb0bc);outline:2px solid light-dark(rgba(47,105,115,.30),rgba(110,176,188,.35))}"
+    "input:user-invalid,textarea:user-invalid,input[aria-invalid=true i],textarea[aria-invalid=true i]{background-color:light-dark(#fdfdfc,#0f1211);border-color:light-dark(#c63d30,#e06b5e)}"
+    "input:user-invalid:focus,textarea:user-invalid:focus,input[aria-invalid=true i]:focus,textarea[aria-invalid=true i]:focus{border-color:light-dark(#c63d30,#e06b5e);outline:2px solid light-dark(rgba(198,61,48,.30),rgba(224,107,94,.32))}"
+    "input[type=checkbox i],input[type=radio i]{box-sizing:border-box;width:16px;height:16px;padding:0;"
+    "background-color:light-dark(#fdfdfc,#1d2220);border:1px solid light-dark(#b0b9b4,#525e59);border-radius:4px}"
+    "input[type=radio i]{border-radius:50%}"
+    "input[type=checkbox i]:not(:disabled):hover,input[type=radio i]:not(:disabled):hover,input[type=checkbox i]:focus,input[type=radio i]:focus{border-color:light-dark(#2f6973,#6eb0bc)}"
+    "input[type=checkbox i]:checked,input[type=checkbox i]:indeterminate,input[type=radio i]:checked{background-color:light-dark(#2f6973,#6eb0bc);border-color:light-dark(#2f6973,#6eb0bc);color:light-dark(#fdfdfc,#141716)}"
+    "button:disabled,input[type=button i]:disabled,input[type=reset i]:disabled{background-color:light-dark(#f4f5f3,#0f1211);border-color:light-dark(#d7dcd8,#2f3633);color:light-dark(#69726e,#808b86);box-shadow:none}"
+    "input:disabled,select:disabled,textarea:disabled{opacity:.55;box-shadow:none}"
+    "input[type=checkbox i]:disabled,input[type=radio i]:disabled{opacity:.45}"
+    "input[type=checkbox i]:disabled:not(:checked):not(:indeterminate),input[type=radio i]:disabled:not(:checked){background-color:light-dark(#e9ecea,#0f1211);border-color:light-dark(#d7dcd8,#2f3633)}"
+    ":focus-visible{outline:2px solid light-dark(rgba(47,105,115,.30),rgba(110,176,188,.35))}"
+    "input[type=range i]{touch-action:pan-y;margin:2px;border:0;padding:0;background-color:transparent;color:light-dark(#2f6973,#6eb0bc);overflow:visible}"
+    "input[type=range i]:hover{color:light-dark(#25555e,#82beca)}input[type=range i]:active{color:light-dark(#1c434a,#5a9aa6)}"
+    "progress{display:inline-block;width:10em;height:1em;color:light-dark(#2f6973,#6eb0bc)}"
+    "audio:not([controls]){display:none}audio[controls]{display:inline-block}video{display:inline-block}"
     "@media (scripting){noscript{display:none!important}}"
     "[hidden]{display:none}";
 /* HTML rendering rules apply only to HTML subjects. A foreign element may
@@ -597,7 +633,11 @@ AsterStatus css_document_style_create(AsterDocument *document,const CssComputeEn
     CssDocumentStyle *d=aster_allocate(document->owner,sizeof(*d)); if (!d) return ASTER_NOMEM;
     *d=(CssDocumentStyle){.document=document,.owner=document->owner,.environment=*environment,.dirty=true};
     d->environment.scripting=document->script!=NULL;
-    AsterStatus status=css_sheet_parse(d->owner,ua_css,sizeof(ua_css)-1,&d->ua);
+    char ua_buf[sizeof(ua_css_base)+sizeof(ua_css_controls)+sizeof(ua_css_states)-2];
+    memcpy(ua_buf,ua_css_base,sizeof(ua_css_base)-1);
+    memcpy(ua_buf+sizeof(ua_css_base)-1,ua_css_controls,sizeof(ua_css_controls)-1);
+    memcpy(ua_buf+sizeof(ua_css_base)+sizeof(ua_css_controls)-2,ua_css_states,sizeof(ua_css_states));
+    AsterStatus status=css_sheet_parse(d->owner,ua_buf,sizeof(ua_buf)-1,&d->ua);
     if(status==ASTER_OK)status=css_sheet_parse(d->owner,html_direction_css,sizeof(html_direction_css)-1,&d->html_direction);
     if (status==ASTER_OK) status=css_cascade_create(d->owner,&d->cascade);
     if (status==ASTER_OK) css_cascade_require_supported(d->cascade);

@@ -75,15 +75,17 @@ static void progress_bar(State *s, AsterBackend backend, uint32_t *pixels)
     OK(render(s,pixels));
     const uint32_t *row=pixels+8*240;
     uint32_t filled=row[20], track=row[130];
-    CHECK(filled!=track && row[47]==filled && row[48]==track);
+    CHECK(filled!=track && row[45]==filled && row[48]==track);
     evaluate(s,"bar.value=7");
-    OK(render(s,pixels)); CHECK(row[111]==filled && row[112]==track);
+    OK(render(s,pixels)); CHECK(row[109]==filled && row[112]==track);
     evaluate(s,"bar.setAttribute('dir','rtl')");
-    OK(render(s,pixels)); CHECK(row[47]==track && row[48]==filled);
+    OK(render(s,pixels)); CHECK(row[47]==track && row[50]==filled);
     evaluate(s,"bar.removeAttribute('value')");
-    OK(render(s,pixels)); CHECK(row[3]==track && row[35]==filled && row[55]==track && row[65]==filled);
+    OK(render(s,pixels)); CHECK(row[20]==track && row[130]==filled);
     evaluate(s,"bar.style.width='80px';bar.style.height='24px';bar.style.color='red';bar.value=10");
-    OK(render(s,pixels)); CHECK(row[8]!=filled && row[8]!=track && row[79]==row[8] && row[80]!=row[8]);
+    OK(render(s,pixels));
+    const uint32_t *mid=pixels+12*240;
+    CHECK(mid[8]!=filled && mid[8]!=track && mid[77]==mid[8] && mid[80]!=mid[8]);
     destroy(s);
 }
 

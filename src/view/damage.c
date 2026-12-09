@@ -543,6 +543,7 @@ AsterStatus aster_view_render_changes(AsterView *v,AsterDrawTarget t,bool lost,A
     if(lost || old.pixels!=t.pixels || old.width!=t.width || old.height!=t.height || old.stride_pixels!=t.stride_pixels){
         view_damage_reason(v,"target");v->damage_reason="target";
         v->awaiting_present=(AsterPixelRect){0};v->present_regions.count=0;
+        if(v->ui)v->ui->presented=false;
     }
     /* A callback budget can split one rendering opportunity across pumps. */
     if(v->owner->rendering && !v->owner->pumping){*out=v->awaiting_present;v->render_reason="frame-pending";return ASTER_OK;}
@@ -556,38 +557,57 @@ AsterStatus aster_view_render_changes(AsterView *v,AsterDrawTarget t,bool lost,A
     uint64_t t1 = prof ? aster_now_ns(v->owner) : 0;
     v->frame_ready=false;
     if(status!=ASTER_OK){view_damage_reason(v,"retry");return status;}
-    if(v->ui && (v->ui->dirty || v->ui->moving))view_damage_reason(v,"overlay");
+    if(v->ui)view_ui_tick(v);
+    AsterPixelRect ui_partial_clip={0};
+    bool ui_partial=false;
+    if(v->ui && (v->ui->dirty || v->ui->moving)){
+        if(!v->damage_all && !v->pending_regions.count && !v->damage.width &&
+           view_ui_can_partial_paint(v,&ui_partial_clip)){
+            ui_partial=true;
+        }else{
+            view_damage_reason(v,"overlay");
+        }
+    }
     Aster *a=v->owner;v->busy=true;++a->callback_depth;
     status=aster_graphics_target(v->graphics,t);
 
-    if(status==ASTER_OK)status=view_prepare_paint(v);
+    if(status==ASTER_OK && !ui_partial)status=view_prepare_paint(v);
     uint64_t t2 = prof ? aster_now_ns(v->owner) : 0;
-    expand_effects(v);
-    if(v->damage.width && v->ui)view_damage_reason(v,"overlay");
-    AsterPixelRect region=v->damage_all?(AsterPixelRect){0,0,t.width,t.height}:v->damage;
+    if(!ui_partial){
+        expand_effects(v);
+        if(v->damage.width && v->ui)view_damage_reason(v,"overlay");
+    }
+    AsterPixelRect region=ui_partial?ui_partial_clip:(v->damage_all?(AsterPixelRect){0,0,t.width,t.height}:v->damage);
     unsigned reg_cnt = v->pending_regions.count;
-    bool was_all = v->damage_all;
-    const char *was_reason = v->damage_reason ? v->damage_reason : "-";
+    bool was_all = !ui_partial && v->damage_all;
+    const char *was_reason = ui_partial ? "overlay-partial" : (v->damage_reason ? v->damage_reason : "-");
     AsterPixelRect clusters[VIEW_DAMAGE_LIMIT];
     unsigned nc = 0;
     if(status==ASTER_OK && region.width) {
-        aster_acc2d_begin_frame(v->graphics);
-        if(v->damage_all)status=view_render_region(v,(AsterPixelRect){0});
-        else if(v->pending_regions.count>1){
-            nc=cluster_regions(&v->pending_regions,clusters);
-            for(unsigned i=0;i<nc && status==ASTER_OK;++i)
-                status=view_render_region(v,clusters[i]);
-        }else if(v->pending_regions.count==1){
-            clusters[0]=v->pending_regions.rects[0];
+        if(ui_partial){
+            clusters[0]=ui_partial_clip;
             nc=1;
-            status=view_render_region(v,clusters[0]);
-        }
-        AsterStatus est = aster_acc2d_end_frame(v->graphics);
-        if(status==ASTER_OK && est!=ASTER_OK)status=est;
-        view_group_finish_frame(&v->compositor);
-        if(status==ASTER_OK && v->ui){
             status=aster_graphics_sync_target_cpu(v->graphics);
-            if(status==ASTER_OK)status=view_ui_paint(v,t);
+            if(status==ASTER_OK)status=view_ui_paint_partial(v,t,ui_partial_clip);
+        }else{
+            aster_acc2d_begin_frame(v->graphics);
+            if(v->damage_all)status=view_render_region(v,(AsterPixelRect){0});
+            else if(v->pending_regions.count>1){
+                nc=cluster_regions(&v->pending_regions,clusters);
+                for(unsigned i=0;i<nc && status==ASTER_OK;++i)
+                    status=view_render_region(v,clusters[i]);
+            }else if(v->pending_regions.count==1){
+                clusters[0]=v->pending_regions.rects[0];
+                nc=1;
+                status=view_render_region(v,clusters[0]);
+            }
+            AsterStatus est = aster_acc2d_end_frame(v->graphics);
+            if(status==ASTER_OK && est!=ASTER_OK)status=est;
+            view_group_finish_frame(&v->compositor);
+            if(status==ASTER_OK && v->ui){
+                status=aster_graphics_sync_target_cpu(v->graphics);
+                if(status==ASTER_OK)status=view_ui_paint(v,t);
+            }
         }
     }
     uint64_t t3 = prof ? aster_now_ns(v->owner) : 0;

@@ -1,0 +1,464 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Aster Native UI · RK3506 Showcase</title>
+<style>
+@font-face {
+  font-family: 'Noto Sans SC';
+  src: url('NotoSansCJKsc-Regular.otf') format('opentype');
+  font-weight: 400;
+}
+:root { color-scheme: light; }
+:root.dark { color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%;
+  background: light-dark(#f4f5f3, #141716);
+  color: light-dark(#1e2321, #eef1ef);
+  font-family: 'Noto Sans SC', 'Noto Sans', sans-serif;
+  font-size: 13px; line-height: 1.45;
+  overflow: hidden;
+}
+.topbar {
+  height: 50px; padding: 0 24px;
+  background: light-dark(#fdfdfc, #1d2220);
+  border-bottom: 1px solid light-dark(#d7dcd8, #2f3633);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand-dot { width: 10px; height: 10px; border-radius: 50%; background: light-dark(#2f6973, #6eb0bc); }
+.brand h1 { margin: 0; font-size: 15px; font-weight: 600; }
+.brand span { font-size: 12px; color: light-dark(#646d69, #97a29d); }
+.tabs { display: flex; gap: 8px; align-items: center; }
+.tab {
+  appearance: none; border: 1px solid transparent; background: transparent;
+  color: light-dark(#4e5753, #a6b2ad);
+  padding: 6px 14px; border-radius: 6px; font-size: 13px; font-family: inherit;
+  box-shadow: none; cursor: pointer;
+}
+.tab.active {
+  background: light-dark(#2f6973, #6eb0bc);
+  border-color: light-dark(#2f6973, #6eb0bc);
+  color: light-dark(#fdfdfc, #141716);
+}
+.stage {
+  height: 670px; overflow-y: auto;
+  padding: 18px 24px 20px;
+}
+.pane { display: none; flex-direction: column; gap: 14px; max-width: 1232px; margin: 0 auto; }
+.pane.active { display: flex; }
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.card {
+  background: light-dark(#fdfdfc, #1d2220);
+  border: 1px solid light-dark(#d7dcd8, #2f3633);
+  border-radius: 10px; padding: 14px 18px;
+  display: flex; flex-direction: column; gap: 11px;
+}
+.card-hdr {
+  display: flex; align-items: baseline; justify-content: space-between;
+  border-bottom: 1px solid light-dark(#e9ecea, #262c29); padding-bottom: 7px;
+}
+.card-hdr h2 { margin: 0; font-size: 14px; font-weight: 600; }
+.meta { font-size: 11px; color: light-dark(#646d69, #97a29d); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.col { display: flex; flex-direction: column; gap: 5px; }
+.field-lbl { font-size: 12px; color: light-dark(#646d69, #97a29d); }
+.inline-lbl { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.swatch-row { display: flex; gap: 6px; align-items: center; }
+.swatch { width: 16px; height: 16px; border-radius: 4px; border: 1px solid light-dark(rgba(30,35,33,.14), rgba(255,255,255,.16)); }
+.log-box {
+  background: light-dark(#e9ecea, #0f1211);
+  border: 1px solid light-dark(#d7dcd8, #2f3633);
+  border-radius: 6px; padding: 8px 11px;
+  font-size: 12px; color: light-dark(#424b47, #b7c2bd);
+  min-height: 36px; display: flex; align-items: center;
+}
+.sel-box {
+  background: light-dark(#f4f5f3, #141716);
+  border: 1px solid light-dark(#d7dcd8, #2f3633);
+  border-radius: 6px; padding: 9px 12px; font-size: 12.5px; line-height: 1.55;
+}
+textarea { width: 100%; height: 76px; }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-dot"></span>
+    <h1>Aster Native UI</h1>
+    <span id="hdr-sub">RK3506 · Porcelain &amp; Celadon · 1280×720</span>
+  </div>
+  <nav class="tabs">
+    <button type="button" class="tab active" data-tab="controls">1. 基础控件 (Light)</button>
+    <button type="button" class="tab" data-tab="overlays">2. 浮层 / 选择器 / 媒体</button>
+    <button type="button" class="tab" data-tab="dark">3. 乌釉暗色 (Dark)</button>
+  </nav>
+</header>
+
+<div class="stage">
+  <!-- PANE 1: CONTROLS (LIGHT) -->
+  <section id="pane-controls" class="pane active">
+    <div class="card">
+      <div class="card-hdr">
+        <h2>瓷釉色板与原生按钮 (纯内核 UA 样式)</h2>
+        <div class="swatch-row">
+          <span class="swatch" style="background:#f4f5f3"></span>
+          <span class="swatch" style="background:#fdfdfc"></span>
+          <span class="swatch" style="background:#e9ecea"></span>
+          <span class="swatch" style="background:#2f6973"></span>
+          <span class="swatch" style="background:#e5eff1"></span>
+          <span class="swatch" style="background:#2e826e"></span>
+          <span class="swatch" style="background:#d98a2b"></span>
+          <span class="swatch" style="background:#c63d30"></span>
+        </div>
+      </div>
+      <div class="row">
+        <input type="submit" value="Apply Glaze (Primary)">
+        <button type="button">Secondary Button</button>
+        <input type="button" value="Input Button">
+        <input type="reset" value="Reset">
+        <button type="button" disabled>Disabled</button>
+        <span class="meta" style="margin-left:auto">Tab 切焦 / 悬停白瓷触觉态</span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-hdr">
+          <h2>文本、数值微调、校验态与多行域</h2>
+          <span class="meta">Recessed #E9ECEA → Focus #FDFDFC</span>
+        </div>
+        <div class="row">
+          <div class="col" style="flex:1;min-width:150px">
+            <span class="field-lbl">Hostname</span>
+            <input type="text" value="aster-rk3506.local" style="width:100%">
+          </div>
+          <div class="col" style="flex:1;min-width:130px">
+            <span class="field-lbl">Invalid (朱砂红)</span>
+            <input type="text" value="80" aria-invalid="true" style="width:100%">
+          </div>
+          <div class="col" style="width:104px">
+            <span class="field-lbl">Number Spin</span>
+            <input type="number" value="68" min="0" max="100" style="width:100%">
+          </div>
+        </div>
+        <div class="row">
+          <div class="col" style="flex:1;min-width:140px">
+            <span class="field-lbl">Placeholder</span>
+            <input type="text" placeholder="输入设备名称..." style="width:100%">
+          </div>
+          <div class="col" style="flex:1;min-width:130px">
+            <span class="field-lbl">Password</span>
+            <input type="password" value="porcelain2026" style="width:100%">
+          </div>
+          <div class="col" style="flex:1;min-width:130px">
+            <span class="field-lbl">Disabled</span>
+            <input type="text" value="read-only-node" disabled style="width:100%">
+          </div>
+        </div>
+        <div class="col">
+          <span class="field-lbl">Scrollable Textarea</span>
+          <textarea>Aster Native UI — Porcelain &amp; Celadon (RK3506)
+Line 2: 影青沉青 #2F6973 配定窑白瓷底盘 #F4F5F3
+Line 3: 滚轮或拖动右侧透明轨道胶囊滑块验收
+Line 4: 零外部样式依赖，纯内核 UA 默认渲染
+Line 5: ARMv7 NEON + RGA 硬件合成管线</textarea>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <h2>勾选、滑块、进度条与下拉选择</h2>
+          <span class="meta">Celadon #2F6973 · Pill Tracks</span>
+        </div>
+        <div class="row">
+          <label class="inline-lbl"><input type="checkbox" checked> Checked</label>
+          <label class="inline-lbl"><input type="checkbox" id="cb-indet"> Indeterminate</label>
+          <label class="inline-lbl"><input type="checkbox"> Unchecked</label>
+          <label class="inline-lbl"><input type="checkbox" checked disabled> Disabled</label>
+        </div>
+        <div class="row">
+          <label class="inline-lbl"><input type="radio" name="r1" checked> Porcelain Light</label>
+          <label class="inline-lbl"><input type="radio" name="r1"> Tenmoku Dark</label>
+          <label class="inline-lbl"><input type="radio" name="r1" disabled> Locked</label>
+        </div>
+        <div class="row">
+          <span class="field-lbl">Range:</span>
+          <input id="rng-main" type="range" min="0" max="100" value="68" style="width:190px">
+          <span id="rng-val" class="meta" style="width:32px">68%</span>
+          <input type="range" min="0" max="100" value="44" style="width:140px;accent-color:#c63d30">
+        </div>
+        <div class="row">
+          <span class="field-lbl">Progress:</span>
+          <progress id="prg-main" value="68" max="100" style="width:190px"></progress>
+          <progress style="width:140px"></progress>
+        </div>
+        <div class="row" style="align-items:flex-start">
+          <div class="col" style="flex:1">
+            <span class="field-lbl">Dropdown Select</span>
+            <select style="width:100%">
+              <option>Cairo / Pixman (NEON)</option>
+              <option selected>RGA Direct Scanout</option>
+              <option>ThorVG Software</option>
+              <option>DRM KMS Primary</option>
+            </select>
+          </div>
+          <div class="col" style="flex:1">
+            <span class="field-lbl">Multi-select Listbox</span>
+            <select multiple size="4" style="width:100%">
+              <option selected>Porcelain Surface</option>
+              <option>Imperial Celadon</option>
+              <option selected>Hairline Border</option>
+              <option>Tenmoku Dark</option>
+            </select>
+          </div>
+        </div>
+        <div class="sel-box">
+          Aster 运行时原生控件基线：零框架、零 CSS 覆盖，直接提供 <a href="javascript:void(0)" id="lnk-goto-ov">浮层、滚轮选择器与媒体播放器 →</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PANE 2: OVERLAYS, PICKERS & MEDIA -->
+  <section id="pane-overlays" class="pane">
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-hdr">
+          <h2>系统浮层与 5 种 Toast (顶部居中 · 弹窗居中)</h2>
+          <span class="meta">aster.ui async API</span>
+        </div>
+        <div class="row">
+          <button type="button" id="b-alert">aster.ui.alert()</button>
+          <button type="button" id="b-confirm">aster.ui.confirm()</button>
+          <input type="submit" id="b-prompt" value="aster.ui.prompt()">
+          <button type="button" id="b-prog">Progress</button>
+          <button type="button" id="b-prog-indet">Indeterminate</button>
+        </div>
+        <div class="row">
+          <button type="button" id="t-none">Toast None</button>
+          <button type="button" id="t-info">Info</button>
+          <button type="button" id="t-ok">Success (×)</button>
+          <button type="button" id="t-warn">Warning (×)</button>
+          <button type="button" id="t-err">Error (×)</button>
+        </div>
+        <span class="meta">提醒类 Toast/Progress 顶部居中；轻量弹窗居中；重选择器在 RK3506 横屏自动停靠右侧抽屉。</span>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <h2>原生选择器 (整框可点击 · 右侧抽屉 · 类 iOS 3D 滚轮)</h2>
+          <span class="meta">Color · Date · Time · Month · DateTime</span>
+        </div>
+        <div class="row">
+          <button type="button" id="b-dialog">Open &lt;dialog&gt;</button>
+          <button type="button" popovertarget="pop-demo">Toggle [popover]</button>
+          <input id="p-color" type="color" value="#2f6973">
+          <input id="p-date" type="date" value="2026-12-09">
+        </div>
+        <div class="row">
+          <input id="p-time" type="time" value="15:30">
+          <input id="p-month" type="month" value="2026-12">
+          <input id="p-dt" type="datetime-local" value="2026-12-09T15:30">
+        </div>
+        <span class="meta">直接点击 15:30 / 2026-12-09 整框即可拉起；时间滚轮支持按住拖动、惯性滑行、磁吸对齐和滚轮。</span>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-hdr">
+          <h2>原生音频播放器 (&lt;audio controls&gt;)</h2>
+          <span class="meta">Play/Pause · Scrub · Mute · Rate</span>
+        </div>
+        <div class="col">
+          <span class="field-lbl">aster_startup_chime.ogg · 48 kHz Stereo</span>
+          <audio id="aud-demo" controls data-duration="228" data-position="84" style="width:100%"></audio>
+        </div>
+        <div class="col">
+          <span class="field-lbl">实时交互日志</span>
+          <div id="log" class="log-box">Ready — 点击任意浮层、整框选择器或媒体控件验收。</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <h2>原生视频播放器 (&lt;video controls&gt;)</h2>
+          <span class="meta">16:9 Viewport · Porcelain Control Bar</span>
+        </div>
+        <video id="vid-demo" controls title="RK3506 Compositor Preview" data-duration="750" data-position="252" style="width:100%;height:230px"></video>
+      </div>
+    </div>
+
+    <dialog id="dlg-demo">
+      <h3 style="margin:0 0 8px">Native &lt;dialog&gt; Surface</h3>
+      <p style="margin:0 0 14px;color:light-dark(#646d69,#97a29d);font-size:13px">纯内核 UA 白瓷边线、圆角与安全边距，全设备屏幕居中展示。</p>
+      <div class="row" style="justify-content:flex-end">
+        <button type="button" id="b-dlg-close">Close</button>
+        <input type="submit" id="b-dlg-ok" value="Confirm">
+      </div>
+    </dialog>
+    <div id="pop-demo" popover>
+      <div style="padding:2px 4px;font-size:13px">
+        <strong>Porcelain Popover</strong><br>
+        <span style="color:light-dark(#646d69,#97a29d)">点击外部或再次点击 Toggle [popover] 关闭。</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- PANE 3: TENMOKU DARK -->
+  <section id="pane-dark" class="pane">
+    <div class="card">
+      <div class="card-hdr">
+        <h2>建窑乌釉暗色模式 (Tenmoku Dark · #141716 / #6EB0BC)</h2>
+        <div class="swatch-row">
+          <span class="swatch" style="background:#141716"></span>
+          <span class="swatch" style="background:#1d2220"></span>
+          <span class="swatch" style="background:#0f1211"></span>
+          <span class="swatch" style="background:#6eb0bc"></span>
+          <span class="swatch" style="background:#1e2e31"></span>
+          <span class="swatch" style="background:#58b59b"></span>
+          <span class="swatch" style="background:#e6a44c"></span>
+          <span class="swatch" style="background:#e06b5e"></span>
+        </div>
+      </div>
+      <div class="row">
+        <input type="submit" id="d-prompt" value="Dark Prompt">
+        <button type="button" id="d-confirm">Dark Confirm</button>
+        <button type="button" id="d-toast">Dark Toast (Top)</button>
+        <input id="d-color" type="color" value="#6eb0bc">
+        <input id="d-date" type="date" value="2026-12-09">
+        <input id="d-time" type="time" value="15:30">
+        <input id="d-month" type="month" value="2026-12">
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-hdr">
+          <h2>暗色输入、选框与音频控件</h2>
+          <span class="meta">Recessed #0F1211 → Focus #1D2220</span>
+        </div>
+        <div class="row">
+          <input type="text" value="aster.tenmoku.local" style="flex:1;min-width:150px">
+          <input type="text" value="invalid_token" aria-invalid="true" style="width:130px">
+          <input type="number" value="72" style="width:100px">
+        </div>
+        <div class="row">
+          <label class="inline-lbl"><input type="checkbox" checked> Checked</label>
+          <label class="inline-lbl"><input type="checkbox" id="d-indet"> Indeterminate</label>
+          <label class="inline-lbl"><input type="checkbox"> Off</label>
+          <label class="inline-lbl"><input type="radio" name="dm" checked> Jade</label>
+          <label class="inline-lbl"><input type="radio" name="dm"> Porcelain</label>
+        </div>
+        <div class="row">
+          <span class="field-lbl">Backlight:</span>
+          <input id="d-rng" type="range" min="0" max="100" value="68" style="width:180px">
+          <span id="d-val" class="meta" style="width:32px">68%</span>
+          <progress id="d-prg" value="68" max="100" style="width:150px"></progress>
+        </div>
+        <audio controls data-duration="228" data-position="96" style="width:100%"></audio>
+      </div>
+
+      <div class="card">
+        <div class="card-hdr">
+          <h2>暗色下拉与视频控件</h2>
+          <span class="meta">Pale Jade Celadon #6EB0BC</span>
+        </div>
+        <div class="row">
+          <select style="flex:1">
+            <option selected>Tenmoku Dark</option>
+            <option>Porcelain Light</option>
+            <option>Auto Follow Host</option>
+          </select>
+        </div>
+        <video controls title="Tenmoku Preview" data-duration="480" data-position="164" style="width:100%;height:208px"></video>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+  const tabs = document.querySelectorAll('.tab');
+  const panes = {
+    controls: document.getElementById('pane-controls'),
+    overlays: document.getElementById('pane-overlays'),
+    dark: document.getElementById('pane-dark')
+  };
+  function switchTab(name) {
+    for (const t of tabs) t.classList.toggle('active', t.dataset.tab === name);
+    for (const k in panes) panes[k].classList.toggle('active', k === name);
+    document.documentElement.classList.toggle('dark', name === 'dark');
+  }
+  for (const t of tabs) t.onclick = () => switchTab(t.dataset.tab);
+  document.getElementById('lnk-goto-ov').onclick = () => switchTab('overlays');
+
+  document.getElementById('cb-indet').indeterminate = true;
+  document.getElementById('d-indet').indeterminate = true;
+
+  const r1 = document.getElementById('rng-main'), p1 = document.getElementById('prg-main'), v1 = document.getElementById('rng-val');
+  r1.addEventListener('input', () => { p1.value = r1.value; v1.textContent = r1.value + '%'; });
+  const rd = document.getElementById('d-rng'), pd = document.getElementById('d-prg'), vd = document.getElementById('d-val');
+  rd.addEventListener('input', () => { pd.value = rd.value; vd.textContent = rd.value + '%'; });
+
+  const log = (msg) => { document.getElementById('log').textContent = msg; };
+  document.getElementById('b-alert').onclick = async () => {
+    await aster.ui.alert('Aster Porcelain & Celadon runtime alert on RK3506.', { title: 'System Notice' });
+    log('aster.ui.alert() closed');
+  };
+  document.getElementById('b-confirm').onclick = async () => {
+    const ok = await aster.ui.confirm('Apply native porcelain theme to active view?', { title: 'Confirm Action' });
+    log('aster.ui.confirm() -> ' + ok);
+  };
+  document.getElementById('b-prompt').onclick = async () => {
+    const val = await aster.ui.prompt('Enter a unique identifier for the isolated runtime session.', 'porcelain-shell-02', { title: 'Rename workspace container' });
+    log('aster.ui.prompt() -> ' + JSON.stringify(val));
+  };
+  document.getElementById('t-none').onclick = () => { aster.ui.toast('Plain porcelain notice (type: none)'); log('toast(none)'); };
+  document.getElementById('t-info').onclick = () => { aster.ui.toast('Checking compositor firmware…', { type: 'info' }); log('toast(info)'); };
+  document.getElementById('t-ok').onclick = () => {
+    const t = aster.ui.toast('Display profile synced to 1280×720', { type: 'success', closable: true, duration: 0 });
+    t.closed.then(r => log('toast(success) -> ' + r));
+  };
+  document.getElementById('t-warn').onclick = () => { aster.ui.toast('Thermal limit approaching (78°C)', { type: 'warning', closable: true, duration: 5000 }); log('toast(warning)'); };
+  document.getElementById('t-err').onclick = () => { aster.ui.toast('IPC port must be between 1024 and 65535', { type: 'error', closable: true, duration: 5000 }); log('toast(error)'); };
+  document.getElementById('b-prog').onclick = async () => {
+    let step = 0;
+    const job = aster.ui.progress({ message: 'Compiling WebAssembly cache…', value: 0, max: 100, cancellable: true });
+    const timer = setInterval(() => {
+      step += 10;
+      if (step >= 100) { job.update(100); job.close(); }
+      else job.update({ value: step, message: 'Compiling WebAssembly cache… ' + step + '%' });
+    }, 240);
+    const reason = await job.closed;
+    clearInterval(timer);
+    log('progress -> ' + reason);
+    aster.ui.toast(reason === 'cancelled' ? 'Task cancelled' : 'Cache compiled', { type: reason === 'cancelled' ? 'warning' : 'success' });
+  };
+  document.getElementById('b-prog-indet').onclick = async () => {
+    const job = aster.ui.progress({ message: 'Scanning device providers…', cancellable: true });
+    log('indeterminate -> ' + await job.closed);
+  };
+
+  const dlg = document.getElementById('dlg-demo');
+  document.getElementById('b-dialog').onclick = () => dlg.showModal();
+  document.getElementById('b-dlg-close').onclick = () => { dlg.close('cancel'); log('<dialog> closed: cancel'); };
+  document.getElementById('b-dlg-ok').onclick = () => { dlg.close('ok'); log('<dialog> closed: ok'); };
+
+  for (const id of ['p-color', 'p-date', 'p-time', 'p-month', 'p-dt']) {
+    const el = document.getElementById(id);
+    el.addEventListener('change', () => log(id + ' changed -> ' + el.value));
+  }
+  for (const id of ['aud-demo', 'vid-demo']) {
+    const m = document.getElementById(id);
+    for (const ev of ['play', 'pause', 'timeupdate', 'volumechange', 'ratechange']) {
+      m.addEventListener(ev, () => log(id + ': ' + ev));
+    }
+  }
+  document.getElementById('d-prompt').onclick = () => aster.ui.prompt('Tenmoku dark prompt input', 'tenmoku-01', { title: 'Dark Prompt' });
+  document.getElementById('d-confirm').onclick = () => aster.ui.confirm('Switch device display to Tenmoku Dark?', { title: 'Dark Confirm' });
+  document.getElementById('d-toast').onclick = () => aster.ui.toast('Tenmoku dark glaze active', { type: 'info', closable: true });
+</script>
+</body>
+</html>

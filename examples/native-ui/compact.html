@@ -1,0 +1,103 @@
+<!doctype html>
+<!-- Aster | A S T E R | 2026-12-09
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8">
+<title>Aster Native UI — 4. Embedded 390px</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  html { color-scheme: light; }
+  .shell {
+    max-width: 390px;
+    margin: 18px auto 32px;
+    padding: 16px;
+    background: #f4f5f3;
+    border: 1px solid #d7dcd8;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .shell-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #d7dcd8;
+  }
+  .shell-hdr h1 { margin: 0; font-size: 18px; }
+  .full { width: 100%; }
+  .split { display: flex; gap: 8px; }
+  .split > * { flex: 1; }
+</style>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-dot"></span>
+    <span class="brand-title">Aster Native UI</span>
+    <span class="brand-sub">390px Embedded Device Specimen</span>
+  </div>
+  <nav class="nav">
+    <a href="index.html">1. Controls (Light)</a>
+    <a href="overlays.html">2. Overlays &amp; Pickers</a>
+    <a href="dark.html">3. Dark Mode</a>
+    <a class="active" href="compact.html">4. 390px Embedded</a>
+  </nav>
+</header>
+
+<div class="shell">
+  <div class="shell-hdr">
+    <h1>Device Console</h1>
+    <span class="meta">390px · 1x Touch</span>
+  </div>
+
+  <div class="card" style="padding:12px">
+    <div class="col">
+      <span class="field-lbl">Device Node</span>
+      <input id="dev-name" class="full" type="text" value="aster-kiosk-04">
+    </div>
+    <div class="col">
+      <span class="field-lbl">Display Mode</span>
+      <select class="full">
+        <option selected>Porcelain Daylight</option>
+        <option>Tenmoku Night</option>
+        <option>High Contrast</option>
+      </select>
+    </div>
+    <div class="row" style="justify-content:space-between">
+      <span class="field-lbl">Status Accent</span>
+      <input type="color" value="#2f6973">
+    </div>
+  </div>
+
+  <div class="card" style="padding:12px">
+    <div class="row" style="justify-content:space-between">
+      <span class="field-lbl">Backlight</span>
+      <span id="c-val" class="meta">72%</span>
+    </div>
+    <input id="c-rng" class="full" type="range" min="0" max="100" value="72">
+    <progress id="c-prg" class="full" value="72" max="100"></progress>
+    <div class="row" style="justify-content:space-between;padding-top:4px">
+      <label class="inline-lbl"><input type="checkbox" checked> Auto Dim</label>
+      <label class="inline-lbl"><input type="checkbox"> Kiosk Lock</label>
+    </div>
+  </div>
+
+  <div class="split">
+    <button type="button" id="c-reboot">Restart</button>
+    <input type="submit" id="c-save" value="Save Config">
+  </div>
+</div>
+
+<script>
+  const rng = document.getElementById('c-rng');
+  const prg = document.getElementById('c-prg');
+  const val = document.getElementById('c-val');
+  rng.addEventListener('input', () => { prg.value = Number(rng.value); val.textContent = rng.value + '%'; });
+  document.getElementById('c-save').onclick = () => aster.ui.toast('Saved ' + document.getElementById('dev-name').value);
+  document.getElementById('c-reboot').onclick = async () => {
+    if (await aster.ui.confirm('Restart device node now?')) {
+      const job = aster.ui.progress({ message: 'Restarting runtime…', cancellable: true });
+      setTimeout(() => job.close(), 1800);
+    }
+  };
+</script>

@@ -15,7 +15,7 @@
  * paragraph owns it so the existing layout teardown handles errors as well. */
 static AsterStatus alternative(AsterView *v,ViewNode *n)
 {
-    if(view_svg(n) || dom_is(n->node,"canvas") || dom_image_has_content(n->node) || n->paragraphs)return ASTER_OK;
+    if(view_svg(n) || dom_is(n->node,"canvas") || dom_is(n->node,"video") || dom_image_has_content(n->node) || n->paragraphs)return ASTER_OK;
     AsterStringView raw=dom_control_attr(n->node,"alt",NULL);
     if(!raw.length && dom_image_input(n->node))raw=(AsterStringView){"Submit",6};
     if(!raw.length)return ASTER_OK;
@@ -64,6 +64,7 @@ void view_image_changed(void *opaque,AsterNode *node)
 static AsterStatus natural_size(AsterView *v,ViewNode *n,double basis,double *w,double *h,double *ratio)
 {
     if(dom_is(n->node,"canvas")){*w=dom_canvas_dimension(n->node,false);*h=dom_canvas_dimension(n->node,true);*ratio=*h>0?*w / *h:0;return ASTER_OK;}
+    if(dom_is(n->node,"video")){*w=300;*h=150;*ratio=2.0;return ASTER_OK;}
 #if SVG_ENABLE
 #if XML_ENABLE
     AsterDocument *image=dom_image_vector(n->node);

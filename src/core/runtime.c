@@ -100,8 +100,9 @@ AsterStatus aster_create(const AsterConfig *c, Aster **out)
         return status;
     }
     a->config = *c;
-    /* The platform may release the supplied identity/override strings after creation. */
-    a->config.platform.identity = (AsterPlatformIdentity){0};
+    /* The platform may release the supplied identity/override strings after creation.
+     * Preserve the scalar form_factor enum for UI docking and CSS media queries. */
+    a->config.platform.identity = (AsterPlatformIdentity){.form_factor = c->platform.identity.form_factor};
     a->config.user_agent_override = NULL;
     if (!a->config.platform.device_pixel_ratio) a->config.platform.device_pixel_ratio=1;
     if (!a->config.preferred_language) a->config.preferred_language="en";

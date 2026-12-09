@@ -2,6 +2,7 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "control.h"
 #include "number.h"
+#include "ui_theme.h"
 #include "../css/sparse_style.h"
 #include <math.h>
 AsterStringView view_control_attr(const AsterNode *n,const char *name,bool *present)
@@ -31,7 +32,7 @@ static AsterStringView button_label(const AsterNode *node)
     }
 }
 bool view_control_supported(const AsterNode *n)
-{ return n&&(dom_edit_text_field(n)||view_value_field(n)||view_choice(n)||view_range(n)||dom_name_in(n,"select progress")||view_input_button(n)); }
+{ return n&&(dom_edit_text_field(n)||view_value_field(n)||view_choice(n)||view_range(n)||view_media_audio(n)||dom_name_in(n,"select progress")||view_input_button(n)); }
 static unsigned dimension(const AsterNode *n,const char *name,unsigned fallback)
 {
     AsterStringView a=view_control_attr(n,name,NULL);size_t i=0;uint64_t value=0;
@@ -56,6 +57,7 @@ AsterStatus view_control_intrinsics(AsterView *v,ViewNode *n)
         n->intrinsics_valid=true;return ASTER_OK;
     }
     if(view_range(n->node)){n->min_content=n->max_content=129;n->intrinsics_valid=true;return ASTER_OK;}
+    if(view_media_audio(n->node)){n->min_content=n->max_content=300;n->intrinsics_valid=true;return ASTER_OK;}
     bool field=view_value_field(n->node);
     if(field && dom_input_type(n->node)==DOM_INPUT_COLOR){
         n->min_content=n->max_content=42;n->intrinsics_valid=true;return ASTER_OK;
@@ -166,9 +168,9 @@ AsterStatus view_control_layout(AsterView *v,ViewNode *n,double containing_heigh
     bool progress=dom_is(n->node,"progress");
     bool field=view_value_field(n->node);
     bool color=field && dom_input_type(n->node)==DOM_INPUT_COLOR;
-    if(color||progress||view_choice(n->node)||view_range(n->node)){
+    if(color||progress||view_choice(n->node)||view_range(n->node)||view_media_audio(n->node)){
         ViewControl *c=aster_allocate(v->owner,sizeof(*c));if(!c)return ASTER_NOMEM;*c=(ViewControl){0};n->control=c;
-        double height=color?19:progress?n->style->values[CSS_FONT_SIZE].data.number:view_range(n->node)?VIEW_RANGE_THUMB_SIZE:10;
+        double height=view_media_audio(n->node)?44:color?24:progress?n->style->values[CSS_FONT_SIZE].data.number:view_range(n->node)?VIEW_RANGE_THUMB_SIZE:10;
         if(override&&override->measure_height)n->box.content_height=height;
         else if(!override||isnan(override->height))view_box_height(n->style,containing_height,height,&n->box);
         n->first_baseline=n->baseline=view_box_border_height(&n->box);n->has_baseline=true;return ASTER_OK;
@@ -263,30 +265,43 @@ AsterStatus view_fill_rectangle(AsterView *v,AsterDrawNode *group,double x,doubl
     if(status==ASTER_OK && index!=UINT32_MAX)status=view_paint_bind_fill(v,draw,index,CSS_COLOR,0);
     return status;
 }
+static AsterStatus fill_rounded(AsterView *v,AsterDrawNode *group,double x,double y,double width,double height,double radius,AsterColor color,uint32_t index)
+{
+    if(width<=0||height<=0)return ASTER_OK;AsterPath *path=NULL;AsterDrawNode *draw=NULL;
+    AsterStatus status=aster_path_create(v->graphics,&path);
+    if(status==ASTER_OK)status=aster_path_round_rect(path,(float)x,(float)y,(float)width,(float)height,(float)radius);
+    AsterPathStyle style={.fill={.kind=ASTER_BRUSH_SOLID,.color=color}};
+    if(status==ASTER_OK)status=aster_draw_path(v->graphics,path,&style,&draw);
+    if(status==ASTER_OK)status=aster_draw_append(group,draw);
+    if(status==ASTER_OK && index!=UINT32_MAX)status=view_paint_bind_fill(v,draw,index,CSS_COLOR,0);
+    return status;
+}
 static AsterStatus progress_paint(AsterView *v, ViewNode *n, AsterDrawNode *parent)
 {
     DomProgress progress;
     AsterStatus status = dom_progress_values(n->node, &progress);
     if (status != ASTER_OK) return status;
+    const AsterUiTheme *t = aster_ui_theme_for_node(v, n);
     double width = n->box.content_width;
     double height = n->box.content_height;
+    double thickness = fmin(6.0, fmax(4.0, height * .5));
     double x = n->x + n->box.border[VIEW_LEFT] + n->box.padding[VIEW_LEFT];
-    double y = n->y + n->box.border[VIEW_TOP] + n->box.padding[VIEW_TOP] + height * .25;
-    double thickness = height * .5;
-    status = view_fill_rectangle(v, parent, x, y, width, thickness, (AsterColor){188,194,202,255}, UINT32_MAX);
+    double y = n->y + n->box.border[VIEW_TOP] + n->box.padding[VIEW_TOP] + fmax(0.0, (height - thickness) * .5);
+    double radius = thickness * .5;
+    status = fill_rounded(v, parent, x, y, width, thickness, radius, t->surface_recessed, UINT32_MAX);
     if (status != ASTER_OK) return status;
     bool bind = true;
     AsterColor ink = view_accent_color(n, &bind);
     uint32_t index = bind ? (uint32_t)(n - v->nodes) : UINT32_MAX;
+    bool rtl = css_computed_keyword(n->style, CSS_DIRECTION, "rtl");
     if (progress.position < 0) {
-        /* Three discrete marks distinguish an unknown duration without a running timer. */
-        for (unsigned i = 0; i < 3 && status == ASTER_OK; ++i)
-            status = view_fill_rectangle(v, parent, x + width * (3 + i * 3) / 16, y, width / 8, thickness, ink, index);
-        return status;
+        double seg = width / 3.0;
+        double sx = rtl ? x + width - seg : x;
+        return fill_rounded(v, parent, sx, y, seg, thickness, radius, ink, index);
     }
     double filled = width * progress.position;
-    if (css_computed_keyword(n->style, CSS_DIRECTION, "rtl")) x += width - filled;
-    return view_fill_rectangle(v, parent, x, y, filled, thickness, ink, index);
+    if (rtl) x += width - filled;
+    return fill_rounded(v, parent, x, y, filled, thickness, radius, ink, index);
 }
 
 static AsterStatus choice_paint(AsterView *v,ViewNode *n,AsterDrawNode *parent)
@@ -295,24 +310,60 @@ static AsterStatus choice_paint(AsterView *v,ViewNode *n,AsterDrawNode *parent)
     if(!n->node->checked&&(radio||!n->node->indeterminate))return ASTER_OK;
     float x=(float)(n->x+n->box.border[VIEW_LEFT]+n->box.padding[VIEW_LEFT]),y=(float)(n->y+n->box.border[VIEW_TOP]+n->box.padding[VIEW_TOP]);
     float w=(float)n->box.content_width,h=(float)n->box.content_height;if(w<=0||h<=0)return ASTER_OK;
-    AsterPath *path=NULL;AsterDrawNode *draw=NULL;AsterStatus status=aster_path_create(v->graphics,&path);
+    const AsterUiTheme *t=aster_ui_theme_for_node(v,n);
     bool bind=true;
-    AsterPathStyle style={.fill={.kind=ASTER_BRUSH_SOLID,.color=view_accent_color(n,&bind)}};
-    if(status==ASTER_OK&&radio)status=aster_path_round_rect(path,x,y,w,h,fminf(w,h)/2);
-    else if(status==ASTER_OK&&n->node->indeterminate)status=aster_path_round_rect(path,x,y+h*.4f,w,h*.2f,0);
-    else if(status==ASTER_OK){
-        const float points[][2]={{0,.45f},{.18f,.28f},{.4f,.55f},{.82f,.02f},{1,.17f},{.4f,1}};AsterPathCommand commands[7]={0};
-        for(unsigned i=0;i<6;++i){commands[i].op=i?ASTER_LINE:ASTER_MOVE;commands[i].p[0]=x+w*points[i][0];commands[i].p[1]=y+h*points[i][1];}commands[6].op=ASTER_CLOSE;
-        status=aster_path_set(path,commands,7);
+    AsterColor accent=view_accent_color(n,&bind);
+    AsterStatus status=ASTER_OK;
+    if(!bind){
+        /* Explicit CSS accent-color tints the control fill while keeping the glyph high-contrast. */
+        float bx=(float)n->x,by=(float)n->y;
+        float bw=(float)view_box_border_width(&n->box),bh=(float)view_box_border_height(&n->box);
+        status=fill_rounded(v,parent,bx,by,bw,bh,radio?fminf(bw,bh)*.5f:4.f,accent,UINT32_MAX);
+        if(status!=ASTER_OK)return status;
     }
+    AsterColor ink=bind?foreground(n):t->on_primary;
+    AsterPath *path=NULL;AsterDrawNode *draw=NULL;
+    status=aster_path_create(v->graphics,&path);
+    if(status!=ASTER_OK)return status;
+    if(radio){
+        float d=fmaxf(4.f,fminf(w,h)*.42f);
+        status=aster_path_round_rect(path,x+(w-d)*.5f,y+(h-d)*.5f,d,d,d*.5f);
+        AsterPathStyle style={.fill={.kind=ASTER_BRUSH_SOLID,.color=ink}};
+        if(status==ASTER_OK)status=aster_draw_path(v->graphics,path,&style,&draw);
+        if(status==ASTER_OK)status=aster_draw_append(parent,draw);
+        return status==ASTER_OK && bind?view_paint_bind_fill(v,draw,(uint32_t)(n-v->nodes),CSS_COLOR,0):status;
+    }
+    if(n->node->indeterminate){
+        float dw=w*.56f,dh=fmaxf(1.8f,h*.14f);
+        status=aster_path_round_rect(path,x+(w-dw)*.5f,y+(h-dh)*.5f,dw,dh,dh*.5f);
+        AsterPathStyle style={.fill={.kind=ASTER_BRUSH_SOLID,.color=ink}};
+        if(status==ASTER_OK)status=aster_draw_path(v->graphics,path,&style,&draw);
+        if(status==ASTER_OK)status=aster_draw_append(parent,draw);
+        return status==ASTER_OK && bind?view_paint_bind_fill(v,draw,(uint32_t)(n-v->nodes),CSS_COLOR,0):status;
+    }
+    AsterPathCommand check[]={
+        {.op=ASTER_MOVE,.p={x+w*.22f,y+h*.52f}},
+        {.op=ASTER_LINE,.p={x+w*.41f,y+h*.71f}},
+        {.op=ASTER_LINE,.p={x+w*.78f,y+h*.30f}},
+    };
+    AsterPathStyle style={
+        .stroke={.kind=ASTER_BRUSH_SOLID,.color=ink},
+        .stroke_width=fmaxf(1.5f,fminf(w,h)*.135f),
+        .cap=ASTER_CAP_ROUND,
+        .join=ASTER_JOIN_ROUND,
+    };
+    status=aster_path_set(path,check,3);
     if(status==ASTER_OK)status=aster_draw_path(v->graphics,path,&style,&draw);
     if(status==ASTER_OK)status=aster_draw_append(parent,draw);
-    return status==ASTER_OK && bind?view_paint_bind_fill(v,draw,(uint32_t)(n-v->nodes),CSS_COLOR,0):status;
+    return status;
 }
-typedef struct { AsterView *view;AsterDrawNode *group;double x,y;AsterStatus status;bool underline; } Selection;
+typedef struct { AsterView *view;AsterDrawNode *group;const AsterUiTheme *theme;double x,y;AsterStatus status;bool underline; } Selection;
 static bool selection(void *opaque,const AsterTextSelectionRect *r)
 {
-    Selection *s=opaque;s->status=view_fill_rectangle(s->view,s->group,s->x+r->x,s->y+r->y+(s->underline?fmax(0,r->height-1):0),r->width,s->underline?1:r->height,s->underline?(AsterColor){40,90,180,255}:(AsterColor){160,200,255,255},UINT32_MAX);return s->status==ASTER_OK;
+    Selection *s=opaque;
+    AsterColor color=s->underline?s->theme->primary:s->theme->primary_tint;
+    s->status=view_fill_rectangle(s->view,s->group,s->x+r->x,s->y+r->y+(s->underline?fmax(0,r->height-1):0),r->width,s->underline?1:r->height,color,UINT32_MAX);
+    return s->status==ASTER_OK;
 }
 static AsterStatus paint_placeholder(AsterView *v,uint32_t index,AsterDrawNode *group,
                                      AsterRect clip,double x,double y,double content_top)
@@ -350,6 +401,7 @@ AsterStatus view_control_paint(AsterView *v,uint32_t index,AsterDrawNode *parent
     if(view_choice(n->node))return choice_paint(v,n,parent);
     if(dom_is(n->node,"progress"))return progress_paint(v,n,parent);
     if(view_range(n->node))return view_range_paint(v,n,parent);
+    if(view_media_audio(n->node))return view_media_audio_paint(v,n,parent);
     bool field=view_value_field(n->node);
     if(field){
         AsterStatus status=view_field_decoration(v,n,parent);
@@ -370,8 +422,9 @@ AsterStatus view_control_paint(AsterView *v,uint32_t index,AsterDrawNode *parent
         return view_paint_label(v,index,group,c->layout,false,foreground(n),true,clip,x,y);
     }
     struct DomEdit *e=n->node->edit;bool active=v->focus==n->node&&v->window_focused;
+    const AsterUiTheme *t=aster_ui_theme_for_node(v,n);
     if(status==ASTER_OK&&active&&!c->placeholder&&e->start!=e->end){
-        Selection s={v,group,x,y,ASTER_OK,false};status=aster_text_selection(c->layout,view_control_byte(n,e->start,false),view_control_byte(n,e->end,true),selection,&s);if(status==ASTER_OK)status=s.status;
+        Selection s={v,group,t,x,y,ASTER_OK,false};status=aster_text_selection(c->layout,view_control_byte(n,e->start,false),view_control_byte(n,e->end,true),selection,&s);if(status==ASTER_OK)status=s.status;
     }
     if(status==ASTER_OK && c->placeholder)
         status=paint_placeholder(v,index,group,clip,x,y,cy);
@@ -379,14 +432,15 @@ AsterStatus view_control_paint(AsterView *v,uint32_t index,AsterDrawNode *parent
         status=view_paint_label(v,index,group,c->layout,false,foreground(n),true,clip,x,y);
     uint32_t begin,end;
     if(status==ASTER_OK&&view_composition_range(v,n->node,&begin,&end)){
-        Selection s={v,group,x,y,ASTER_OK,true};status=aster_text_selection(c->layout,view_control_byte(n,begin,false),view_control_byte(n,end,true),selection,&s);if(status==ASTER_OK)status=s.status;
+        Selection s={v,group,t,x,y,ASTER_OK,true};status=aster_text_selection(c->layout,view_control_byte(n,begin,false),view_control_byte(n,end,true),selection,&s);if(status==ASTER_OK)status=s.status;
     }
     bool readonly=false;view_control_attr(n->node,"readonly",&readonly);
     if(status==ASTER_OK&&active&&!readonly&&e->start==e->end){
         AsterTextCaret caret;status=aster_text_caret(c->layout,(AsterTextPosition){view_control_byte(n,e->end,true),ASTER_TEXT_DOWNSTREAM},&caret);
         bool bind=true;
         AsterColor ink=sparse_ui_color(n,CSS_CARET_COLOR,&bind);
-        if(status==ASTER_OK)status=view_fill_rectangle(v,group,x+caret.x,y+caret.y,1,caret.height,ink,bind?index:UINT32_MAX);
+        if(bind)ink=t->primary;
+        if(status==ASTER_OK)status=view_fill_rectangle(v,group,x+caret.x,y+caret.y,1.5,caret.height,ink,UINT32_MAX);
     }
     return status;
 }

@@ -16,7 +16,7 @@ static bool item(const CssSyntax *s,CssRange r,const CssNumericContext *ctx,bool
     for(uint32_t at=css_space(s,r.begin,r.end);at<r.end;){
         uint32_t end=css_skip(s,at);if(end>r.end)return false;CssRange part={at,end};CssColor color;CssNumeric number;
         if(word(s,part,"inset")){if(text||parsed->inset)return false;parsed->inset=out->inset=true;if(parsed->count)ended=true;}
-        else if(css_color(s,part,&color)){
+        else if(css_color_for_scheme(s,part,ctx && ctx->dark_scheme,&color)){
             if(has_color)return false;has_color=true;parsed->color=part;out->current_color=color.space==CSS_CURRENT_COLOR;
             const float black[]={0,0,0,1};css_color_rgba(&color,black,out->color);if(parsed->count)ended=true;
         }else{

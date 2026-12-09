@@ -2,6 +2,7 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "control.h"
 #include "number.h"
+#include "ui_theme.h"
 #include <math.h>
 bool view_range(const AsterNode *n)
 {return n&&dom_is(n,"input")&&dom_input_type(n)==DOM_INPUT_RANGE;}
@@ -24,7 +25,7 @@ static double proportion(double value,const DomNumberConstraints *c)
 typedef struct ViewRangeDraw {
     struct ViewRangeDraw *next;
     uint32_t node;
-    AsterPath *fill,*thumb;
+    AsterPath *fill,*thumb_shadow,*thumb;
     bool dirty;
 } ViewRangeDraw;
 void view_range_draws_clear(AsterView *v)
@@ -60,7 +61,7 @@ static AsterStatus dimensions(ViewNode *n,RangePaint *out)
     double start=r.x+inset,width=r.width-2*inset;
     double filled=width*(r.rtl?1-p:p);
     *out=(RangePaint){.thumb=thumb,.cy=r.y+r.height/2,.diameter=r.diameter,
-        .track_x=start,.track_width=width,.h=fmin(8,r.diameter),
+        .track_x=start,.track_width=width,.h=fmin(6,r.diameter),
         .fill_x=r.rtl?start+width-filled:start,.fill_width=filled};
     return ASTER_OK;
 }
@@ -71,7 +72,9 @@ AsterStatus view_range_refresh(AsterView *v)
         if(status!=ASTER_OK)return status;
         if(g.fill_width<=0){v->paint_dirty=true;return ASTER_OK;}
         status=aster_path_round_rect(r->fill,g.fill_x,g.cy-g.h/2,g.fill_width,g.h,g.h/2);
-        if(status==ASTER_OK)status=aster_path_round_rect(r->thumb,g.thumb-g.diameter/2,g.cy-g.diameter/2,g.diameter,g.diameter,g.diameter/2);
+        double td=fmax(0,g.diameter-1);
+        if(status==ASTER_OK && r->thumb_shadow)status=aster_path_round_rect(r->thumb_shadow,g.thumb-td/2,g.cy-td/2+1,td,td,td/2);
+        if(status==ASTER_OK)status=aster_path_round_rect(r->thumb,g.thumb-td/2,g.cy-td/2,td,td,td/2);
         if(status!=ASTER_OK)return status;
         r->dirty=false;
     }
@@ -92,27 +95,40 @@ AsterStatus view_range_paint(AsterView *v,ViewNode *n,AsterDrawNode *parent)
 {
     RangePaint g;
     AsterStatus status=dimensions(n,&g);if(status!=ASTER_OK)return status;
+    const AsterUiTheme *t=aster_ui_theme_for_node(v,n);
+    bool dark=aster_ui_style_is_dark(v,n->style);
     bool bind=true;
     AsterColor color=view_accent_color(n,&bind);
-    uint32_t node=(uint32_t)(n-v->nodes);AsterPath *fill=NULL,*thumb=NULL;
+    uint32_t node=(uint32_t)(n-v->nodes);AsterPath *fill=NULL,*thumb_shadow=NULL,*thumb=NULL;
     uint32_t bind_node=bind?node:UINT32_MAX;
-    AsterPath *track=NULL,*border=NULL;AsterDrawNode *track_draw=NULL,*border_draw=NULL;
+    AsterPath *track=NULL;AsterDrawNode *track_draw=NULL,*shadow_draw=NULL,*thumb_draw=NULL;
     status=aster_path_create(v->graphics,&track);
     if(status==ASTER_OK)status=aster_path_round_rect(track,(float)g.track_x,(float)(g.cy-g.h/2),(float)g.track_width,(float)g.h,(float)(g.h/2));
-    AsterPathStyle track_style={.fill={.kind=ASTER_BRUSH_SOLID,.color=(AsterColor){239,239,239,255}}};
+    AsterPathStyle track_style={.fill={.kind=ASTER_BRUSH_SOLID,.color=t->surface_recessed}};
     if(status==ASTER_OK)status=aster_draw_path(v->graphics,track,&track_style,&track_draw);
     if(status==ASTER_OK)status=aster_draw_append(parent,track_draw);
     if(status==ASTER_OK)status=rectangle(v,parent,g.fill_x,g.cy-g.h/2,g.fill_width,g.h,g.h/2,color,bind_node,&fill);
-    if(status==ASTER_OK)status=aster_path_create(v->graphics,&border);
-    if(status==ASTER_OK)status=aster_path_round_rect(border,(float)(g.track_x+.5),(float)(g.cy-g.h/2+.5),(float)fmax(0,g.track_width-1),(float)fmax(0,g.h-1),(float)fmax(0,(g.h-1)/2));
-    AsterPathStyle border_style={.stroke={.kind=ASTER_BRUSH_SOLID,.color=(AsterColor){100,100,100,102}},.stroke_width=1.f};
-    if(status==ASTER_OK)status=aster_draw_path(v->graphics,border,&border_style,&border_draw);
-    if(status==ASTER_OK)status=aster_draw_append(parent,border_draw);
-    if(status==ASTER_OK)status=rectangle(v,parent,g.thumb-g.diameter/2,g.cy-g.diameter/2,g.diameter,g.diameter,g.diameter/2,color,bind_node,&thumb);
+    double td=fmax(0,g.diameter-1);
+    if(status==ASTER_OK && td>0){
+        status=aster_path_create(v->graphics,&thumb_shadow);
+        if(status==ASTER_OK)status=aster_path_round_rect(thumb_shadow,(float)(g.thumb-td/2),(float)(g.cy-td/2+1),(float)td,(float)td,(float)(td/2));
+        AsterPathStyle shadow_style={.fill={.kind=ASTER_BRUSH_SOLID,.color=dark?(AsterColor){0,0,0,96}:(AsterColor){30,35,33,30}}};
+        if(status==ASTER_OK)status=aster_draw_path(v->graphics,thumb_shadow,&shadow_style,&shadow_draw);
+        if(status==ASTER_OK)status=aster_draw_append(parent,shadow_draw);
+        if(status==ASTER_OK)status=aster_path_create(v->graphics,&thumb);
+        if(status==ASTER_OK)status=aster_path_round_rect(thumb,(float)(g.thumb-td/2),(float)(g.cy-td/2),(float)td,(float)td,(float)(td/2));
+        AsterPathStyle thumb_style={
+            .fill={.kind=ASTER_BRUSH_SOLID,.color=dark?t->on_surface:t->surface},
+            .stroke={.kind=ASTER_BRUSH_SOLID,.color=t->outline_strong},
+            .stroke_width=1.f
+        };
+        if(status==ASTER_OK)status=aster_draw_path(v->graphics,thumb,&thumb_style,&thumb_draw);
+        if(status==ASTER_OK)status=aster_draw_append(parent,thumb_draw);
+    }
     if(status==ASTER_OK && fill && thumb && !v->filter_root){
         ViewRangeDraw *r=aster_allocate(v->owner,sizeof(*r));
         if(!r)return ASTER_NOMEM;
-        *r=(ViewRangeDraw){v->range_draws,node,fill,thumb,false};v->range_draws=r;
+        *r=(ViewRangeDraw){v->range_draws,node,fill,thumb_shadow,thumb,false};v->range_draws=r;
     }
     return status;
 }

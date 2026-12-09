@@ -2,6 +2,7 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "control.h"
 #include "number.h"
+#include "ui_theme.h"
 #include <math.h>
 
 static bool mutable(AsterView *v,AsterNode *node)
@@ -48,35 +49,43 @@ AsterStatus view_spin_width(AsterView *v,ViewNode *n,double *width)
     if(css_computed_keyword(style,CSS_DISPLAY,"none") || css_computed_keyword(style,CSS_APPEARANCE,"none"))
         return ASTER_OK;
     double used=css_computed_length(style,CSS_WIDTH,n->box.content_width,0);
-    *width=isnan(used)?15:fmax(0,used);
+    *width=isnan(used)?26:fmax(0,used);
     return ASTER_OK;
 }
 
 /* Coordinates in the same untransformed border box used for text and hits.
- * The editor scrolls independently; the stepper stays at inline-end. */
+ * Flush inside the padding box at inline-end, matching Stitch's porcelain stepper. */
 static AsterRect bounds(const ViewNode *n)
 {
-    double width=n->control->spin_width;
-    double x=n->x+n->box.border[VIEW_LEFT]+n->box.padding[VIEW_LEFT];
-    if(!css_computed_keyword(n->style,CSS_DIRECTION,"rtl"))x+=n->box.content_width-width;
-    return (AsterRect){x,n->y+n->box.border[VIEW_TOP]+n->box.padding[VIEW_TOP],width,n->box.content_height};
+    double px=n->x+n->box.border[VIEW_LEFT];
+    double py=n->y+n->box.border[VIEW_TOP];
+    double pw=n->box.content_width+n->box.padding[VIEW_LEFT]+n->box.padding[VIEW_RIGHT];
+    double ph=n->box.content_height+n->box.padding[VIEW_TOP]+n->box.padding[VIEW_BOTTOM];
+    double width=fmin(pw,n->control->spin_width);
+    double x=css_computed_keyword(n->style,CSS_DIRECTION,"rtl")?px:px+pw-width;
+    return (AsterRect){x,py,width,ph};
 }
 
 AsterStatus view_control_arrow(AsterView *v,AsterDrawNode *parent,const AsterRect *half,int sign,AsterColor color)
 {
-    double x=half->x+half->width*.5,y=half->y+half->height*.5;
-    double size=fmin(4,fmin(half->width*.32,half->height*.34));
-    AsterPathCommand triangle[]={
-        {.op=ASTER_MOVE,.p={x-size,y+sign*size*.5}},
-        {.op=ASTER_LINE,.p={x+size,y+sign*size*.5}},
-        {.op=ASTER_LINE,.p={x,y-sign*size*.5}},
-        {.op=ASTER_CLOSE}
+    double cx=half->x+half->width*.5,cy=half->y+half->height*.5;
+    double rx=fmin(3.6,fmin(half->width*.26,half->height*.30));
+    double ry=rx*.55;
+    AsterPathCommand chevron[]={
+        {.op=ASTER_MOVE,.p={(float)(cx-rx),(float)(cy+sign*ry*.5)}},
+        {.op=ASTER_LINE,.p={(float)cx,(float)(cy-sign*ry*.5)}},
+        {.op=ASTER_LINE,.p={(float)(cx+rx),(float)(cy+sign*ry*.5)}},
     };
     AsterPath *path;
     AsterDrawNode *draw;
-    AsterPathStyle style={.fill={.kind=ASTER_BRUSH_SOLID,.color=color}};
+    AsterPathStyle style={
+        .stroke={.kind=ASTER_BRUSH_SOLID,.color=color},
+        .stroke_width=1.4f,
+        .cap=ASTER_CAP_ROUND,
+        .join=ASTER_JOIN_ROUND,
+    };
     AsterStatus status=aster_path_create(v->graphics,&path);
-    if(status==ASTER_OK)status=aster_path_set(path,triangle,4);
+    if(status==ASTER_OK)status=aster_path_set(path,chevron,3);
     if(status==ASTER_OK)status=aster_draw_path(v->graphics,path,&style,&draw);
     if(status==ASTER_OK)status=aster_draw_append(parent,draw);
     return status;
@@ -93,26 +102,48 @@ AsterStatus view_spin_paint(AsterView *v,ViewNode *n,AsterDrawNode *parent,doubl
     if(status!=ASTER_OK || !css_computed_keyword(style,CSS_VISIBILITY,"visible"))return status;
     double opacity=style->values[CSS_OPACITY].data.number;
     if(opacity<=0)return ASTER_OK;
-    if(opacity<1){
-        AsterDrawNode *group=NULL;
-        status=aster_draw_group(v->graphics,&group);
-        if(status==ASTER_OK)status=aster_draw_append(parent,group);
-        if(status==ASTER_OK)status=aster_draw_opacity(group,(uint8_t)lround(255*opacity));
-        parent=group;
+    /* Clip the flush stepper panel to the input's inner rounded padding box. */
+    double px=n->x+n->box.border[VIEW_LEFT]+sx,py=n->y+n->box.border[VIEW_TOP]+sy;
+    double pw=n->box.content_width+n->box.padding[VIEW_LEFT]+n->box.padding[VIEW_RIGHT];
+    double ph=n->box.content_height+n->box.padding[VIEW_TOP]+n->box.padding[VIEW_BOTTOM];
+    double radii[4][2];
+    view_corner_radii(n,radii);
+    radii[0][0]=fmax(0,radii[0][0]-n->box.border[VIEW_LEFT]);  radii[0][1]=fmax(0,radii[0][1]-n->box.border[VIEW_TOP]);
+    radii[1][0]=fmax(0,radii[1][0]-n->box.border[VIEW_RIGHT]); radii[1][1]=fmax(0,radii[1][1]-n->box.border[VIEW_TOP]);
+    radii[2][0]=fmax(0,radii[2][0]-n->box.border[VIEW_RIGHT]); radii[2][1]=fmax(0,radii[2][1]-n->box.border[VIEW_BOTTOM]);
+    radii[3][0]=fmax(0,radii[3][0]-n->box.border[VIEW_LEFT]);  radii[3][1]=fmax(0,radii[3][1]-n->box.border[VIEW_BOTTOM]);
+    AsterPathCommand clip_cmds[20];
+    size_t clip_count=view_round_rect(clip_cmds,px,py,pw,ph,radii);
+    AsterDrawNode *group=NULL;AsterPath *clip_path=NULL;
+    status=aster_draw_group(v->graphics,&group);
+    if(status==ASTER_OK)status=aster_draw_append(parent,group);
+    if(status==ASTER_OK && opacity<1)status=aster_draw_opacity(group,(uint8_t)lround(255*opacity));
+    if(status==ASTER_OK && clip_count){
+        status=aster_path_create(v->graphics,&clip_path);
+        if(status==ASTER_OK)status=aster_path_set(clip_path,clip_cmds,clip_count);
+        if(status==ASTER_OK)status=aster_draw_clip(group,clip_path,ASTER_FILL_NONZERO);
     }
-    AsterRect half=bounds(n);
-    half.x+=sx;half.y+=sy;half.height*=.5;
+    if(status!=ASTER_OK)return status;
+    const AsterUiTheme *t=aster_ui_theme_for_node(v,n);
+    bool rtl=css_computed_keyword(n->style,CSS_DIRECTION,"rtl");
+    AsterRect full=bounds(n);
+    full.x+=sx;full.y+=sy;
+    AsterRect half=full;
+    half.height*=.5;
     for(int sign=1;sign>=-1 && status==ASTER_OK;sign-=2){
         bool pressed=v->spin_node==n->node && v->spin_direction==sign;
         bool hovered=!v->spin_node && view_spin_hover_part(v,n->node)==sign;
-        uint8_t background=pressed?120:hovered?210:241;
-        uint8_t foreground=pressed?255:hovered?0:80;
-        AsterColor fill={background,background,background,255};
-        AsterColor ink={foreground,foreground,foreground,255};
-        status=view_fill_rectangle(v,parent,half.x,half.y,half.width,half.height,fill,UINT32_MAX);
-        if(status==ASTER_OK)status=view_control_arrow(v,parent,&half,sign,ink);
+        AsterColor fill=pressed?t->spin_pressed_bg:hovered?t->spin_hover_bg:t->spin_idle_bg;
+        AsterColor ink=pressed?t->spin_pressed_ink:hovered?t->spin_hover_ink:t->spin_idle_ink;
+        status=view_fill_rectangle(v,group,half.x,half.y,half.width,half.height,fill,UINT32_MAX);
+        if(status==ASTER_OK)status=view_control_arrow(v,group,&half,sign,ink);
         half.y+=half.height;
     }
+    /* Crisp 1px porcelain hairline dividers separating stepper and up/down halves. */
+    if(status==ASTER_OK)
+        status=view_fill_rectangle(v,group,rtl?full.x+full.width-1:full.x,full.y,1,full.height,t->outline,UINT32_MAX);
+    if(status==ASTER_OK)
+        status=view_fill_rectangle(v,group,full.x,full.y+floor(full.height*.5),full.width,1,t->outline,UINT32_MAX);
     return status;
 }
 

@@ -66,7 +66,7 @@ def trial(args,root):
         assert actual==expected,(actual,expected)
         pixels=path.read_bytes()
         sample=lambda x,y:struct.unpack_from('=I',pixels,(800*y+x)*4)[0]&0xffffff
-        assert sample(350,445)==0x20568c and sample(540,445)==0xdfe6ed,(hex(sample(350,445)),hex(sample(540,445)))
+        assert sample(350,77)==0x2f6973 and sample(540,77)==0xe9ecea,(hex(sample(350,77)),hex(sample(540,77)))
         print(json.dumps(dict(backend=args.backend,app=app,events=actual,host=r.stdout.strip()),ensure_ascii=False))
     # Exercise the same shipped page an application author runs from the README.
     source.write_text((tests.parent/'examples/default-ui/index.html').read_text()+"""

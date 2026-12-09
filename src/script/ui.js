@@ -2,8 +2,16 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 (native=>{
     'use strict';
-    const dialog=(kind,message='',initial='')=>new Promise(resolve=>{
-        native(kind,String(message),String(initial),-1,false,0,resolve);
+    const TONES={none:0,info:1,success:2,warning:3,error:4};
+    function toastTone(type) {
+        if (type==null) return 0;
+        const key=String(type).toLowerCase();
+        if (!(key in TONES)) throw new RangeError('Invalid toast type');
+        return TONES[key];
+    }
+    const dialog=(kind,message='',initial='',options={})=>new Promise(resolve=>{
+        const title=options&&options.title!=null?String(options.title):'';
+        native(kind,String(message),String(initial),-1,false,0,resolve,title,0,false);
     });
     function amount(value,max) {
         if (value==null) return -1;
@@ -13,6 +21,9 @@
     }
     function notice(kind,message,options) {
         const cancellable=kind===4 && !!options.cancellable;
+        const closable=kind===3 && !!options.closable;
+        const tone=kind===3?toastTone(options.type):0;
+        const title=options&&options.title!=null?String(options.title):'';
         let duration=kind===3?Number(options.duration??2500):0;
         if (!Number.isFinite(duration) || duration<0 || duration>2147483647)
             throw new RangeError('Invalid toast duration');
@@ -21,7 +32,7 @@
         const onCancel=options.onCancel;
         if (onCancel!=null && typeof onCancel!=='function') throw new TypeError('onCancel must be a function');
         let finish;const closed=new Promise(resolve=>{finish=resolve;});
-        const id=native(kind,String(message),'',fraction,cancellable,duration,finish);
+        const id=native(kind,String(message),'',fraction,cancellable,duration,finish,title,tone,closable);
         if (onCancel) closed.then(reason=>{if(reason==='cancelled')onCancel();});
         const handle={closed,close(){return native(6,id,false);}};
         if (kind===4) {
@@ -37,8 +48,9 @@
         return Object.freeze(handle);
     }
     return Object.freeze({
-        alert:(message='')=>dialog(0,message),confirm:(message='')=>dialog(1,message),
-        prompt:(message='',initial='')=>dialog(2,message,initial),
+        alert:(message='',options={})=>dialog(0,message,'',options),
+        confirm:(message='',options={})=>dialog(1,message,'',options),
+        prompt:(message='',initial='',options={})=>dialog(2,message,initial,options),
         toast:(message,options={})=>notice(3,message,options),
         progress:(options={})=>notice(4,options.message??'',options)
     });

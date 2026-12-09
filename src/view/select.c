@@ -2,6 +2,7 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "control.h"
 #include "select.h"
+#include "ui_theme.h"
 #include <math.h>
 struct ViewSelect {
     ViewSelect *next;
@@ -111,11 +112,13 @@ static Menu geometry(AsterView *v,ViewNode *n,uint32_t index,bool popup)
     AsterRect content={n->x+n->box.border[VIEW_LEFT]+n->box.padding[VIEW_LEFT],n->y+n->box.border[VIEW_TOP]+n->box.padding[VIEW_TOP],n->box.content_width,n->box.content_height};
     m.rect=content;
     if(popup){
-        AsterRect b=view_client_rect(v,index,n->bounds);double below=fmax(0,v->height-b.y-b.height),above=fmax(0,b.y);
-        double available=fmax(below,above);m.rows=(uint32_t)fmin(8,fmax(1,floor(available/m.line)));
+        double edge=v->width>=120 && v->height>=120?12.0:0.0;
+        AsterRect b=view_client_rect(v,index,n->bounds);double below=fmax(0,v->height-edge-b.y-b.height),above=fmax(0,b.y-edge);
+        double available=fmax(below,above);m.rows=(uint32_t)fmin(8,fmax(1,floor(fmax(0,available-4)/m.line)));
         if(m.total<m.rows)m.rows=m.total;
-        m.rect.height=m.rows*m.line;m.rect.width=fmin(v->width,fmax(80,b.width));m.rect.x=fmax(0,fmin(b.x,v->width-m.rect.width));
-        m.rect.y=below>=m.rect.height?b.y+b.height:fmax(0,b.y-m.rect.height);
+        m.rect.height=m.rows*m.line;m.rect.width=fmin(fmax(1,v->width-2*edge),fmax(80,b.width));
+        m.rect.x=fmax(edge,fmin(b.x,v->width-edge-m.rect.width));
+        m.rect.y=below>=m.rect.height+6?b.y+b.height+6:fmax(edge,b.y-m.rect.height-6);
     }else m.rows=(uint32_t)fmax(1,floor(fmax(0,m.rect.height)/m.line));
     ViewSelect *s=state(v,n->node,false);m.top=s?s->top:0;
     uint32_t max=m.total>m.rows?m.total-m.rows:0;if(m.top>max)m.top=max;if(s)s->top=m.top;
@@ -144,13 +147,15 @@ void view_select_hover(AsterView *v,const AsterInput *e)
     uint32_t i=0;for(AsterNode *p=dom_select_next(n->node,NULL);p&&p!=r;p=dom_select_next(n->node,p))++i;
     if(v->picker->active!=i){v->picker->active=i;view_repaint_full(v);}
 }
-static AsterStatus rect(AsterView *v,AsterDrawNode *parent,AsterRect r,AsterColor color)
+static AsterStatus rounded_rect(AsterView *v,AsterDrawNode *parent,AsterRect r,float radius,AsterColor color)
 {
     if(r.width<=0||r.height<=0)return ASTER_OK;AsterPath *p;AsterDrawNode *draw;AsterStatus status=aster_path_create(v->graphics,&p);
-    if(status==ASTER_OK)status=aster_path_round_rect(p,(float)r.x,(float)r.y,(float)r.width,(float)r.height,0);
+    if(status==ASTER_OK)status=aster_path_round_rect(p,(float)r.x,(float)r.y,(float)r.width,(float)r.height,radius);
     AsterPathStyle style={.fill={.kind=ASTER_BRUSH_SOLID,.color=color}};
     if(status==ASTER_OK)status=aster_draw_path(v->graphics,p,&style,&draw);return status==ASTER_OK?aster_draw_append(parent,draw):status;
 }
+static AsterStatus rect(AsterView *v,AsterDrawNode *parent,AsterRect r,AsterColor color)
+{ return rounded_rect(v,parent,r,0,color); }
 static AsterColor color(ViewNode *n)
 {const float *c=css_used_rgba(&n->style->values[CSS_COLOR], (float[4]){0});return (AsterColor){(uint8_t)lroundf(c[0]*255),(uint8_t)lroundf(c[1]*255),(uint8_t)lroundf(c[2]*255),(uint8_t)lroundf(c[3]*255)};}
 static AsterStatus draw_label(AsterView *v,ViewNode *n,AsterNode *option,AsterDrawNode *parent,AsterRect clip,AsterColor ink,bool current_color)
@@ -163,48 +168,81 @@ static AsterStatus draw_label(AsterView *v,ViewNode *n,AsterNode *option,AsterDr
         (AsterRect){0,0,clip.width,clip.height},clip.x,clip.y);layout=NULL;}
     aster_text_layout_destroy(layout);html_buffer_free(v->owner,&text);return status;
 }
+static AsterStatus draw_check(AsterView *v,AsterDrawNode *parent,double cx,double cy,AsterColor ink)
+{
+    AsterPathCommand cmds[]={
+        {.op=ASTER_MOVE,.p={(float)(cx-3.8),(float)(cy+0.2)}},
+        {.op=ASTER_LINE,.p={(float)(cx-1.2),(float)(cy+2.8)}},
+        {.op=ASTER_LINE,.p={(float)(cx+4.0),(float)(cy-2.6)}},
+    };
+    AsterPath *p=NULL;AsterDrawNode *draw=NULL;
+    AsterPathStyle style={.stroke={.kind=ASTER_BRUSH_SOLID,.color=ink},.stroke_width=1.5f,.cap=ASTER_CAP_ROUND,.join=ASTER_JOIN_ROUND};
+    AsterStatus status=aster_path_create(v->graphics,&p);
+    if(status==ASTER_OK)status=aster_path_set(p,cmds,3);
+    if(status==ASTER_OK)status=aster_draw_path(v->graphics,p,&style,&draw);
+    if(status==ASTER_OK)status=aster_draw_append(parent,draw);
+    return status;
+}
 static AsterStatus draw_rows(AsterView *v,ViewNode *n,AsterDrawNode *parent,Menu m,bool popup)
 {
+    const AsterUiTheme *t=aster_ui_theme_for_node(v,n);
     ViewSelect *s=state(v,n->node,false);AsterNode *active=s?dom_select_item(n->node,s->active):NULL;
     AsterColor ink=color(n);bool disabled=view_disabled(n->node);AsterStatus status=ASTER_OK;
+    bool rtl=css_computed_keyword(n->style,CSS_DIRECTION,"rtl");
+    double bar_pad=m.total>m.rows?8:0;
     AsterNode *r=row_item(n->node,m.top);double y=m.rect.y;
     while(r&&y<m.rect.y+m.rect.height&&status==ASTER_OK){
         AsterRect area={m.rect.x,y,m.rect.width,fmin(m.line,m.rect.y+m.rect.height-y)};
-        bool selected=dom_is(r,"option")&&(popup?r==active:r->selected);
-        if(selected)status=rect(v,parent,area,disabled?(AsterColor){180,185,195,255}:(AsterColor){35,94,190,255});
-        bool group=dom_is(r,"optgroup"),off=disabled||dom_control_disabled(r);double inset=dom_is(r->parent,"optgroup")?14:4;
-        AsterRect text={area.x+inset,area.y+2,fmax(0,area.width-inset-8),fmax(0,area.height-2)};
-        if(status==ASTER_OK)status=draw_label(v,n,r,parent,text,off?(AsterColor){125,130,140,255}:selected?(AsterColor){255,255,255,255}:group?(AsterColor){80,85,95,255}:ink,!off&&!selected&&!group);
-        if(status==ASTER_OK&&!popup&&v->focus==n->node&&r==active)status=rect(v,parent,(AsterRect){area.x,area.y+area.height-1,area.width,1},(AsterColor){35,94,190,255});
+        bool highlighted=dom_is(r,"option")&&(popup?r==active:r->selected);
+        bool checked=dom_is(r,"option")&&r->selected;
+        if(highlighted){
+            AsterRect hl={area.x+(popup?4:0),area.y+1,fmax(0,area.width-(popup?8:bar_pad)),fmax(0,area.height-2)};
+            status=rounded_rect(v,parent,hl,4,disabled?t->surface_recessed:t->primary_tint);
+        }
+        bool group=dom_is(r,"optgroup"),off=disabled||dom_control_disabled(r);
+        double inset=dom_is(r->parent,"optgroup")?(popup?18:14):(popup?12:8);
+        AsterRect text={area.x+inset,area.y+2,fmax(0,area.width-inset-bar_pad-(checked?20:8)),fmax(0,area.height-2)};
+        AsterColor row_ink=off?t->on_surface_muted:highlighted?t->primary:group?t->on_surface_muted:ink;
+        if(status==ASTER_OK)status=draw_label(v,n,r,parent,text,row_ink,!off&&!highlighted&&!group);
+        if(status==ASTER_OK&&checked&&area.width>=28&&area.height>=10){
+            double cx=rtl?area.x+12:area.x+area.width-(popup?14:bar_pad+10);
+            status=draw_check(v,parent,cx,area.y+area.height*.5,off?t->on_surface_muted:t->primary);
+        }
+        if(status==ASTER_OK&&!popup&&v->focus==n->node&&r==active)status=rect(v,parent,(AsterRect){area.x+2,area.y+area.height-1,fmax(0,area.width-4-bar_pad),1},t->primary);
         y+=m.line;r=row_next(n->node,r);
     }
-    if(status==ASTER_OK&&m.total>m.rows){double h=m.rect.height*m.rows/m.total;
-        status=rect(v,parent,(AsterRect){m.rect.x+m.rect.width-5,m.rect.y+m.rect.height*m.top/m.total,4,h},(AsterColor){130,140,155,255});}
+    if(status==ASTER_OK&&m.total>m.rows){double h=fmax(16,m.rect.height*m.rows/m.total);
+        status=rounded_rect(v,parent,(AsterRect){m.rect.x+m.rect.width-6,m.rect.y+m.rect.height*m.top/m.total,4,h},2,t->scrollbar_thumb);}
     return status;
 }
 AsterStatus view_select_paint(AsterView *v,uint32_t index,AsterDrawNode *parent)
 {
     ViewNode *n=&v->nodes[index];Menu m=geometry(v,n,index,false);
+    const AsterUiTheme *t=aster_ui_theme_for_node(v,n);
     /* parent already carries ancestor scroll transforms. Paint in document
      * coordinates here; the popup at the graphics root uses viewport pixels. */
     m.rect.x=n->x+n->box.border[VIEW_LEFT]+n->box.padding[VIEW_LEFT];m.rect.y=n->y+n->box.border[VIEW_TOP]+n->box.padding[VIEW_TOP];
     if(view_select_list(n->node))return draw_rows(v,n,parent,m,false);
-    AsterNode *option=dom_select_item(n->node,(uint32_t)dom_select_index(n->node));AsterColor ink=view_disabled(n->node)?(AsterColor){125,130,140,255}:color(n);
-    bool rtl=css_computed_keyword(n->style,CSS_DIRECTION,"rtl");AsterRect text={m.rect.x+(rtl?20:2),m.rect.y+fmax(0,(m.rect.height-m.line)/2)+2,fmax(0,m.rect.width-22),m.rect.height-2};
-    AsterStatus status=draw_label(v,n,option,parent,text,ink,!view_disabled(n->node));float x=(float)(m.rect.x+(rtl?9:m.rect.width-9)),y=(float)(m.rect.y+m.rect.height/2);
-    if(status==ASTER_OK&&m.rect.width>=20&&m.rect.height>=8){AsterPath *p;AsterDrawNode *draw;AsterPathCommand cmds[]={{.op=ASTER_MOVE,.p={x-4,y-2}},{.op=ASTER_LINE,.p={x+4,y-2}},{.op=ASTER_LINE,.p={x,y+3}},{.op=ASTER_CLOSE}};
-        status=aster_path_create(v->graphics,&p);if(status==ASTER_OK)status=aster_path_set(p,cmds,4);AsterPathStyle style={.fill={.kind=ASTER_BRUSH_SOLID,.color=ink}};
-        if(status==ASTER_OK)status=aster_draw_path(v->graphics,p,&style,&draw);if(status==ASTER_OK)status=aster_draw_append(parent,draw);
-        if(status==ASTER_OK && !view_disabled(n->node))status=view_paint_bind_fill(v,draw,index,CSS_COLOR,0);}
+    AsterNode *option=dom_select_item(n->node,(uint32_t)dom_select_index(n->node));AsterColor ink=view_disabled(n->node)?t->on_surface_muted:color(n);
+    bool rtl=css_computed_keyword(n->style,CSS_DIRECTION,"rtl");AsterRect text={m.rect.x+(rtl?20:0),m.rect.y+fmax(0,(m.rect.height-m.line)/2)+2,fmax(0,m.rect.width-20),m.rect.height-2};
+    AsterStatus status=draw_label(v,n,option,parent,text,ink,!view_disabled(n->node));
+    if(status==ASTER_OK&&m.rect.width>=20&&m.rect.height>=8){
+        bool open=v->picker&&v->picker->node==n->node;
+        AsterRect arrow_box={m.rect.x+(rtl?0:m.rect.width-16),m.rect.y,16,m.rect.height};
+        status=view_control_arrow(v,parent,&arrow_box,open?1:-1,open?t->primary:t->on_surface_muted);
+    }
     return status;
 }
 AsterStatus view_select_overlay(AsterView *v)
 {
     if(!v->picker)return ASTER_OK;uint32_t index;ViewNode *n=box(v,v->picker->node,&index);
     if(!n||!usable(v,n->node)||view_select_list(n->node)){view_select_dismiss(v,NULL);return ASTER_OK;}
+    const AsterUiTheme *t=aster_ui_theme_for_node(v,n);
     Menu m=geometry(v,n,index,true);AsterDrawNode *root=aster_graphics_root(v->graphics);
-    AsterStatus status=rect(v,root,(AsterRect){m.rect.x-1,m.rect.y-1,m.rect.width+2,m.rect.height+2},(AsterColor){90,100,115,255});
-    if(status==ASTER_OK)status=rect(v,root,m.rect,(AsterColor){255,255,255,255});
+    AsterRect card={m.rect.x,m.rect.y-3,m.rect.width,m.rect.height+6};
+    AsterStatus status=rounded_rect(v,root,(AsterRect){card.x-1,card.y+3,card.width+2,card.height+2},11,t->shadow);
+    if(status==ASTER_OK)status=rounded_rect(v,root,(AsterRect){card.x-1,card.y-1,card.width+2,card.height+2},10,t->outline);
+    if(status==ASTER_OK)status=rounded_rect(v,root,card,9,t->surface);
     return status==ASTER_OK?draw_rows(v,n,root,m,true):status;
 }
 static AsterStatus pick(AsterView *v,AsterNode *select,uint32_t index,uint32_t modifiers,ViewSelect *s)

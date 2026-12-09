@@ -538,6 +538,7 @@ static AsterStatus image_pixels(AsterView *v,ViewNode *n,AsterDrawNode *parent,A
 }
 static AsterStatus image_content(AsterView *v,ViewNode *n,AsterDrawNode *parent)
 {
+    if(dom_is(n->node,"video"))return view_media_video_controls(n->node)?view_media_video_controls_paint(v,n,parent,false):ASTER_OK;
     AsterBitmap *bitmap=NULL;
     if(!dom_is(n->node,"canvas"))return image_pixels(v,n,parent,dom_image_bitmap(n->node),false);
     if(!n->node->canvas || canvas_paint_info(n->node->canvas).lost)return ASTER_OK;

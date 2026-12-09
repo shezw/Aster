@@ -16,7 +16,7 @@ add_library(aster_view STATIC
   "${aster_root}/src/view/float_layout.c"
   "${aster_root}/src/view/canvas_text.c"
   "${aster_root}/src/view/font_family.c"
-  "${aster_root}/src/view/image.c" "${aster_root}/src/view/range.c" "${aster_root}/src/view/spin.c" "${aster_root}/src/view/select.c"
+  "${aster_root}/src/view/image.c" "${aster_root}/src/view/range.c" "${aster_root}/src/view/spin.c" "${aster_root}/src/view/select.c" "${aster_root}/src/view/media_control.c"
   "${aster_root}/src/view/fonts.c" "${aster_root}/src/view/web_fonts.c" "${aster_root}/src/view/box.c"
   "${aster_root}/src/view/view.c" "${aster_root}/src/view/intersection.c" "${aster_root}/src/view/window.c" "${aster_root}/src/view/tree.c" "${aster_root}/src/view/content.c" "${aster_root}/src/view/damage.c"
   "${aster_root}/src/view/ellipsis.c" "${aster_root}/src/view/paragraph.c" "${aster_root}/src/view/document_selection.c" "${aster_root}/src/view/range_geometry.c" "${aster_root}/src/view/intrinsic.c"

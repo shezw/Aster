@@ -304,6 +304,7 @@ int main(int argc,char **argv)
     bool mock_emb=false;
 #endif
     const char *app=NULL,*entry=NULL,*dump=NULL,*record=NULL,*replay_path=NULL; unsigned frames=0; uint64_t run_ns=0; bool headless=false,meditation=false,escape_quit=false;
+    AsterFormFactor form_factor=ASTER_FORM_DESKTOP;
     AsterBackend backend=aster_backend_compiled(ASTER_CAIRO)?ASTER_CAIRO:ASTER_THORVG;
 #if ENABLE_CMD_CONSOLE
     bool console_requested=false;
@@ -377,6 +378,13 @@ int main(int argc,char **argv)
             if (*value<'0' || *value>'9' || *end || bytes>16UL*1024*1024) return 2;
             reserved_bytes=(size_t)bytes;
         }
+        else if (!strcmp(argv[i],"--form-factor") && i+1<argc) {
+            const char *ff=argv[++i];
+            if (!strcmp(ff,"desktop")) form_factor=ASTER_FORM_DESKTOP;
+            else if (!strcmp(ff,"mobile")) form_factor=ASTER_FORM_MOBILE;
+            else if (!strcmp(ff,"embedded")) form_factor=ASTER_FORM_EMBEDDED;
+            else return 2;
+        }
         else if (!strcmp(argv[i],"--backend") && i+1<argc) {
             const char *name=argv[++i];
             if (!strcmp(name,"cairo")) backend=ASTER_CAIRO; else if (!strcmp(name,"thorvg")) backend=ASTER_THORVG; else return 2;
@@ -403,7 +411,7 @@ int main(int argc,char **argv)
         "[--budget-mib 8|16|unlimited] [--reserved bytes] [--headless] [--mock-emb] [--escape-quit] [--trace-navigation] [--trace-boxes selector] [--trace-fragment decoded-name] [--ca roots.pem] [--language BCP47-tag] [--deny-remote-local] [--dump output.argb] [--record events.ainp] [--replay events.ainp | --timed-replay events.ainp] [--frame-trace output.trace [--frame-trace-region X,Y,W,H]]\n",stderr); return 2; }
     bool url_entry=entry && strstr(entry,"://");
     AsterConfig config; aster_config_init(&config); config.platform=aster_posix_platform();config.memory_limit=memory_limit;
-    config.platform.identity.form_factor=ASTER_FORM_DESKTOP;
+    config.platform.identity.form_factor=form_factor;
     if(aster_posix_apply_environment(&config)!=ASTER_OK){
         fputs("ASTER_DISABLE_PAGE_TEXT_SELECTION must be 0 or 1\n",stderr);return 2;
     }

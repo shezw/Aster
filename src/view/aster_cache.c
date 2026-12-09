@@ -169,7 +169,7 @@ static uint64_t card_dom_fingerprint(const AsterView *v, uint32_t card_idx)
         const ViewNode *n = &v->nodes[j];
         if (!n->style) return 0;
         if (n->style->animation_active) return 0;
-        if (n->control || (n->node && dom_is(n->node, "canvas"))) return 0;
+        if (n->control || (n->node && (dom_is(n->node, "canvas") || dom_is(n->node, "video")))) return 0;
         uintptr_t ptr = (uintptr_t)n->node;
         uint8_t kind = (uint8_t)n->kind, pseudo = (uint8_t)n->pseudo;
         uint64_t sver = (n->node && !n->pseudo && !n->owned_style) ? css_document_style_version(n->node) : 0;

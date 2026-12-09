@@ -109,17 +109,28 @@ static void remove_pointer(AsterView *v,ViewPointer *p)
     view_state_changed(v,p->hover,ASTER_STATE_HOVER);view_state_changed(v,p->down,ASTER_STATE_ACTIVE);
     release_pointer(v,p);
 }
+void view_input_clear_hover(AsterView *v)
+{
+    if(!v)return;
+    for(ViewPointer *p=v->pointers;p;p=p->next){
+        if(p->hover){
+            view_state_assign(v,&p->hover,NULL,ASTER_STATE_HOVER);
+            p->spin_hover=0;
+        }
+    }
+    v->hover_mouse=NULL;
+}
 void view_input_clear(AsterView *v)
 {
     view_spin_stop(v);
-    view_select_detach(v,NULL);view_composition_forget(v);dom_edit_commit(v->focus);
+    view_select_detach(v,NULL);view_media_detach(v,NULL);view_composition_forget(v);dom_edit_commit(v->focus);
     while(v->pointers){ViewPointer *p=v->pointers;v->pointers=p->next;release_pointer(v,p);}
     view_node_assign(&v->focus,NULL);view_node_assign(&v->space_target,NULL);view_node_assign(&v->focus_start,NULL);
 }
 void view_input_detach(AsterView *v,AsterNode *root)
 {
     if(v->spin_node && view_ancestor(root,v->spin_node))view_spin_stop(v);
-    view_select_detach(v,root);unsigned state_mask=0;
+    view_select_detach(v,root);view_media_detach(v,root);unsigned state_mask=0;
     if(v->focus&&view_ancestor(root,v->focus)){view_composition_forget(v);dom_edit_commit(v->focus);view_node_assign(&v->focus,NULL);++v->focus_serial;state_mask|=ASTER_STATE_FOCUS_WITHIN;}
     if(v->focus_start&&view_ancestor(root,v->focus_start))view_node_assign(&v->focus_start,NULL);
     if(v->space_target&&view_ancestor(root,v->space_target)){view_node_assign(&v->space_target,NULL);state_mask|=ASTER_STATE_ACTIVE;}
@@ -518,6 +529,7 @@ static AsterStatus pointer(AsterView *v,const AsterInput *e)
             if(status==ASTER_OK&&!cancelled&&p->primary&&view_value_field(click)&&dom_input_type(click)!=DOM_INPUT_COLOR)
                 status=view_field_open(v,click,e);
             if(status==ASTER_OK&&!cancelled&&!p->select_blocked&&(was_open||view_select_popup_target(v)!=click)&&(p->primary||view_select_list(click)))status=view_select_click(v,click,e);
+            if(status==ASTER_OK&&!cancelled&&p->primary&&(view_media_audio(click)||view_media_video_controls(click)))status=view_media_control_click(v,click,e);
             if(status==ASTER_OK&&!cancelled){
                 AsterNode *invoker=NULL;
                 for(AsterNode *c=click;c;c=c->parent){

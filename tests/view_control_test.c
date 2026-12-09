@@ -124,7 +124,7 @@ static void raster(State *s,AsterBackend backend,uint32_t *pixels,const char *du
     size_t visible=0;for(unsigned y=5;y<27;++y)for(unsigned x=5;x<175;++x)visible+=pixels[y*320+x]!=0xffffffff;CHECK(visible>20);
     eval(s,"a.focus();a.setSelectionRange(a.value.length,a.value.length);");key(s,"End",0);render(s,pixels);eval(s,"check(a.scrollLeft>1000,'caret reveal');");
     for(unsigned y=0;y<102;++y)for(unsigned x=180;x<320;++x){
-        uint32_t expected=x<182 && y<34 ? 0xff1469df : 0xffffffff;
+        uint32_t expected=x<182 && y<34 ? 0xff2f6973 : 0xffffffff;
         CHECK(pixels[y*320+x]==expected);
     }
     eval(s,"a.value='Hello Aster';t.value='مرحبا á 😀\\nAster textarea';p.value='á😀X';a.setSelectionRange(0,5);");render(s,pixels);

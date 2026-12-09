@@ -1,0 +1,136 @@
+<!doctype html>
+<!-- Aster | A S T E R | 2026-12-09
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8">
+<title>Aster Native UI — 3. Dark Mode (Tenmoku)</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  html { color-scheme: dark; }
+  textarea { width: 100%; height: 104px; }
+</style>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-dot"></span>
+    <span class="brand-title">Aster Native UI</span>
+    <span class="brand-sub">Tenmoku Dark Glaze · #141716 / #6EB0BC</span>
+  </div>
+  <nav class="nav">
+    <a href="index.html">1. Controls (Light)</a>
+    <a href="overlays.html">2. Overlays &amp; Pickers</a>
+    <a class="active" href="dark.html">3. Dark Mode</a>
+    <a href="compact.html">4. 390px Embedded</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="card">
+    <div class="card-hdr">
+      <h2>Tenmoku Dark Buttons &amp; Dark Runtime Overlays</h2>
+      <div class="swatch-strip">
+        <span class="sw" style="background:#141716"></span>
+        <span class="sw" style="background:#1d2220"></span>
+        <span class="sw" style="background:#0f1211"></span>
+        <span class="sw" style="background:#6eb0bc"></span>
+        <span class="sw" style="background:#1e2e31"></span>
+        <span class="sw" style="background:#58b59b"></span>
+        <span class="sw" style="background:#e6a44c"></span>
+        <span class="sw" style="background:#e06b5e"></span>
+      </div>
+    </div>
+    <div class="row">
+      <input type="submit" id="d-prompt" value="Dark Prompt">
+      <button type="button" id="d-confirm">Dark Confirm</button>
+      <button type="button" id="d-progress">Dark Progress</button>
+      <button type="button" id="d-toast">Dark Toast</button>
+      <button type="button" disabled>Disabled</button>
+    </div>
+    <div class="meta">本页根元素声明 color-scheme: dark — 所有内置浮层、调色板、下拉菜单与滚动条均自动切换至建窑乌釉暗色主题。</div>
+  </div>
+
+  <div class="grid-2">
+    <section class="card">
+      <div class="card-hdr">
+        <h2>Dark Inputs &amp; Pickers</h2>
+        <span class="meta">Recessed #0F1211 → Focus #1D2220</span>
+      </div>
+      <div class="row">
+        <input type="text" value="aster.tenmoku.local" style="width:175px">
+        <input type="text" value="invalid_token" aria-invalid="true" style="width:130px">
+        <input type="number" value="72" style="width:104px">
+      </div>
+      <textarea>Tenmoku Black Glaze &amp; Pale Jade Celadon
+Line 2: 建窑乌釉底盘 #141716 配粉青主色 #6EB0BC
+Line 3: 拖选本段文字验收暗色选区高亮
+Line 4: 滚动条自动适配暗色低反差滑块</textarea>
+      <div class="row">
+        <select style="width:140px">
+          <option selected>Tenmoku Dark</option>
+          <option>Porcelain Light</option>
+          <option>Auto Follow Host</option>
+        </select>
+        <input type="color" value="#6eb0bc">
+        <input type="date" value="2026-12-09">
+        <input id="d-time" type="time" value="15:30">
+      </div>
+      <div class="row">
+        <input type="file">
+      </div>
+      <div class="col">
+        <span class="field-lbl">Tenmoku Audio (&lt;audio controls&gt;)</span>
+        <audio controls data-duration="228" data-position="96" style="width:100%"></audio>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-hdr">
+        <h2>Dark Choice, Range &amp; Progress</h2>
+        <span class="meta">Jade Accent #6EB0BC</span>
+      </div>
+      <div class="row">
+        <label class="inline-lbl"><input type="checkbox" checked> Checked</label>
+        <label class="inline-lbl"><input type="checkbox" id="d-indet"> Indeterminate</label>
+        <label class="inline-lbl"><input type="checkbox"> Off</label>
+        <label class="inline-lbl"><input type="checkbox" checked disabled> Disabled</label>
+      </div>
+      <div class="row">
+        <label class="inline-lbl"><input type="radio" name="dm" checked> Jade</label>
+        <label class="inline-lbl"><input type="radio" name="dm"> Porcelain</label>
+      </div>
+      <div class="row">
+        <span class="field-lbl">Backlight:</span>
+        <input id="d-rng" type="range" min="0" max="100" value="68" style="width:200px">
+        <span id="d-val" class="meta">68%</span>
+      </div>
+      <div class="row">
+        <progress id="d-prg" value="68" max="100" style="width:180px"></progress>
+        <progress style="width:100px"></progress>
+      </div>
+      <div class="sel-sample">
+        拖选测试：Tenmoku Dark 模式使用温润炭灰与粉青 <a href="index.html">返回浅色白瓷页</a>，无蓝黑冷感、无荧光刺眼。
+      </div>
+      <video controls title="Tenmoku Preview" data-duration="480" data-position="164" style="width:100%;height:164px"></video>
+    </section>
+  </div>
+</main>
+
+<script>
+  document.getElementById('d-indet').indeterminate = true;
+  const rng = document.getElementById('d-rng');
+  const prg = document.getElementById('d-prg');
+  const val = document.getElementById('d-val');
+  rng.addEventListener('input', () => { prg.value = Number(rng.value); val.textContent = rng.value + '%'; });
+  document.getElementById('d-prompt').onclick = () => aster.ui.prompt('Choose a unique profile slug for OLED displays.', 'tenmoku-oled-01', { title: 'Switch display profile' });
+  document.getElementById('d-confirm').onclick = () => aster.ui.confirm('Persist Tenmoku Dark preference?');
+  document.getElementById('d-toast').onclick = () => aster.ui.toast('Tenmoku dark profile active', { type: 'success', closable: true });
+  document.getElementById('d-progress').onclick = async () => {
+    let p = 10;
+    const job = aster.ui.progress({ message: 'Syncing shader cache…', value: p, max: 100, cancellable: true });
+    const t = setInterval(() => {
+      p += 12;
+      if (p >= 100) { job.update(100); job.close(); } else job.update(p);
+    }, 200);
+    await job.closed;
+    clearInterval(t);
+  };
+</script>

@@ -478,7 +478,7 @@ static uint64_t diff_content_sig(const AsterView *v, uint32_t i, bool *force_dam
         }
     } else {
         if (dom_is(dom, "img")) h = diff_fnv_u64(h, (uintptr_t)dom_image_bitmap(dom));
-        if (dom_is(dom, "canvas") || n->control) *force_damage = true;
+        if (dom_is(dom, "canvas") || dom_is(dom, "video") || n->control) *force_damage = true;
 #if SVG_ENABLE
         if (view_svg(n)) {
             for (AsterNode *s = dom->first; s;) {

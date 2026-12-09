@@ -1,0 +1,166 @@
+<!doctype html>
+<!-- Aster | A S T E R | 2026-12-09
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8">
+<title>Aster Native UI — 2. Overlays, Pickers &amp; Media</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  html { color-scheme: light; }
+</style>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-dot"></span>
+    <span class="brand-title">Aster Native UI</span>
+    <span class="brand-sub">Overlays, Pickers &amp; Media</span>
+  </div>
+  <nav class="nav">
+    <a href="index.html">1. Controls (Light)</a>
+    <a class="active" href="overlays.html">2. Overlays &amp; Media</a>
+    <a href="dark.html">3. Dark Mode</a>
+    <a href="compact.html">4. 390px Embedded</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="grid-2">
+    <section class="card">
+      <div class="card-hdr">
+        <h2>Runtime Overlays &amp; Toast Types</h2>
+        <span class="meta">none · info · success · warning · error · closable</span>
+      </div>
+      <div class="row">
+        <button type="button" id="b-alert">alert()</button>
+        <button type="button" id="b-confirm">confirm()</button>
+        <input type="submit" id="b-prompt" value="prompt (with title)">
+        <button type="button" id="b-prog">Progress</button>
+        <button type="button" id="b-prog-indet">Indeterminate</button>
+      </div>
+      <div class="row">
+        <button type="button" id="t-none">Toast None</button>
+        <button type="button" id="t-info">Info</button>
+        <button type="button" id="t-ok">Success (×)</button>
+        <button type="button" id="t-warn">Warning (×)</button>
+        <button type="button" id="t-err">Error (×)</button>
+      </div>
+      <div class="meta">默认 type='none' 无图标且不显示 ×；传 closable: true 才显示右侧轻量化 × 关闭按钮。</div>
+    </section>
+
+    <section class="card">
+      <div class="card-hdr">
+        <h2>HTML &lt;dialog&gt;, [popover] &amp; Pickers</h2>
+        <span class="meta">2D Color Plane · 7-Col Calendar</span>
+      </div>
+      <div class="row">
+        <button type="button" id="b-dialog">Open &lt;dialog&gt;</button>
+        <button type="button" popovertarget="pop-demo">Toggle [popover]</button>
+        <input id="p-color" type="color" value="#2f6973" title="Open 2D Color Picker">
+        <input id="p-date" type="date" value="2026-12-09" title="Open 7-Column Calendar">
+        <input id="p-time" type="time" value="15:30" title="Open Time Drum Picker">
+        <input id="p-month" type="month" value="2026-12" title="Open Month Grid Picker">
+        <input id="p-dt" type="datetime-local" value="2026-12-09T15:30" title="Open Date & Time Picker">
+      </div>
+      <div class="row">
+        <input id="p-file" type="file">
+      </div>
+      <dialog id="dlg-demo">
+        <h3 style="margin:0 0 8px">Native &lt;dialog&gt; Surface</h3>
+        <p style="margin:0 0 14px;color:#646d69;font-size:13px">Rendered strictly with UA default porcelain border, radius and backdrop.</p>
+        <div class="row" style="justify-content:flex-end">
+          <button type="button" id="b-dlg-close">Close</button>
+          <input type="submit" id="b-dlg-ok" value="Confirm">
+        </div>
+      </dialog>
+      <div id="pop-demo" popover>
+        <div style="padding:2px 4px;font-size:13px">
+          <strong>Porcelain Popover</strong><br>
+          <span style="color:#646d69">Click outside or click Toggle [popover] again to dismiss.</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="grid-2">
+    <section class="card">
+      <div class="card-hdr">
+        <h2>Native Audio Player (&lt;audio controls&gt;)</h2>
+        <span class="meta">Play/Pause · Scrub · Mute · Rate</span>
+      </div>
+      <div class="col">
+        <span class="field-lbl">aster_startup_chime.ogg · 48 kHz Stereo</span>
+        <audio id="aud-demo" controls data-duration="228" data-position="84" style="width:100%"></audio>
+      </div>
+      <div class="col">
+        <span class="field-lbl">Interaction Event Log</span>
+        <div id="log" class="log-box">Ready — click any overlay, picker or media control.</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-hdr">
+        <h2>Native Video Player (&lt;video controls&gt;)</h2>
+        <span class="meta">16:9 Viewport · Porcelain Control Bar</span>
+      </div>
+      <video id="vid-demo" controls title="Compositor Preview" data-duration="750" data-position="252" style="width:100%;height:208px"></video>
+    </section>
+  </div>
+</main>
+
+<script>
+  const log = (msg) => { document.getElementById('log').textContent = msg; };
+  document.getElementById('b-alert').onclick = () => { alert('Aster Porcelain & Celadon runtime alert.'); log('alert() closed'); };
+  document.getElementById('b-confirm').onclick = () => { log('confirm() -> ' + confirm('Apply native porcelain theme to active view?')); };
+  document.getElementById('b-prompt').onclick = async () => {
+    const val = await aster.ui.prompt(
+      'Enter a unique identifier for the isolated runtime session.',
+      'porcelain-shell-02',
+      { title: 'Rename workspace container' }
+    );
+    log('prompt() -> ' + JSON.stringify(val));
+  };
+  document.getElementById('t-none').onclick = () => { aster.ui.toast('Plain porcelain notice (type: none)'); log('toast(none)'); };
+  document.getElementById('t-info').onclick = () => { aster.ui.toast('Checking compositor firmware…', { type: 'info' }); log('toast(info)'); };
+  document.getElementById('t-ok').onclick = () => {
+    const t = aster.ui.toast('Display profile synced to HiDPI (2x)', { type: 'success', closable: true, duration: 0 });
+    t.closed.then(r => log('toast(success) -> ' + r));
+  };
+  document.getElementById('t-warn').onclick = () => {
+    aster.ui.toast('Thermal limit approaching (78°C)', { type: 'warning', closable: true, duration: 5000 });
+    log('toast(warning)');
+  };
+  document.getElementById('t-err').onclick = () => {
+    aster.ui.toast('IPC port must be between 1024 and 65535', { type: 'error', closable: true, duration: 5000 });
+    log('toast(error)');
+  };
+  document.getElementById('b-prog').onclick = async () => {
+    let step = 0;
+    const job = aster.ui.progress({ message: 'Compiling WebAssembly cache…', value: 0, max: 100, cancellable: true });
+    const timer = setInterval(() => {
+      step += 8;
+      if (step >= 100) { job.update(100); job.close(); }
+      else job.update({ value: step, message: 'Compiling WebAssembly cache… ' + step + '%' });
+    }, 220);
+    const reason = await job.closed;
+    clearInterval(timer);
+    log('progress -> ' + reason);
+    aster.ui.toast(reason === 'cancelled' ? 'Task cancelled' : 'Cache compiled', { type: reason === 'cancelled' ? 'warning' : 'success' });
+  };
+  document.getElementById('b-prog-indet').onclick = async () => {
+    const job = aster.ui.progress({ message: 'Scanning device providers…', cancellable: true });
+    log('indeterminate -> ' + await job.closed);
+  };
+  const dlg = document.getElementById('dlg-demo');
+  document.getElementById('b-dialog').onclick = () => dlg.showModal();
+  document.getElementById('b-dlg-close').onclick = () => { dlg.close('cancel'); log('<dialog> closed: cancel'); };
+  document.getElementById('b-dlg-ok').onclick = () => { dlg.close('ok'); log('<dialog> closed: ok'); };
+  for (const id of ['p-color', 'p-date', 'p-time', 'p-month', 'p-dt']) {
+    const el = document.getElementById(id);
+    el.addEventListener('change', () => log(id + ' changed -> ' + el.value));
+  }
+  for (const id of ['aud-demo', 'vid-demo']) {
+    const m = document.getElementById(id);
+    for (const ev of ['play', 'pause', 'timeupdate', 'volumechange', 'ratechange']) {
+      m.addEventListener(ev, () => log(id + ': ' + ev));
+    }
+  }
+</script>

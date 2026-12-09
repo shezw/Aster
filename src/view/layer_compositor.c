@@ -2145,8 +2145,11 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
         status = rasterize_layer_surface(v, L, L->is_base ? promoted_draw : NULL,
                                          L->is_base ? promoted_cnt : 0);
         if (status != ASTER_OK) {
+            /* Free uncommitted layer surface and gracefully degrade to single-target path. */
+            free_surface(c, s);
+            L->surface = NULL;
             c->locked = prev_locked;
-            return status;
+            return ASTER_OK;
         }
         L->opaque = s->opaque;
         ++tel.surface_renders;

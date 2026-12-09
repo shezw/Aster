@@ -1,6 +1,7 @@
 /* Aster | CSS box outlines | 2026-11-25
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "view_internal.h"
+#include "ui_theme.h"
 #include <math.h>
 
 double view_outline_width(const ViewNode *node)
@@ -85,7 +86,7 @@ static AsterStatus fragment(AsterView *v,uint32_t index,AsterDrawNode *parent,As
     double dx=fmax(offset,-rect.width*.5),dy=fmax(offset,-rect.height*.5);
     CssProperty property=s->values[CSS_OUTLINE_COLOR].kind==CSS_COMPUTED_CURRENT_COLOR?CSS_COLOR:CSS_OUTLINE_COLOR;
     bool accent=s->values[property].kind==CSS_COMPUTED_KEYWORD;
-    AsterBrush brush={.kind=ASTER_BRUSH_SOLID,.color=accent?(AsterColor){20,105,223,255}:view_paint_color(s,property)};
+    AsterBrush brush={.kind=ASTER_BRUSH_SOLID,.color=accent?aster_ui_theme_for_node(v,node)->primary:view_paint_color(s,property)};
     if(!brush.color.a && !view_paint_color_active(s,property))return ASTER_OK;
     AsterPathCommand commands[40];
     size_t count;
