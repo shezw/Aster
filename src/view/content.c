@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-21
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "paragraph.h"
+#include "prof_internal.h"
 #include "control.h"
 #include "document_style_internal.h"
 #include "web_fonts.h"
@@ -1712,8 +1713,10 @@ AsterStatus view_apply_tree_ops(AsterView *v,uint64_t now,bool *handled)
     uint64_t before_existing_geom=v->layout_existing_geometry;
     uint64_t before_non_topo=v->layout_non_topo_geometry;
     uint64_t before_fonts=view_web_fonts_revision(v->web_fonts);
-    static int pprof_ip=-1;
-    if(pprof_ip<0)pprof_ip=getenv("ASTER_ACC2D_PROF")!=NULL?1:0;
+    static int pprof_ip_env=-1;
+    if(pprof_ip_env<0)pprof_ip_env=getenv("ASTER_ACC2D_PROF")!=NULL?1:0;
+    bool pprof_rec=ASTER_PROF_CUR(v->owner)!=NULL;
+    bool pprof_ip=(pprof_ip_env!=0) || pprof_rec;
     uint64_t pt0=pprof_ip?aster_now_ns(v->owner):0;
     AsterStatus status=view_web_fonts_sync(v->web_fonts);
     if(status==ASTER_OK)status=css_document_style_flush_at(v->styles,now);
@@ -2034,8 +2037,22 @@ AsterStatus view_apply_tree_ops(AsterView *v,uint64_t now,bool *handled)
                               pprof_ip?&pt_order:NULL,pprof_ip?&pt_repaint:NULL,
                               pprof_ip?&pt_tr:NULL,pprof_ip?&pt_hit:NULL,pprof_ip?&pt_pm:NULL);
     if(status==ASTER_OK){
-        if(pprof_ip)fprintf(stderr,"    [inc_patch_detail] style=%.2fms reflow=%.2fms order=%.2fms repaint=%.2fms tr=%.2fms hit=%.2fms pm=%.2fms dz=%u mnt=%u bnd=%u\n",
+        if(pprof_ip_env)fprintf(stderr,"    [inc_patch_detail] style=%.2fms reflow=%.2fms order=%.2fms repaint=%.2fms tr=%.2fms hit=%.2fms pm=%.2fms dz=%u mnt=%u bnd=%u\n",
             pt_style/1e6,pt_reflow/1e6,pt_order/1e6,pt_repaint/1e6,pt_tr/1e6,pt_hit/1e6,pt_pm/1e6,dirty_z_count,mounted_count,b_cnt);
+#if ASTER_INSPECTOR_ENABLE
+        if(pprof_rec){
+            AsterFrameProf *fp=ASTER_PROF_CUR(v->owner);
+            fp->inc_style_ns+=pt_style;
+            fp->inc_reflow_ns+=pt_reflow;
+            fp->inc_order_ns+=pt_order;
+            fp->inc_repaint_ns+=pt_repaint;
+            fp->inc_transform_ns+=pt_tr;
+            fp->inc_hit_ns+=pt_hit;
+            fp->inc_pm_ns+=pt_pm;
+            fp->inc_dirty_z=dirty_z_count;
+            fp->inc_mounted=mounted_count;
+        }
+#endif
         v->revision=v->document->revision;
         v->layout_geometry=css_document_geometry_revision(v->styles);
         v->layout_existing_geometry=v->styles->existing_geometry_revision;
@@ -2045,6 +2062,12 @@ AsterStatus view_apply_tree_ops(AsterView *v,uint64_t now,bool *handled)
     }
     return status;
 out_bail:
+#if ASTER_INSPECTOR_ENABLE
+    {
+        AsterFrameProf *fp=ASTER_PROF_CUR(v->owner);
+        if(fp)fp->inc_bail=bail;
+    }
+#endif
     if(getenv("ASTER_ACC2D_PROF"))
         fprintf(stderr,"    [abs_bail=%d epf=%d eg=%llu/%llu nt=%llu ov=%d bov=%d pd=%d ms=%u sub=%u bnd=%u]\n",
                 bail,(int)v->styles->existing_paint_fast_only,

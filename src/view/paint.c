@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-16
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "control.h"
+#include "prof_internal.h"
 #include "image.h"
 #include "shadow.h"
 #include "text_shadow.h"
@@ -1295,7 +1296,9 @@ static AsterStatus view_canvas_repaint_in_place(AsterView *v)
     }
     static int cprof_env=-1;
     if(cprof_env<0)cprof_env=getenv("ASTER_ACC2D_PROF")!=NULL?1:0;
-    uint64_t t0=cprof_env?aster_now_ns(v->owner):0;
+    bool cprof_rec=ASTER_PROF_CUR(v->owner)!=NULL;
+    bool cprof_any=(cprof_env!=0) || cprof_rec;
+    uint64_t t0=cprof_any?aster_now_ns(v->owner):0;
     unsigned updated=0;
     for(struct ViewCanvasDraw *cd=v->canvas_draws;cd;cd=cd->next){
         if(!cd->dirty)continue;
@@ -1325,8 +1328,18 @@ static AsterStatus view_canvas_repaint_in_place(AsterView *v)
         ++cd->draw->revision;
         ++updated;
     }
-    if(cprof_env && updated)
-        fprintf(stderr,"  [PROF:canvas_inplace] n=%u dt=%.2fms\n",updated,(aster_now_ns(v->owner)-t0)/1e6);
+    if(cprof_any && updated){
+        uint64_t cdt=aster_now_ns(v->owner)-t0;
+        if(cprof_env)
+            fprintf(stderr,"  [PROF:canvas_inplace] n=%u dt=%.2fms\n",updated,cdt/1e6);
+#if ASTER_INSPECTOR_ENABLE
+        if(cprof_rec){
+            AsterFrameProf *fp=ASTER_PROF_CUR(v->owner);
+            fp->paint_canvas_inplace_ns+=cdt;
+            fp->paint_canvas_inplace_cnt+=updated;
+        }
+#endif
+    }
     return ASTER_OK;
 }
 static AsterStatus materialize_deferred_card(AsterView *v,uint32_t c)
@@ -1422,14 +1435,27 @@ AsterStatus view_prepare_paint(AsterView *v)
     if(!v->building_overscan)prepare_raster_spaces(v);
     static int pprof_env=-1;
     if(pprof_env<0)pprof_env=getenv("ASTER_ACC2D_PROF")!=NULL?1:0;
-    bool prof=pprof_env!=0;
+    bool pprof_rec=ASTER_PROF_CUR(v->owner)!=NULL;
+    bool prof=(pprof_env!=0) || pprof_rec;
     if(prof)g_pprof=(PaintProf){.enabled=true};
     AsterStatus status=view_paint(v,true);
     if(prof){
-        fprintf(stderr,"  [PROF:paint] box=%.2fms(%u) text=%.2fms(%u) img=%.2fms(%u) svg=%.2fms(%u) other=%.2fms(%u)\n",
-                g_pprof.t_box/1e6,g_pprof.n_box,g_pprof.t_text/1e6,g_pprof.n_text,
-                g_pprof.t_img/1e6,g_pprof.n_img,g_pprof.t_svg/1e6,g_pprof.n_svg,
-                g_pprof.t_other/1e6,g_pprof.n_other);
+        if(pprof_env){
+            fprintf(stderr,"  [PROF:paint] box=%.2fms(%u) text=%.2fms(%u) img=%.2fms(%u) svg=%.2fms(%u) other=%.2fms(%u)\n",
+                    g_pprof.t_box/1e6,g_pprof.n_box,g_pprof.t_text/1e6,g_pprof.n_text,
+                    g_pprof.t_img/1e6,g_pprof.n_img,g_pprof.t_svg/1e6,g_pprof.n_svg,
+                    g_pprof.t_other/1e6,g_pprof.n_other);
+        }
+#if ASTER_INSPECTOR_ENABLE
+        if(pprof_rec){
+            AsterFrameProf *fp=ASTER_PROF_CUR(v->owner);
+            fp->paint_box_ns+=g_pprof.t_box; fp->paint_box_cnt+=g_pprof.n_box;
+            fp->paint_text_ns+=g_pprof.t_text; fp->paint_text_cnt+=g_pprof.n_text;
+            fp->paint_img_ns+=g_pprof.t_img; fp->paint_img_cnt+=g_pprof.n_img;
+            fp->paint_svg_ns+=g_pprof.t_svg; fp->paint_svg_cnt+=g_pprof.n_svg;
+            fp->paint_other_ns+=g_pprof.t_other; fp->paint_other_cnt+=g_pprof.n_other;
+        }
+#endif
         g_pprof.enabled=false;
     }
     v->building_overscan=false;

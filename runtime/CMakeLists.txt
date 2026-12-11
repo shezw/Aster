@@ -117,8 +117,13 @@ set(aster_desktop_console OFF)
 if(ENABLE_CMD_CONSOLE AND ASTER_BUILD_DOCUMENT AND ASTER_BUILD_GRAPHICS)
   set(aster_desktop_console ON)
 endif()
+set(aster_inspector_enabled OFF)
+if(ASTER_INSPECTOR_ENABLE AND ASTER_BUILD_DOCUMENT AND ASTER_BUILD_GRAPHICS)
+  set(aster_inspector_enabled ON)
+endif()
 target_compile_definitions(aster PUBLIC
   ENABLE_CMD_CONSOLE=$<BOOL:${aster_desktop_console}>
+  ASTER_INSPECTOR_ENABLE=$<BOOL:${aster_inspector_enabled}>
   SVG_ENABLE=$<AND:$<BOOL:${SVG_ENABLE}>,$<BOOL:${ASTER_BUILD_GRAPHICS}>>)
 if(ASTER_BUILD_DOCUMENT OR ASTER_BUILD_GRAPHICS)
   include("${CMAKE_CURRENT_SOURCE_DIR}/image.cmake")
@@ -138,6 +143,28 @@ if(ASTER_BUILD_DOCUMENT AND ASTER_BUILD_GRAPHICS)
     include("${CMAKE_CURRENT_SOURCE_DIR}/svg_document.cmake")
   endif()
   include("${CMAKE_CURRENT_SOURCE_DIR}/view.cmake")
+  if(aster_inspector_enabled)
+    include("${CMAKE_CURRENT_SOURCE_DIR}/inspector.cmake")
+  else()
+    get_property(aster_ins_audit_targets DIRECTORY PROPERTY BUILDSYSTEM_TARGETS)
+    set(aster_ins_audit_sources "ASTER_INSPECTOR_ENABLE=OFF\n")
+    foreach(aster_ins_audit_target IN LISTS aster_ins_audit_targets)
+      get_target_property(aster_ins_target_sources "${aster_ins_audit_target}" SOURCES)
+      foreach(aster_ins_source IN LISTS aster_ins_target_sources)
+        string(APPEND aster_ins_audit_sources "${aster_ins_audit_target}: ${aster_ins_source}\n")
+      endforeach()
+    endforeach()
+    file(GENERATE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/inspector-disabled-sources.txt" CONTENT "${aster_ins_audit_sources}")
+    set(aster_ins_audit_files "$<TARGET_FILE:aster>" "$<TARGET_FILE:aster_view>" "$<TARGET_FILE:aster_script>")
+    if(TARGET aster_view_demo)
+      list(APPEND aster_ins_audit_files "$<TARGET_FILE:aster_view_demo>")
+    endif()
+    add_test(NAME aster_inspector_disabled COMMAND "${Python3_EXECUTABLE}" "${aster_root}/tests/audit_inspector_disabled.py"
+      "${CMAKE_CURRENT_BINARY_DIR}/inspector-disabled-sources.txt"
+      "$<IF:$<TARGET_EXISTS:aster_view_demo>,$<TARGET_FILE:aster_view_demo>,->"
+      "${aster_range_fixtures}/app"
+      ${aster_ins_audit_files})
+  endif()
 endif()
 # RK pixel-quality probe; GNU ld wraps only these test-process calls.
 if(TARGET aster_view_background_test AND CMAKE_SYSTEM_NAME STREQUAL "Linux" AND ASTER_BACKEND_CAIRO AND ASTER_BACKEND_THORVG)

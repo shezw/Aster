@@ -1,0 +1,375 @@
+/* Aster | A S T E R | Remote Inspector Page, Runtime & Input domains | 2026-12-12
+ * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
+#include "inspector_internal.h"
+#include "base64.h"
+#include "inspect.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+typedef struct {
+    uint8_t *data;
+    size_t len;
+    size_t cap;
+    bool oom;
+} RawBuf;
+
+static bool png_sink_write(void *ctx, const void *bytes, size_t count)
+{
+    RawBuf *b = ctx;
+    if (b->oom) return false;
+    if (count > SIZE_MAX - b->len) { b->oom = true; return false; }
+    size_t need = b->len + count;
+    if (need > b->cap) {
+        size_t ncap = b->cap ? b->cap * 2u : 16384u;
+        while (ncap < need) {
+            if (ncap > SIZE_MAX / 2u) { ncap = need; break; }
+            ncap *= 2u;
+        }
+        uint8_t *p = realloc(b->data, ncap);
+        if (!p) { b->oom = true; return false; }
+        b->data = p;
+        b->cap = ncap;
+    }
+    memcpy(b->data + b->len, bytes, count);
+    b->len += count;
+    return true;
+}
+
+static const char *doc_mode_str(AsterDocumentMode m)
+{
+    switch (m) {
+    case ASTER_LIMITED_QUIRKS: return "limited-quirks";
+    case ASTER_QUIRKS: return "quirks";
+    default: return "no-quirks";
+    }
+}
+
+static bool handle_page_info(AsterInspector *ins, InsJsonWriter *w)
+{
+    AsterView *v = ins->view;
+    AsterDocument *doc = v ? v->document : NULL;
+    ins_jw_obj_begin(w);
+    char *url = NULL;
+    if (doc && aster_document_current_url(doc, &url) == ASTER_OK && url) {
+        ins_jw_key(w, "url"); ins_jw_str(w, url);
+        aster_free(v->owner, url);
+    } else {
+        ins_jw_key(w, "url"); ins_jw_str(w, "");
+    }
+    /* Extract <title> text if present */
+    const char *title_ptr = "";
+    size_t title_len = 0;
+    if (doc && doc->root) {
+        for (AsterNode *n = doc->nodes; n; n = n->all_next) {
+            if (aster_node_type(n) == ASTER_NODE_ELEMENT && aster_node_name(n) &&
+                strcmp(aster_node_name(n), "title") == 0) {
+                AsterNode *t = aster_node_first_child(n);
+                if (t && aster_node_type(t) == ASTER_NODE_TEXT) {
+                    AsterStringView sv = aster_node_data(t);
+                    title_ptr = sv.data ? sv.data : "";
+                    title_len = sv.length;
+                }
+                break;
+            }
+        }
+    }
+    ins_jw_key(w, "title"); ins_jw_strn(w, title_ptr, title_len);
+    ins_jw_key(w, "mode"); ins_jw_str(w, doc ? doc_mode_str(aster_document_mode(doc)) : "unknown");
+    ins_jw_key(w, "visible"); ins_jw_bool(w, doc ? aster_document_visible(doc) : false);
+    ins_jw_key(w, "loading"); ins_jw_bool(w, doc ? aster_document_loading(doc) : false);
+    ins_jw_key(w, "viewport");
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "width"); ins_jw_u64(w, v ? v->width : 0u);
+    ins_jw_key(w, "height"); ins_jw_u64(w, v ? v->height : 0u);
+    ins_jw_key(w, "pixelWidth"); ins_jw_u64(w, v ? v->pixel_width : 0u);
+    ins_jw_key(w, "pixelHeight"); ins_jw_u64(w, v ? v->pixel_height : 0u);
+    ins_jw_key(w, "dpr"); ins_jw_f64(w, v ? v->pixel_ratio : 1.0);
+    ins_jw_obj_end(w);
+    ins_jw_obj_end(w);
+    return true;
+}
+
+static bool handle_page_resize(AsterInspector *ins, const InsJsonVal *params,
+                               InsJsonWriter *w, int *err_code, const char **err_msg)
+{
+    int64_t width = 0, height = 0;
+    double dpr = ins->view ? ins->view->pixel_ratio : 1.0;
+    if (!ins_jp_i64(ins_jp_get(params, "width"), &width) ||
+        !ins_jp_i64(ins_jp_get(params, "height"), &height) ||
+        width <= 0 || height <= 0 || width > 8192 || height > 8192) {
+        *err_code = -32602; *err_msg = "valid width and height (1..8192) required"; return true;
+    }
+    double req_dpr = 0.0;
+    if (ins_jp_f64(ins_jp_get(params, "dpr"), &req_dpr) && req_dpr > 0.0 && req_dpr <= 8.0) {
+        dpr = req_dpr;
+    }
+    AsterStatus st = ASTER_OK;
+    if (ins->transport.resize_target) {
+        st = ins->transport.resize_target(ins->transport.context, (uint32_t)width, (uint32_t)height, dpr);
+    } else if (ins->view) {
+        st = aster_view_set_display(ins->view, (uint32_t)width, (uint32_t)height, dpr);
+    }
+    if (st != ASTER_OK) {
+        *err_code = -32000; *err_msg = aster_status_string(st); return true;
+    }
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "width"); ins_jw_u64(w, ins->view->width);
+    ins_jw_key(w, "height"); ins_jw_u64(w, ins->view->height);
+    ins_jw_key(w, "pixelWidth"); ins_jw_u64(w, ins->view->pixel_width);
+    ins_jw_key(w, "pixelHeight"); ins_jw_u64(w, ins->view->pixel_height);
+    ins_jw_key(w, "dpr"); ins_jw_f64(w, ins->view->pixel_ratio);
+    ins_jw_obj_end(w);
+    return true;
+}
+
+static bool handle_page_capture(AsterInspector *ins, const InsJsonVal *params,
+                                InsJsonWriter *w, int *err_code, const char **err_msg)
+{
+    if (!ins->target || !ins->target->pixels || !ins->target->width || !ins->target->height) {
+        *err_code = -32005; *err_msg = "no Meditation/framebuffer target available"; return true;
+    }
+    bool flush = true;
+    (void)ins_jp_bool(ins_jp_get(params, "flush"), &flush);
+    if (flush && ins->view) {
+        AsterPixelRect reg = {0};
+        (void)aster_view_render_changes(ins->view, *ins->target, false, &reg);
+        aster_view_presented(ins->view);
+    }
+    if (ins->view) (void)aster_view_sync_target_cpu(ins->view);
+
+    AsterDrawTarget sub = *ins->target;
+    const InsJsonVal *reg_v = ins_jp_get(params, "region");
+    if (reg_v && reg_v->kind == INS_JV_OBJECT) {
+        int64_t rx = 0, ry = 0, rw = 0, rh = 0;
+        if (!ins_jp_i64(ins_jp_get(reg_v, "x"), &rx) || !ins_jp_i64(ins_jp_get(reg_v, "y"), &ry) ||
+            !ins_jp_i64(ins_jp_get(reg_v, "width"), &rw) || !ins_jp_i64(ins_jp_get(reg_v, "height"), &rh) ||
+            rx < 0 || ry < 0 || rw <= 0 || rh <= 0 ||
+            (uint64_t)rx + (uint64_t)rw > sub.width || (uint64_t)ry + (uint64_t)rh > sub.height) {
+            *err_code = -32602; *err_msg = "capture region out of target bounds"; return true;
+        }
+        sub.pixels = sub.pixels + (size_t)ry * sub.stride_pixels + (size_t)rx;
+        sub.width = (uint32_t)rw;
+        sub.height = (uint32_t)rh;
+    }
+
+    RawBuf png = {0};
+    AsterStatus st = aster_meditation_png(sub, png_sink_write, &png);
+    if (st != ASTER_OK || png.oom || !png.len) {
+        free(png.data);
+        *err_code = -32000; *err_msg = "PNG capture failed"; return true;
+    }
+
+    size_t b64_len = ((png.len + 2u) / 3u) * 4u;
+    char *b64 = malloc(b64_len + 1u);
+    if (!b64) {
+        free(png.data);
+        *err_code = -32002; *err_msg = "out of memory"; return true;
+    }
+    aster_base64_encode(png.data, png.len, (uint8_t *)b64);
+    b64[b64_len] = '\0';
+
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "format"); ins_jw_str(w, "png");
+    ins_jw_key(w, "width"); ins_jw_u64(w, sub.width);
+    ins_jw_key(w, "height"); ins_jw_u64(w, sub.height);
+    ins_jw_key(w, "byteLength"); ins_jw_u64(w, png.len);
+    ins_jw_key(w, "dataBase64"); ins_jw_strn(w, b64, b64_len);
+    ins_jw_obj_end(w);
+
+    free(b64);
+    free(png.data);
+    return true;
+}
+
+/* ---- Runtime.evaluate (reuses safe RT-only preview without invoking getters) ---- */
+
+typedef struct {
+    RawBuf preview;
+    bool threw;
+    const AsterNode *node;
+} EvalCapture;
+
+static void eval_preview_write(void *opaque, const char *s, size_t n)
+{
+    EvalCapture *ec = opaque;
+    if (ec->preview.len + n > 32768u) {
+        n = ec->preview.len < 32768u ? (32768u - ec->preview.len) : 0u;
+    }
+    if (n) (void)png_sink_write(&ec->preview, s, n);
+}
+
+static void eval_inspect_cb(JSContext *ctx, JSValueConst value, bool threw,
+                            const AsterNode *node, void *opaque)
+{
+    EvalCapture *ec = opaque;
+    ec->threw = threw;
+    ec->node = node;
+    JSPrintValueOptions options;
+    JS_PrintValueSetDefaultOptions(&options);
+    options.max_depth = 3;
+    options.max_item_count = 24;
+    options.max_string_length = 1024;
+    if (threw && JS_IsError(ctx, value)) {
+        JS_PrintValue(ctx, eval_preview_write, ec, value, &options);
+    } else {
+        /* RT-only inspection never executes application getters. */
+        JS_PrintValueRT(JS_GetRuntime(ctx), eval_preview_write, ec, value, &options);
+    }
+    if (JS_HasException(ctx)) JS_FreeValue(ctx, JS_GetException(ctx));
+}
+
+static bool handle_runtime_evaluate(AsterInspector *ins, const InsJsonVal *params,
+                                    InsJsonWriter *w, int *err_code, const char **err_msg)
+{
+    if (!ins->script) { *err_code = -32005; *err_msg = "script runtime unavailable"; return true; }
+    const char *expr = NULL;
+    size_t expr_len = 0;
+    if (!ins_jp_str(ins_jp_get(params, "expression"), &expr, &expr_len)) {
+        *err_code = -32602; *err_msg = "expression string required"; return true;
+    }
+    EvalCapture ec = {0};
+    AsterStatus st = script_run_classic(ins->script, expr, expr_len, "<inspector>",
+                                        (AsterScriptBytecode){0}, false, 0, 0,
+                                        eval_inspect_cb, &ec);
+    if (st != ASTER_OK && st != ASTER_INVALID) {
+        free(ec.preview.data);
+        *err_code = -32000; *err_msg = aster_status_string(st); return true;
+    }
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "threw"); ins_jw_bool(w, ec.threw);
+    ins_jw_key(w, "value"); ins_jw_strn(w, (const char *)ec.preview.data, ec.preview.len);
+    if (ec.node) {
+        ins_jw_key(w, "nodeId"); ins_jw_u64(w, ins_node_id(ins, ec.node));
+        ins_jw_key(w, "nodeHint"); ins_write_node_hint(w, ec.node);
+    }
+    ins_jw_obj_end(w);
+    free(ec.preview.data);
+    return true;
+}
+
+static bool handle_input_dispatch(AsterInspector *ins, const InsJsonVal *params,
+                                  InsJsonWriter *w, int *err_code, const char **err_msg)
+{
+    AsterView *v = ins->view;
+    const char *kind = NULL;
+    size_t kind_len = 0;
+    if (!ins_jp_str(ins_jp_get(params, "type"), &kind, &kind_len) || !kind_len) {
+        *err_code = -32602; *err_msg = "type required (click|pointer|wheel|key|text|focus)"; return true;
+    }
+
+    AsterStatus st = ASTER_OK;
+    if (strcmp(kind, "click") == 0) {
+        double x = 0, y = 0;
+        if (!ins_jp_f64(ins_jp_get(params, "x"), &x) || !ins_jp_f64(ins_jp_get(params, "y"), &y)) {
+            *err_code = -32602; *err_msg = "x and y required"; return true;
+        }
+        AsterInput move = { .type = ASTER_POINTER_MOVE, .pointer_id = 1, .pointer_type = ASTER_POINTER_MOUSE, .button = -1, .x = (float)x, .y = (float)y };
+        AsterInput down = { .type = ASTER_POINTER_DOWN, .pointer_id = 1, .pointer_type = ASTER_POINTER_MOUSE, .button = 0, .buttons = 1, .x = (float)x, .y = (float)y, .pressure = 0.5f };
+        AsterInput up   = { .type = ASTER_POINTER_UP,   .pointer_id = 1, .pointer_type = ASTER_POINTER_MOUSE, .button = 0, .buttons = 0, .x = (float)x, .y = (float)y, .pressure = 0.0f };
+        st = aster_input_post(v->owner, &move);
+        if (st == ASTER_OK) st = aster_input_post(v->owner, &down);
+        if (st == ASTER_OK) st = aster_input_post(v->owner, &up);
+    } else if (strcmp(kind, "pointer") == 0) {
+        const char *action = NULL;
+        size_t alen = 0;
+        double x = 0, y = 0;
+        int64_t button = 0, buttons = 0;
+        if (!ins_jp_str(ins_jp_get(params, "action"), &action, &alen) ||
+            !ins_jp_f64(ins_jp_get(params, "x"), &x) || !ins_jp_f64(ins_jp_get(params, "y"), &y)) {
+            *err_code = -32602; *err_msg = "action (move|down|up), x, y required"; return true;
+        }
+        (void)ins_jp_i64(ins_jp_get(params, "button"), &button);
+        (void)ins_jp_i64(ins_jp_get(params, "buttons"), &buttons);
+        AsterInput inp = { .pointer_id = 1, .pointer_type = ASTER_POINTER_MOUSE, .x = (float)x, .y = (float)y, .button = (int32_t)button, .buttons = (uint32_t)buttons };
+        if (strcmp(action, "move") == 0) { inp.type = ASTER_POINTER_MOVE; inp.button = -1; }
+        else if (strcmp(action, "down") == 0) { inp.type = ASTER_POINTER_DOWN; inp.pressure = 0.5f; }
+        else if (strcmp(action, "up") == 0) { inp.type = ASTER_POINTER_UP; }
+        else { *err_code = -32602; *err_msg = "unknown pointer action"; return true; }
+        st = aster_input_post(v->owner, &inp);
+    } else if (strcmp(kind, "wheel") == 0) {
+        double x = 0, y = 0, dx = 0, dy = 0;
+        (void)ins_jp_f64(ins_jp_get(params, "x"), &x);
+        (void)ins_jp_f64(ins_jp_get(params, "y"), &y);
+        (void)ins_jp_f64(ins_jp_get(params, "deltaX"), &dx);
+        (void)ins_jp_f64(ins_jp_get(params, "deltaY"), &dy);
+        AsterInput inp = { .type = ASTER_WHEEL, .x = (float)x, .y = (float)y, .delta_x = (float)dx, .delta_y = (float)dy };
+        st = aster_input_post(v->owner, &inp);
+    } else if (strcmp(kind, "key") == 0) {
+        const char *action = NULL, *key = NULL, *code = NULL;
+        size_t alen = 0, klen = 0, clen = 0;
+        if (!ins_jp_str(ins_jp_get(params, "action"), &action, &alen) ||
+            !ins_jp_str(ins_jp_get(params, "key"), &key, &klen) || !klen) {
+            *err_code = -32602; *err_msg = "action (down|up|press) and key required"; return true;
+        }
+        (void)ins_jp_str(ins_jp_get(params, "code"), &code, &clen);
+        AsterInput inp = {0};
+        aster_prof_copy_str(inp.key, sizeof(inp.key), key);
+        aster_prof_copy_str(inp.code, sizeof(inp.code), code ? code : key);
+        if (strcmp(action, "down") == 0) {
+            inp.type = ASTER_KEY_DOWN;
+            st = aster_input_post(v->owner, &inp);
+        } else if (strcmp(action, "up") == 0) {
+            inp.type = ASTER_KEY_UP;
+            st = aster_input_post(v->owner, &inp);
+        } else if (strcmp(action, "press") == 0) {
+            inp.type = ASTER_KEY_DOWN;
+            st = aster_input_post(v->owner, &inp);
+            if (st == ASTER_OK) { inp.type = ASTER_KEY_UP; st = aster_input_post(v->owner, &inp); }
+        } else {
+            *err_code = -32602; *err_msg = "unknown key action"; return true;
+        }
+    } else if (strcmp(kind, "text") == 0) {
+        const char *txt = NULL;
+        size_t tlen = 0;
+        if (!ins_jp_str(ins_jp_get(params, "text"), &txt, &tlen)) {
+            *err_code = -32602; *err_msg = "text string required"; return true;
+        }
+        AsterInput inp = { .type = ASTER_TEXT_INPUT, .text = txt, .text_length = tlen };
+        st = aster_input_post(v->owner, &inp);
+    } else if (strcmp(kind, "focus") == 0) {
+        int64_t nid = 0;
+        AsterNode *node = NULL;
+        if (ins_jp_i64(ins_jp_get(params, "nodeId"), &nid) && nid > 0) {
+            node = ins_resolve_node(ins, (uint32_t)nid);
+            if (!node) { *err_code = -32004; *err_msg = "nodeId not found"; return true; }
+        }
+        st = aster_view_focus(v, node, false);
+    } else {
+        *err_code = -32602; *err_msg = "unsupported input type"; return true;
+    }
+
+    if (st != ASTER_OK) {
+        *err_code = -32000; *err_msg = aster_status_string(st); return true;
+    }
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "dispatched"); ins_jw_bool(w, true);
+    ins_jw_obj_end(w);
+    return true;
+}
+
+bool ins_handle_page_runtime(AsterInspector *ins, const char *method, const InsJsonVal *params,
+                             InsJsonWriter *w, int *err_code, const char **err_msg)
+{
+    if (strcmp(method, "Page.getInfo") == 0) return handle_page_info(ins, w);
+    if (strcmp(method, "Page.resize") == 0) return handle_page_resize(ins, params, w, err_code, err_msg);
+    if (strcmp(method, "Page.capture") == 0) return handle_page_capture(ins, params, w, err_code, err_msg);
+    if (strcmp(method, "Runtime.evaluate") == 0) return handle_runtime_evaluate(ins, params, w, err_code, err_msg);
+    if (strcmp(method, "Runtime.resume") == 0) {
+        ins->paused = false;
+        ins_jw_obj_begin(w);
+        ins_jw_key(w, "paused"); ins_jw_bool(w, false);
+        ins_jw_obj_end(w);
+        return true;
+    }
+    if (strcmp(method, "Runtime.quit") == 0) {
+        ins->paused = false;
+        ins->quit_requested = true;
+        ins_jw_obj_begin(w);
+        ins_jw_key(w, "quitting"); ins_jw_bool(w, true);
+        ins_jw_obj_end(w);
+        return true;
+    }
+    if (strcmp(method, "Input.dispatch") == 0) return handle_input_dispatch(ins, params, w, err_code, err_msg);
+    return false;
+}

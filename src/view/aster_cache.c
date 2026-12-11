@@ -1,6 +1,7 @@
 /* Aster | Explicit --aster-* Item Texture Cache | 2026-12-02
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "view_internal.h"
+#include "prof_internal.h"
 #include "../dom/image.h"
 #include "../graphics/gfx_internal.h"
 #include <math.h>
@@ -393,6 +394,10 @@ static bool capture_entry(AsterView *v, uint32_t node_idx, AsterDrawNode *draw,
             g->domain && g->domain->acc2d_active && !img->hw_surface) {
             if (aster_prof_enabled())
                 fprintf(stderr, "  [ASTER_HINT:fallback surface=hw unavailable for %ux%u]\n", (unsigned)iw, (unsigned)ih);
+#if ASTER_INSPECTOR_ENABLE
+            AsterFrameProf *fp = ASTER_PROF_CUR(v->owner);
+            if (fp) ++fp->cache_hw_fallbacks;
+#endif
             aster_image_destroy(img);
             return false;
         }
@@ -867,8 +872,45 @@ void view_aster_cache_prepare(AsterView *v, AsterPixelRect region)
         fprintf(stderr, "  [PROF:aster_cache] cap=%u card_hit=%u fast_pol=%u static_hit=%u live=%.2fMB\n",
                 captures, hits, policy_fast_hits, static_hits, c->aster_bytes / (1024.0 * 1024.0));
     }
+#if ASTER_INSPECTOR_ENABLE
+    AsterFrameProf *fp = ASTER_PROF_CUR(v->owner);
+    if (fp) {
+        fp->cache_captures += captures;
+        fp->cache_card_hits += hits;
+        fp->cache_policy_fast_hits += policy_fast_hits;
+        fp->cache_static_hits += static_hits;
+        fp->cache_live_bytes = c->aster_bytes;
+    }
+#endif
     c->locked = prev_locked;
 }
+
+#if ASTER_INSPECTOR_ENABLE
+size_t view_aster_cache_snapshot(const ViewCompositor *c, ViewAsterCacheSnap *out, size_t capacity)
+{
+    if (!c) return 0;
+    size_t n = 0;
+    for (const ViewAsterCacheEntry *e = c->aster_first; e; e = e->next) {
+        if (out && n < capacity) {
+            out[n] = (ViewAsterCacheSnap){
+                .owner = e->owner,
+                .kind = e->kind,
+                .surface_mode = e->surface_mode,
+                .hw_backed = e->image != NULL && e->image->hw_surface != NULL,
+                .spliced = e->spliced,
+                .direct_in_scene = e->direct_in_scene,
+                .box_x = e->box_x,
+                .box_y = e->box_y,
+                .box_w = e->box_w,
+                .box_h = e->box_h,
+                .bytes = e->bytes
+            };
+        }
+        ++n;
+    }
+    return n;
+}
+#endif
 
 void view_aster_cache_restore(AsterView *v)
 {

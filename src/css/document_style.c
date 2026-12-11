@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-16
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "sparse_style.h"
+#include "prof_internal.h"
 #include "background.h"
 #include "document_style_internal.h"
 #include <stdio.h>
@@ -2751,8 +2752,10 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
     if(!d->dirty && !d->animation_dirty && d->revision==d->document->revision)
         input_changes=d->interaction_states;
     d->state_count=0;
-    static int sprof_env=-1;
-    if(sprof_env<0)sprof_env=getenv("ASTER_ACC2D_PROF")!=NULL?1:0;
+    static int sprof_env_raw=-1;
+    if(sprof_env_raw<0)sprof_env_raw=getenv("ASTER_ACC2D_PROF")!=NULL?1:0;
+    bool sprof_rec=ASTER_PROF_CUR(d->owner)!=NULL;
+    bool sprof_env=(sprof_env_raw!=0) || sprof_rec;
     uint64_t sp_entry=sprof_env?aster_now_ns(d->owner):0;
     CssMotionMask changed;bool structural;
     AsterStatus sampled=css_document_motion_apply(d,now,false,&changed,&structural);if(sampled!=ASTER_OK)return sampled;
@@ -2958,9 +2961,25 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
             uint64_t sp_m2=sprof_env?(aster_now_ns(d->owner)-sp_m2_0):0;
             if(sprof_env){
                 uint64_t dt=aster_now_ns(d->owner)-sp_t0;
-                if(dt+sp_m1+sp_src>2000000ULL)
+                if(sprof_env_raw && dt+sp_m1+sp_src>2000000ULL)
                     fprintf(stderr,"    [PROF:style] scoped=1 cnt=%u vis=%u fast=%u reu=%u res=%u m1=%.2f src=%.2f loop=%.2f m2=%.2f mc=%zu pi=%d\n",
                         (unsigned)scope_count,sp_vis,sp_fast,sp_reu,sp_res,sp_m1/1e6,sp_src/1e6,(sp_m2_0-sp_t0)/1e6,sp_m2/1e6,d->motion_count,(int)d->motion_prev_inherited);
+#if ASTER_INSPECTOR_ENABLE
+                if(sprof_rec){
+                    AsterFrameProf *fp=ASTER_PROF_CUR(d->owner);
+                    fp->style_recorded=true;
+                    fp->style_scoped_only=true;
+                    fp->style_scope_count=(uint32_t)scope_count;
+                    fp->style_visited+=sp_vis;
+                    fp->style_fast+=sp_fast;
+                    fp->style_reused+=sp_reu;
+                    fp->style_resolved+=sp_res;
+                    fp->style_motion1_ns+=sp_m1;
+                    fp->style_sources_ns+=sp_src;
+                    fp->style_loop_ns+=(sp_m2_0>=sp_t0?sp_m2_0-sp_t0:0);
+                    fp->style_motion2_ns+=sp_m2;
+                }
+#endif
             }
             if(structural){d->paint_fast_only=false;if(d->non_topo_geometry_revision!=before_nt)d->existing_paint_fast_only=false;}
             if(status==ASTER_OK){d->revision=d->document->revision;d->dirty=d->animation_dirty=d->custom_animation_dirty=false;d->interaction_states=0;}
@@ -3102,10 +3121,25 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
     else css_document_motion_reset(d);
     if(sprof_env){
         uint64_t dt=aster_now_ns(d->owner)-sp_t0;
-        if(dt>2000000ULL){
+        if(sprof_env_raw && dt>2000000ULL){
             fprintf(stderr,"    [PROF:style] scoped=0 reason=0x%x cnt=%u ts=%d res=%u reu=%u un=%u dt=%.2fms\n",
                 sp_reason,(unsigned)scope_count,(int)tree_scoped_active,full_res,full_reu,full_unaff,dt/1e6);
         }
+#if ASTER_INSPECTOR_ENABLE
+        if(sprof_rec){
+            AsterFrameProf *fp=ASTER_PROF_CUR(d->owner);
+            fp->style_recorded=true;
+            fp->style_scoped_only=false;
+            fp->style_fallback_mask=sp_reason;
+            fp->style_scope_count=(uint32_t)scope_count;
+            fp->style_resolved+=full_res;
+            fp->style_reused+=full_reu;
+            fp->style_unaffected+=full_unaff;
+            fp->style_motion1_ns+=sp_m1;
+            fp->style_sources_ns+=sp_src;
+            fp->style_loop_ns+=dt;
+        }
+#endif
     }
     if(probe)probe->style_ns+=aster_now_ns(d->owner)-start;
 #if SVG_ENABLE

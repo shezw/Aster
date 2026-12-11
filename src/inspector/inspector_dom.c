@@ -1,0 +1,533 @@
+/* Aster | A S T E R | Remote Inspector DOM & CSS domain | 2026-12-12
+ * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
+#include "inspector_internal.h"
+#include "computed_value.h"
+#include <string.h>
+
+static const char *aster_container_name(uint8_t v)
+{
+    switch (v) {
+    case ASTER_CONTAINER_VIEWPORT: return "viewport";
+    case ASTER_CONTAINER_STRIP_X:  return "strip-x";
+    case ASTER_CONTAINER_STRIP_Y:  return "strip-y";
+    case ASTER_CONTAINER_BOUNDARY: return "boundary";
+    default: return "none";
+    }
+}
+
+static const char *aster_item_name(uint8_t v)
+{
+    switch (v) {
+    case ASTER_ITEM_CARD:   return "card";
+    case ASTER_ITEM_STATIC: return "static";
+    default: return "none";
+    }
+}
+
+static const char *aster_layer_name(uint8_t v)
+{
+    switch (v) {
+    case ASTER_LAYER_FORCE: return "force";
+    case ASTER_LAYER_NONE:  return "none";
+    case ASTER_LAYER_PAGE:  return "page";
+    default: return "auto";
+    }
+}
+
+static const char *aster_surface_name(uint8_t v)
+{
+    switch (v) {
+    case ASTER_SURFACE_HW:  return "hw";
+    case ASTER_SURFACE_CPU: return "cpu";
+    default: return "auto";
+    }
+}
+
+static const char *aster_isolation_name(uint8_t v)
+{
+    switch (v) {
+    case ASTER_ISOLATION_LAYOUT: return "layout";
+    case ASTER_ISOLATION_PAINT:  return "paint";
+    case ASTER_ISOLATION_STRICT: return "strict";
+    default: return "none";
+    }
+}
+
+static void write_aster_hints(InsJsonWriter *w, const CssAsterHints *h)
+{
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "container"); ins_jw_str(w, aster_container_name(h->container));
+    ins_jw_key(w, "item"); ins_jw_str(w, aster_item_name(h->item));
+    ins_jw_key(w, "layer"); ins_jw_str(w, aster_layer_name(h->layer));
+    ins_jw_key(w, "surface"); ins_jw_str(w, aster_surface_name(h->surface));
+    ins_jw_key(w, "isolation"); ins_jw_str(w, aster_isolation_name(h->isolation));
+    ins_jw_key(w, "scrollPolicy"); ins_jw_u64(w, h->scroll_policy);
+    ins_jw_key(w, "prefetch"); ins_jw_u64(w, h->prefetch);
+    ins_jw_key(w, "cacheBudget"); ins_jw_u64(w, h->cache_budget);
+    ins_jw_obj_end(w);
+}
+
+static bool has_any_aster_hint(const CssAsterHints *h)
+{
+    return h && (h->container || h->item || h->layer || h->surface || h->isolation ||
+                 h->scroll_policy || h->prefetch || h->cache_budget);
+}
+
+static void write_rect(InsJsonWriter *w, AsterRect r)
+{
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "x"); ins_jw_f64(w, r.x);
+    ins_jw_key(w, "y"); ins_jw_f64(w, r.y);
+    ins_jw_key(w, "width"); ins_jw_f64(w, r.width);
+    ins_jw_key(w, "height"); ins_jw_f64(w, r.height);
+    ins_jw_obj_end(w);
+}
+
+typedef struct {
+    AsterInspector *ins;
+    uint32_t max_depth;
+    uint32_t max_nodes;
+    uint32_t emitted;
+    bool include_text;
+    bool include_box;
+    bool include_hints;
+    bool truncated;
+} DomWalkOpt;
+
+static void write_dom_node(DomWalkOpt *opt, AsterNode *node, uint32_t depth, InsJsonWriter *w)
+{
+    ++opt->emitted;
+    AsterView *v = opt->ins->view;
+    AsterNodeType nt = aster_node_type(node);
+    uint32_t nid = ins_node_id(opt->ins, node);
+
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "nodeId"); ins_jw_u64(w, nid);
+    ins_jw_key(w, "nodeType"); ins_jw_u64(w, (uint64_t)nt);
+
+    if (nt == ASTER_NODE_ELEMENT) {
+        ins_jw_key(w, "tag"); ins_jw_str(w, aster_node_name(node));
+        size_t ac = aster_node_attribute_count(node);
+        if (ac > 0) {
+            ins_jw_key(w, "attributes");
+            ins_jw_obj_begin(w);
+            for (size_t i = 0; i < ac && i < 32u; ++i) {
+                AsterAttributeView av = aster_node_attribute_at(node, i);
+                if (!av.name) continue;
+                ins_jw_key(w, av.name);
+                size_t len = av.value.length > 256u ? 256u : av.value.length;
+                ins_jw_strn(w, av.value.data, len);
+            }
+            ins_jw_obj_end(w);
+        }
+    } else if (nt == ASTER_NODE_TEXT || nt == ASTER_NODE_COMMENT) {
+        AsterStringView sv = aster_node_data(node);
+        size_t len = sv.length > 160u ? 160u : sv.length;
+        ins_jw_key(w, "text"); ins_jw_strn(w, sv.data, len);
+    } else if (nt == ASTER_NODE_DOCUMENT) {
+        ins_jw_key(w, "tag"); ins_jw_str(w, "#document");
+    }
+
+    if (node->view_slot > 0 && node->view_slot <= v->count) {
+        const ViewNode *vn = &v->nodes[node->view_slot - 1u];
+        ins_jw_key(w, "viewSlot"); ins_jw_u64(w, node->view_slot - 1u);
+        if (opt->include_box && vn->laid_out) {
+            AsterRect r = {
+                vn->x, vn->y,
+                view_box_border_width(&vn->box),
+                view_box_border_height(&vn->box)
+            };
+            ins_jw_key(w, "box");
+            write_rect(w, r);
+        }
+        if (opt->include_hints && vn->style && has_any_aster_hint(&vn->style->aster)) {
+            ins_jw_key(w, "asterHints");
+            write_aster_hints(w, &vn->style->aster);
+        }
+    }
+
+    size_t child_total = 0;
+    for (AsterNode *ch = aster_node_first_child(node); ch; ch = aster_node_next_sibling(ch)) {
+        if (!opt->include_text && aster_node_type(ch) == ASTER_NODE_TEXT) continue;
+        ++child_total;
+    }
+    ins_jw_key(w, "childCount"); ins_jw_u64(w, child_total);
+
+    if (depth < opt->max_depth && child_total > 0) {
+        ins_jw_key(w, "children");
+        ins_jw_arr_begin(w);
+        for (AsterNode *ch = aster_node_first_child(node); ch; ch = aster_node_next_sibling(ch)) {
+            if (!opt->include_text && aster_node_type(ch) == ASTER_NODE_TEXT) continue;
+            if (opt->emitted >= opt->max_nodes) { opt->truncated = true; break; }
+            write_dom_node(opt, ch, depth + 1u, w);
+        }
+        ins_jw_arr_end(w);
+    }
+    ins_jw_obj_end(w);
+}
+
+static bool handle_dom_get_document(AsterInspector *ins, const InsJsonVal *params,
+                                    InsJsonWriter *w, int *err_code, const char **err_msg)
+{
+    AsterView *v = ins->view;
+    if (!v || !v->document) { *err_code = -32001; *err_msg = "no document"; return true; }
+    (void)aster_view_update(v);
+
+    AsterNode *root = aster_document_node(v->document);
+    int64_t req_id = 0;
+    if (ins_jp_i64(ins_jp_get(params, "rootNodeId"), &req_id) && req_id > 0) {
+        root = ins_resolve_node(ins, (uint32_t)req_id);
+        if (!root) { *err_code = -32004; *err_msg = "nodeId not found"; return true; }
+    }
+
+    int64_t depth = 4, max_nodes = 512;
+    bool include_text = false, include_box = true, include_hints = true;
+    (void)ins_jp_i64(ins_jp_get(params, "depth"), &depth);
+    (void)ins_jp_i64(ins_jp_get(params, "maxNodes"), &max_nodes);
+    (void)ins_jp_bool(ins_jp_get(params, "includeText"), &include_text);
+    (void)ins_jp_bool(ins_jp_get(params, "includeBox"), &include_box);
+    (void)ins_jp_bool(ins_jp_get(params, "includeAsterHints"), &include_hints);
+    if (depth < 0) depth = 0;
+    if (depth > 32) depth = 32;
+    if (max_nodes < 1) max_nodes = 1;
+    if (max_nodes > 4096) max_nodes = 4096;
+
+    DomWalkOpt opt = {
+        .ins = ins,
+        .max_depth = (uint32_t)depth,
+        .max_nodes = (uint32_t)max_nodes,
+        .emitted = 0,
+        .include_text = include_text,
+        .include_box = include_box,
+        .include_hints = include_hints,
+        .truncated = false
+    };
+
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "root");
+    write_dom_node(&opt, root, 0, w);
+    ins_jw_key(w, "emitted"); ins_jw_u64(w, opt.emitted);
+    ins_jw_key(w, "truncated"); ins_jw_bool(w, opt.truncated);
+    ins_jw_key(w, "totalNodes"); ins_jw_u64(w, aster_document_node_count(v->document));
+    ins_jw_obj_end(w);
+    return true;
+}
+
+static bool handle_dom_query(AsterInspector *ins, bool all, const InsJsonVal *params,
+                             InsJsonWriter *w, int *err_code, const char **err_msg)
+{
+    AsterView *v = ins->view;
+    if (!v || !v->document) { *err_code = -32001; *err_msg = "no document"; return true; }
+    const char *sel_str = NULL;
+    size_t sel_len = 0;
+    if (!ins_jp_str(ins_jp_get(params, "selector"), &sel_str, &sel_len) || !sel_len) {
+        *err_code = -32602; *err_msg = "selector required"; return true;
+    }
+    AsterNode *root = aster_document_node(v->document);
+    int64_t req_id = 0;
+    if (ins_jp_i64(ins_jp_get(params, "rootNodeId"), &req_id) && req_id > 0) {
+        root = ins_resolve_node(ins, (uint32_t)req_id);
+        if (!root) { *err_code = -32004; *err_msg = "rootNodeId not found"; return true; }
+    }
+    int64_t limit = 64;
+    (void)ins_jp_i64(ins_jp_get(params, "limit"), &limit);
+    if (limit < 1) limit = 1;
+    if (limit > 512) limit = 512;
+
+    AsterSelector *sel = NULL;
+    AsterStatus st = aster_selector_compile(v->owner, sel_str, sel_len, &sel);
+    if (st != ASTER_OK || !sel) {
+        *err_code = -32602; *err_msg = "invalid CSS selector"; return true;
+    }
+
+    AsterSelectorContext sctx = { .scope = root };
+    ins_jw_obj_begin(w);
+    if (all) {
+        ins_jw_key(w, "nodeIds");
+        ins_jw_arr_begin(w);
+    }
+    uint32_t found = 0;
+    uint32_t first_id = 0;
+    AsterNode *first_node = NULL;
+    for (AsterNode *n = root->first; n; ) {
+        if (aster_node_type(n) == ASTER_NODE_ELEMENT && aster_selector_matches(sel, n, &sctx)) {
+            uint32_t nid = ins_node_id(ins, n);
+            if (!first_node) { first_node = n; first_id = nid; }
+            ++found;
+            if (all) {
+                ins_jw_u64(w, nid);
+                if (found >= (uint32_t)limit) break;
+            } else {
+                break;
+            }
+        }
+        if (n->first) { n = n->first; continue; }
+        while (n != root && !n->next) n = n->parent;
+        if (n == root) break;
+        n = n->next;
+    }
+    aster_selector_destroy(sel);
+
+    if (all) {
+        ins_jw_arr_end(w);
+        ins_jw_key(w, "count"); ins_jw_u64(w, found);
+    } else {
+        ins_jw_key(w, "nodeId");
+        if (first_id) ins_jw_u64(w, first_id); else ins_jw_null(w);
+        ins_jw_key(w, "hint");
+        ins_write_node_hint(w, first_node);
+    }
+    ins_jw_obj_end(w);
+    return true;
+}
+
+static bool handle_dom_box_model(AsterInspector *ins, const InsJsonVal *params,
+                                 InsJsonWriter *w, int *err_code, const char **err_msg)
+{
+    AsterView *v = ins->view;
+    int64_t nid = 0;
+    if (!ins_jp_i64(ins_jp_get(params, "nodeId"), &nid) || nid <= 0) {
+        *err_code = -32602; *err_msg = "nodeId required"; return true;
+    }
+    AsterNode *node = ins_resolve_node(ins, (uint32_t)nid);
+    if (!node) { *err_code = -32004; *err_msg = "nodeId not found"; return true; }
+    (void)aster_view_update(v);
+
+    AsterRect rect = {0};
+    (void)aster_view_node_rect(v, node, &rect);
+    AsterScrollMetrics sm = {0};
+    (void)aster_view_scroll_metrics(v, node, &sm);
+
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "nodeId"); ins_jw_u64(w, (uint64_t)nid);
+    ins_jw_key(w, "hint"); ins_write_node_hint(w, node);
+    ins_jw_key(w, "viewportRect"); write_rect(w, rect);
+    ins_jw_key(w, "scroll");
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "x"); ins_jw_f64(w, sm.x);
+    ins_jw_key(w, "y"); ins_jw_f64(w, sm.y);
+    ins_jw_key(w, "width"); ins_jw_f64(w, sm.width);
+    ins_jw_key(w, "height"); ins_jw_f64(w, sm.height);
+    ins_jw_obj_end(w);
+
+    if (node->view_slot > 0 && node->view_slot <= v->count) {
+        const ViewNode *vn = &v->nodes[node->view_slot - 1u];
+        ins_jw_key(w, "laidOut"); ins_jw_bool(w, vn->laid_out);
+        ins_jw_key(w, "deferredCardLayout"); ins_jw_bool(w, vn->deferred_card_layout);
+        ins_jw_key(w, "paintOrder"); ins_jw_u64(w, vn->paint_order);
+        ins_jw_key(w, "stackContext"); ins_jw_u64(w, vn->stack_context);
+        ins_jw_key(w, "documentPos");
+        ins_jw_obj_begin(w);
+        ins_jw_key(w, "x"); ins_jw_f64(w, vn->x);
+        ins_jw_key(w, "y"); ins_jw_f64(w, vn->y);
+        ins_jw_obj_end(w);
+        ins_jw_key(w, "content");
+        ins_jw_obj_begin(w);
+        ins_jw_key(w, "width"); ins_jw_f64(w, vn->box.content_width);
+        ins_jw_key(w, "height"); ins_jw_f64(w, vn->box.content_height);
+        ins_jw_obj_end(w);
+        ins_jw_key(w, "padding");
+        ins_jw_arr_begin(w);
+        ins_jw_f64(w, vn->box.padding[VIEW_TOP]); ins_jw_f64(w, vn->box.padding[VIEW_RIGHT]);
+        ins_jw_f64(w, vn->box.padding[VIEW_BOTTOM]); ins_jw_f64(w, vn->box.padding[VIEW_LEFT]);
+        ins_jw_arr_end(w);
+        ins_jw_key(w, "border");
+        ins_jw_arr_begin(w);
+        ins_jw_f64(w, vn->box.border[VIEW_TOP]); ins_jw_f64(w, vn->box.border[VIEW_RIGHT]);
+        ins_jw_f64(w, vn->box.border[VIEW_BOTTOM]); ins_jw_f64(w, vn->box.border[VIEW_LEFT]);
+        ins_jw_arr_end(w);
+        ins_jw_key(w, "margin");
+        ins_jw_arr_begin(w);
+        ins_jw_f64(w, vn->box.margin[VIEW_TOP]); ins_jw_f64(w, vn->box.margin[VIEW_RIGHT]);
+        ins_jw_f64(w, vn->box.margin[VIEW_BOTTOM]); ins_jw_f64(w, vn->box.margin[VIEW_LEFT]);
+        ins_jw_arr_end(w);
+        if (vn->transform) {
+            ins_jw_key(w, "transform");
+            ins_jw_arr_begin(w);
+            ins_jw_f64(w, vn->transform->a); ins_jw_f64(w, vn->transform->b);
+            ins_jw_f64(w, vn->transform->c); ins_jw_f64(w, vn->transform->d);
+            ins_jw_f64(w, vn->transform->e); ins_jw_f64(w, vn->transform->f);
+            ins_jw_arr_end(w);
+        }
+    } else {
+        ins_jw_key(w, "laidOut"); ins_jw_bool(w, false);
+    }
+    ins_jw_obj_end(w);
+    return true;
+}
+
+typedef struct {
+    AsterInspector *ins;
+    InsJsonWriter *w;
+    uint32_t count;
+} HitVisitCtx;
+
+static bool hit_visitor(void *ctx, AsterNode *node)
+{
+    HitVisitCtx *hc = ctx;
+    if (hc->count >= 32u) return false;
+    ins_jw_obj_begin(hc->w);
+    ins_jw_key(hc->w, "nodeId"); ins_jw_u64(hc->w, ins_node_id(hc->ins, node));
+    ins_jw_key(hc->w, "hint"); ins_write_node_hint(hc->w, node);
+    ins_jw_obj_end(hc->w);
+    ++hc->count;
+    return true;
+}
+
+static bool handle_dom_hit_test(AsterInspector *ins, const InsJsonVal *params,
+                                InsJsonWriter *w, int *err_code, const char **err_msg)
+{
+    double x = 0, y = 0;
+    if (!ins_jp_f64(ins_jp_get(params, "x"), &x) || !ins_jp_f64(ins_jp_get(params, "y"), &y)) {
+        *err_code = -32602; *err_msg = "x and y required"; return true;
+    }
+    HitVisitCtx hc = { .ins = ins, .w = w, .count = 0 };
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "hits");
+    ins_jw_arr_begin(w);
+    (void)aster_view_hit_nodes(ins->view, x, y, hit_visitor, &hc);
+    ins_jw_arr_end(w);
+    ins_jw_key(w, "count"); ins_jw_u64(w, hc.count);
+    ins_jw_obj_end(w);
+    return true;
+}
+
+static bool handle_css_get_computed(AsterInspector *ins, const InsJsonVal *params,
+                                    InsJsonWriter *w, int *err_code, const char **err_msg)
+{
+    AsterView *v = ins->view;
+    int64_t nid = 0;
+    if (!ins_jp_i64(ins_jp_get(params, "nodeId"), &nid) || nid <= 0) {
+        *err_code = -32602; *err_msg = "nodeId required"; return true;
+    }
+    AsterNode *node = ins_resolve_node(ins, (uint32_t)nid);
+    if (!node) { *err_code = -32004; *err_msg = "nodeId not found"; return true; }
+    (void)aster_view_update(v);
+
+    const CssComputed *style = NULL;
+    AsterStatus st = css_document_style_get(v->styles, node, &style);
+    if (st != ASTER_OK || !style) {
+        *err_code = -32004; *err_msg = "computed style unavailable"; return true;
+    }
+
+    const InsJsonVal *req_props = ins_jp_get(params, "properties");
+    bool non_default_only = false;
+    (void)ins_jp_bool(ins_jp_get(params, "nonDefaultOnly"), &non_default_only);
+
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "nodeId"); ins_jw_u64(w, (uint64_t)nid);
+    ins_jw_key(w, "hint"); ins_write_node_hint(w, node);
+    ins_jw_key(w, "styleVersion"); ins_jw_u64(w, css_document_style_version(node));
+    ins_jw_key(w, "visualStyleVersion"); ins_jw_u64(w, css_document_visual_style_version(node));
+    ins_jw_key(w, "asterHints"); write_aster_hints(w, &style->aster);
+
+    /* Inline style attribute text if present */
+    bool has_inline = false;
+    AsterStringView inline_attr = aster_node_attribute(node, "style", &has_inline);
+    ins_jw_key(w, "inlineStyle");
+    if (has_inline) ins_jw_strn(w, inline_attr.data, inline_attr.length);
+    else ins_jw_str(w, "");
+
+    ins_jw_key(w, "properties");
+    ins_jw_obj_begin(w);
+    if (req_props && req_props->kind == INS_JV_ARRAY && req_props->count > 0) {
+        for (size_t i = 0; i < req_props->count; ++i) {
+            const char *pname = NULL;
+            size_t plen = 0;
+            if (!ins_jp_str(req_props->items[i], &pname, &plen) || !plen) continue;
+            HtmlBuffer hb = {0};
+            if (css_computed_serialize(style, (AsterStringView){ pname, plen }, NULL, NULL, &hb) == ASTER_OK) {
+                ins_jw_key(w, pname);
+                ins_jw_strn(w, hb.data ? hb.data : "", hb.length);
+            }
+            html_buffer_free(v->owner, &hb);
+        }
+    } else {
+        static const char *const default_subset[] = {
+            "display", "position", "visibility", "opacity", "z-index",
+            "width", "height", "box-sizing", "overflow-x", "overflow-y",
+            "flex-direction", "justify-content", "align-items",
+            "color", "background-color", "font-family", "font-size", "font-weight",
+            "line-height", "margin-top", "margin-right", "margin-bottom", "margin-left",
+            "padding-top", "padding-right", "padding-bottom", "padding-left",
+            "border-radius", "transform", "will-change", "contain", "filter", "backdrop-filter"
+        };
+        if (non_default_only) {
+            for (CssProperty p = 0; p < CSS_LONGHAND_COUNT; ++p) {
+                const char *pname = css_property_name(p);
+                if (!pname || !pname[0]) continue;
+                HtmlBuffer hb = {0};
+                if (css_computed_serialize(style, (AsterStringView){ pname, strlen(pname) }, NULL, NULL, &hb) == ASTER_OK) {
+                    const char *init = css_property_initial(p);
+                    const char *val = hb.data ? hb.data : "";
+                    if (!init || strcmp(val, init) != 0) {
+                        ins_jw_key(w, pname);
+                        ins_jw_strn(w, val, hb.length);
+                    }
+                }
+                html_buffer_free(v->owner, &hb);
+            }
+        } else {
+            for (size_t i = 0; i < sizeof(default_subset) / sizeof(default_subset[0]); ++i) {
+                const char *pname = default_subset[i];
+                HtmlBuffer hb = {0};
+                if (css_computed_serialize(style, (AsterStringView){ pname, strlen(pname) }, NULL, NULL, &hb) == ASTER_OK) {
+                    ins_jw_key(w, pname);
+                    ins_jw_strn(w, hb.data ? hb.data : "", hb.length);
+                }
+                html_buffer_free(v->owner, &hb);
+            }
+        }
+    }
+    ins_jw_obj_end(w);
+    ins_jw_obj_end(w);
+    return true;
+}
+
+static bool handle_css_set_inline(AsterInspector *ins, const InsJsonVal *params,
+                                  InsJsonWriter *w, int *err_code, const char **err_msg)
+{
+    AsterView *v = ins->view;
+    int64_t nid = 0;
+    const char *prop = NULL, *val = NULL;
+    size_t prop_len = 0, val_len = 0;
+    bool important = false;
+    if (!ins_jp_i64(ins_jp_get(params, "nodeId"), &nid) || nid <= 0 ||
+        !ins_jp_str(ins_jp_get(params, "property"), &prop, &prop_len) || !prop_len ||
+        !ins_jp_str(ins_jp_get(params, "value"), &val, &val_len)) {
+        *err_code = -32602; *err_msg = "nodeId, property, and value required"; return true;
+    }
+    (void)ins_jp_bool(ins_jp_get(params, "important"), &important);
+    AsterNode *node = ins_resolve_node(ins, (uint32_t)nid);
+    if (!node || aster_node_type(node) != ASTER_NODE_ELEMENT) {
+        *err_code = -32004; *err_msg = "element nodeId not found"; return true;
+    }
+    bool used = false;
+    AsterStatus st = css_document_inline_set(v->styles, node,
+                                             (AsterStringView){ prop, prop_len },
+                                             (AsterStringView){ val, val_len },
+                                             important, &used);
+    if (st != ASTER_OK) {
+        *err_code = -32000; *err_msg = aster_status_string(st); return true;
+    }
+    (void)aster_view_update(v);
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "nodeId"); ins_jw_u64(w, (uint64_t)nid);
+    ins_jw_key(w, "applied"); ins_jw_bool(w, used);
+    ins_jw_key(w, "styleVersion"); ins_jw_u64(w, css_document_style_version(node));
+    ins_jw_obj_end(w);
+    return true;
+}
+
+bool ins_handle_dom_css(AsterInspector *ins, const char *method, const InsJsonVal *params,
+                        InsJsonWriter *w, int *err_code, const char **err_msg)
+{
+    if (strcmp(method, "DOM.getDocument") == 0) return handle_dom_get_document(ins, params, w, err_code, err_msg);
+    if (strcmp(method, "DOM.querySelector") == 0) return handle_dom_query(ins, false, params, w, err_code, err_msg);
+    if (strcmp(method, "DOM.querySelectorAll") == 0) return handle_dom_query(ins, true, params, w, err_code, err_msg);
+    if (strcmp(method, "DOM.getBoxModel") == 0) return handle_dom_box_model(ins, params, w, err_code, err_msg);
+    if (strcmp(method, "DOM.hitTest") == 0) return handle_dom_hit_test(ins, params, w, err_code, err_msg);
+    if (strcmp(method, "CSS.getComputedStyle") == 0) return handle_css_get_computed(ins, params, w, err_code, err_msg);
+    if (strcmp(method, "CSS.setInlineStyle") == 0) return handle_css_set_inline(ins, params, w, err_code, err_msg);
+    return false;
+}

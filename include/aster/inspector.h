@@ -1,0 +1,70 @@
+/* Aster | A S T E R | Remote Inspector protocol contract | 2026-12-12
+ * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
+#ifndef ASTER_INSPECTOR_H
+#define ASTER_INSPECTOR_H
+
+#include "aster/aster.h"
+#include "aster/graphics.h"
+#include "aster/script.h"
+#include "aster/view.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#if ASTER_INSPECTOR_ENABLE
+
+typedef struct AsterInspector AsterInspector;
+
+/* Transport-agnostic output and host-control callbacks.
+ * All inspector calls are strictly owner-thread calls. */
+typedef struct {
+    void *context;
+    /* Emit one complete UTF-8 JSON message (without trailing newline). */
+    AsterStatus (*send_message)(void *context, uint32_t client_id,
+                                const char *json, size_t length);
+    /* Optional: resize Meditation/host backing target when Page.resize is called. */
+    AsterStatus (*resize_target)(void *context, uint32_t width, uint32_t height, double dpr);
+} AsterInspectorTransport;
+
+typedef struct {
+    AsterView *view;               /* Required: active view (owns document/styles/compositor). */
+    AsterScript *script;           /* Optional: enables Runtime.evaluate & JS hotpath stats. */
+    const AsterDrawTarget *target; /* Optional: Meditation/host pixel buffer for Page.capture. */
+    const char *video_driver;      /* Diagnostic label, e.g. "meditation", "sdl", "fbdev". */
+    AsterInspectorTransport transport;
+    bool start_paused;             /* Wait for Runtime.resume before advancing first frame. */
+    size_t max_message_bytes;      /* Inbound message cap; 0 selects 256 KiB. */
+} AsterInspectorConfig;
+
+AsterStatus aster_inspector_create(const AsterInspectorConfig *config, AsterInspector **out);
+void aster_inspector_destroy(AsterInspector *ins);
+
+/* Update active view/script/target after top-level document navigation. */
+void aster_inspector_rebind(AsterInspector *ins, AsterView *view, AsterScript *script,
+                            const AsterDrawTarget *target);
+
+/* Notify transport lifecycle and feed one complete inbound JSON-RPC message. */
+void aster_inspector_client_connected(AsterInspector *ins, uint32_t client_id);
+void aster_inspector_client_disconnected(AsterInspector *ins, uint32_t client_id);
+AsterStatus aster_inspector_on_message(AsterInspector *ins, uint32_t client_id,
+                                       const char *json, size_t length);
+
+/* Called by host after frame presentation to flush Profiler.frame events & pressure checks. */
+void aster_inspector_on_frame(AsterInspector *ins);
+
+/* Forward page console logs to clients subscribed to Runtime.console. */
+void aster_inspector_on_console(AsterInspector *ins, bool error, const char *text, size_t length);
+
+/* Query pause/quit state and inspector's own host-heap overhead (outside instance 8 MiB budget). */
+bool aster_inspector_paused(const AsterInspector *ins);
+bool aster_inspector_quit_requested(const AsterInspector *ins);
+size_t aster_inspector_overhead_bytes(const AsterInspector *ins);
+
+#endif /* ASTER_INSPECTOR_ENABLE */
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* ASTER_INSPECTOR_H */

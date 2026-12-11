@@ -1,4 +1,5 @@
 #include "document_selection.h"
+#include "prof_internal.h"
 #include "aster/acc2d.h"
 /* Aster | A S T E R | 2026-11-16
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
@@ -849,15 +850,31 @@ AsterStatus aster_view_update(AsterView *v)
         (v->changed_first && (v->attribute_change || v->motion_size_count)))) {
         static int aprof_env=-1;
         if(aprof_env<0)aprof_env=getenv("ASTER_ACC2D_PROF")!=NULL?1:0;
-        uint64_t at0=aprof_env?aster_now_ns(v->owner):0;
+        bool aprof_rec=ASTER_PROF_CUR(v->owner)!=NULL;
+        bool aprof_any=(aprof_env!=0) || aprof_rec;
+        uint64_t at0=aprof_any?aster_now_ns(v->owner):0;
         status=view_apply_tree_ops(v,now,&handled);
         if(status!=ASTER_OK) { view_tree_clear(v); goto done; }
+        uint64_t at_dt=aprof_any?(aster_now_ns(v->owner)-at0):0;
         if(aprof_env) {
             fprintf(stderr,"  [PROF:inc_patch] handled=%d ops=%u sub=%u bnd=%u txt=%d ms=%u dt=%.2fms\n",
                     (int)handled,v->tree_op_count,v->dirty_subtree_count,v->dirty_boundary_count,
                     (int)(v->changed_first!=0),v->motion_size_count,
-                    (aster_now_ns(v->owner)-at0)/1e6);
+                    at_dt/1e6);
         }
+#if ASTER_INSPECTOR_ENABLE
+        if(aprof_rec) {
+            AsterFrameProf *fp=ASTER_PROF_CUR(v->owner);
+            fp->inc_attempted=true;
+            fp->inc_handled=handled;
+            fp->inc_ops=v->tree_op_count;
+            fp->inc_subtrees=v->dirty_subtree_count;
+            fp->inc_boundaries=v->dirty_boundary_count;
+            fp->inc_text_changed=(v->changed_first!=0);
+            fp->inc_motion_sizes=v->motion_size_count;
+            fp->inc_total_ns+=at_dt;
+        }
+#endif
         if(handled) {
             if(!view_window_refresh(v,0))goto done;
             v->window_pending=true;
@@ -1045,7 +1062,8 @@ AsterStatus aster_view_update(AsterView *v)
         v->covered_revision!=v->document->revision?"structure":"style-geometry";
     static int uprof_env=-1;
     if(uprof_env<0)uprof_env=getenv("ASTER_ACC2D_PROF")!=NULL?1:0;
-    bool uprof=uprof_env!=0;
+    bool uprof_rec=ASTER_PROF_CUR(v->owner)!=NULL;
+    bool uprof=(uprof_env!=0) || uprof_rec;
     uint64_t ut0=uprof?aster_now_ns(v->owner):0, ut_style=0, ut_tree=0, ut_layout=0, ut_post=0;
     ViewDiffSnap *diff_snaps=NULL; size_t diff_count=0, diff_mask=0; uint32_t *diff_ht=NULL;
     uint64_t diff_fonts=view_web_fonts_revision(v->web_fonts);
@@ -1116,11 +1134,27 @@ AsterStatus aster_view_update(AsterView *v)
         diff_snap_free(v->owner,diff_snaps,diff_count,diff_ht);
     }
     if (uprof && status==ASTER_OK) {
-        fprintf(stderr,"  [PROF:rebuild] reason=%s diff=%d dmg_all=%d drsn=%s nreg=%u img=%d cov=%llu/%llu | style=%.2fms tree=%.2fms layout=%.2fms post=%.2fms total=%.2fms\n",
-                v->build_reason?v->build_reason:"?", (int)can_diff, (int)v->damage_all,
-                v->damage_reason?v->damage_reason:"-", v->pending_regions.count, (int)v->image_layout_dirty,
-                (unsigned long long)v->covered_revision, (unsigned long long)v->document->revision,
-                ut_style/1e6, ut_tree/1e6, ut_layout/1e6, ut_post/1e6, (aster_now_ns(v->owner)-ut0)/1e6);
+        uint64_t ut_total=aster_now_ns(v->owner)-ut0;
+        if (uprof_env) {
+            fprintf(stderr,"  [PROF:rebuild] reason=%s diff=%d dmg_all=%d drsn=%s nreg=%u img=%d cov=%llu/%llu | style=%.2fms tree=%.2fms layout=%.2fms post=%.2fms total=%.2fms\n",
+                    v->build_reason?v->build_reason:"?", (int)can_diff, (int)v->damage_all,
+                    v->damage_reason?v->damage_reason:"-", v->pending_regions.count, (int)v->image_layout_dirty,
+                    (unsigned long long)v->covered_revision, (unsigned long long)v->document->revision,
+                    ut_style/1e6, ut_tree/1e6, ut_layout/1e6, ut_post/1e6, ut_total/1e6);
+        }
+#if ASTER_INSPECTOR_ENABLE
+        if (uprof_rec) {
+            AsterFrameProf *fp=ASTER_PROF_CUR(v->owner);
+            fp->rebuilt=true;
+            fp->rebuild_can_diff=can_diff;
+            fp->rebuild_img_dirty=v->image_layout_dirty;
+            fp->rebuild_style_ns+=ut_style;
+            fp->rebuild_tree_ns+=ut_tree;
+            fp->rebuild_layout_ns+=ut_layout;
+            fp->rebuild_post_ns+=ut_post;
+            fp->rebuild_total_ns+=ut_total;
+        }
+#endif
     }
     if (status==ASTER_OK) { v->revision=v->document->revision;v->layout_environment=css_document_environment_revision(v->styles);v->layout_geometry=css_document_geometry_revision(v->styles);v->layout_existing_geometry=v->styles->existing_geometry_revision;v->layout_non_topo_geometry=v->styles->non_topo_geometry_revision;v->layout_width=v->width;v->layout_height=v->height; v->dirty=false; }
     else view_tree_clear(v);

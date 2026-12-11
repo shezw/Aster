@@ -62,4 +62,17 @@ void view_shadow_mask_cache_clear(AsterView *);
 AsterStatus view_compositor_draw(AsterView *,AsterPixelRect);
 void view_compositor_clear(ViewCompositor *);
 void view_compositor_trim(void *);
+#if ASTER_INSPECTOR_ENABLE
+typedef struct {
+    const AsterNode *owner;
+    uint8_t kind;
+    uint8_t surface_mode;
+    bool hw_backed;
+    bool spliced;
+    bool direct_in_scene;
+    double box_x, box_y, box_w, box_h;
+    size_t bytes;
+} ViewAsterCacheSnap;
+size_t view_aster_cache_snapshot(const ViewCompositor *, ViewAsterCacheSnap *out, size_t capacity);
+#endif
 #endif

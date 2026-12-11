@@ -2,6 +2,7 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "gfx_internal.h"
 #include "internal.h"
+#include "prof_internal.h"
 #include "cairo_pixels.h"
 #include <cairo.h>
 #include <stdatomic.h>
@@ -3844,31 +3845,55 @@ static AsterStatus render(AsterGraphics *g, AsterColor clear, bool clear_target)
         }
     }
     cairo_set_operator(s->cr, CAIRO_OPERATOR_OVER);
-    bool top_prof = cprof_wanted() && (s->active_hw_dst != NULL || (!clear_target && g->target.width >= 200));
+    bool cprof_env_on = cprof_wanted();
+    bool cprof_rec = ASTER_PROF_CUR(g->owner) != NULL;
+    bool top_prof = (cprof_env_on || cprof_rec) && (s->active_hw_dst != NULL || (!clear_target && g->target.width >= 200) || cprof_rec);
     if (top_prof) g_cprof = (CairoProf){ .enabled = true };
     s->error=ASTER_OK;draw_node(s->cr, g->root, 0, s, g->region);
     if (top_prof) {
-        if (s->active_hw_dst) {
-            fprintf(stderr, "  [PROF:gfx] tgt=%ux%u reg=%ux%u | path=%.2fms(%u: fs=%.1f/%u fg=%.1f/%u ss=%.1f/%u) backdrop=%.2fms(%u) persp=%.2fms(%u) raster=%.2fms(%u) img_hw=%.2fms(%u) img_cpu=%.2fms(%u) opgrp_hw=%.2fms(%u) sync_cpu=%.2fms(%u)\n",
-                    g->target.width, g->target.height, g->region.width, g->region.height,
-                    g_cprof.t_path/1e6, g_cprof.n_path,
-                    g_cprof.t_fill_solid/1e6, g_cprof.n_fill_solid,
-                    g_cprof.t_fill_grad/1e6, g_cprof.n_fill_grad,
-                    g_cprof.t_stroke_solid/1e6, g_cprof.n_stroke_solid,
-                    g_cprof.t_backdrop/1e6, g_cprof.n_backdrop,
-                    g_cprof.t_persp/1e6, g_cprof.n_persp,
-                    g_cprof.t_raster/1e6, g_cprof.n_raster,
-                    g_cprof.t_img_hw/1e6, g_cprof.n_img_hw, g_cprof.t_img_cpu/1e6, g_cprof.n_img_cpu,
-                    g_cprof.t_opgrp_hw/1e6, g_cprof.n_opgrp, g_cprof.t_sync_cpu/1e6, g_cprof.n_sync_cpu);
-        } else {
-            fprintf(stderr, "  [PROF:cvs] tgt=%ux%u | path=%.2fms(%u) fill_s=%.2fms(%u) fill_g=%.2fms(%u) strk_s=%.2fms(%u) strk_g=%.2fms(%u)\n",
-                    g->target.width, g->target.height,
-                    g_cprof.t_path/1e6, g_cprof.n_path,
-                    g_cprof.t_fill_solid/1e6, g_cprof.n_fill_solid,
-                    g_cprof.t_fill_grad/1e6, g_cprof.n_fill_grad,
-                    g_cprof.t_stroke_solid/1e6, g_cprof.n_stroke_solid,
-                    g_cprof.t_stroke_grad/1e6, g_cprof.n_stroke_grad);
+        if (cprof_env_on) {
+            if (s->active_hw_dst) {
+                fprintf(stderr, "  [PROF:gfx] tgt=%ux%u reg=%ux%u | path=%.2fms(%u: fs=%.1f/%u fg=%.1f/%u ss=%.1f/%u) backdrop=%.2fms(%u) persp=%.2fms(%u) raster=%.2fms(%u) img_hw=%.2fms(%u) img_cpu=%.2fms(%u) opgrp_hw=%.2fms(%u) sync_cpu=%.2fms(%u)\n",
+                        g->target.width, g->target.height, g->region.width, g->region.height,
+                        g_cprof.t_path/1e6, g_cprof.n_path,
+                        g_cprof.t_fill_solid/1e6, g_cprof.n_fill_solid,
+                        g_cprof.t_fill_grad/1e6, g_cprof.n_fill_grad,
+                        g_cprof.t_stroke_solid/1e6, g_cprof.n_stroke_solid,
+                        g_cprof.t_backdrop/1e6, g_cprof.n_backdrop,
+                        g_cprof.t_persp/1e6, g_cprof.n_persp,
+                        g_cprof.t_raster/1e6, g_cprof.n_raster,
+                        g_cprof.t_img_hw/1e6, g_cprof.n_img_hw, g_cprof.t_img_cpu/1e6, g_cprof.n_img_cpu,
+                        g_cprof.t_opgrp_hw/1e6, g_cprof.n_opgrp, g_cprof.t_sync_cpu/1e6, g_cprof.n_sync_cpu);
+            } else {
+                fprintf(stderr, "  [PROF:cvs] tgt=%ux%u | path=%.2fms(%u) fill_s=%.2fms(%u) fill_g=%.2fms(%u) strk_s=%.2fms(%u) strk_g=%.2fms(%u)\n",
+                        g->target.width, g->target.height,
+                        g_cprof.t_path/1e6, g_cprof.n_path,
+                        g_cprof.t_fill_solid/1e6, g_cprof.n_fill_solid,
+                        g_cprof.t_fill_grad/1e6, g_cprof.n_fill_grad,
+                        g_cprof.t_stroke_solid/1e6, g_cprof.n_stroke_solid,
+                        g_cprof.t_stroke_grad/1e6, g_cprof.n_stroke_grad);
+            }
         }
+#if ASTER_INSPECTOR_ENABLE
+        if (cprof_rec) {
+            AsterFrameProf *fp = ASTER_PROF_CUR(g->owner);
+            fp->gfx_path_ns += g_cprof.t_path; fp->gfx_path_cnt += g_cprof.n_path;
+            fp->gfx_fill_solid_ns += g_cprof.t_fill_solid; fp->gfx_fill_solid_cnt += g_cprof.n_fill_solid;
+            fp->gfx_fill_grad_ns += g_cprof.t_fill_grad; fp->gfx_fill_grad_cnt += g_cprof.n_fill_grad;
+            fp->gfx_stroke_solid_ns += g_cprof.t_stroke_solid; fp->gfx_stroke_solid_cnt += g_cprof.n_stroke_solid;
+            fp->gfx_stroke_grad_ns += g_cprof.t_stroke_grad; fp->gfx_stroke_grad_cnt += g_cprof.n_stroke_grad;
+            fp->gfx_backdrop_ns += g_cprof.t_backdrop; fp->gfx_backdrop_cnt += g_cprof.n_backdrop;
+            fp->gfx_persp_ns += g_cprof.t_persp; fp->gfx_persp_cnt += g_cprof.n_persp;
+            fp->gfx_raster_ns += g_cprof.t_raster; fp->gfx_raster_cnt += g_cprof.n_raster;
+            fp->gfx_img_hw_ns += g_cprof.t_img_hw; fp->gfx_img_hw_cnt += g_cprof.n_img_hw;
+            fp->gfx_img_cpu_ns += g_cprof.t_img_cpu; fp->gfx_img_cpu_cnt += g_cprof.n_img_cpu;
+            fp->gfx_opgrp_hw_ns += g_cprof.t_opgrp_hw; fp->gfx_opgrp_cnt += g_cprof.n_opgrp;
+            fp->gfx_sync_cpu_ns += g_cprof.t_sync_cpu; fp->gfx_sync_cpu_cnt += g_cprof.n_sync_cpu;
+            if (g_blit_skip_reason && !fp->acc2d_skip_reason[0]) {
+                aster_prof_copy_str(fp->acc2d_skip_reason, sizeof(fp->acc2d_skip_reason), g_blit_skip_reason);
+            }
+        }
+#endif
         g_cprof.enabled = false;
     }
     cairo_restore(s->cr);

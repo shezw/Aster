@@ -1,0 +1,68 @@
+# Aster | A S T E R | Remote Inspector build rules | 2026-12-12
+# @link: https://shezw.com | @author: shezw | @email: hello@shezw.com
+
+add_library(aster_inspector STATIC
+  "${aster_root}/src/inspector/inspector.c"
+  "${aster_root}/src/inspector/inspector_json.c"
+  "${aster_root}/src/inspector/inspector_dom.c"
+  "${aster_root}/src/inspector/inspector_layers.c"
+  "${aster_root}/src/inspector/inspector_memory.c"
+  "${aster_root}/src/inspector/inspector_prof.c"
+  "${aster_root}/src/inspector/inspector_page.c")
+target_include_directories(aster_inspector
+  PUBLIC "${aster_root}/include"
+  PRIVATE
+    "${aster_root}/src/inspector"
+    "${aster_root}/src/core"
+    "${aster_root}/src/view"
+    "${aster_root}/src/css"
+    "${aster_root}/src/dom"
+    "${aster_root}/src/html"
+    "${aster_root}/src/graphics"
+    "${aster_root}/src/script"
+    "${aster_root}/platform/meditation")
+target_link_libraries(aster_inspector
+  PUBLIC aster_view aster_script aster_meditation
+  PRIVATE aster_quickjs)
+set_target_properties(aster_inspector PROPERTIES C_EXTENSIONS OFF)
+target_compile_options(aster_inspector PRIVATE -Wall -Wextra -Wpedantic -Werror)
+
+if(TARGET aster_posix)
+  add_library(aster_inspector_posix STATIC
+    "${aster_root}/platform/posix/inspector_posix.c")
+  target_include_directories(aster_inspector_posix
+    PUBLIC "${aster_root}/platform/posix" "${aster_root}/include"
+    PRIVATE "${aster_root}/src/core")
+  target_link_libraries(aster_inspector_posix PUBLIC aster_inspector aster_posix)
+  target_compile_options(aster_inspector_posix PRIVATE -Wall -Wextra -Wpedantic -Werror)
+
+  if(TARGET aster_view_demo)
+    target_link_libraries(aster_view_demo PRIVATE aster_inspector aster_inspector_posix)
+  endif()
+
+  add_executable(aster_inspector_unit_test "${aster_root}/tests/inspector_unit_test.c")
+  target_link_libraries(aster_inspector_unit_test PRIVATE aster_inspector aster_posix)
+  target_include_directories(aster_inspector_unit_test PRIVATE
+    "${aster_root}/src/inspector"
+    "${aster_root}/src/core"
+    "${aster_root}/src/view"
+    "${aster_root}/src/css"
+    "${aster_root}/src/dom"
+    "${aster_root}/src/html"
+    "${aster_root}/src/graphics"
+    "${aster_root}/platform/meditation")
+  target_compile_options(aster_inspector_unit_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+  add_dependencies(aster_inspector_unit_test aster_text_fixtures)
+  add_test(NAME aster_inspector_unit COMMAND aster_inspector_unit_test "${aster_text_fixtures}/app")
+
+  if(TARGET aster_view_demo)
+    foreach(backend IN ITEMS cairo thorvg)
+      string(TOUPPER "${backend}" upper_backend)
+      if(ASTER_BACKEND_${upper_backend})
+        add_test(NAME aster_remote_inspector_${backend}
+          COMMAND "${Python3_EXECUTABLE}" "${aster_root}/tests/remote_inspector.py"
+            "$<TARGET_FILE:aster_view_demo>" "${backend}" "${aster_text_fixtures}/app")
+      endif()
+    endforeach()
+  endif()
+endif()

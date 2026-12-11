@@ -7,7 +7,7 @@
 #include "libregexp.h"
 #include "document_style.h"
 #include <stdlib.h>
-#if ENABLE_CMD_CONSOLE
+#if ENABLE_CMD_CONSOLE || ASTER_INSPECTOR_ENABLE
 #include "inspect.h"
 #endif
 JSValue script_eval_builtin(JSContext *ctx, const unsigned char *bytes, size_t size)
@@ -360,7 +360,7 @@ static JSValue script_eval_pbt_or_source(AsterScript *s,const char *source,size_
     }
     return aster_qjs_eval_at(s->context,source,length,name,flags,line,column);
 }
-#if ENABLE_CMD_CONSOLE
+#if ENABLE_CMD_CONSOLE || ASTER_INSPECTOR_ENABLE
 AsterStatus script_run_classic(AsterScript *s,const char *source,size_t length,
                                const char *name,AsterScriptBytecode bytecode,bool muted,uint32_t line,uint32_t column,ScriptInspect inspect,void *inspect_context)
 #else
@@ -377,7 +377,7 @@ AsterStatus script_evaluate_classic(AsterScript *s,const char *source,size_t len
         script_eval_pbt_or_source(s,source,length,name,muted,line,column);
     AsterStatus status=JS_IsException(result) ?
         (s->owner->memory.allocation_failures!=failures ? ASTER_NOMEM : s->interrupted ? ASTER_LIMIT : ASTER_INVALID) : ASTER_OK;
-#if ENABLE_CMD_CONSOLE
+#if ENABLE_CMD_CONSOLE || ASTER_INSPECTOR_ENABLE
     if (inspect) {
         bool threw=JS_IsException(result);
         if (threw) result=JS_GetException(s->context);
@@ -389,7 +389,7 @@ AsterStatus script_evaluate_classic(AsterScript *s,const char *source,size_t len
     JS_FreeValue(s->context,result); script_leave(s);
     return s->owner->closed ? ASTER_CLOSED : status;
 }
-#if ENABLE_CMD_CONSOLE
+#if ENABLE_CMD_CONSOLE || ASTER_INSPECTOR_ENABLE
 AsterStatus script_evaluate_classic(AsterScript *s,const char *source,size_t length,
                                     const char *name,AsterScriptBytecode bytecode,bool muted,uint32_t line,uint32_t column)
 {
