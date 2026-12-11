@@ -145,6 +145,7 @@ static void unlink_node(AsterNode *n)
     AsterNode *old_next=n->next;AsterNode *old_parent=n->parent;AsterNode *old_select=dom_select_external(n);
     if(n->document->dialogs)dom_dialog_detach(n);
     if(n->document->popovers)dom_popover_detach(n);
+    if(n->document->fullscreen)dom_fullscreen_detach(n);
     if(n->document->style_detach)n->document->style_detach(n->document->style,n);
     if (n->document->view_detach) n->document->view_detach(n->document->view,n);
     if(n->document->owner->live_ranges)dom_ranges_remove(n);

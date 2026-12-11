@@ -19,7 +19,8 @@ typedef enum {
     ASTER_BLEND_OVERLAY = 3,
     ASTER_BLEND_DARKEN = 4,
     ASTER_BLEND_LIGHTEN = 5,
-    ASTER_BLEND_PLUS_LIGHTER = 6
+    ASTER_BLEND_PLUS_LIGHTER = 6,
+    ASTER_BLEND_DEST_OUT = 7 /* Porter-Duff DEST_OUT: dst * (1 - src_a) for AA rounded hole-punching */
 } AsterBlendMode;
 typedef struct AsterBackdropPayload {
     AsterRect bounds;

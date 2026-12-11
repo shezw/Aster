@@ -417,7 +417,7 @@ AsterStatus aster_draw_backdrop(AsterGraphics *g,AsterRect bounds,AsterPath *cli
 }
 AsterStatus aster_draw_blend_mode(AsterDrawNode *n,AsterBlendMode mode)
 {
-    if(!n || (unsigned)mode>ASTER_BLEND_PLUS_LIGHTER)return ASTER_INVALID;
+    if(!n || (unsigned)mode>ASTER_BLEND_DEST_OUT)return ASTER_INVALID;
     if(n->blend_mode!=(uint8_t)mode){n->blend_mode=(uint8_t)mode;++n->revision;}
     return ASTER_OK;
 }

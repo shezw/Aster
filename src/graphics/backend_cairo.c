@@ -2195,6 +2195,7 @@ static cairo_operator_t cairo_blend_op(uint8_t mode)
     case ASTER_BLEND_DARKEN: return CAIRO_OPERATOR_DARKEN;
     case ASTER_BLEND_LIGHTEN: return CAIRO_OPERATOR_LIGHTEN;
     case ASTER_BLEND_PLUS_LIGHTER: return CAIRO_OPERATOR_ADD;
+    case ASTER_BLEND_DEST_OUT: return CAIRO_OPERATOR_DEST_OUT;
     default: return CAIRO_OPERATOR_OVER;
     }
 }

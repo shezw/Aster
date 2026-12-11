@@ -1028,7 +1028,7 @@ AsterStatus view_ui_paint_partial(AsterView *v,AsterDrawTarget target,AsterPixel
     if (!w) return view_ui_paint(v,target);
     AsterStatus s=ASTER_OK;
     if (!ui->scene) s=aster_graphics_create_offscreen(v->graphics,&ui->scene);
-    if (s==ASTER_OK && ui->dirty) {
+    if (s==ASTER_OK && (ui->dirty || !ui->scene_partial)) {
         ui->moving=NULL;ui->message_limit=0;aster_graphics_reset(ui->scene);
         aster_text_layout_destroy(ui->field_layout);ui->field_layout=NULL;ui->caret=(AsterRect){0};
         AsterRect partial_css={
@@ -1042,6 +1042,7 @@ AsterStatus view_ui_paint_partial(AsterView *v,AsterDrawTarget target,AsterPixel
         if (s==ASTER_OK) s=aster_path_round_rect(cpath,(float)partial_css.x,(float)partial_css.y,(float)partial_css.width,(float)partial_css.height,0.f);
         if (s==ASTER_OK) s=aster_draw_clip(root,cpath,ASTER_FILL_NONZERO);
         if (s==ASTER_OK) s=compose(v,w,true,partial_css);
+        if (s==ASTER_OK) ui->scene_partial=true;
     }
     if (s==ASTER_OK) s=aster_graphics_target(ui->scene,target);
     if (s==ASTER_OK) s=aster_graphics_render_over(ui->scene);
@@ -1056,10 +1057,11 @@ AsterStatus view_ui_paint(AsterView *v,AsterDrawTarget target)
     if (!ui->scene) s=aster_graphics_create_offscreen(v->graphics,&ui->scene);
     DomWidget *w=view_ui_modal(ui);
     if (!w) { w=ui->first;while (w->next) w=w->next; }
-    if (s==ASTER_OK && ui->dirty) {
+    if (s==ASTER_OK && (ui->dirty || ui->scene_partial)) {
         ui->moving=NULL;ui->message_limit=0;aster_graphics_reset(ui->scene);aster_text_layout_destroy(ui->field_layout);ui->field_layout=NULL;ui->caret=(AsterRect){0};
         s=aster_draw_transform(aster_graphics_root(ui->scene),(AsterTransform){v->pixel_ratio,0,0,v->pixel_ratio,0,0});
         if(s==ASTER_OK)s=compose(v,w,false,(AsterRect){0});
+        if(s==ASTER_OK)ui->scene_partial=false;
     }
     if (s==ASTER_OK && ui->moving) {
         double phase=(aster_now_ns(v->owner)%UINT64_C(1600000000))/800000000.;

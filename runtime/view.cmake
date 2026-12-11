@@ -1798,6 +1798,13 @@ target_compile_options(aster_view_effects_test PRIVATE -Wall -Wextra -Wpedantic 
 add_dependencies(aster_view_effects_test aster_text_fixtures)
 if(ASTER_BACKEND_CAIRO)
   add_test(NAME aster_view_effects_cairo COMMAND aster_view_effects_test "${aster_text_fixtures}/app")
+  if(NOT CMAKE_CROSSCOMPILING)
+    add_executable(aster_media_e2e_test "${aster_root}/tests/media_e2e_test.c")
+    target_link_libraries(aster_media_e2e_test PRIVATE aster_view aster_script aster_posix m)
+    target_compile_options(aster_media_e2e_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+    add_dependencies(aster_media_e2e_test aster_text_fixtures)
+    add_test(NAME aster_media_e2e COMMAND aster_media_e2e_test "${aster_text_fixtures}/app")
+  endif()
 endif()
 
 if(TARGET aster_document_view)

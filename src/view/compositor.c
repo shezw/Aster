@@ -4,6 +4,7 @@
 #include "compositor.h"
 #include "../dom/image_resource.h"
 #include "../graphics/gfx_internal.h"
+#include "../text/layout_cache.h"
 #include <math.h>
 
 /* Samples are in the source's local coordinates, before any backend clip,
@@ -49,6 +50,7 @@ void view_compositor_trim(void *opaque)
     AsterView *v=opaque;
     ViewCompositor *c=&v->compositor;
     view_text_image_cache_clear(v);
+    if(v->text)text_layout_cache_trim(v->text);
     view_compositor_clear(c);
     if(!c->locked && !v->graphics->domain->render_depth)view_layers_trim(c);
     if(c->groups && !c->locked && !v->graphics->domain->render_depth)view_group_forget(c);

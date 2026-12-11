@@ -13,6 +13,7 @@
 #include "../css/background_geometry.h"
 #include "../css/transition.h"
 #include "../dom/canvas.h"
+#include "media_internal.h"
 #if SVG_ENABLE && XML_ENABLE
 #include "../svg/image_style.h"
 #include "../svg/render.h"
@@ -536,9 +537,180 @@ static AsterStatus image_pixels(AsterView *v,ViewNode *n,AsterDrawNode *parent,A
     }
     return status;
 }
+static AsterStatus video_content(AsterView *v,ViewNode *n,AsterDrawNode *parent)
+{
+    if(n->box.content_width<=0 || n->box.content_height<=0 || !css_computed_keyword(n->style,CSS_VISIBILITY,"visible"))
+        return ASTER_OK;
+    uint32_t vw=0,vh=0;
+    bool hole_punch=false;
+    bool attached=aster_media_video_query(v->owner,n->node,&vw,&vh,&hole_punch);
+    if(!attached)return view_media_video_controls(n->node)?view_media_video_controls_paint(v,n,parent,false):ASTER_OK;
+
+    double x=n->x+n->box.border[VIEW_LEFT]+n->box.padding[VIEW_LEFT];
+    double y=n->y+n->box.border[VIEW_TOP]+n->box.padding[VIEW_TOP];
+    bool has_ctrl=view_media_video_controls(n->node);
+    double bar_h=has_ctrl?fmin(52.0,fmax(34.0,n->box.content_height*0.34)):0.0;
+    double vp_h=has_ctrl?fmax(0.0,n->box.content_height-bar_h):n->box.content_height;
+    const double area[]={n->box.content_width,vp_h};
+    double object[]={area[0],area[1]},offset[]={0,0};
+    if(vw && vh && area[1]>0){
+        CssObjectFit mode=(CssObjectFit)n->style->values[CSS_OBJECT_FIT].keyword;
+        if(mode!=CSS_FIT_FILL){
+            CssImageDimensions natural={(double)vw,(double)vh,0};
+            css_image_concrete_size(mode,natural,area,object);
+        }
+        const CssPosition *position=&n->style->values[CSS_OBJECT_POSITION].data.position->value;
+        for(unsigned axis=0;axis<2;++axis){
+            offset[axis]=css_position_resolve(position,axis,area[axis]-object[axis]);
+            if(!isfinite(offset[axis]) || !isfinite(object[axis]))return ASTER_LIMIT;
+        }
+    }
+
+    double radii[4][2];view_corner_radii(n,radii);
+    bool rounded=false;
+    const unsigned horizontal[]={VIEW_LEFT,VIEW_RIGHT,VIEW_RIGHT,VIEW_LEFT};
+    const unsigned vertical[]={VIEW_TOP,VIEW_TOP,VIEW_BOTTOM,VIEW_BOTTOM};
+    if(dom_fullscreen(n->node)){
+        memset(radii,0,sizeof(radii));
+    }else{
+        for(unsigned i=0;i<4;++i){
+            radii[i][0]=fmax(0,radii[i][0]-n->box.border[horizontal[i]]-n->box.padding[horizontal[i]]);
+            radii[i][1]=fmax(0,radii[i][1]-n->box.border[vertical[i]]-n->box.padding[vertical[i]]);
+            if(radii[i][0]>0 && radii[i][1]>0)rounded=true;
+        }
+        if(has_ctrl){
+            /* Fit video viewport cleanly above the opaque bottom Porcelain control bar:
+             * top corners match CSS border-radius (or default 10px card radius); bottom corners are flush. */
+            if(!rounded){
+                radii[0][0]=radii[0][1]=10.0;
+                radii[1][0]=radii[1][1]=10.0;
+                rounded=true;
+            }
+            radii[2][0]=radii[2][1]=0.0;
+            radii[3][0]=radii[3][1]=0.0;
+        }
+    }
+
+    uint32_t idx=(uint32_t)(n-v->nodes);
+    CssAffine cm=view_client_matrix(v,idx);
+    double pr=v->pixel_ratio>0?v->pixel_ratio:1.0;
+    double vx0=x+offset[0],vy0=y+offset[1];
+    double sx_dst=(cm.a*vx0+cm.c*vy0+cm.e)*pr;
+    double sy_dst=(cm.b*vx0+cm.d*vy0+cm.f)*pr;
+    double sw_dst=object[0]*fabs(cm.a)*pr;
+    double sh_dst=object[1]*fabs(cm.d)*pr;
+
+    double cx0=cm.a*x+cm.c*y+cm.e,cy0=cm.b*x+cm.d*y+cm.f;
+    double cx1=cx0+area[0]*fabs(cm.a),cy1=cy0+area[1]*fabs(cm.d);
+    AsterRect vclip={0,0,v->width,v->height};
+    AsterRect anc;
+    if(view_paint_visible_clip(v,idx,true,&anc)){
+        double ax0=fmax(vclip.x,anc.x),ay0=fmax(vclip.y,anc.y);
+        double ax1=fmin(vclip.x+vclip.width,anc.x+anc.width);
+        double ay1=fmin(vclip.y+vclip.height,anc.y+anc.height);
+        vclip=(AsterRect){ax0,ay0,fmax(0,ax1-ax0),fmax(0,ay1-ay0)};
+    }
+    double clx0=fmax(cx0,vclip.x)*pr,cly0=fmax(cy0,vclip.y)*pr;
+    double clx1=fmin(cx1,vclip.x+vclip.width)*pr,cly1=fmin(cy1,vclip.y+vclip.height)*pr;
+
+    AsterMediaViewport vp;
+    memset(&vp,0,sizeof(vp));
+    vp.dst_x=(int32_t)llround(sx_dst);
+    vp.dst_y=(int32_t)llround(sy_dst);
+    vp.dst_w=(int32_t)llround(sw_dst);
+    vp.dst_h=(int32_t)llround(sh_dst);
+    vp.clip_x=(int32_t)floor(clx0);
+    vp.clip_y=(int32_t)floor(cly0);
+    vp.clip_w=(int32_t)fmax(0,ceil(clx1)-floor(clx0));
+    vp.clip_h=(int32_t)fmax(0,ceil(cly1)-floor(cly0));
+    if(vw && vh && (offset[0]<0 || offset[1]<0 || offset[0]+object[0]>area[0] || offset[1]+object[1]>area[1])){
+        double vis_l=fmax(0,-offset[0]),vis_t=fmax(0,-offset[1]);
+        double vis_r=fmin(object[0],area[0]-offset[0]),vis_b=fmin(object[1],area[1]-offset[1]);
+        if(vis_r>vis_l && vis_b>vis_t && object[0]>0 && object[1]>0){
+            vp.src_x=(int32_t)llround((vis_l/object[0])*(double)vw);
+            vp.src_y=(int32_t)llround((vis_t/object[1])*(double)vh);
+            vp.src_w=(int32_t)llround(((vis_r-vis_l)/object[0])*(double)vw);
+            vp.src_h=(int32_t)llround(((vis_b-vis_t)/object[1])*(double)vh);
+        }
+    }
+    for(unsigned i=0;i<4;++i)vp.corner_radius[i]=(float)(fmin(radii[i][0],radii[i][1])*pr);
+    vp.opacity=n->style->values[CSS_OPACITY].kind==CSS_COMPUTED_NUMBER?(float)n->style->values[CSS_OPACITY].data.number:1.0f;
+    vp.z_order=(int32_t)idx;
+    if(vp.clip_w>0 && vp.clip_h>0)vp.flags|=ASTER_MEDIA_VP_VISIBLE;
+    if(hole_punch)vp.flags|=ASTER_MEDIA_VP_HOLE_PUNCH;
+    if(rounded)vp.flags|=ASTER_MEDIA_VP_HAS_RADIUS;
+    aster_media_video_update_viewport(v->owner,n->node,&vp);
+
+    if(hole_punch){
+        AsterDrawNode *group=parent;
+        AsterStatus status=ASTER_OK;
+        AsterPathCommand clip_cmds[10];
+        size_t clip_cnt=view_round_rect(clip_cmds,x,y,area[0],area[1],radii);
+        AsterPath *hole_path=NULL;
+        if(offset[0]>0.5 || offset[1]>0.5 || offset[0]+object[0]<area[0]-0.5 || offset[1]+object[1]<area[1]-0.5){
+            /* object-fit letterboxing: clip to rounded content box, optionally paint dark theater
+             * backdrop for <video controls> pillarbox/letterbox, then punch video sub-rect. */
+            AsterPath *clip_p=NULL;
+            status=aster_draw_group(v->graphics,&group);
+            if(status==ASTER_OK)status=aster_draw_append(parent,group);
+            if(status==ASTER_OK)status=path(v,clip_cmds,clip_cnt,&clip_p);
+            if(status==ASTER_OK)status=aster_draw_clip(group,clip_p,ASTER_FILL_NONZERO);
+            if(status==ASTER_OK && has_ctrl){
+                AsterPath *bg_p=NULL;
+                AsterDrawNode *bg_d=NULL;
+                AsterPathStyle bg_st={.fill={.kind=ASTER_BRUSH_SOLID,.color={15,18,17,255}},.rule=ASTER_FILL_NONZERO};
+                status=aster_path_create(v->graphics,&bg_p);
+                if(status==ASTER_OK)status=aster_path_round_rect(bg_p,(float)x,(float)y,(float)area[0],(float)area[1],0);
+                if(status==ASTER_OK)status=aster_draw_path(v->graphics,bg_p,&bg_st,&bg_d);
+                if(status==ASTER_OK)status=aster_draw_append(group,bg_d);
+            }
+            if(status==ASTER_OK)status=aster_path_create(v->graphics,&hole_path);
+            if(status==ASTER_OK)status=aster_path_round_rect(hole_path,(float)vx0,(float)vy0,(float)object[0],(float)object[1],0);
+        }else{
+            status=path(v,clip_cmds,clip_cnt,&hole_path);
+        }
+        AsterPathStyle st={.fill={.kind=ASTER_BRUSH_SOLID,.color={255,255,255,255}},.rule=ASTER_FILL_NONZERO};
+        AsterDrawNode *draw=NULL;
+        if(status==ASTER_OK)status=aster_draw_path(v->graphics,hole_path,&st,&draw);
+        if(status==ASTER_OK)status=aster_draw_blend_mode(draw,ASTER_BLEND_DEST_OUT);
+        if(status==ASTER_OK)status=aster_draw_append(group,draw);
+        if(status==ASTER_OK && view_media_video_controls(n->node))
+            status=view_media_video_controls_paint(v,n,parent,true);
+        return status;
+    }
+
+    /* Optional CPU snapshot fallback when provider does not use hole-punching */
+    AsterMediaSnapshot snap;
+    memset(&snap,0,sizeof(snap));
+    if(aster_media_video_snapshot(v->owner,n->node,&snap) &&
+       snap.argb8888 && snap.width && snap.height){
+        AsterDrawNode *group=parent,*draw=NULL;
+        AsterImage *img=NULL;
+        AsterStatus status=ASTER_OK;
+        if(rounded || offset[0]<0 || offset[1]<0 || offset[0]+object[0]>area[0] || offset[1]+object[1]>area[1]){
+            AsterPathCommand cmds[10];size_t cnt=view_round_rect(cmds,x,y,area[0],area[1],radii);
+            AsterPath *cp=NULL;
+            status=aster_draw_group(v->graphics,&group);
+            if(status==ASTER_OK)status=aster_draw_append(parent,group);
+            if(status==ASTER_OK)status=path(v,cmds,cnt,&cp);
+            if(status==ASTER_OK)status=aster_draw_clip(group,cp,ASTER_FILL_NONZERO);
+        }
+        if(status==ASTER_OK)status=aster_image_create(v->graphics,snap.width,snap.height,&img);
+        if(status==ASTER_OK)status=aster_image_update(img,snap.argb8888,snap.stride_bytes/4u);
+        if(status==ASTER_OK)status=aster_draw_image(v->graphics,img,&draw);
+        if(status==ASTER_OK)status=aster_draw_transform(draw,(AsterTransform){
+            (float)(object[0]/snap.width),0,0,(float)(object[1]/snap.height),(float)vx0,(float)vy0});
+        if(status==ASTER_OK)status=aster_draw_append(group,draw);
+        if(snap.release)snap.release(snap.release_ctx);
+        if(status==ASTER_OK && view_media_video_controls(n->node))
+            status=view_media_video_controls_paint(v,n,parent,true);
+        return status;
+    }
+    return view_media_video_controls(n->node)?view_media_video_controls_paint(v,n,parent,false):ASTER_OK;
+}
 static AsterStatus image_content(AsterView *v,ViewNode *n,AsterDrawNode *parent)
 {
-    if(dom_is(n->node,"video"))return view_media_video_controls(n->node)?view_media_video_controls_paint(v,n,parent,false):ASTER_OK;
+    if(dom_is(n->node,"video"))return video_content(v,n,parent);
     AsterBitmap *bitmap=NULL;
     if(!dom_is(n->node,"canvas"))return image_pixels(v,n,parent,dom_image_bitmap(n->node),false);
     if(!n->node->canvas || canvas_paint_info(n->node->canvas).lost)return ASTER_OK;
@@ -1062,7 +1234,9 @@ AsterStatus view_paint(AsterView *v,bool cull)
     else for(size_t i=0;i<v->paint_count;++i)v->paint_items[i].visible=true;
     if(status==ASTER_OK)status=aster_draw_transform(aster_graphics_root(v->graphics),
         (AsterTransform){v->pixel_ratio,0,0,v->pixel_ratio,0,0});
+    aster_media_video_begin_paint(v->owner);
     if(status==ASTER_OK && visible)status=paint_group(v,0,aster_graphics_root(v->graphics),canvas,0,aster_graphics_root(v->graphics));
+    aster_media_video_end_paint(v->owner);
     return status==ASTER_OK ? view_select_overlay(v) : status;
 }
 /* Both an overscan margin and a complete moving port are optional retained
@@ -1099,6 +1273,12 @@ void view_canvas_changed(AsterView *v,AsterNode *node)
                                    n->y+n->box.border[VIEW_TOP]+n->box.padding[VIEW_TOP],
                                    n->box.content_width,n->box.content_height};
                 if(!intersects(content,clip))return;
+            }
+            AsterRect bar_rect;
+            if(view_media_video_bar_only_rect(v,index,&bar_rect)){
+                view_damage_visible_bounds(v,index,bar_rect);
+                v->paint_dirty=true;
+                return;
             }
         }
     }

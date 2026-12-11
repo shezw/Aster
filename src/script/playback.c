@@ -1,26 +1,38 @@
-/* Aster | HTML media selection on hosts without decoders | 2026-11-27
+/* Aster | HTML media selection & provider-backed playback (<audio>/<video>) | 2026-12-09
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "script_internal.h"
 #include "document_style.h"
+#include "media_internal.h"
 #include "../resource/resource_internal.h"
 #include <math.h>
+#include <string.h>
 
 /* Only audio/video wrappers carry these slots. The media task source pins a
  * wrapper while it has work; an idle detached element can be collected. */
 typedef struct PlayPromise {
     struct PlayPromise *next;
+    JSValue resolve;
     JSValue reject;
 } PlayPromise;
-typedef struct {
+typedef struct Playback {
     ScriptNode binding;
-    JSValue current_src,error,tracks;
+    struct Playback *next_media, *prev_media;
+    JSValue current_src,error,tracks,src_object;
     PlayPromise *pending,*tail;
     AsterNode *cursor; /* Child preceding the selection pointer, updated before unlink. */
     AsterNode *candidate; /* Held by the pending resource task, cleared on removal. */
+    uint64_t session_id;
+    AsterMediaSession *session;
+    AsterMediaVideoSurface *video_surface;
+    const AsterMediaDecoder *decoder;
+    const AsterMediaCamera *camera;
     uint32_t generation;
-    unsigned network;
-    bool selecting,waiting,delaying,unpaused,muted,muted_set;
-    double position,volume;
+    uint32_t video_width, video_height;
+    unsigned network, ready_state;
+    bool selecting,waiting,delaying,unpaused,muted,muted_set,ended,seeking,buffering;
+    double position,volume,duration,buffered_end,playback_rate,seek_target;
+    uint64_t seek_guard_until_ns;
+    uint64_t spinner_timer;
 } Playback;
 typedef enum { ABORT,EMPTIED,PLAY,WAITING,TIMEUPDATE,PAUSE,LOADSTART,DIRECT_ERROR,SOURCE_ERROR,SKIPPED_SOURCE,VOLUME_CHANGE } TaskKind;
 typedef struct PlaybackTask {
@@ -36,11 +48,113 @@ typedef struct PlaybackTask {
 static JSClassID error_class,ranges_class;
 static const char *const events[]={"abort","emptied","play","waiting","timeupdate","pause","loadstart","error","error","error","volumechange"};
 
+static void sync_control_state(Playback *m, bool notify_dom)
+{
+    if (!m || !m->binding.node || !m->binding.script) return;
+    Aster *owner = m->binding.script->owner;
+    if (!owner || owner->closed) return;
+    bool has_backend = (m->session != NULL) || aster_media_has_playback_backend(owner);
+    if (!has_backend) return;
+    AsterNode *n = m->binding.node;
+    bool muted_attr = false;
+    (void)dom_control_attr(n, "muted", &muted_attr);
+    AsterMediaControlState cs = {
+        .position_sec  = isfinite(m->position) ? m->position : 0.0,
+        .duration_sec  = (isfinite(m->duration) && m->duration > 0.0) ? m->duration : 0.0,
+        .buffered_sec  = isfinite(m->buffered_end) ? m->buffered_end : 0.0,
+        .volume        = m->volume,
+        .playback_rate = m->playback_rate,
+        .playing       = m->unpaused,
+        .muted         = m->muted_set ? m->muted : muted_attr,
+        .ended         = m->ended,
+        .buffering     = m->buffering,
+        .has_backend   = true
+    };
+    aster_media_control_sync(owner, n, &cs);
+    if (notify_dom && n->document) {
+        if (n->document->view_paint_changed) {
+            n->document->view_paint_changed(n->document->view, n);
+            aster_wake(owner);
+        } else {
+            dom_changed(n->document);
+        }
+    }
+}
+
+static void spinner_tick(Aster *owner, void *opaque)
+{
+    Playback *m = (Playback *)opaque;
+    if (!m || !owner || owner->closed || !m->buffering || !m->binding.node || !m->binding.node->document) {
+        if (m && m->spinner_timer && owner) {
+            aster_timer_cancel(owner, m->spinner_timer);
+            m->spinner_timer = 0u;
+        }
+        return;
+    }
+    AsterNode *n = m->binding.node;
+    if (n->document->view_paint_changed) {
+        n->document->view_paint_changed(n->document->view, n);
+        aster_wake(owner);
+    }
+}
+
+static void set_buffering(Playback *m, bool on)
+{
+    if (!m || !m->binding.script || !m->binding.script->owner) return;
+    Aster *owner = m->binding.script->owner;
+    m->buffering = on;
+    if (on) {
+        if (!m->spinner_timer && !owner->closed && m->binding.node && dom_is(m->binding.node, "video")) {
+            (void)aster_timer_start(owner, UINT64_C(55000000), UINT64_C(55000000),
+                                    spinner_tick, m, &m->spinner_timer);
+        }
+    } else if (m->spinner_timer) {
+        aster_timer_cancel(owner, m->spinner_timer);
+        m->spinner_timer = 0u;
+    }
+}
+
+static void close_media_session(Playback *m)
+{
+    if (!m) return;
+    Aster *owner = m->binding.script->owner;
+    set_buffering(m, false);
+    if (dom_is(m->binding.node, "video")) aster_media_video_detach(owner, m->binding.node);
+    if (m->session) {
+        if (m->decoder && m->decoder->close_session) {
+            m->decoder->close_session(m->decoder->context, m->session);
+        } else if (m->camera && m->camera->close_device) {
+            m->camera->close_device(m->camera->context, m->session);
+        }
+        m->session = NULL;
+    }
+    if (m->video_surface) {
+        aster_media_video_surface_free(owner, m->video_surface);
+        m->video_surface = NULL;
+    }
+    m->decoder = NULL;
+    m->camera = NULL;
+    m->session_id = 0;
+    m->ready_state = 0;
+    m->video_width = 0;
+    m->video_height = 0;
+    m->duration = NAN;
+    m->buffered_end = 0.0;
+    m->ended = false;
+    m->seeking = false;
+    m->buffering = false;
+    m->seek_guard_until_ns = 0u;
+}
+
 ScriptNode *script_playback_node(AsterScript *s)
 {
     Playback *m=aster_allocate(s->owner,sizeof(*m));
     if(!m)return NULL;
-    *m=(Playback){.current_src=JS_UNDEFINED,.error=JS_NULL,.tracks=JS_UNDEFINED,.volume=1};
+    *m=(Playback){.current_src=JS_UNDEFINED,.error=JS_NULL,.tracks=JS_UNDEFINED,
+                  .src_object=JS_NULL,.volume=1,.duration=NAN,.playback_rate=1.0};
+    m->next_media = s->playback_nodes;
+    if (s->playback_nodes) s->playback_nodes->prev_media = m;
+    s->playback_nodes = m;
     return &m->binding;
 }
 JSValue *script_text_track_slot(ScriptNode *b){return &((Playback *)b)->tracks;}
@@ -48,21 +162,28 @@ static void clear_promises(JSRuntime *rt,Aster *a,PlayPromise *p)
 {
     while(p){
         PlayPromise *next=p->next;
+        JS_FreeValueRT(rt,p->resolve);
         JS_FreeValueRT(rt,p->reject);aster_free(a,p);p=next;
     }
 }
 void script_playback_free(JSRuntime *rt,ScriptNode *b)
 {
     Playback *m=(Playback *)b;
+    AsterScript *s = b->script;
+    close_media_session(m);
+    if (s && b->node) aster_media_control_detach(s->owner, b->node);
+    if (m->prev_media) m->prev_media->next_media = m->next_media;
+    else if (s && s->playback_nodes == m) s->playback_nodes = m->next_media;
+    if (m->next_media) m->next_media->prev_media = m->prev_media;
     if(m->delaying)--b->script->playback_delays;
     clear_promises(rt,b->script->owner,m->pending);
-    JS_FreeValueRT(rt,m->tracks);JS_FreeValueRT(rt,m->current_src);JS_FreeValueRT(rt,m->error);
+    JS_FreeValueRT(rt,m->tracks);JS_FreeValueRT(rt,m->current_src);JS_FreeValueRT(rt,m->error);JS_FreeValueRT(rt,m->src_object);
 }
 void script_playback_mark(JSRuntime *rt,ScriptNode *b,JS_MarkFunc *mark)
 {
     Playback *m=(Playback *)b;
-    JS_MarkValue(rt,m->tracks,mark);JS_MarkValue(rt,m->current_src,mark);JS_MarkValue(rt,m->error,mark);
-    for(PlayPromise *p=m->pending;p;p=p->next)JS_MarkValue(rt,p->reject,mark);
+    JS_MarkValue(rt,m->tracks,mark);JS_MarkValue(rt,m->current_src,mark);JS_MarkValue(rt,m->error,mark);JS_MarkValue(rt,m->src_object,mark);
+    for(PlayPromise *p=m->pending;p;p=p->next){JS_MarkValue(rt,p->resolve,mark);JS_MarkValue(rt,p->reject,mark);}
 }
 static void delay_load(Playback *m,bool delay)
 {
@@ -75,6 +196,17 @@ static PlayPromise *take(Playback *m)
 {
     PlayPromise *p=m->pending;
     m->pending=m->tail=NULL;return p;
+}
+static void resolve_promises(AsterScript *s,PlayPromise *p)
+{
+    if(!p)return;
+    JSContext *ctx=s->context;
+    for(PlayPromise *it=p;it;it=it->next){
+        JSValue r=JS_Call(ctx,it->resolve,JS_UNDEFINED,0,NULL);
+        if(JS_IsException(r))script_report_exception(s);
+        JS_FreeValue(ctx,r);
+    }
+    clear_promises(s->runtime,s->owner,p);
 }
 static void reject(AsterScript *s,PlayPromise *p,const char *name)
 {
@@ -116,7 +248,299 @@ static void cancel_tasks(AsterScript *s,Playback *m)
         free_task(s,t);
     }
 }
-void script_playback_close(AsterScript *s){cancel_tasks(s,NULL);}
+static void on_playback_media_event(void *opaque, const AsterMediaEvent *ev)
+{
+    AsterScript *s = (AsterScript *)opaque;
+    if (!s || !ev || s->owner->closed) return;
+    Playback *m = NULL;
+    for (Playback *it = s->playback_nodes; it; it = it->next_media) {
+        if (it->session_id && it->session_id == ev->target_id) { m = it; break; }
+    }
+    if (!m) return;
+    AsterNode *n = m->binding.node;
+    JSContext *ctx = s->context;
+    script_enter(s);
+    switch (ev->kind) {
+    case ASTER_MEDIA_EVT_LOADED_METADATA:
+        m->duration = (ev->u.metadata.duration_ms >= 0.0) ? (ev->u.metadata.duration_ms / 1000.0) : INFINITY;
+        m->video_width = ev->u.metadata.video_width;
+        m->video_height = ev->u.metadata.video_height;
+        if (m->ready_state < 1u) m->ready_state = 1u;
+        if (dom_is(n, "video")) {
+            aster_media_video_set_size(s->owner, n, m->video_width, m->video_height);
+            dom_changed(n->document);
+        }
+        sync_control_state(m, true);
+        (void)aster_script_dispatch_event(s, n, "loadedmetadata", false, false, NULL);
+        break;
+    case ASTER_MEDIA_EVT_CAN_PLAY:
+        m->ready_state = 4u;
+        m->network = 1u;
+        set_buffering(m, false);
+        delay_load(m, false);
+        sync_control_state(m, true);
+        (void)aster_script_dispatch_event(s, n, "canplay", false, false, NULL);
+        if (m->unpaused) {
+            resolve_promises(s, take(m));
+            (void)aster_script_dispatch_event(s, n, "playing", false, false, NULL);
+        }
+        break;
+    case ASTER_MEDIA_EVT_BUFFERING:
+        if (m->ready_state > 2u) m->ready_state = 2u;
+        set_buffering(m, true);
+        sync_control_state(m, true);
+        (void)aster_script_dispatch_event(s, n, "waiting", false, false, NULL);
+        break;
+    case ASTER_MEDIA_EVT_TIME_UPDATE: {
+        double next_pos = ev->u.time.position_ms / 1000.0;
+        if (ev->u.time.buffered_ms >= 0.0) m->buffered_end = ev->u.time.buffered_ms / 1000.0;
+        if (m->seek_guard_until_ns) {
+            if (fabs(next_pos - m->seek_target) <= 0.65 || aster_now_ns(s->owner) >= m->seek_guard_until_ns) {
+                m->seek_guard_until_ns = 0u;
+            } else {
+                sync_control_state(m, true);
+                break;
+            }
+        }
+        m->position = next_pos;
+        m->ended = false;
+        sync_control_state(m, true);
+        (void)aster_script_dispatch_event(s, n, "timeupdate", false, false, NULL);
+        break;
+    }
+    case ASTER_MEDIA_EVT_ENDED:
+        m->seek_guard_until_ns = 0u;
+        set_buffering(m, false);
+        if (isfinite(m->duration) && m->duration > 0.0) {
+            m->position = m->duration;
+            if (m->buffered_end < m->duration) m->buffered_end = m->duration;
+        }
+        m->ended = true;
+        m->unpaused = false;
+        n->media_playing = false;
+        sync_control_state(m, true);
+        (void)aster_script_dispatch_event(s, n, "timeupdate", false, false, NULL);
+        (void)aster_script_dispatch_event(s, n, "ended", false, false, NULL);
+        break;
+    case ASTER_MEDIA_EVT_ERROR: {
+        JSValue error = JS_NewObjectClass(ctx, error_class);
+        if (!JS_IsException(error)) { JS_FreeValue(ctx, m->error); m->error = error; }
+        m->network = 3u;
+        set_buffering(m, false);
+        delay_load(m, false);
+        sync_control_state(m, true);
+        reject(s, take(m), "NotSupportedError");
+        (void)aster_script_dispatch_event(s, n, "error", false, false, NULL);
+        break;
+    }
+    case ASTER_MEDIA_EVT_VIDEO_FRAME:
+        if (dom_is(n, "video")) {
+            bool hp = false;
+            (void)aster_media_video_query(s->owner, n, NULL, NULL, &hp);
+            if (!hp) dom_changed(n->document);
+        }
+        break;
+    default:
+        break;
+    }
+    script_leave(s);
+}
+static bool uri_has_ext_ci(const char *uri, const char *ext)
+{
+    if (!uri || !ext) return false;
+    size_t ulen = strlen(uri);
+    for (size_t i = 0; i < ulen; ++i) {
+        if (uri[i] == '?' || uri[i] == '#') { ulen = i; break; }
+    }
+    size_t elen = strlen(ext);
+    if (ulen < elen) return false;
+    const char *tail = uri + (ulen - elen);
+    for (size_t i = 0; i < elen; ++i) {
+        char a = tail[i], b = ext[i];
+        if (a >= 'A' && a <= 'Z') a = (char)(a + 32);
+        if (b >= 'A' && b <= 'Z') b = (char)(b + 32);
+        if (a != b) return false;
+    }
+    return true;
+}
+
+static const char *infer_mime_from_uri(const char *uri)
+{
+    if (!uri) return NULL;
+    if (uri_has_ext_ci(uri, ".mp4") || uri_has_ext_ci(uri, ".m4v")) return "video/mp4";
+    if (uri_has_ext_ci(uri, ".mov")) return "video/quicktime";
+    if (uri_has_ext_ci(uri, ".avi")) return "video/x-msvideo";
+    if (uri_has_ext_ci(uri, ".wav")) return "audio/wav";
+    if (uri_has_ext_ci(uri, ".mp3")) return "audio/mpeg";
+    if (uri_has_ext_ci(uri, ".m4a")) return "audio/mp4";
+    if (uri_has_ext_ci(uri, ".aac")) return "audio/aac";
+    return NULL;
+}
+
+static AsterStatus try_decoder_open(Aster *owner, const AsterMediaDecoder *cand, uint64_t sid,
+                                    AsterMediaKind kind, const char *scheme, const char *uri,
+                                    const char *mime, const AsterMediaDecoderHost *host,
+                                    AsterMediaSession **out_sess)
+{
+    AsterStatus st = ASTER_UNSUPPORTED;
+    if (scheme[0] && cand->supports_uri_scheme && cand->supports_uri_scheme(cand->context, scheme) && cand->open_uri) {
+        st = cand->open_uri(cand->context, sid, kind, uri, host, out_sess);
+    } else if ((!scheme[0] || !strcmp(scheme, "file")) && cand->open_stream) {
+        const char *rel = (!strcmp(scheme, "file") && !strncmp(uri, "file://", 7)) ? (uri + 7) : uri;
+        if (rel[0] == '/') {
+            const char *mp = aster_mounted_path(owner);
+            if (mp && *mp) {
+                size_t mpl = strlen(mp);
+                if (!strncmp(rel, mp, mpl) && rel[mpl] == '/') rel += mpl + 1u;
+            }
+            while (*rel == '/') ++rel;
+        }
+        AsterMediaByteSource *src = NULL;
+        if (aster_media_open_resource_source(owner, rel, mime, &src) == ASTER_OK && src) {
+            st = cand->open_stream(cand->context, sid, kind, src, host, out_sess);
+            if (st != ASTER_OK && src->close) src->close(src->context);
+        }
+    } else if ((!strcmp(scheme, "http") || !strcmp(scheme, "https")) && cand->open_stream) {
+        AsterMediaByteSource *src = NULL;
+        if (aster_media_open_stream_source(owner, uri, mime, &src) == ASTER_OK && src) {
+            st = cand->open_stream(cand->context, sid, kind, src, host, out_sess);
+            if (st != ASTER_OK && src->close) src->close(src->context);
+        }
+    }
+    if (st != ASTER_OK && cand->open_uri) {
+        st = cand->open_uri(cand->context, sid, kind, uri, host, out_sess);
+    }
+    return st;
+}
+
+static bool open_provider_session(Playback *m, const char *uri, const char *mime)
+{
+    AsterScript *s = m->binding.script;
+    Aster *owner = s->owner;
+    if (!uri || !*uri || !aster_media_has_playback_backend(owner)) return false;
+
+    close_media_session(m);
+    AsterNode *n = m->binding.node;
+    bool is_video_el = dom_is(n, "video");
+    AsterMediaKind kind = is_video_el ? ASTER_MEDIA_KIND_VIDEO : ASTER_MEDIA_KIND_AUDIO;
+
+    /* Extract scheme if present (e.g. "rtsp", "camera", "http", "file"). */
+    char scheme[24] = {0};
+    const char *colon = strchr(uri, ':');
+    if (colon && colon > uri && (size_t)(colon - uri) < sizeof(scheme)) {
+        bool valid_scheme = true;
+        for (const char *c = uri; c < colon; ++c) {
+            if (!((*c >= 'a' && *c <= 'z') || (*c >= 'A' && *c <= 'Z') ||
+                  (*c >= '0' && *c <= '9') || *c == '+' || *c == '-' || *c == '.')) {
+                valid_scheme = false; break;
+            }
+        }
+        if (valid_scheme) {
+            size_t sl = (size_t)(colon - uri);
+            for (size_t i = 0; i < sl; ++i)
+                scheme[i] = (char)((uri[i] >= 'A' && uri[i] <= 'Z') ? (uri[i] + 32) : uri[i]);
+            scheme[sl] = '\0';
+        }
+    }
+    if (!strcmp(scheme, "camera")) kind = ASTER_MEDIA_KIND_CAMERA;
+    else if (!strcmp(scheme, "mic")) kind = ASTER_MEDIA_KIND_MIC;
+
+    uint64_t sid = aster_media_next_id(owner);
+    AsterMediaDecoderHost host = {
+        .audio_out = aster_media_get_audio_out(owner),
+        .video_out = aster_media_get_video_out(owner),
+        .video_surface = NULL
+    };
+    if (is_video_el && host.video_out) {
+        (void)aster_media_video_surface_alloc(owner, sid, &host.video_surface);
+    }
+
+    AsterMediaSession *sess = NULL;
+    const AsterMediaDecoder *dec = NULL;
+    const AsterMediaCamera *cam = NULL;
+    AsterStatus st = ASTER_UNSUPPORTED;
+
+    if (kind == ASTER_MEDIA_KIND_CAMERA) {
+        cam = aster_media_get_camera(owner);
+        if (cam && cam->open_device) {
+            const char *dev_id = !strncmp(uri, "camera://", 9) ? (uri + 9) : "0";
+            AsterMediaCameraConfig ccfg = { .width = 0u, .height = 0u, .fps = 0u, .mirror_x = false };
+            st = cam->open_device(cam->context, sid, dev_id, &ccfg, &host, &sess);
+        }
+    } else {
+        const char *eff_mime = (mime && *mime) ? mime : infer_mime_from_uri(uri);
+        const AsterMediaDecoder *first_cand = aster_media_match_decoder(owner, kind, scheme[0] ? scheme : NULL, eff_mime);
+        if (first_cand) {
+            st = try_decoder_open(owner, first_cand, sid, kind, scheme, uri, eff_mime, &host, &sess);
+            if (st == ASTER_OK && sess) dec = first_cand;
+        }
+        if (st != ASTER_OK || !sess) {
+            bool need_video = (kind == ASTER_MEDIA_KIND_VIDEO);
+            bool need_audio = (kind == ASTER_MEDIA_KIND_AUDIO || kind == ASTER_MEDIA_KIND_MIC);
+            size_t total = aster_media_decoder_count(owner);
+            for (size_t i = 0; i < total; ++i) {
+                const AsterMediaDecoder *cand = aster_media_get_decoder(owner, i);
+                if (!cand || cand == first_cand) continue;
+                if (need_video && !(cand->caps & ASTER_DECODER_CAP_VIDEO)) continue;
+                if (need_audio && !(cand->caps & ASTER_DECODER_CAP_AUDIO)) continue;
+                st = try_decoder_open(owner, cand, sid, kind, scheme, uri, eff_mime, &host, &sess);
+                if (st == ASTER_OK && sess) { dec = cand; break; }
+            }
+        }
+    }
+
+    if (st != ASTER_OK || !sess) {
+        if (host.video_surface) aster_media_video_surface_free(owner, host.video_surface);
+        return false;
+    }
+
+    m->session_id = sid;
+    m->session = sess;
+    m->video_surface = host.video_surface;
+    m->decoder = dec;
+    m->camera = cam;
+
+    if (dec) {
+        if (dec->set_volume) (void)dec->set_volume(dec->context, sess, (float)m->volume);
+        bool muted_attr = false;
+        (void)dom_control_attr(n, "muted", &muted_attr);
+        if (dec->set_muted) (void)dec->set_muted(dec->context, sess, m->muted_set ? m->muted : muted_attr);
+        bool loop_attr = false;
+        (void)dom_control_attr(n, "loop", &loop_attr);
+        if (dec->set_loop) (void)dec->set_loop(dec->context, sess, loop_attr);
+        if (dec->set_playback_rate) (void)dec->set_playback_rate(dec->context, sess, (float)m->playback_rate);
+    }
+    if (is_video_el) {
+        (void)aster_media_video_attach(owner, n, sid, sess, host.video_surface, dec, cam);
+        dom_changed(n->document);
+    }
+    bool autoplay_attr = false;
+    (void)dom_control_attr(n, "autoplay", &autoplay_attr);
+    if (m->unpaused || autoplay_attr || cam) {
+        if (dec && dec->play) {
+            m->unpaused = true;
+            n->media_playing = true;
+            (void)dec->play(dec->context, sess);
+        } else if (cam && cam->start) {
+            m->unpaused = true;
+            n->media_playing = true;
+            (void)cam->start(cam->context, sess);
+        }
+    }
+    sync_control_state(m, true);
+    return true;
+}
+void script_playback_close(AsterScript *s)
+{
+    aster_media_set_control_handler(s->owner, NULL, NULL);
+    if (s->playback_listener_id) {
+        aster_media_remove_listener(s->owner, s->playback_listener_id);
+        s->playback_listener_id = 0;
+    }
+    for (Playback *it = s->playback_nodes; it; it = it->next_media)
+        close_media_session(it);
+    cancel_tasks(s,NULL);
+}
 static void fire(Aster *,void *);
 static void probe_complete(Aster *owner,const AsterResourceLoadResult *result,void *opaque)
 {
@@ -252,6 +676,21 @@ static AsterStatus next_candidate(Playback *m)
 static AsterStatus select_source(Playback *m)
 {
     AsterNode *n=m->binding.node;
+    AsterScript *s=m->binding.script;
+    bool has_backend = aster_media_has_playback_backend(s->owner);
+
+    /* srcObject (MediaStream from getUserMedia) takes precedence over src / <source> */
+    if (has_backend && !JS_IsNull(m->src_object) && !JS_IsUndefined(m->src_object)) {
+        const char *uri = script_media_stream_uri(s, m->src_object, NULL);
+        if (uri) {
+            m->network = 2;
+            AsterStatus st = queue(m, LOADSTART, NULL, NULL);
+            if (st != ASTER_OK) return st;
+            if (open_provider_session(m, uri, NULL)) return ASTER_OK;
+            return queue(m, DIRECT_ERROR, NULL, NULL);
+        }
+    }
+
     bool has_src;AsterStringView src=dom_control_attr(n,"src",&has_src);
     if(!has_src){
         AsterNode *child=n->first;
@@ -261,8 +700,35 @@ static AsterStatus select_source(Playback *m)
     m->network=2;
     AsterStatus st=queue(m,LOADSTART,NULL,NULL);
     if(st!=ASTER_OK)return st;
-    if(!has_src)return next_candidate(m);
+    if(!has_src){
+        if(has_backend){
+            for(AsterNode *c=n->first;c;c=c->next){
+                if(!dom_is(c,"source"))continue;
+                AsterStringView csrc=dom_control_attr(c,"src",NULL);
+                AsterStringView ctype=dom_control_attr(c,"type",NULL);
+                if(!csrc.length)continue;
+                char mbuf[128] = {0};
+                if(ctype.length){
+                    size_t ml=ctype.length<sizeof(mbuf)-1?ctype.length:sizeof(mbuf)-1;
+                    memcpy(mbuf,ctype.data,ml);mbuf[ml]='\0';
+                    if(aster_media_can_play_type(s->owner,mbuf)==ASTER_MEDIA_PLAY_NONE)continue;
+                }
+                if(current_url(m,c,csrc)!=ASTER_OK)continue;
+                const char *u=JS_ToCString(s->context,m->current_src);
+                bool opened=u && open_provider_session(m,u,mbuf[0]?mbuf:NULL);
+                if(u)JS_FreeCString(s->context,u);
+                if(opened)return ASTER_OK;
+            }
+        }
+        return next_candidate(m);
+    }
     if(src.length && (st=current_url(m,n,src))!=ASTER_OK)return st;
+    if(has_backend && src.length){
+        const char *u=JS_ToCString(s->context,m->current_src);
+        bool opened=u && open_provider_session(m,u,NULL);
+        if(u)JS_FreeCString(s->context,u);
+        if(opened)return ASTER_OK;
+    }
     return queue(m,DIRECT_ERROR,NULL,NULL);
 }
 static JSValue stable_selection(JSContext *ctx,int argc,JSValueConst *argv)
@@ -315,6 +781,7 @@ static void fire(Aster *owner,void *opaque)
 static AsterStatus load(Playback *m)
 {
     AsterScript *s=m->binding.script;
+    close_media_session(m);
     ++m->generation;m->selecting=m->waiting=false;m->cursor=m->candidate=NULL;
     cancel_tasks(s,m);delay_load(m,false);
     AsterStatus st=ASTER_OK;
@@ -361,21 +828,43 @@ static JSValue play(JSContext *ctx,Playback *m)
     if(!p)return JS_ThrowOutOfMemory(ctx);
     JSValue funcs[2],promise=JS_NewPromiseCapability(ctx,funcs);
     if(JS_IsException(promise)){aster_free(s->owner,p);return promise;}
-    JS_FreeValue(ctx,funcs[0]);*p=(PlayPromise){.reject=funcs[1]};
+    *p=(PlayPromise){.resolve=funcs[0],.reject=funcs[1]};
     if(!JS_IsNull(m->error)){reject(s,p,"NotSupportedError");return promise;}
     AsterStatus st=m->network?ASTER_OK:select_later(m);
     if(st==ASTER_OK && !m->unpaused)st=queue_pair(m,PLAY,WAITING,NULL);
     if(st!=ASTER_OK){clear_promises(s->runtime,s->owner,p);JS_FreeValue(ctx,promise);return script_status(ctx,st);}
-    m->unpaused=true;m->binding.node->media_playing=true;dom_changed(m->binding.node->document);
+    bool restart_from_end = m->ended;
+    m->unpaused=true;m->ended=false;m->binding.node->media_playing=true;dom_changed(m->binding.node->document);
+    if(restart_from_end){
+        m->position=0.0;
+        m->seek_target=0.0;
+        m->seek_guard_until_ns=aster_now_ns(s->owner)+UINT64_C(600000000);
+        if(m->session && m->decoder && m->decoder->seek)
+            (void)m->decoder->seek(m->decoder->context, m->session, 0.0);
+    }
     if(m->tail)m->tail->next=p;else m->pending=p;
-    m->tail=p;return promise;
+    m->tail=p;
+    if(m->session){
+        AsterStatus pst = ASTER_UNSUPPORTED;
+        if(m->decoder && m->decoder->play) pst = m->decoder->play(m->decoder->context, m->session);
+        else if(m->camera && m->camera->start) pst = m->camera->start(m->camera->context, m->session);
+        if(pst == ASTER_OK && m->ready_state >= 3u){
+            resolve_promises(s,take(m));
+        }
+    }
+    sync_control_state(m, true);
+    return promise;
 }
 static AsterStatus pause(Playback *m)
 {
     AsterStatus st=m->network?ASTER_OK:select_later(m);
     if(!m->unpaused || st!=ASTER_OK)return st;
+    if(m->session){
+        if(m->decoder && m->decoder->pause)(void)m->decoder->pause(m->decoder->context,m->session);
+        else if(m->camera && m->camera->stop)(void)m->camera->stop(m->camera->context,m->session);
+    }
     st=queue_pair(m,TIMEUPDATE,PAUSE,&m->pending);
-    if(st==ASTER_OK){m->tail=NULL;m->unpaused=false;m->binding.node->media_playing=false;dom_changed(m->binding.node->document);}
+    if(st==ASTER_OK){m->tail=NULL;m->unpaused=false;m->binding.node->media_playing=false;sync_control_state(m,true);dom_changed(m->binding.node->document);}
     return st;
 }
 enum { M_LOAD,M_PLAY,M_PAUSE,M_TYPE };
@@ -385,13 +874,21 @@ static JSValue method(JSContext *ctx,JSValueConst self,int argc,JSValueConst *ar
     if(id==M_TYPE){
         if(!argc)return JS_ThrowTypeError(ctx,"Media type required");
         JSValue type=JS_ToString(ctx,argv[0]);if(JS_IsException(type))return type;
-        JS_FreeValue(ctx,type);return JS_NewString(ctx,"");
+        const char *res="";
+        const char *s=JS_ToCString(ctx,type);
+        if(s){
+            AsterMediaCanPlay cp=aster_media_can_play_type(m->binding.script->owner,s);
+            res=(cp==ASTER_MEDIA_PLAY_PROBABLY)?"probably":(cp==ASTER_MEDIA_PLAY_MAYBE?"maybe":"");
+            JS_FreeCString(ctx,s);
+        }
+        JS_FreeValue(ctx,type);return JS_NewString(ctx,res);
     }
     if(id==M_PLAY)return play(ctx,m);
     return script_status(ctx,id==M_PAUSE?pause(m):load(m));
 }
 enum { SRC,POSTER,PRELOAD,CONTROLS,AUTOPLAY,LOOP,DEFAULT_MUTED,INLINE,CROSS_ORIGIN,ERROR_VALUE,CURRENT_SRC,
-       NETWORK,READY,PAUSED,ENDED,SEEKING,DURATION,POSITION,VOLUME,MUTED,VIDEO_WIDTH,VIDEO_HEIGHT,RANGES };
+       NETWORK,READY,PAUSED,ENDED,SEEKING,DURATION,POSITION,VOLUME,MUTED,VIDEO_WIDTH,VIDEO_HEIGHT,RANGES,
+       SRC_OBJECT,PLAYBACK_RATE };
 static const char *const attrs[]={"src","poster","preload","controls","autoplay","loop","muted","playsinline","crossorigin"};
 static bool keyword(AsterStringView v,const char *word)
 {
@@ -420,13 +917,18 @@ static JSValue get(JSContext *ctx,JSValueConst self,int id)
     case ERROR_VALUE:return JS_DupValue(ctx,m->error);
     case CURRENT_SRC:return JS_IsUndefined(m->current_src)?JS_NewString(ctx,""):JS_DupValue(ctx,m->current_src);
     case NETWORK:return JS_NewInt32(ctx,(int)m->network);
+    case READY:return JS_NewInt32(ctx,(int)m->ready_state);
     case PAUSED:return JS_NewBool(ctx,!m->unpaused);
-    case ENDED:case SEEKING:return JS_FALSE;
-    case DURATION:return JS_NewFloat64(ctx,NAN);
+    case ENDED:return JS_NewBool(ctx,m->ended);
+    case SEEKING:return JS_NewBool(ctx,m->seeking);
+    case DURATION:return JS_NewFloat64(ctx,m->duration);
     case POSITION:return JS_NewFloat64(ctx,m->position);
     case VOLUME:return JS_NewFloat64(ctx,m->volume);
+    case PLAYBACK_RATE:return JS_NewFloat64(ctx,m->playback_rate);
+    case SRC_OBJECT:return JS_DupValue(ctx,m->src_object);
     case MUTED:{bool present;dom_control_attr(n,"muted",&present);return JS_NewBool(ctx,m->muted_set?m->muted:present);}
-    case VIDEO_WIDTH:case VIDEO_HEIGHT:if(!dom_is(n,"video"))return JS_ThrowTypeError(ctx,"HTMLVideoElement required");break;
+    case VIDEO_WIDTH:if(!dom_is(n,"video"))return JS_ThrowTypeError(ctx,"HTMLVideoElement required");return JS_NewUint32(ctx,m->video_width);
+    case VIDEO_HEIGHT:if(!dom_is(n,"video"))return JS_ThrowTypeError(ctx,"HTMLVideoElement required");return JS_NewUint32(ctx,m->video_height);
     }
     return JS_NewInt32(ctx,0);
 }
@@ -434,15 +936,29 @@ static JSValue set(JSContext *ctx,JSValueConst self,JSValueConst v,int id)
 {
     Playback *m=receiver(ctx,self);if(!m)return JS_EXCEPTION;
     AsterNode *n=m->binding.node;AsterStatus st;
+    const AsterMediaDecoder *dec=m->decoder;
     if((id==POSTER || id==INLINE) && !dom_is(n,"video"))return JS_ThrowTypeError(ctx,"HTMLVideoElement required");
-    if(id==CROSS_ORIGIN && JS_IsNull(v)){
+    if(id==SRC_OBJECT){
+        JS_FreeValue(ctx,m->src_object);
+        m->src_object=JS_IsNull(v)||JS_IsUndefined(v)?JS_NULL:JS_DupValue(ctx,v);
+        st=load(m);
+    }else if(id==PLAYBACK_RATE){
+        double rate;if(JS_ToFloat64(ctx,&rate,v)<0)return JS_EXCEPTION;
+        if(!isfinite(rate))return JS_ThrowTypeError(ctx,"Finite playbackRate required");
+        m->playback_rate=rate;
+        if(m->session && dec && dec->set_playback_rate)(void)dec->set_playback_rate(dec->context,m->session,(float)rate);
+        sync_control_state(m, true);
+        return JS_UNDEFINED;
+    }else if(id==CROSS_ORIGIN && JS_IsNull(v)){
         st=aster_node_remove_attribute(n,attrs[id]);if(st==ASTER_NOT_FOUND)st=ASTER_OK;
     }else if(id<=PRELOAD || id==CROSS_ORIGIN){
         size_t len;const char *str=JS_ToCStringLen(ctx,&len,v);if(!str)return JS_EXCEPTION;
         st=aster_node_set_attribute(n,attrs[id],str,len);JS_FreeCString(ctx,str);
     }else if(id<=INLINE){
-        st=JS_ToBool(ctx,v)?aster_node_set_attribute(n,attrs[id],"",0):aster_node_remove_attribute(n,attrs[id]);
+        bool bval=JS_ToBool(ctx,v)!=0;
+        st=bval?aster_node_set_attribute(n,attrs[id],"",0):aster_node_remove_attribute(n,attrs[id]);
         if(st==ASTER_NOT_FOUND)st=ASTER_OK;
+        if(id==LOOP && m->session && dec && dec->set_loop)(void)dec->set_loop(dec->context,m->session,bval);
     }else if(id==MUTED || id==VOLUME){
         double value=0;
         if(id==VOLUME){
@@ -452,11 +968,28 @@ static JSValue set(JSContext *ctx,JSValueConst self,JSValueConst v,int id)
             if(value==m->volume)return JS_UNDEFINED;
         }else if(m->muted_set && (JS_ToBool(ctx,v)!=0)==m->muted)return JS_UNDEFINED;
         st=queue(m,VOLUME_CHANGE,NULL,NULL);
-        if(st==ASTER_OK){if(id==VOLUME)m->volume=value;else {m->muted=JS_ToBool(ctx,v)!=0;m->muted_set=true;}}
+        if(st==ASTER_OK){
+            if(id==VOLUME){
+                m->volume=value;
+                if(m->session && dec && dec->set_volume)(void)dec->set_volume(dec->context,m->session,(float)value);
+            }else{
+                m->muted=JS_ToBool(ctx,v)!=0;m->muted_set=true;
+                if(m->session && dec && dec->set_muted)(void)dec->set_muted(dec->context,m->session,m->muted);
+            }
+            sync_control_state(m, true);
+        }
     }else{
         double value;if(JS_ToFloat64(ctx,&value,v)<0)return JS_EXCEPTION;
         if(!isfinite(value))return JS_ThrowTypeError(ctx,"Finite playback time required");
-        m->position=value;return JS_UNDEFINED;
+        if(value<0.0)value=0.0;
+        if(isfinite(m->duration) && m->duration>0.0 && value>m->duration)value=m->duration;
+        m->position=value;
+        m->ended=false;
+        m->seek_target=value;
+        m->seek_guard_until_ns=aster_now_ns(m->binding.script->owner)+UINT64_C(600000000);
+        if(m->session && dec && dec->seek)(void)dec->seek(dec->context,m->session,value*1000.0);
+        sync_control_state(m, true);
+        return JS_UNDEFINED;
     }
     if(st==ASTER_OK)st=script_sync(m->binding.script);
     return script_status(ctx,st);
@@ -523,6 +1056,96 @@ static JSValue audio(JSContext *ctx,JSValueConst target,int argc,JSValueConst *a
     }
     aster_node_release(node);JS_FreeValue(ctx,src);return result;
 }
+static bool on_native_media_action(void *opaque, void *dom_node,
+                                   AsterMediaControlAction action, double value)
+{
+    AsterScript *s = (AsterScript *)opaque;
+    AsterNode *n = (AsterNode *)dom_node;
+    if (!s || !n || s->owner->closed || !(n->script_flags & DOM_MEDIA_ELEMENT)) return false;
+    if (!aster_media_has_playback_backend(s->owner)) return false;
+
+    JSValue hold = JS_UNDEFINED;
+    Playback *m = (Playback *)n->binding;
+    if (!m) {
+        hold = script_wrap_pending(s, n);
+        if (JS_IsException(hold)) return false;
+        m = (Playback *)n->binding;
+    }
+    if (!m) {
+        if (!JS_IsUndefined(hold)) JS_FreeValue(s->context, hold);
+        return false;
+    }
+
+    script_enter(s);
+    const AsterMediaDecoder *dec = m->decoder;
+    switch (action) {
+    case ASTER_MEDIA_ACT_TOGGLE_PLAY:
+        action = m->unpaused ? ASTER_MEDIA_ACT_PAUSE : ASTER_MEDIA_ACT_PLAY;
+        /* fall through */
+    case ASTER_MEDIA_ACT_PLAY:
+        if (action == ASTER_MEDIA_ACT_PLAY) {
+            JSValue p = play(s->context, m);
+            JS_FreeValue(s->context, p);
+            break;
+        }
+        /* fall through */
+    case ASTER_MEDIA_ACT_PAUSE:
+        (void)pause(m);
+        break;
+    case ASTER_MEDIA_ACT_SEEK: {
+        double pos = isfinite(value) ? value : 0.0;
+        if (pos < 0.0) pos = 0.0;
+        if (isfinite(m->duration) && m->duration > 0.0 && pos > m->duration) pos = m->duration;
+        m->position = pos;
+        m->ended = false;
+        m->seek_target = pos;
+        m->seek_guard_until_ns = aster_now_ns(s->owner) + UINT64_C(600000000);
+        if (m->session && dec && dec->seek) (void)dec->seek(dec->context, m->session, pos * 1000.0);
+        sync_control_state(m, true);
+        (void)aster_script_dispatch_event(s, n, "seeking", false, false, NULL);
+        (void)aster_script_dispatch_event(s, n, "timeupdate", false, false, NULL);
+        (void)aster_script_dispatch_event(s, n, "seeked", false, false, NULL);
+        break;
+    }
+    case ASTER_MEDIA_ACT_SET_VOLUME: {
+        double vol = isfinite(value) ? value : 1.0;
+        if (vol < 0.0) vol = 0.0;
+        if (vol > 1.0) vol = 1.0;
+        m->volume = vol;
+        m->muted = (vol <= 0.01);
+        m->muted_set = true;
+        if (m->session && dec) {
+            if (dec->set_volume) (void)dec->set_volume(dec->context, m->session, (float)vol);
+            if (dec->set_muted) (void)dec->set_muted(dec->context, m->session, m->muted);
+        }
+        sync_control_state(m, true);
+        (void)aster_script_dispatch_event(s, n, "volumechange", false, false, NULL);
+        break;
+    }
+    case ASTER_MEDIA_ACT_SET_MUTED: {
+        m->muted = (value != 0.0);
+        m->muted_set = true;
+        if (m->session && dec && dec->set_muted) (void)dec->set_muted(dec->context, m->session, m->muted);
+        sync_control_state(m, true);
+        (void)aster_script_dispatch_event(s, n, "volumechange", false, false, NULL);
+        break;
+    }
+    case ASTER_MEDIA_ACT_SET_RATE: {
+        double r = (isfinite(value) && value > 0.0) ? value : 1.0;
+        m->playback_rate = r;
+        if (m->session && dec && dec->set_playback_rate) (void)dec->set_playback_rate(dec->context, m->session, (float)r);
+        sync_control_state(m, true);
+        (void)aster_script_dispatch_event(s, n, "ratechange", false, false, NULL);
+        break;
+    }
+    default:
+        break;
+    }
+    script_leave(s);
+    if (!JS_IsUndefined(hold)) JS_FreeValue(s->context, hold);
+    return true;
+}
+
 #define RW(name,id) JS_CGETSET_MAGIC_DEF(name,get,set,id)
 #define RO(name,id) JS_CGETSET_MAGIC_DEF(name,get,NULL,id)
 int script_playback_init(AsterScript *s)
@@ -533,8 +1156,11 @@ int script_playback_init(AsterScript *s)
         JS_CFUNC_MAGIC_DEF("pause",0,method,M_PAUSE),JS_CFUNC_MAGIC_DEF("canPlayType",1,method,M_TYPE),
         RW("src",SRC),RW("crossOrigin",CROSS_ORIGIN),RW("preload",PRELOAD),RW("autoplay",AUTOPLAY),RW("controls",CONTROLS),RW("loop",LOOP),
         RW("defaultMuted",DEFAULT_MUTED),RW("muted",MUTED),RW("volume",VOLUME),RW("currentTime",POSITION),
+        RW("srcObject",SRC_OBJECT),RW("playbackRate",PLAYBACK_RATE),
         RO("buffered",RANGES),RO("played",RANGES),RO("seekable",RANGES),RO("duration",DURATION),RO("ended",ENDED),RO("seeking",SEEKING),RO("paused",PAUSED),
         RO("networkState",NETWORK),RO("readyState",READY),RO("currentSrc",CURRENT_SRC),RO("error",ERROR_VALUE)};
+    s->playback_listener_id = aster_media_add_listener(s->owner, on_playback_media_event, s);
+    aster_media_set_control_handler(s->owner, on_native_media_action, s);
     static const JSCFunctionListEntry video[]={RW("playsInline",INLINE),RW("poster",POSTER),
         RO("videoWidth",VIDEO_WIDTH),RO("videoHeight",VIDEO_HEIGHT)};
     if(JS_SetPropertyFunctionList(ctx,s->prototypes[SCRIPT_MEDIA],props,sizeof(props)/sizeof(*props))<0 ||

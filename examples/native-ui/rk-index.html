@@ -27,7 +27,8 @@ html, body {
   display: flex; align-items: center; justify-content: space-between;
 }
 .brand { display: flex; align-items: center; gap: 10px; }
-.brand-dot { width: 10px; height: 10px; border-radius: 50%; background: light-dark(#2f6973, #6eb0bc); }
+.brand-logo { height: 22px; width: auto; display: block; }
+:root.dark .brand-logo { filter: invert(1); opacity: 0.92; }
 .brand h1 { margin: 0; font-size: 15px; font-weight: 600; }
 .brand span { font-size: 12px; color: light-dark(#646d69, #97a29d); }
 .tabs { display: flex; gap: 8px; align-items: center; }
@@ -85,7 +86,7 @@ textarea { width: 100%; height: 76px; }
 <body>
 <header class="topbar">
   <div class="brand">
-    <span class="brand-dot"></span>
+    <img class="brand-logo" src="assets/aster-logo-natural-black.svg" alt="Aster">
     <h1>Aster Native UI</h1>
     <span id="hdr-sub">RK3506 · Porcelain &amp; Celadon · 1280×720</span>
   </div>
@@ -270,24 +271,52 @@ Line 5: ARMv7 NEON + RGA 硬件合成管线</textarea>
       <div class="card">
         <div class="card-hdr">
           <h2>原生音频播放器 (&lt;audio controls&gt;)</h2>
-          <span class="meta">Play/Pause · Scrub · Mute · Rate</span>
+          <span class="meta">TinyALSA /dev/snd/pcmC0D0p · Play/Scrub/Mute/Rate</span>
         </div>
         <div class="col">
-          <span class="field-lbl">aster_startup_chime.ogg · 48 kHz Stereo</span>
-          <audio id="aud-demo" controls data-duration="228" data-position="84" style="width:100%"></audio>
+          <div class="row" style="justify-content:space-between">
+            <span id="aud-lbl" class="field-lbl">assets/aster-theme.wav · 32 kHz Stereo PCM</span>
+            <div class="row" style="gap:6px">
+              <button type="button" id="b-aud-theme" style="padding:3px 9px;font-size:11px">Theme (10s)</button>
+              <button type="button" id="b-aud-chime" style="padding:3px 9px;font-size:11px">Boot Chime (3s)</button>
+            </div>
+          </div>
+          <audio id="aud-demo" controls src="assets/aster-theme.wav" style="width:100%"></audio>
         </div>
         <div class="col">
           <span class="field-lbl">实时交互日志</span>
-          <div id="log" class="log-box">Ready — 点击任意浮层、整框选择器或媒体控件验收。</div>
+          <div id="log" class="log-box">Ready — 点击播放/拖动进度条/倍速/静音，直接驱动 RK3506 音频与视频。</div>
         </div>
       </div>
 
       <div class="card">
         <div class="card-hdr">
           <h2>原生视频播放器 (&lt;video controls&gt;)</h2>
-          <span class="meta">16:9 Viewport · Porcelain Control Bar</span>
+          <div class="row" style="gap:4px">
+            <button type="button" id="b-vid-demo" style="padding:3px 7px;font-size:11px">Demo</button>
+            <button type="button" id="b-vid-boot" style="padding:3px 7px;font-size:11px">Boot</button>
+            <button type="button" id="b-vid-avi" style="padding:3px 7px;font-size:11px">AVI</button>
+            <button type="button" id="b-vid-net" style="padding:3px 7px;font-size:11px">Net</button>
+            <button type="button" id="b-vid-net30" style="padding:3px 7px;font-size:11px">Net 30K</button>
+            <label class="inline-lbl" style="font-size:11px"><input type="checkbox" id="cb-vid-loop" checked> Loop</label>
+          </div>
         </div>
-        <video id="vid-demo" controls title="RK3506 Compositor Preview" data-duration="750" data-position="252" style="width:100%;height:230px"></video>
+        <div class="row" style="gap:5px">
+          <span class="meta">位置:</span>
+          <button type="button" id="b-pos-l" style="padding:2px 8px;font-size:11px">←</button>
+          <button type="button" id="b-pos-r" style="padding:2px 8px;font-size:11px">→</button>
+          <button type="button" id="b-pos-u" style="padding:2px 8px;font-size:11px">↑</button>
+          <button type="button" id="b-pos-d" style="padding:2px 8px;font-size:11px">↓</button>
+          <button type="button" id="b-pos-pip" style="padding:2px 8px;font-size:11px">浮窗 PiP</button>
+          <button type="button" id="b-pos-rst" style="padding:2px 8px;font-size:11px">复位</button>
+          <span class="meta" style="margin-left:6px">圆角:</span>
+          <button type="button" id="b-rad-0" style="padding:2px 7px;font-size:11px">0</button>
+          <button type="button" id="b-rad-16" style="padding:2px 7px;font-size:11px">16</button>
+          <button type="button" id="b-rad-36" style="padding:2px 7px;font-size:11px">36</button>
+          <button type="button" id="b-rad-56" style="padding:2px 7px;font-size:11px">56</button>
+          <button type="button" id="b-vid-fit" style="padding:2px 8px;font-size:11px">Cover</button>
+        </div>
+        <video id="vid-demo" controls loop src="assets/aster-demo-360p.mp4" title="RK3506 MP4 Video" style="width:100%;height:230px;border-radius:12px;object-fit:contain"></video>
       </div>
     </div>
 
@@ -358,13 +387,13 @@ Line 5: ARMv7 NEON + RGA 硬件合成管线</textarea>
           <span id="d-val" class="meta" style="width:32px">68%</span>
           <progress id="d-prg" value="68" max="100" style="width:150px"></progress>
         </div>
-        <audio controls data-duration="228" data-position="96" style="width:100%"></audio>
+        <audio id="aud-dark" controls src="assets/aster-boot-chime.wav" style="width:100%"></audio>
       </div>
 
       <div class="card">
         <div class="card-hdr">
           <h2>暗色下拉与视频控件</h2>
-          <span class="meta">Pale Jade Celadon #6EB0BC</span>
+          <span class="meta">Pale Jade Celadon #6EB0BC · Boot 3s</span>
         </div>
         <div class="row">
           <select style="flex:1">
@@ -373,7 +402,7 @@ Line 5: ARMv7 NEON + RGA 硬件合成管线</textarea>
             <option>Auto Follow Host</option>
           </select>
         </div>
-        <video controls title="Tenmoku Preview" data-duration="480" data-position="164" style="width:100%;height:208px"></video>
+        <video id="vid-dark" controls loop title="Tenmoku Preview" style="width:100%;height:208px;border-radius:12px;object-fit:contain"></video>
       </div>
     </div>
   </section>
@@ -390,6 +419,14 @@ Line 5: ARMv7 NEON + RGA 硬件合成管线</textarea>
     for (const t of tabs) t.classList.toggle('active', t.dataset.tab === name);
     for (const k in panes) panes[k].classList.toggle('active', k === name);
     document.documentElement.classList.toggle('dark', name === 'dark');
+    const vd = document.getElementById('vid-demo'), vk = document.getElementById('vid-dark');
+    if (name === 'dark') {
+      if (vd) { vd.pause(); vd.removeAttribute('src'); vd.load(); }
+      if (vk && !vk.getAttribute('src')) { vk.src = 'assets/aster-boot-black-480p-3s.mp4'; }
+    } else if (name === 'overlays') {
+      if (vk) { vk.pause(); vk.removeAttribute('src'); vk.load(); }
+      if (vd && !vd.getAttribute('src')) { vd.src = 'assets/aster-demo-360p.mp4'; }
+    }
   }
   for (const t of tabs) t.onclick = () => switchTab(t.dataset.tab);
   document.getElementById('lnk-goto-ov').onclick = () => switchTab('overlays');
@@ -452,10 +489,60 @@ Line 5: ARMv7 NEON + RGA 硬件合成管线</textarea>
   }
   for (const id of ['aud-demo', 'vid-demo']) {
     const m = document.getElementById(id);
-    for (const ev of ['play', 'pause', 'timeupdate', 'volumechange', 'ratechange']) {
-      m.addEventListener(ev, () => log(id + ': ' + ev));
+    for (const ev of ['loadedmetadata', 'canplay', 'waiting', 'play', 'pause', 'seeked', 'volumechange', 'ratechange', 'ended', 'error', 'fullscreenchange']) {
+      m.addEventListener(ev, () => log(id + ': ' + ev + ' (' + m.currentTime.toFixed(1) + 's / ' + (isFinite(m.duration) ? m.duration.toFixed(1) : '0.0') + 's)'));
     }
   }
+  const aud = document.getElementById('aud-demo'), audLbl = document.getElementById('aud-lbl');
+  const vid = document.getElementById('vid-demo');
+  aud.addEventListener('play', () => { if (!vid.paused) vid.pause(); });
+  vid.addEventListener('play', () => { if (!aud.paused) aud.pause(); });
+  document.getElementById('b-aud-theme').onclick = () => { aud.src = 'assets/aster-theme.wav'; audLbl.textContent = 'assets/aster-theme.wav · 32 kHz Stereo PCM (10s)'; aud.play(); };
+  document.getElementById('b-aud-chime').onclick = () => { aud.src = 'assets/aster-boot-chime.wav'; audLbl.textContent = 'assets/aster-boot-chime.wav · 32 kHz Stereo PCM (3s)'; aud.play(); };
+  document.getElementById('b-vid-demo').onclick = () => { vid.src = 'assets/aster-demo-360p.mp4'; vid.play(); };
+  document.getElementById('b-vid-boot').onclick = () => { vid.src = 'assets/aster-boot-black-480p-3s.mp4'; vid.play(); };
+  document.getElementById('b-vid-avi').onclick = () => { vid.src = 'assets/aster-demo-360p.avi'; vid.play(); };
+  const netVideoUrl = 'http://192.168.100.80:8765/aster-demo-360p.mp4';
+  const netVideoSlowUrl = 'http://192.168.100.80:8765/aster-demo-360p.mp4?rate=30';
+  document.getElementById('b-vid-net').onclick = () => { vid.src = netVideoUrl; log('Net MP4 -> ' + netVideoUrl); vid.play(); };
+  document.getElementById('b-vid-net30').onclick = () => { vid.src = netVideoSlowUrl; log('Net 30KB/s -> ' + netVideoSlowUrl); vid.play(); };
+  document.getElementById('cb-vid-loop').addEventListener('change', (e) => { vid.loop = e.target.checked; });
+  let vx = 0, vy = 0, vPip = false, vRad = 12, vFit = 'contain';
+  function applyVidStyle() {
+    vid.style.borderRadius = vRad + 'px';
+    vid.style.objectFit = vFit;
+    if (vPip) {
+      vid.style.position = 'fixed';
+      vid.style.left = Math.max(12, Math.min(840, 820 + vx)) + 'px';
+      vid.style.top = Math.max(60, Math.min(460, 440 + vy)) + 'px';
+      vid.style.width = '420px';
+      vid.style.height = '246px';
+      vid.style.zIndex = '60';
+    } else {
+      vid.style.position = (vx || vy) ? 'relative' : '';
+      vid.style.left = vx ? (vx + 'px') : '';
+      vid.style.top = vy ? (vy + 'px') : '';
+      vid.style.width = '100%';
+      vid.style.height = '230px';
+      vid.style.zIndex = (vx || vy) ? '30' : '';
+    }
+    log('video layout: ' + (vPip ? 'PiP ' : 'inline ') + 'dx=' + vx + ' dy=' + vy + ' radius=' + vRad + 'px fit=' + vFit);
+  }
+  document.getElementById('b-pos-l').onclick = () => { vx -= 40; applyVidStyle(); };
+  document.getElementById('b-pos-r').onclick = () => { vx += 40; applyVidStyle(); };
+  document.getElementById('b-pos-u').onclick = () => { vy -= 30; applyVidStyle(); };
+  document.getElementById('b-pos-d').onclick = () => { vy += 30; applyVidStyle(); };
+  document.getElementById('b-pos-pip').onclick = () => { vPip = !vPip; vx = 0; vy = 0; applyVidStyle(); };
+  document.getElementById('b-pos-rst').onclick = () => { vPip = false; vx = 0; vy = 0; vRad = 12; vFit = 'contain'; document.getElementById('b-vid-fit').textContent = 'Cover'; applyVidStyle(); };
+  document.getElementById('b-rad-0').onclick = () => { vRad = 0; applyVidStyle(); };
+  document.getElementById('b-rad-16').onclick = () => { vRad = 16; applyVidStyle(); };
+  document.getElementById('b-rad-36').onclick = () => { vRad = 36; applyVidStyle(); };
+  document.getElementById('b-rad-56').onclick = () => { vRad = 56; applyVidStyle(); };
+  document.getElementById('b-vid-fit').onclick = () => {
+    vFit = (vFit === 'contain') ? 'cover' : 'contain';
+    document.getElementById('b-vid-fit').textContent = (vFit === 'contain') ? 'Cover' : 'Contain';
+    applyVidStyle();
+  };
   document.getElementById('d-prompt').onclick = () => aster.ui.prompt('Tenmoku dark prompt input', 'tenmoku-01', { title: 'Dark Prompt' });
   document.getElementById('d-confirm').onclick = () => aster.ui.confirm('Switch device display to Tenmoku Dark?', { title: 'Dark Confirm' });
   document.getElementById('d-toast').onclick = () => aster.ui.toast('Tenmoku dark glaze active', { type: 'info', closable: true });

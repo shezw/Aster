@@ -6,6 +6,7 @@
 /* Optional, bounded cache of immutable layouts. Keys copy all input values;
  * caller strings/font arrays/objects never escape a shaping call. */
 void text_layout_cache_limit(AsterText *,size_t);
+void text_layout_cache_trim(AsterText *);
 void text_layout_cache_clear(AsterText *);
 typedef struct {size_t bytes,limit;uint64_t hits,misses;} TextLayoutCacheStats;
 TextLayoutCacheStats text_layout_cache_stats(const AsterText *);

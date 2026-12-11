@@ -207,6 +207,10 @@ AsterStatus dom_dialog_escape(AsterDocument *doc,bool *processed)
             }
         }
     }
+    if(status==ASTER_OK && !*processed && doc->fullscreen){
+        dom_fullscreen_set(doc,NULL);
+        *processed=true;
+    }
     return status;
 }
 
@@ -349,4 +353,24 @@ AsterStatus dom_popover_light_dismiss(AsterDocument *doc,const AsterNode *hit)
         if(st!=ASTER_OK)return st;
     }
     return ASTER_OK;
+}
+bool dom_fullscreen(const AsterNode *node)
+{ return node && node->document && node->document->fullscreen==node; }
+bool dom_fullscreen_allows(AsterDocument *doc,const AsterNode *node)
+{ return !doc || !doc->fullscreen || within(doc->fullscreen,node); }
+void dom_fullscreen_set(AsterDocument *doc,AsterNode *node)
+{
+    if(!doc)return;
+    if(node && (node->document!=doc || !within(doc->root,node)))node=NULL;
+    if(doc->fullscreen==node)return;
+    doc->fullscreen=node;
+    dom_changed(doc);
+}
+void dom_fullscreen_detach(AsterNode *root)
+{
+    if(!root || !root->document || !root->document->fullscreen)return;
+    if(within(root,root->document->fullscreen)){
+        root->document->fullscreen=NULL;
+        dom_changed(root->document);
+    }
 }

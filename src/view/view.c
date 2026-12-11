@@ -300,7 +300,11 @@ AsterStatus aster_view_create(AsterDocument *document,const AsterViewConfig *con
     if (status==ASTER_OK) {
         aster_text_set_font_cache_tier(v->text,config->font_cache_tier);
         /* Cache ceilings only. Live layout owners survive eviction in either profile. */
-        size_t layout_limit=aster_memory_stats(a).limit_bytes>=(size_t)16*1024*1024?1024*1024:512*1024;
+        size_t mem_limit=aster_memory_stats(a).limit_bytes;
+        size_t layout_limit=mem_limit>=(size_t)16*1024*1024 ? 1024*1024
+            : mem_limit>=(size_t)8*1024*1024 ? 512*1024
+            : mem_limit/64u;
+        if (layout_limit<32u*1024u) layout_limit=32u*1024u;
         text_layout_cache_limit(v->text,layout_limit);
     }
     if (status==ASTER_OK) status=view_fonts_create(a,v->text,&v->fonts);

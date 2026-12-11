@@ -136,6 +136,25 @@ static void flex_anchor(AsterView *v,uint32_t index,double *x,double *y)
 AsterStatus view_positioned_layout_node(AsterView *v,uint32_t i)
 {
     ViewNode *n=&v->nodes[i];if(!view_out_of_flow(n))return ASTER_OK;
+    if(!n->parent && dom_fullscreen(n->node)){
+        n->positioning_parent=0;
+        n->box=(ViewBox){.content_width=v->width,.content_height=v->height,.height_definite=true};
+        n->x=0;n->y=0;
+        n->relative_x=0;n->relative_y=0;
+        n->laid_out=true;
+        if(n->first!=UINT32_MAX){
+            ViewOverride ov={.width=v->width,.height=v->height,.height_definite=true,.formatting_context=true};
+            uint32_t next=n->paint_next;
+            AsterStatus st=view_layout_box(v,i,v->width,v->height,&ov,0);
+            n->paint_next=next;
+            if(st!=ASTER_OK)return st;
+            n->x=0;n->y=0;
+            n->relative_x=0;n->relative_y=0;
+            n->laid_out=true;
+        }
+        view_coordinates(v,i,n->subtree_end,true);
+        return view_geometry_range(v,i,n->subtree_end);
+    }
     uint32_t flow=n->positioning_parent,cb=containing(v,i);AsterRect r=containing_rect(v,cb);
     bool rtl=v->nodes[cb ? cb : 1].style && v->nodes[cb ? cb : 1].style->values[CSS_DIRECTION].keyword==1;
     double ix,iy;view_inline_shift(v,n->parent,flow,&ix,&iy);

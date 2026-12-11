@@ -13,6 +13,7 @@ static void free_node(AsterNode *n)
     if(a->manual_assignments)dom_manual_forget(n);
     if(n->dom_flags & DOM_TAG_DIALOG){DomDialog *dialog=(DomDialog *)n;dom_dialog_unlink(dialog);html_buffer_free(a,&dialog->result);}
     if(n->popover_open)dom_popover_detach(n);
+    if(d->fullscreen==n)d->fullscreen=NULL;
     if(n->dom_flags & DOM_TAG_META_BASE){
         if(!strcmp(html_string(&n->name),"meta"))--d->meta_elements;
         else --d->base_elements;

@@ -7,6 +7,7 @@
 #include "filter_layer.h"
 #include "../canvas/paint.h"
 #include "../dom/image.h"
+#include "../core/media_internal.h"
 #include "../graphics/gfx_internal.h"
 #include <math.h>
 #include <stdio.h>
@@ -2131,6 +2132,7 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
             continue;
         }
         if (L->is_base && st->last_frame_single_base &&
+            !aster_media_has_hole_punch_video(v->owner) &&
             st->last_base_hash == L->content_hash &&
             st->last_target_w == tw && st->last_target_h == th &&
             st->last_pixel_ratio == v->pixel_ratio &&

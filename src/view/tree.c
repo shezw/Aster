@@ -181,7 +181,7 @@ static bool defer_hidden_pane(const AsterView *v,uint32_t index)
         (!css_computed_keyword(s,CSS_TOP,"auto") && !css_computed_keyword(s,CSS_BOTTOM,"auto"));
     if(!fixed_w || !fixed_h)return false;
     if(v->window_query && view_ancestor(n->node,v->window_query))return false;
-    if(v->document->top_modal || v->document->popovers)return false;
+    if(v->document->top_modal || v->document->popovers || v->document->fullscreen)return false;
     return true;
 }
 static AsterStatus descendants(AsterView *v,AsterNode *root,uint32_t parent,unsigned depth,uint32_t *anonymous)
@@ -207,7 +207,7 @@ static AsterStatus descendants(AsterView *v,AsterNode *root,uint32_t parent,unsi
     unsigned display=parent_style?parent_style->values[CSS_DISPLAY].keyword:0;
     bool grouped=view_orders_items(&v->nodes[parent]) || (display>=CSS_DISPLAY_TABLE && display<=CSS_DISPLAY_TABLE_ROW);
     for (AsterNode *node=dom_flat_first(root);node;node=dom_flat_next(node)) {
-        if((v->document->top_modal && dom_modal(node)) || (v->document->popovers && dom_popover_open(node)))continue;
+        if((v->document->top_modal && dom_modal(node)) || (v->document->popovers && dom_popover_open(node)) || (v->document->fullscreen && dom_fullscreen(node)))continue;
         if (node->type!=ASTER_NODE_ELEMENT && (node->type!=ASTER_NODE_TEXT && node->type!=ASTER_NODE_CDATA)) continue;
 #if !SVG_ENABLE
         /* Preserve foreign DOM parsing, but do not reinterpret disabled SVG
@@ -301,6 +301,7 @@ static AsterStatus append_modal(AsterView *v,AsterNode *node)
     status=append(v,node,style,VIEW_BLOCK,0,&index);
     if(status!=ASTER_OK)return status;
     node->view_slot=index+1;
+    if(dom_is(node,"video")) { v->nodes[index].subtree_end=(uint32_t)v->count; return ASTER_OK; }
     uint32_t anonymous=UINT32_MAX;
     return descendants(v,node,index,0,&anonymous);
 }
@@ -378,6 +379,10 @@ AsterStatus view_tree_build(AsterView *v)
         while(pop->older)pop=pop->older;
         for(DomPopover *p=pop;p && status==ASTER_OK;p=p->newer)
             if(dom_popover_open(p->node))status=append_modal(v,p->node);
+        v->nodes[root].subtree_end=(uint32_t)v->count;
+    }
+    if(status==ASTER_OK && v->document->fullscreen){
+        status=append_modal(v,v->document->fullscreen);
         v->nodes[root].subtree_end=(uint32_t)v->count;
     }
     v->built_nodes+=v->count;return status;

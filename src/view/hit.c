@@ -43,7 +43,9 @@ static bool hits_fragment(const AsterView *v,uint32_t index,double x,double y)
         AsterRect r=part->rect;if(!rect_contains(r,x,y))continue;
         ViewNode piece=*n;piece.box.content_width=fmax(0,r.width-n->box.border[VIEW_LEFT]-n->box.border[VIEW_RIGHT]-n->box.padding[VIEW_LEFT]-n->box.padding[VIEW_RIGHT]);
         piece.box.content_height=fmax(0,r.height-n->box.border[VIEW_TOP]-n->box.border[VIEW_BOTTOM]-n->box.padding[VIEW_TOP]-n->box.padding[VIEW_BOTTOM]);
-        double radii[4][2];view_corner_radii(&piece,radii);
+        double radii[4][2];
+        if(dom_fullscreen(n->node))memset(radii,0,sizeof(radii));
+        else view_corner_radii(&piece,radii);
         if(n->kind==VIEW_INLINE){if(!(part->edges&VIEW_EDGE_LEFT))radii[0][0]=radii[0][1]=radii[3][0]=radii[3][1]=0;
             if(!(part->edges&VIEW_EDGE_RIGHT))radii[1][0]=radii[1][1]=radii[2][0]=radii[2][1]=0;}
         if(rounded_contains(r,(const double (*)[2])radii,x,y))return true;
@@ -63,7 +65,7 @@ static bool contains(AsterView *v,uint32_t index,uint32_t target,double client_x
         bool inert=false;
         if(p->ns==ASTER_NS_HTML)aster_node_attribute(p,"inert",&inert);
         if(inert)return false;
-        if(dom_modal(p))break;
+        if(dom_modal(p) || dom_fullscreen(p))break;
     }
     return true;
 }
@@ -75,7 +77,7 @@ static bool svg_visit(void *opaque,AsterNode *node)
 static void hit_group(AsterView *v,uint32_t index,Hit *h)
 {
     const ViewNode *n=&v->nodes[index];
-    if(index && !dom_dialog_allows(v->document,n->node))return;
+    if(index && (!dom_dialog_allows(v->document,n->node) || (!v->document->top_modal && !dom_fullscreen_allows(v->document,n->node))))return;
     for(uint32_t at=n->paint_end;at>n->paint_begin && h->more && h->status==ASTER_OK && !v->owner->closed;){
         const ViewPaintItem *item=&v->paint_items[--at];
         if(item->kind==VIEW_PAINT_GROUP){hit_group(v,item->node,h);continue;}
@@ -91,6 +93,7 @@ static void hit_group(AsterView *v,uint32_t index,Hit *h)
             continue;
         }
         if(v->document->top_modal && !dom_dialog_allows(v->document,box->node))continue;
+        if(!v->document->top_modal && v->document->fullscreen && !dom_fullscreen_allows(v->document,box->node))continue;
         if(item->kind==VIEW_PAINT_SCROLLBAR){
             uint32_t target=item->node;
             unsigned axis;double along;

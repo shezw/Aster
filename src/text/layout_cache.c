@@ -64,6 +64,8 @@ static void evict(AsterText *t,TextLayoutCache *e)
     TextLayoutCache **p=&t->layout_buckets[e->hash%128];while(*p!=e)p=&(*p)->bucket_next;*p=e->bucket_next;
     unlink_lru(t,e);t->layout_bytes-=e->charged;aster_text_layout_destroy(e->layout);aster_free(t->owner,e);
 }
+void text_layout_cache_trim(AsterText *t)
+{if(t){while(t->layout_last)evict(t,t->layout_last);}}
 void text_layout_cache_clear(AsterText *t)
 {if(t){while(t->layout_last)evict(t,t->layout_last);memset(t->intrinsic_cache,0,sizeof(t->intrinsic_cache));
 #if !MCU_OPTIMIZE

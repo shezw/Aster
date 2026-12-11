@@ -98,7 +98,9 @@ struct AsterScript {
     ScriptScrollRequest *scroll_requests,*scroll_ready,*scroll_ready_tail;
     bool settling_scroll;
     ScriptControlEvent *control_events;
-    void *emb_binding,*network_binding;
+    void *emb_binding,*network_binding,*media_binding;
+    struct Playback *playback_nodes;
+    uint64_t playback_listener_id;
 #ifdef ASTER_INDEXED_DB
     struct ScriptIdb *idb;
 #endif
@@ -145,6 +147,7 @@ struct AsterScript {
     bool resource_event_pending;
     uint32_t next_timer, timer_nesting;
     size_t gc_nodes;
+    size_t qjs_alloc_since_gc;
     uint64_t collected_revision;
     unsigned executing;
     AsterStatus native_event_status;
@@ -209,6 +212,9 @@ void script_playback_mark(JSRuntime *,ScriptNode *,JS_MarkFunc *);
 void script_playback_change(void *,AsterNode *,AsterNode *,bool);
 void script_playback_close(AsterScript *);
 int script_playback_init(AsterScript *);
+int script_media_apis_init(AsterScript *);
+void script_media_apis_destroy(AsterScript *);
+const char *script_media_stream_uri(AsterScript *,JSValueConst,bool *out_is_video);
 JSValue *script_text_track_slot(ScriptNode *);
 typedef struct {ScriptNode binding; JSValue track;} ScriptTrackElement;
 int script_tracks_init(AsterScript *);

@@ -3,6 +3,7 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "control.h"
 #include "ui_theme.h"
+#include "media_internal.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,9 +12,30 @@
 typedef struct ViewMediaState {
     struct ViewMediaState *next;
     AsterNode *node;
-    double position, duration, volume, rate;
-    bool playing, muted, initialized;
+    double position, duration, buffered, volume, rate;
+    uint8_t drag_kind; /* 0 = none, 1 = scrub, 2 = volume */
+    bool playing, muted, buffering, has_backend, initialized;
 } ViewMediaState;
+
+static void sync_view_state(AsterView *v, AsterNode *n, ViewMediaState *st_m)
+{
+    if (!v || !n || !st_m) return;
+    AsterMediaControlState live;
+    if (aster_media_control_query(v->owner, n, &live) && live.has_backend) {
+        st_m->playing = live.playing;
+        st_m->position = live.position_sec;
+        st_m->duration = live.duration_sec;
+        st_m->buffered = live.buffered_sec;
+        st_m->volume = live.volume;
+        st_m->muted = live.muted;
+        st_m->buffering = live.buffering;
+        st_m->rate = live.playback_rate > 0.0 ? live.playback_rate : 1.0;
+        st_m->has_backend = true;
+    } else {
+        st_m->buffering = false;
+        st_m->has_backend = false;
+    }
+}
 
 static bool has_controls(const AsterNode *n)
 {
@@ -165,9 +187,53 @@ static AsterStatus draw_speaker(AsterView *v, AsterDrawNode *parent, double cx, 
     if (st == ASTER_OK) st = draw_cmds(v, parent, wave2, 3, false, 1.3f, ink);
     return st;
 }
-static AsterStatus draw_fullscreen_icon(AsterView *v, AsterDrawNode *parent, double cx, double cy, AsterColor ink)
+static AsterStatus draw_spinner(AsterView *v, AsterDrawNode *parent, double cx, double cy, double badge_d, const AsterUiTheme *t)
+{
+    (void)t;
+    double br = badge_d * 0.5;
+    AsterRect outer = {cx - br, cy - br, badge_d, badge_d};
+    AsterStatus st = fill_rr(v, parent, outer, (float)br, (AsterColor){20, 23, 22, 208});
+    if (st == ASTER_OK) st = stroke_rr(v, parent, outer, (float)br, 1.f, (AsterColor){242, 245, 243, 48});
+    double r = badge_d * 0.255;
+    if (st == ASTER_OK) {
+        st = stroke_rr(v, parent, (AsterRect){cx - r, cy - r, r * 2.0, r * 2.0},
+                       (float)r, 2.4f, (AsterColor){242, 245, 243, 52});
+    }
+    if (st == ASTER_OK) {
+        enum { NSEG = 16 };
+        double ms = (double)(aster_now_ns(v->owner) / UINT64_C(1000000));
+        double a0 = fmod(ms * 0.0058, 6.283185307179586);
+        double sweep = 1.92; /* ~110 deg spinning arc */
+        AsterPathCommand arc[NSEG + 1];
+        for (int i = 0; i <= NSEG; ++i) {
+            double a = a0 + sweep * ((double)i / (double)NSEG);
+            arc[i] = (AsterPathCommand){
+                .op = (i == 0) ? ASTER_MOVE : ASTER_LINE,
+                .p = {(float)(cx + cos(a) * r), (float)(cy + sin(a) * r)}
+            };
+        }
+        st = draw_cmds(v, parent, arc, NSEG + 1, false, 2.6f, (AsterColor){244, 247, 245, 255});
+    }
+    return st;
+}
+
+static AsterStatus draw_fullscreen_icon(AsterView *v, AsterDrawNode *parent, double cx, double cy, bool active, AsterColor ink)
 {
     double r = 4.6, leg = 2.6;
+    if (active) {
+        /* Exit fullscreen: four inward-pointing corner brackets */
+        double ir = 1.6;
+        AsterPathCommand brackets[] = {
+            {.op = ASTER_MOVE, .p = {(float)(cx - r), (float)(cy - ir)}}, {.op = ASTER_LINE, .p = {(float)(cx - ir), (float)(cy - ir)}}, {.op = ASTER_LINE, .p = {(float)(cx - ir), (float)(cy - r)}},
+            {.op = ASTER_MOVE, .p = {(float)(cx + ir), (float)(cy - r)}}, {.op = ASTER_LINE, .p = {(float)(cx + ir), (float)(cy - ir)}}, {.op = ASTER_LINE, .p = {(float)(cx + r), (float)(cy - ir)}},
+            {.op = ASTER_MOVE, .p = {(float)(cx + r), (float)(cy + ir)}}, {.op = ASTER_LINE, .p = {(float)(cx + ir), (float)(cy + ir)}}, {.op = ASTER_LINE, .p = {(float)(cx + ir), (float)(cy + r)}},
+            {.op = ASTER_MOVE, .p = {(float)(cx - ir), (float)(cy + r)}}, {.op = ASTER_LINE, .p = {(float)(cx - ir), (float)(cy + ir)}}, {.op = ASTER_LINE, .p = {(float)(cx - r), (float)(cy + ir)}},
+        };
+        AsterStatus st = ASTER_OK;
+        for (size_t i = 0; i < 4 && st == ASTER_OK; ++i)
+            st = draw_cmds(v, parent, brackets + i * 3, 3, false, 1.3f, ink);
+        return st;
+    }
     AsterPathCommand brackets[] = {
         {.op = ASTER_MOVE, .p = {(float)(cx - r), (float)(cy - r + leg)}}, {.op = ASTER_LINE, .p = {(float)(cx - r), (float)(cy - r)}}, {.op = ASTER_LINE, .p = {(float)(cx - r + leg), (float)(cy - r)}},
         {.op = ASTER_MOVE, .p = {(float)(cx + r - leg), (float)(cy - r)}}, {.op = ASTER_LINE, .p = {(float)(cx + r), (float)(cy - r)}}, {.op = ASTER_LINE, .p = {(float)(cx + r), (float)(cy - r + leg)}},
@@ -285,7 +351,7 @@ static MediaLayout video_layout(const ViewNode *n)
         l.center_play = (AsterRect){x + (w - cs) * .5, y + (vp_h - cs) * .5, cs, cs};
     }
     double by = y + vp_h;
-    l.scrub = (AsterRect){x + 12, by + 5, fmax(0.0, w - 24), 14};
+    l.scrub = (AsterRect){x + 12, by + 1, fmax(0.0, w - 24), 20};
     double ry = by + 20, rh = fmax(16.0, bar_h - 22);
     double rcy = ry + rh * .5;
     l.play = (AsterRect){x + 8, rcy - 13, 26, 26};
@@ -296,9 +362,9 @@ static MediaLayout video_layout(const ViewNode *n)
         left = l.vol.x + l.vol.width + 10;
     }
     if (w >= 230) l.time_box = (AsterRect){left, ry, 76, rh};
-    double right = x + w - 8;
+    double right = x + w - 6;
     if (w >= 200) {
-        l.full = (AsterRect){right - 26, rcy - 13, 26, 26};
+        l.full = (AsterRect){right - 32, rcy - 14, 32, 28};
         right = l.full.x - 4;
     }
     if (w >= 260) {
@@ -312,6 +378,7 @@ AsterStatus view_media_audio_paint(AsterView *v, ViewNode *n, AsterDrawNode *par
     const AsterUiTheme *t = aster_ui_theme_for_node(v, n);
     bool dark = aster_ui_style_is_dark(v, n->style);
     ViewMediaState *st_m = media_state(v, n->node, true);
+    sync_view_state(v, n->node, st_m);
     MediaLayout l = audio_layout(n);
     if (l.frame.width <= 2 || l.frame.height <= 2) return ASTER_OK;
 
@@ -336,7 +403,8 @@ AsterStatus view_media_audio_paint(AsterView *v, ViewNode *n, AsterDrawNode *par
     /* Scrub track */
     if (st == ASTER_OK && l.scrub.width > 0) {
         double frac = (st_m && st_m->duration > 0) ? st_m->position / st_m->duration : 0.0;
-        st = draw_scrub(v, parent, t, dark, l.scrub, frac, 0.0, true);
+        double buf = (st_m && st_m->duration > 0 && st_m->buffered > 0) ? st_m->buffered / st_m->duration : 0.0;
+        st = draw_scrub(v, parent, t, dark, l.scrub, frac, buf, true);
     }
     /* Speaker / Mute */
     if (st == ASTER_OK && l.mute.width > 0)
@@ -353,13 +421,39 @@ AsterStatus view_media_audio_paint(AsterView *v, ViewNode *n, AsterDrawNode *par
     return st;
 }
 
+bool view_media_video_bar_only_rect(AsterView *v, uint32_t index, AsterRect *out_rect)
+{
+    if (!v || index >= v->count || !out_rect) return false;
+    const ViewNode *n = &v->nodes[index];
+    if (!n->node || !n->laid_out || !view_media_video_controls(n->node)) return false;
+    ViewMediaState *st_m = media_state(v, n->node, false);
+    if (!st_m || !st_m->playing || !n->node->media_playing) return false;
+    AsterMediaControlState live;
+    bool live_buf = (aster_media_control_query(v->owner, n->node, &live) && live.has_backend) ? live.buffering : false;
+    if (st_m->buffering || live_buf) return false;
+    double x = n->x + n->box.border[VIEW_LEFT] + n->box.padding[VIEW_LEFT];
+    double y = n->y + n->box.border[VIEW_TOP] + n->box.padding[VIEW_TOP];
+    double w = n->box.content_width, h = n->box.content_height;
+    if (w <= 4.0 || h <= 4.0) return false;
+    double bar_h = fmin(52.0, fmax(34.0, h * .34));
+    double vp_h = fmax(0.0, h - bar_h);
+    *out_rect = (AsterRect){x - 1.0, y + vp_h - 1.0, w + 2.0, bar_h + 2.0};
+    return true;
+}
+
 AsterStatus view_media_video_controls_paint(AsterView *v, ViewNode *n, AsterDrawNode *parent, bool attached)
 {
     const AsterUiTheme *t = aster_ui_theme_for_node(v, n);
     bool dark = aster_ui_style_is_dark(v, n->style);
     ViewMediaState *st_m = media_state(v, n->node, true);
+    sync_view_state(v, n->node, st_m);
     MediaLayout l = video_layout(n);
     if (l.frame.width <= 4 || l.frame.height <= 4) return ASTER_OK;
+
+    bool is_fs = dom_fullscreen(n->node);
+    double radii[4][2]; view_corner_radii(n, radii);
+    double css_r = fmin(radii[0][0], radii[0][1]);
+    float card_r = is_fs ? 0.f : ((css_r > 0.5) ? (float)css_r : 10.f);
 
     double bar_h = fmin(52.0, fmax(34.0, l.frame.height * .34));
     double vp_h = fmax(0.0, l.frame.height - bar_h);
@@ -367,7 +461,7 @@ AsterStatus view_media_video_controls_paint(AsterView *v, ViewNode *n, AsterDraw
     AsterStatus st = aster_draw_group(v->graphics, &grp);
     if (st == ASTER_OK) st = aster_draw_append(parent, grp);
     if (st == ASTER_OK) st = aster_path_create(v->graphics, &clip);
-    if (st == ASTER_OK) st = aster_path_round_rect(clip, (float)l.frame.x, (float)l.frame.y, (float)l.frame.width, (float)l.frame.height, 10.f);
+    if (st == ASTER_OK) st = aster_path_round_rect(clip, (float)l.frame.x, (float)l.frame.y, (float)l.frame.width, (float)l.frame.height, card_r);
     if (st == ASTER_OK) st = aster_draw_clip(grp, clip, ASTER_FILL_NONZERO);
     /* Calibration / idle viewport when no video surface is attached */
     if (st == ASTER_OK && !attached && vp_h > 0) {
@@ -394,6 +488,17 @@ AsterStatus view_media_video_controls_paint(AsterView *v, ViewNode *n, AsterDraw
             if (st == ASTER_OK) st = draw_text(v, n, grp, (AsterRect){b.x + 8, b.y, b.width - 16, b.height},
                                                badge, 11.f, (AsterColor){238, 241, 239, 255}, ASTER_TEXT_LEFT);
         }
+    } else if (st == ASTER_OK && attached && vp_h > 36 && st_m && st_m->buffering) {
+        /* Classic translucent circle + inner spinning ring while buffering */
+        double bd = fmin(46.0, fmax(34.0, vp_h * 0.36));
+        st = draw_spinner(v, grp, l.frame.x + l.frame.width * .5, l.frame.y + vp_h * .5, bd, t);
+    } else if (st == ASTER_OK && attached && vp_h > 0 && st_m && !st_m->playing && l.center_play.width > 0) {
+        /* Live attached video paused: draw translucent center play button over the punched hole. */
+        float cr = (float)(l.center_play.width * .5);
+        st = fill_rr(v, grp, l.center_play, cr, (AsterColor){253, 253, 252, 224});
+        if (st == ASTER_OK) st = stroke_rr(v, grp, l.center_play, cr, 1.f, (AsterColor){215, 220, 216, 200});
+        if (st == ASTER_OK) st = draw_play_pause(v, grp, l.center_play.x + cr, l.center_play.y + cr,
+                                                 l.center_play.width * .36, false, (AsterColor){30, 35, 33, 255});
     }
     /* Bottom Porcelain Control Bar */
     if (st == ASTER_OK) {
@@ -403,7 +508,10 @@ AsterStatus view_media_video_controls_paint(AsterView *v, ViewNode *n, AsterDraw
     }
     if (st == ASTER_OK && l.scrub.width > 0) {
         double frac = (st_m && st_m->duration > 0) ? st_m->position / st_m->duration : 0.0;
-        double buf = (st_m && st_m->duration > 0) ? fmin(1.0, frac + 0.24) : 0.0;
+        double buf = 0.0;
+        if (st_m && st_m->duration > 0) {
+            buf = st_m->has_backend ? (st_m->buffered / st_m->duration) : fmin(1.0, frac + 0.24);
+        }
         st = draw_scrub(v, grp, t, dark, l.scrub, frac, buf, true);
     }
     if (st == ASTER_OK && l.play.width > 0)
@@ -429,15 +537,99 @@ AsterStatus view_media_video_controls_paint(AsterView *v, ViewNode *n, AsterDraw
         st = draw_text(v, n, grp, l.rate, rtxt, 11.f, t->on_surface_muted, ASTER_TEXT_CENTER);
     }
     if (st == ASTER_OK && l.full.width > 0)
-        st = draw_fullscreen_icon(v, grp, l.full.x + l.full.width * .5, l.full.y + l.full.height * .5, t->on_surface_muted);
-    if (st == ASTER_OK)
-        st = stroke_rr(v, parent, (AsterRect){l.frame.x + .5, l.frame.y + .5, l.frame.width - 1, l.frame.height - 1}, 10.f, 1.f, t->outline);
+        st = draw_fullscreen_icon(v, grp, l.full.x + l.full.width * .5, l.full.y + l.full.height * .5, is_fs, t->on_surface_muted);
+    if (st == ASTER_OK && !is_fs)
+        st = stroke_rr(v, parent, (AsterRect){l.frame.x + .5, l.frame.y + .5, l.frame.width - 1, l.frame.height - 1}, card_r, 1.f, t->outline);
     return st;
 }
 
 static bool hit_rect(AsterRect r, double x, double y)
 {
     return r.width > 0 && r.height > 0 && x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+}
+
+static AsterStatus apply_slider_drag(AsterView *v, AsterNode *node, ViewMediaState *st_m,
+                                     const MediaLayout *l, double x)
+{
+    const char *ev_name = NULL;
+    bool dispatched = false;
+    if (st_m->drag_kind == 1 && l->scrub.width > 0) {
+        double p = fmin(1.0, fmax(0.0, (x - l->scrub.x) / l->scrub.width));
+        double dur = st_m->duration > 0 ? st_m->duration : 100.0;
+        double pos = p * dur;
+        dispatched = aster_media_control_dispatch(v->owner, node, ASTER_MEDIA_ACT_SEEK, pos);
+        if (dispatched) {
+            sync_view_state(v, node, st_m);
+        } else {
+            if (st_m->duration <= 0) st_m->duration = 100.0;
+            st_m->position = pos;
+            ev_name = "timeupdate";
+        }
+    } else if (st_m->drag_kind == 2 && l->vol.width > 0) {
+        double vol = fmin(1.0, fmax(0.0, (x - l->vol.x) / l->vol.width));
+        dispatched = aster_media_control_dispatch(v->owner, node, ASTER_MEDIA_ACT_SET_VOLUME, vol);
+        if (dispatched) {
+            sync_view_state(v, node, st_m);
+        } else {
+            st_m->volume = vol;
+            st_m->muted = st_m->volume <= 0.01;
+            ev_name = "volumechange";
+        }
+    } else {
+        return ASTER_OK;
+    }
+    view_damage_node(v, node);
+    v->paint_dirty = true;
+    if (!dispatched && ev_name) {
+        const DomUIEvent ev = {.kind = DOM_UI_EVENT, .bubbles = false, .composed = false};
+        return view_ui_event(v, node, ev_name, &ev, NULL);
+    }
+    return ASTER_OK;
+}
+
+bool view_media_control_drag_start(AsterView *v, AsterNode *node, const AsterInput *e)
+{
+    bool is_audio = view_media_audio(node);
+    bool is_video = view_media_video_controls(node);
+    if (!is_audio && !is_video) return false;
+    if (!node->view_slot || node->view_slot > v->count) return false;
+    uint32_t idx = node->view_slot - 1;
+    ViewNode *n = &v->nodes[idx];
+    double x = e->x, y = e->y;
+    if (!view_local_point(v, idx, &x, &y)) return false;
+    MediaLayout l = is_audio ? audio_layout(n) : video_layout(n);
+    uint8_t kind = 0;
+    if (hit_rect(l.scrub, x, y)) kind = 1;
+    else if (hit_rect(l.vol, x, y)) kind = 2;
+    if (!kind) return false;
+    ViewMediaState *st_m = media_state(v, node, true);
+    if (!st_m) return false;
+    sync_view_state(v, node, st_m);
+    st_m->drag_kind = kind;
+    (void)apply_slider_drag(v, node, st_m, &l, x);
+    return true;
+}
+
+AsterStatus view_media_control_drag_move(AsterView *v, AsterNode *node, const AsterInput *e)
+{
+    bool is_audio = view_media_audio(node);
+    bool is_video = view_media_video_controls(node);
+    if (!is_audio && !is_video) return ASTER_OK;
+    if (!node->view_slot || node->view_slot > v->count) return ASTER_OK;
+    ViewMediaState *st_m = media_state(v, node, false);
+    if (!st_m || !st_m->drag_kind) return ASTER_OK;
+    uint32_t idx = node->view_slot - 1;
+    ViewNode *n = &v->nodes[idx];
+    double x = e->x, y = e->y;
+    if (!view_local_point(v, idx, &x, &y)) return ASTER_OK;
+    MediaLayout l = is_audio ? audio_layout(n) : video_layout(n);
+    return apply_slider_drag(v, node, st_m, &l, x);
+}
+
+void view_media_control_drag_end(AsterView *v, AsterNode *node)
+{
+    ViewMediaState *st_m = media_state(v, node, false);
+    if (st_m) st_m->drag_kind = 0;
 }
 
 AsterStatus view_media_control_click(AsterView *v, AsterNode *node, const AsterInput *e)
@@ -452,34 +644,79 @@ AsterStatus view_media_control_click(AsterView *v, AsterNode *node, const AsterI
     if (!view_local_point(v, idx, &x, &y)) return ASTER_OK;
     ViewMediaState *st_m = media_state(v, node, true);
     if (!st_m) return ASTER_NOMEM;
+    sync_view_state(v, node, st_m);
     MediaLayout l = is_audio ? audio_layout(n) : video_layout(n);
     const char *ev_name = NULL;
-    if (hit_rect(l.play, x, y) || hit_rect(l.center_play, x, y)) {
-        st_m->playing = !st_m->playing;
-        node->media_playing = st_m->playing;
-        ev_name = st_m->playing ? "play" : "pause";
+    bool dispatched = false;
+    double bar_h = is_video ? fmin(52.0, fmax(34.0, l.frame.height * .34)) : 0.0;
+    double bar_y = l.frame.y + fmax(0.0, l.frame.height - bar_h);
+    bool hit_vp = is_video && (y >= l.frame.y && y < bar_y && x >= l.frame.x && x < l.frame.x + l.frame.width);
+    if (hit_rect(l.play, x, y) || hit_rect(l.center_play, x, y) || hit_vp) {
+        dispatched = aster_media_control_dispatch(v->owner, node, ASTER_MEDIA_ACT_TOGGLE_PLAY, 0.0);
+        if (dispatched) {
+            sync_view_state(v, node, st_m);
+        } else {
+            st_m->playing = !st_m->playing;
+            node->media_playing = st_m->playing;
+            ev_name = st_m->playing ? "play" : "pause";
+        }
     } else if (hit_rect(l.scrub, x, y)) {
         double p = fmin(1.0, fmax(0.0, (x - l.scrub.x) / l.scrub.width));
-        if (st_m->duration <= 0) st_m->duration = 100.0;
-        st_m->position = p * st_m->duration;
-        ev_name = "timeupdate";
+        double dur = st_m->duration > 0 ? st_m->duration : 100.0;
+        double pos = p * dur;
+        dispatched = aster_media_control_dispatch(v->owner, node, ASTER_MEDIA_ACT_SEEK, pos);
+        if (dispatched) {
+            sync_view_state(v, node, st_m);
+        } else {
+            if (st_m->duration <= 0) st_m->duration = 100.0;
+            st_m->position = pos;
+            ev_name = "timeupdate";
+        }
     } else if (hit_rect(l.mute, x, y)) {
-        st_m->muted = !st_m->muted;
-        ev_name = "volumechange";
+        bool next_muted = !st_m->muted;
+        dispatched = aster_media_control_dispatch(v->owner, node, ASTER_MEDIA_ACT_SET_MUTED, next_muted ? 1.0 : 0.0);
+        if (dispatched) {
+            sync_view_state(v, node, st_m);
+        } else {
+            st_m->muted = next_muted;
+            ev_name = "volumechange";
+        }
     } else if (hit_rect(l.vol, x, y)) {
-        st_m->volume = fmin(1.0, fmax(0.0, (x - l.vol.x) / l.vol.width));
-        st_m->muted = st_m->volume <= 0.01;
-        ev_name = "volumechange";
+        double vol = fmin(1.0, fmax(0.0, (x - l.vol.x) / l.vol.width));
+        dispatched = aster_media_control_dispatch(v->owner, node, ASTER_MEDIA_ACT_SET_VOLUME, vol);
+        if (dispatched) {
+            sync_view_state(v, node, st_m);
+        } else {
+            st_m->volume = vol;
+            st_m->muted = st_m->volume <= 0.01;
+            ev_name = "volumechange";
+        }
     } else if (hit_rect(l.rate, x, y)) {
         static const double rates[4] = {1.0, 1.5, 2.0, 0.75};
         size_t next = 0;
         for (size_t i = 0; i < 4; ++i)
             if (fabs(st_m->rate - rates[i]) < 0.05) { next = (i + 1) % 4; break; }
-        st_m->rate = rates[next];
-        ev_name = "ratechange";
+        double next_rate = rates[next];
+        dispatched = aster_media_control_dispatch(v->owner, node, ASTER_MEDIA_ACT_SET_RATE, next_rate);
+        if (dispatched) {
+            sync_view_state(v, node, st_m);
+        } else {
+            st_m->rate = next_rate;
+            ev_name = "ratechange";
+        }
+    } else if (is_video && hit_rect(l.full, x, y)) {
+        bool entering = !dom_fullscreen(node);
+        dom_fullscreen_set(v->document, entering ? node : NULL);
+        v->damage_all = true;
+        v->paint_dirty = true;
+        const DomUIEvent ev = {.kind = DOM_UI_EVENT, .bubbles = true, .composed = true};
+        return view_ui_event(v, node, "fullscreenchange", &ev, NULL);
     } else return ASTER_OK;
     view_damage_node(v, node);
     v->paint_dirty = true;
-    const DomUIEvent ev = {.kind = DOM_UI_EVENT, .bubbles = false, .composed = false};
-    return view_ui_event(v, node, ev_name, &ev, NULL);
+    if (!dispatched && ev_name) {
+        const DomUIEvent ev = {.kind = DOM_UI_EVENT, .bubbles = false, .composed = false};
+        return view_ui_event(v, node, ev_name, &ev, NULL);
+    }
+    return ASTER_OK;
 }

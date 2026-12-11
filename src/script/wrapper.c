@@ -293,6 +293,7 @@ void script_safepoint(AsterScript *s)
     bool orphan_pressure=detached>=detached_limit && nodes>s->gc_nodes && nodes-s->gc_nodes>64;
     if (mem_pressure || orphan_pressure) {
         uint64_t gc0=s->hotpath_enabled?aster_now_ns(s->owner):0;
+        s->qjs_alloc_since_gc=0;
         JS_RunGC(s->runtime); script_collect_documents(s,false);
         if(gc0){++s->hotpath.gc_cnt;s->hotpath.gc_ns+=aster_now_ns(s->owner)-gc0;}
     }

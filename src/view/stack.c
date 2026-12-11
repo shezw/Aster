@@ -156,7 +156,7 @@ AsterStatus view_paint_order(AsterView *v)
         n->paint_group=group ? i : p->paint_group;
         if(group){double z=real ? level(v,i) : 0;
             unsigned phase=z<0 ? 1 : z>0 ? 6 : (real || pos) ? 5 : floating ? 3 : (n->kind==VIEW_ATOMIC || flex_item(v,i)) ? 4 : 2;
-            if(n->parent==0 && (dom_modal(n->node) || dom_popover_open(n->node)))phase=9;
+            if(n->parent==0 && (dom_modal(n->node) || dom_popover_open(n->node) || dom_fullscreen(n->node)))phase=9;
             status=add(v,i,real || pos ? p->stack_context : p->paint_group,VIEW_PAINT_GROUP,phase,NULL);}
         if(status==ASTER_OK)
             status=add(v,i,n->paint_group,VIEW_PAINT_BOX,group ? 0 : n->kind==VIEW_INLINE ? 4 : 2,NULL);

@@ -93,7 +93,7 @@ static inline bool view_kw_is(const CssComputed *s,CssProperty p,uint16_t kw)
 static inline bool view_fixed(const ViewNode *n)
 { return n->kind!=VIEW_TEXT && n->style && n->style->values[CSS_POSITION].keyword==CSS_POSITION_FIXED; }
 static inline bool view_out_of_flow(const ViewNode *n)
-{ return (!n->parent && dom_modal(n->node)) || (n->kind!=VIEW_TEXT && n->style && (n->style->values[CSS_POSITION].keyword==CSS_POSITION_ABSOLUTE || n->style->values[CSS_POSITION].keyword==CSS_POSITION_FIXED)); }
+{ return (!n->parent && (dom_modal(n->node) || dom_fullscreen(n->node))) || (n->kind!=VIEW_TEXT && n->style && (n->style->values[CSS_POSITION].keyword==CSS_POSITION_ABSOLUTE || n->style->values[CSS_POSITION].keyword==CSS_POSITION_FIXED)); }
 static inline bool view_is_flex(const ViewNode *n)
 { return n->style && (n->kind==VIEW_BLOCK || n->kind==VIEW_ATOMIC) && (n->style->values[CSS_DISPLAY].keyword==CSS_DISPLAY_FLEX || n->style->values[CSS_DISPLAY].keyword==CSS_DISPLAY_INLINE_FLEX); }
 static inline bool view_is_grid(const ViewNode *n)

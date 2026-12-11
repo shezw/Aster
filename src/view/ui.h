@@ -36,7 +36,7 @@ typedef struct ViewUI {
     double wheel_off[2],wheel_vel[2],drag_start_y;
     uint64_t wheel_last_ns,drag_last_ns;
     AsterDrawNode *moving;
-    bool dirty,drum_dragged,presented;
+    bool dirty,drum_dragged,presented,scene_partial;
     AsterGraphics *scene;
 } ViewUI;
 AsterStatus view_field_accept(AsterView *,DomWidget *);

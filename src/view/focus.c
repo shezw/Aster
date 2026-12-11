@@ -63,10 +63,11 @@ bool view_focusable(AsterView *v,AsterNode *node)
 {
     if(!node||node->document!=v->document||node->type!=ASTER_NODE_ELEMENT||view_disabled(node)||!view_ancestor(v->document->root,node))return false;
     if(!dom_dialog_allows(v->document,node))return false;
+    if(!v->document->top_modal && !dom_fullscreen_allows(v->document,node))return false;
     for(AsterNode *p=node;p;p=p->parent){
         if(p->ns==ASTER_NS_HTML && has(p,"inert"))return false;
         if(p->parent && dom_is(p->parent,"details") && !has(p->parent,"open") && !dom_summary_owner(p))return false;
-        if(dom_modal(p))break;
+        if(dom_modal(p) || dom_fullscreen(p))break;
     }
     AsterStringView type=aster_node_attribute(node,"type",NULL);
     if(dom_is(node,"input")&&(type.length==6 && (type.data[0]|32)=='h' && (type.data[1]|32)=='i' && (type.data[2]|32)=='d' && (type.data[3]|32)=='d' && (type.data[4]|32)=='e' && (type.data[5]|32)=='n'))return false;

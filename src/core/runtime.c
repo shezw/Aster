@@ -420,6 +420,7 @@ void aster_close(Aster *a)
     if (a->script_close) a->script_close(a->script);
     if (a->storage_close) a->storage_close(a);
     if (a->network_close) a->network_close(a->network);
+    if (a->media_close) a->media_close(a->media);
     if (a->emb_close) a->emb_close(a->emb);
     if (a->documents_close) a->documents_close(a);
     resource_loads_shutdown(a);

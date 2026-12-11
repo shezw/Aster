@@ -29,7 +29,11 @@ static void *allocate(JSMallocState *m,size_t size)
 {
     if (!size || size>m->malloc_limit || m->malloc_size>m->malloc_limit-size) return NULL;
     void *ptr=aster_allocate(m->opaque,size);
-    if (ptr) { m->malloc_size+=size; ++m->malloc_count; }
+    if (ptr) {
+        m->malloc_size+=size; ++m->malloc_count;
+        Aster *a=(Aster *)m->opaque;
+        if (a->script) ((AsterScript *)a->script)->qjs_alloc_since_gc+=size;
+    }
     return ptr;
 }
 static void release(JSMallocState *m,void *ptr)
@@ -44,7 +48,14 @@ static void *resize(JSMallocState *m,void *ptr,size_t size)
     size_t old=usable(ptr);
     if (size>m->malloc_limit || m->malloc_size-old>m->malloc_limit-size) return NULL;
     void *result=aster_reallocate(m->opaque,ptr,size);
-    if (result) m->malloc_size=m->malloc_size-old+usable(result);
+    if (result) {
+        size_t nw=usable(result);
+        m->malloc_size=m->malloc_size-old+nw;
+        if (nw>old) {
+            Aster *a=(Aster *)m->opaque;
+            if (a->script) ((AsterScript *)a->script)->qjs_alloc_since_gc+=nw-old;
+        }
+    }
     return result;
 }
 static const JSMallocFunctions memory={allocate,release,resize,usable};
@@ -229,6 +240,8 @@ AsterStatus aster_script_create(AsterDocument *d,const AsterScriptConfig *config
 #endif
     script_enter(s);int slot_status=script_slot_init(s);script_leave(s);
     if(slot_status<0)goto fail;
+    script_enter(s);int media_status=script_media_apis_init(s);script_leave(s);
+    if(media_status<0)goto fail;
     script_enter(s);int ui_status=script_widgets_init(s);script_leave(s);
     if(ui_status<0)goto fail;
     script_enter(s); int network_status=script_network_init(s); script_leave(s);
@@ -275,7 +288,7 @@ fail:
     if (s->context && JS_HasException(s->context)) script_report_exception(s);
     /* Once published, undo all document/owner hooks as on normal detach. */
     if(d->script==s){aster_script_destroy(s);return failure_status;}
-    if(s->context){script_slot_destroy(s);script_idb_destroy(s);script_custom_close(s);script_font_set_close(s);script_intersection_close(s);script_resize_close(s);script_observers_close(s);script_widgets_destroy(s);}
+    if(s->context){script_media_apis_destroy(s);script_slot_destroy(s);script_idb_destroy(s);script_custom_close(s);script_font_set_close(s);script_intersection_close(s);script_resize_close(s);script_observers_close(s);script_widgets_destroy(s);}
     script_network_destroy(s);
 #if EMB_ENABLE
     script_emb_destroy(s);
@@ -437,10 +450,19 @@ AsterStatus aster_script_checkpoint(AsterScript *s)
     if (s->rejection_lost) { s->rejection_lost=false; script_leave(s); return ASTER_NOMEM; }
     if (s->executing<=1) {
         size_t limit=s->owner->config.memory_limit;
+        bool ran_gc=false;
         if (limit!=SIZE_MAX && s->owner->memory.live_bytes>=(limit/10u)*7u) {
-            JS_RunGC(s->runtime);
-            script_collect_documents(s,false);
-        } else if (s->owner->dom_roots_changed) {
+            size_t gc_step=limit/32u;
+            if (gc_step<32u*1024u) gc_step=32u*1024u;
+            if (gc_step>128u*1024u) gc_step=128u*1024u;
+            if (s->qjs_alloc_since_gc>=gc_step) {
+                s->qjs_alloc_since_gc=0;
+                JS_RunGC(s->runtime);
+                script_collect_documents(s,false);
+                ran_gc=true;
+            }
+        }
+        if (!ran_gc && s->owner->dom_roots_changed) {
             bool need_collect=false;
             for (AsterDocument *d=s->owner->documents;d;d=d->next) {
                 if (d->detached_nodes || d->script_created || d->inert_template) { need_collect=true; break; }
@@ -458,6 +480,7 @@ void aster_script_collect(AsterScript *s)
     if (!s) return;
     if (script_sync(s)!=ASTER_OK) { script_report_exception(s); return; }
     uint64_t t0=s->hotpath_enabled?aster_now_ns(s->owner):0;
+    s->qjs_alloc_since_gc=0;
     JS_RunGC(s->runtime); script_collect_documents(s,false);
     if(t0){++s->hotpath.gc_cnt;s->hotpath.gc_ns+=aster_now_ns(s->owner)-t0;}
 }
@@ -497,7 +520,7 @@ AsterStatus aster_script_destroy(AsterScript *s)
     if (s->executing) return ASTER_BUSY;
     s->closing=true; Aster *a=s->owner; AsterDocument *d=s->document;
     d->media_source_change=NULL;a->track_membership=NULL;script_tracks_close(s);script_playback_close(s);
-    if(s->context){script_slot_destroy(s);script_idb_destroy(s);script_custom_close(s);script_font_set_close(s);script_intersection_close(s);script_resize_close(s);script_observers_close(s);script_widgets_destroy(s);}
+    if(s->context){script_media_apis_destroy(s);script_slot_destroy(s);script_idb_destroy(s);script_custom_close(s);script_font_set_close(s);script_intersection_close(s);script_resize_close(s);script_observers_close(s);script_widgets_destroy(s);}
     script_network_destroy(s);
 #if EMB_ENABLE
     script_emb_destroy(s);

@@ -147,6 +147,10 @@ AsterStatus dom_popover_toggle(AsterNode *,int force,bool *out_open);
 void dom_popover_sync(AsterNode *);
 void dom_popover_detach(AsterNode *);
 AsterStatus dom_popover_light_dismiss(AsterDocument *,const AsterNode *hit);
+bool dom_fullscreen(const AsterNode *);
+bool dom_fullscreen_allows(AsterDocument *,const AsterNode *);
+void dom_fullscreen_set(AsterDocument *,AsterNode *);
+void dom_fullscreen_detach(AsterNode *);
 bool dom_custom_state_has(const AsterNode *, AsterStringView);
 AsterStatus dom_custom_state_add(AsterNode *, AsterStringView);
 bool dom_custom_state_delete(AsterNode *, AsterStringView);
@@ -167,6 +171,7 @@ struct AsterDocument {
     uint64_t named_epoch;
     DomDialog *dialogs,*top_modal;
     DomPopover *popovers;
+    AsterNode *fullscreen;
     uint64_t watcher_serial;
     size_t allowed_close_groups;
     bool history_activation,next_close_group,ever_activated;

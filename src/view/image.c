@@ -2,6 +2,7 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "view_internal.h"
 #include "image.h"
+#include "media_internal.h"
 #include "../dom/canvas.h"
 #include "control.h"
 #if SVG_ENABLE
@@ -64,7 +65,13 @@ void view_image_changed(void *opaque,AsterNode *node)
 static AsterStatus natural_size(AsterView *v,ViewNode *n,double basis,double *w,double *h,double *ratio)
 {
     if(dom_is(n->node,"canvas")){*w=dom_canvas_dimension(n->node,false);*h=dom_canvas_dimension(n->node,true);*ratio=*h>0?*w / *h:0;return ASTER_OK;}
-    if(dom_is(n->node,"video")){*w=300;*h=150;*ratio=2.0;return ASTER_OK;}
+    if(dom_is(n->node,"video")){
+        uint32_t vw=0,vh=0;
+        if(aster_media_video_query(v->owner,n->node,&vw,&vh,NULL) && vw && vh){*w=vw;*h=vh;}
+        else {*w=300;*h=150;}
+        *ratio=*h>0?*w / *h:0;
+        return ASTER_OK;
+    }
 #if SVG_ENABLE
 #if XML_ENABLE
     AsterDocument *image=dom_image_vector(n->node);

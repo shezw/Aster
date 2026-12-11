@@ -45,6 +45,8 @@ add_library(aster STATIC
   "${aster_root}/src/core/input.c"
   "${aster_root}/src/core/deferred.c"
   "${aster_root}/src/core/pbt_wire.c"
+  "${aster_root}/src/core/media.c"
+  "${aster_root}/src/emb/ring.c"
   "${aster_root}/src/resource/resource.c"
   "${aster_root}/src/resource/url.c" "${aster_root}/src/resource/load.c")
 target_include_directories(aster PUBLIC "${aster_root}/include"
@@ -95,6 +97,7 @@ find_package(Python3 REQUIRED COMPONENTS Interpreter)
 if(NET_ENABLE)
   include("${CMAKE_CURRENT_SOURCE_DIR}/net.cmake")
 endif()
+include("${CMAKE_CURRENT_SOURCE_DIR}/media_options.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/emb_options.cmake")
 if(EMB_ENABLE)
   include("${CMAKE_CURRENT_SOURCE_DIR}/emb.cmake")
@@ -187,6 +190,12 @@ target_compile_definitions(aster_core_test PRIVATE ASTER_TEST_VERSION="${ASTER_R
 target_compile_options(aster_core_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_dependencies(aster_core_test aster_fixtures)
 add_test(NAME aster_core_resources_budget COMMAND aster_core_test "${fixture_dir}")
+if(ASTER_AUDIO_SOLUTION_LEVEL GREATER_EQUAL 2)
+  add_executable(aster_audio_mixer_test "${aster_root}/tests/audio_mixer_test.c")
+  target_link_libraries(aster_audio_mixer_test PRIVATE aster_posix m)
+  target_compile_options(aster_audio_mixer_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+  add_test(NAME aster_audio_mixer COMMAND aster_audio_mixer_test)
+endif()
 add_test(NAME aster_host_directory COMMAND aster_host --app "${fixture_dir}/app")
 add_test(NAME aster_host_package COMMAND aster_host --app "${fixture_dir}/app.astp")
 add_test(NAME aster_pack_tool COMMAND "${Python3_EXECUTABLE}"

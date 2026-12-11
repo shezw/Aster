@@ -99,6 +99,9 @@ struct Aster {
     void *emb;
     void (*emb_close)(void *emb);
     void (*emb_pump)(void *emb);
+    void *media;
+    void (*media_close)(void *media);
+    void (*media_pump)(void *media);
     void *network;
     void (*network_close)(void *network);
     void *documents;

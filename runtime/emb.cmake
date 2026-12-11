@@ -2,7 +2,6 @@
 # @link: https://shezw.com | @author: shezw | @email: hello@shezw.com
 # Core emb + AsterRing has zero OS, radio-stack, network or third-party dependencies.
 target_sources(aster PRIVATE
-  "${aster_root}/src/emb/ring.c"
   "${aster_root}/src/emb/value.c"
   "${aster_root}/src/emb/system.c"
   "${aster_root}/src/emb/request.c"
