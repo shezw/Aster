@@ -723,6 +723,9 @@ int main(int argc,char **argv)
 #endif
     unsigned shown=0;
     uint64_t started=status==ASTER_OK?aster_now_ns(a):0;
+#if ASTER_INSPECTOR_ENABLE
+    uint64_t last_oom_warn_ns=0;
+#endif
     while (status==ASTER_OK && !host.quit && (!frames || shown<frames)) {
 #ifndef ASTER_MEDITATION_ONLY
         if (!headless) {
@@ -833,6 +836,24 @@ int main(int argc,char **argv)
 #endif
         AsterPixelRect region={0};
         if (status==ASTER_OK) status=aster_view_render_changes(view,target,host.exposed,&region);
+#if ASTER_INSPECTOR_ENABLE
+        if (status==ASTER_NOMEM && !headless && !frames && !run_ns && !replay_path && active_ins) {
+            if (dialogs.page->script) aster_script_collect(dialogs.page->script);
+            if (dialogs.page->document) aster_document_collect(dialogs.page->document);
+            uint64_t now_oom=aster_now_ns(a);
+            if (!last_oom_warn_ns || now_oom-last_oom_warn_ns>=UINT64_C(1500000000)) {
+                last_oom_warn_ns=now_oom;
+                AsterMemoryStats ms=aster_memory_stats(dialogs.page->owner);
+                char oom_msg[256];
+                snprintf(oom_msg,sizeof(oom_msg),
+                    "[OOM] Heap limit reached (live=%.2f MiB / limit=%.2f MiB, peak=%.2f MiB). Kept alive for inspection; pass --budget-mib 16 or --budget-mib unlimited for large sites.",
+                    (double)ms.live_bytes/1048576.0,(double)ms.limit_bytes/1048576.0,(double)ms.peak_bytes/1048576.0);
+                aster_inspector_on_console(active_ins,true,oom_msg,strlen(oom_msg));
+                fprintf(stderr,"%s\n",oom_msg);
+            }
+            status=ASTER_OK;
+        }
+#endif
         host.exposed=false;
 #ifndef ASTER_MEDITATION_ONLY
         if(status==ASTER_OK&&!headless){
