@@ -1351,9 +1351,10 @@ bool css_document_container_update(CssDocumentStyle *d,AsterNode *node,double wi
 {
     if(!d || !node || !node->style_data)return false;
     NodeStyle *s=node->style_data;
-    float w=(float)width,h=(float)height;
-    if(s->container_valid && s->container_width==w && s->container_height==h)return false;
-    s->container_width=w;s->container_height=h;s->container_valid=1;
+    bool has_block=s->computed && css_sparse_value(s->computed,CSS_CONTAINER_TYPE)->keyword==1;
+    float w=(float)width,h=has_block?(float)height:0.0f;
+    if(s->container_valid && s->container_width==w && (!has_block || s->container_height==h))return false;
+    s->container_width=w;if(has_block)s->container_height=h;s->container_valid=1;
     ++d->reuse_epoch;
     return true;
 }
@@ -2735,6 +2736,8 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
     uint8_t scope_count=0;
     bool style_only_scopes=false,exact_scopes=false,has_tree_scopes=false,tree_scoped_active=false;
     bool had_state_scopes=d->attribute_scope_has_state;
+    bool orig_dirty=d->dirty;
+    bool orig_overflow=d->attribute_scope_overflow;
     bool scope_rev_ok=(d->revision!=d->document->revision && d->attribute_revision==d->document->revision) ||
         (d->revision==d->document->revision && had_state_scopes);
     if(!d->interaction_states && !d->dirty && !d->animation_dirty && !d->attribute_scope_overflow &&
@@ -2812,8 +2815,8 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
     unsigned sp_reason=0;
     if(sprof_env && !scoped_only){
         sp_reason=(scope_count==0?1u:0u)|(has_tree_scopes?2u:0u)|(input_changes?4u:0u)|
-            (actual_pass?8u:0u)|(d->interaction_states?16u:0u)|(d->attribute_scope_overflow?32u:0u)|
-            (!scope_rev_ok?64u:0u)|(d->dirty?128u:0u);
+            (actual_pass?8u:0u)|(d->interaction_states?16u:0u)|(orig_overflow?32u:0u)|
+            (!scope_rev_ok?64u:0u)|(orig_dirty?128u:0u);
     }
     NodeStyle *root_style=scoped_only ? (NodeStyle *)d->selectors.scope->style_data : NULL;
     if(scoped_only && (!root_style || !root_style->computed || root_style->generation!=d->generation))
