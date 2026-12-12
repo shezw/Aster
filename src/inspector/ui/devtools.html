@@ -404,17 +404,20 @@ body.local-window .local-ov-bar { display: inline-flex !important; }
 .kv-k { color: var(--attr); min-width: 120px; flex-shrink: 0; }
 .kv-v { color: var(--text-0); overflow-wrap: anywhere; }
 
-/* KPI Cards & Tables */
+/* Compact Single-Row Metric Blocks & Tables */
 .kpi-grid {
-  display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
-  gap: 8px; padding: 10px; border-bottom: 1px solid var(--border); background: var(--bg-1);
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 6px;
+  padding: 4px 8px; border-bottom: 1px solid var(--border); background: var(--bg-1);
+  overflow-x: auto; flex-shrink: 0;
 }
 .kpi {
-  background: var(--bg-2); border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px;
+  display: inline-flex; align-items: baseline; gap: 4px;
+  background: var(--bg-0); border: 1px solid var(--border); border-radius: 4px;
+  padding: 2px 7px; white-space: nowrap; flex-shrink: 0;
 }
-.kpi-lbl { font-size: 10px; color: var(--text-1); text-transform: uppercase; letter-spacing: 0.4px; }
-.kpi-val { font-family: var(--mono); font-size: 15px; font-weight: 600; margin-top: 2px; color: var(--text-0); }
-.kpi-sub { font-family: var(--mono); font-size: 10px; color: var(--text-2); margin-top: 1px; }
+.kpi-lbl { font-size: 10px; color: var(--text-1); font-weight: 500; }
+.kpi-val { font-family: var(--mono); font-size: 11px; font-weight: 600; color: var(--text-0); }
+.kpi-sub { font-family: var(--mono); font-size: 10px; color: var(--text-2); }
 
 .scroll-body { flex: 1; overflow: auto; padding: 10px; min-height: 0; }
 table.dt {
@@ -440,9 +443,9 @@ table.dt tr.selected td { background: var(--row-sel); }
 
 /* Performance Timeline & Waterfall */
 .chart-box {
-  background: var(--bg-1); border-bottom: 1px solid var(--border); padding: 8px 10px;
+  background: var(--bg-1); border-bottom: 1px solid var(--border); padding: 6px 8px;
 }
-#profCanvas { width: 100%; height: 140px; display: block; cursor: pointer; background: var(--bg-0); border: 1px solid var(--border); border-radius: 4px; }
+#profCanvas { width: 100%; height: 116px; display: block; cursor: pointer; background: var(--bg-0); border: 1px solid var(--border); border-radius: 4px; }
 .legend { display: flex; gap: 12px; font-size: 10.5px; color: var(--text-1); margin-top: 5px; align-items: center; }
 .leg-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 4px; }
 .wf-row { display: grid; grid-template-columns: 150px 1fr 78px; align-items: center; gap: 8px; padding: 3px 0; font-family: var(--mono); font-size: 11px; }
@@ -456,10 +459,10 @@ table.dt tr.selected td { background: var(--row-sel); }
 
 /* Memory Bars */
 .mem-card {
-  background: var(--bg-1); border: 1px solid var(--border); border-radius: 6px;
-  padding: 10px 12px; margin-bottom: 10px;
+  background: var(--bg-1); border: 1px solid var(--border); border-radius: 5px;
+  padding: 7px 10px; margin-bottom: 7px;
 }
-.mem-card h4 { margin: 0 0 8px 0; font-size: 11.5px; color: var(--text-0); display: flex; justify-content: space-between; }
+.mem-card h4 { margin: 0 0 5px 0; font-size: 11px; color: var(--text-0); display: flex; justify-content: space-between; }
 .prog { height: 14px; background: var(--bg-2); border-radius: 4px; overflow: hidden; position: relative; border: 1px solid var(--border); }
 .prog-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--purple)); transition: width 0.2s; }
 .prog-fill.warn { background: linear-gradient(90deg, var(--amber), #f29766); }
@@ -731,6 +734,7 @@ pre.json-view {
           <div class="spacer"></div>
           <span id="mountPill" class="pill" style="max-width:300px">mount...</span>
         </div>
+        <div class="kpi-grid" id="filesKpis"></div>
         <div class="split-h">
           <div class="files-list" id="filesList"></div>
           <div class="files-preview">
@@ -790,6 +794,7 @@ pre.json-view {
           <button id="btnMemTrim">Trim / GC Now</button>
           <span id="memTrimMsg" class="mono" style="color:var(--green)"></span>
         </div>
+        <div class="kpi-grid" id="memKpis"></div>
         <div class="scroll-body" id="memBody"></div>
       </section>
 
@@ -2108,10 +2113,10 @@ pre.json-view {
     const maxDur = Math.max(1, ...rows.map(r => r.durationMs || 0));
 
     $('netKpis').innerHTML = `
-      <div class="kpi"><div class="kpi-lbl">Requests</div><div class="kpi-val">${rows.length}</div><div class="kpi-sub">buffered ${state.netEntries.length}</div></div>
-      <div class="kpi"><div class="kpi-lbl">Transferred</div><div class="kpi-val">${fmtBytes(totalBytes)}</div><div class="kpi-sub">cached=${cachedCnt}</div></div>
-      <div class="kpi"><div class="kpi-lbl">Errors</div><div class="kpi-val" style="color:${failCnt ? 'var(--red)' : 'var(--green)'}">${failCnt}</div><div class="kpi-sub">${failCnt ? 'check status' : 'all OK'}</div></div>
-      <div class="kpi"><div class="kpi-lbl">Avg Time</div><div class="kpi-val">${avgMs.toFixed(2)} ms</div><div class="kpi-sub">max ${maxDur.toFixed(2)} ms</div></div>`;
+      <div class="kpi"><span class="kpi-lbl">Req</span><span class="kpi-val">${rows.length}</span><span class="kpi-sub">/${state.netEntries.length}</span></div>
+      <div class="kpi"><span class="kpi-lbl">Transfer</span><span class="kpi-val">${fmtBytes(totalBytes)}</span><span class="kpi-sub">cache:${cachedCnt}</span></div>
+      <div class="kpi"><span class="kpi-lbl">Err</span><span class="kpi-val" style="color:${failCnt ? 'var(--red)' : 'var(--green)'}">${failCnt}</span></div>
+      <div class="kpi"><span class="kpi-lbl">Avg</span><span class="kpi-val">${avgMs.toFixed(2)}ms</span><span class="kpi-sub">max ${maxDur.toFixed(2)}ms</span></div>`;
 
     const tb = $('netTable').querySelector('tbody');
     tb.innerHTML = '';
@@ -2211,8 +2216,15 @@ pre.json-view {
       state.filesData = res;
       const nonDirs = (res.files || []).filter(f => !f.isDir);
       const acnt = (res.assets || []).length;
+      const totalFileBytes = nonDirs.reduce((a, f) => a + (f.size || 0), 0);
+      const brokenImgs = (res.assets || []).filter(a => a.broken).length;
       $('badgeFiles').textContent = String(nonDirs.length || acnt);
       $('mountPill').textContent = `${res.isArchive ? '[.astp] ' : '[dir] '}${res.mountedPath || '(unmounted)'}`;
+      $('filesKpis').innerHTML = `
+        <div class="kpi"><span class="kpi-lbl">Files</span><span class="kpi-val">${nonDirs.length}</span></div>
+        <div class="kpi"><span class="kpi-lbl">Total</span><span class="kpi-val">${fmtBytes(totalFileBytes)}</span></div>
+        <div class="kpi"><span class="kpi-lbl">Assets</span><span class="kpi-val">${acnt}</span>${brokenImgs ? `<span class="kpi-sub" style="color:var(--red)">err:${brokenImgs}</span>` : ''}</div>
+        <div class="kpi"><span class="kpi-lbl">Source</span><span class="kpi-val">${res.isArchive ? 'archive' : 'dir'}</span></div>`;
       renderFilesList();
       if (!state.selectedFilePath && nonDirs.length) {
         const preferred = nonDirs.find(f => /(^|\/)index\.html?$/i.test(f.path)) || nonDirs[0];
@@ -2551,10 +2563,10 @@ pre.json-view {
       const hitPct = totalOps ? ((t.surfaceHits * 100) / totalOps).toFixed(0) + '%' : '-';
       $('layerDamageReason').textContent = `build=${d.damage?.buildReason || '-'} | render=${d.damage?.renderReason || '-'}`;
       $('layerKpis').innerHTML = `
-        <div class="kpi"><div class="kpi-lbl">Layers</div><div class="kpi-val">${t.layerCount || 0}</div><div class="kpi-sub">solid=${t.solidLayers||0} direct=${t.directLayers||0} scroll=${t.scrollWindowLayers||0}</div></div>
-        <div class="kpi"><div class="kpi-lbl">Surface Hit Rate</div><div class="kpi-val" style="color:var(--green)">${hitPct}</div><div class="kpi-sub">hit=${t.surfaceHits||0} ren=${t.surfaceRenders||0} snap=${t.fastBaseSnapshots||0}</div></div>
-        <div class="kpi"><div class="kpi-lbl">Layer RAM</div><div class="kpi-val">${fmtBytes(t.liveBytes||0)}</div><div class="kpi-sub">budget ${fmtBytes(t.budgetBytes||0)}</div></div>
-        <div class="kpi"><div class="kpi-lbl">Evictions</div><div class="kpi-val" style="color:${cs.evictions ? 'var(--amber)' : 'var(--text-0)'}">${cs.evictions || 0}</div><div class="kpi-sub">occluded=${t.occludedSkips||0} forced=${t.policyForced||0}</div></div>`;
+        <div class="kpi"><span class="kpi-lbl">Layers</span><span class="kpi-val">${t.layerCount || 0}</span><span class="kpi-sub">s:${t.solidLayers||0} d:${t.directLayers||0} sc:${t.scrollWindowLayers||0}</span></div>
+        <div class="kpi"><span class="kpi-lbl">Hit</span><span class="kpi-val" style="color:var(--green)">${hitPct}</span><span class="kpi-sub">h:${t.surfaceHits||0} r:${t.surfaceRenders||0}</span></div>
+        <div class="kpi"><span class="kpi-lbl">RAM</span><span class="kpi-val">${fmtBytes(t.liveBytes||0)}</span><span class="kpi-sub">/${fmtBytes(t.budgetBytes||0)}</span></div>
+        <div class="kpi"><span class="kpi-lbl">Evict</span><span class="kpi-val" style="color:${cs.evictions ? 'var(--amber)' : 'var(--text-0)'}">${cs.evictions || 0}</span><span class="kpi-sub">occ:${t.occludedSkips||0} f:${t.policyForced||0}</span></div>`;
 
       const tb = $('layersTable').querySelector('tbody');
       tb.innerHTML = '';
@@ -2638,7 +2650,7 @@ pre.json-view {
   function renderProfKpis() {
     const f = state.frames;
     if (!f.length) {
-      $('profKpis').innerHTML = '<div class="kpi"><div class="kpi-lbl">Status</div><div class="kpi-val" style="font-size:12px;color:var(--text-1)">Click Record to stream ASTER_ACC2D_PROF</div></div>';
+      $('profKpis').innerHTML = '<div class="kpi"><span class="kpi-lbl">Status</span><span class="kpi-val" style="color:var(--text-1)">Click Record to stream ASTER_ACC2D_PROF</span></div>';
       return;
     }
     const totals = f.map(x => x.totalMs).sort((a, b) => a - b);
@@ -2649,10 +2661,10 @@ pre.json-view {
     const rebs = f.filter(x => x.rebuild).length;
     const dmgAll = f.filter(x => x.damage && x.damage.all).length;
     $('profKpis').innerHTML = `
-      <div class="kpi"><div class="kpi-lbl">Avg Frame</div><div class="kpi-val" style="color:${avg > 16.67 ? 'var(--amber)' : 'var(--green)'}">${avg.toFixed(2)} ms</div><div class="kpi-sub">est ${avg > 0.01 ? (1000/avg).toFixed(0) : 'inf'} fps</div></div>
-      <div class="kpi"><div class="kpi-lbl">P50 / P95</div><div class="kpi-val">${p50.toFixed(2)} / ${p95.toFixed(2)}</div><div class="kpi-sub">max ${max.toFixed(2)} ms</div></div>
-      <div class="kpi"><div class="kpi-lbl">Full Rebuilds</div><div class="kpi-val" style="color:${rebs*2 >= f.length ? 'var(--amber)' : 'var(--text-0)'}">${((rebs*100)/f.length).toFixed(0)}%</div><div class="kpi-sub">${rebs} / ${f.length} frames</div></div>
-      <div class="kpi"><div class="kpi-lbl">Full Damage</div><div class="kpi-val">${((dmgAll*100)/f.length).toFixed(0)}%</div><div class="kpi-sub">${dmgAll} / ${f.length} frames</div></div>`;
+      <div class="kpi"><span class="kpi-lbl">Avg</span><span class="kpi-val" style="color:${avg > 16.67 ? 'var(--amber)' : 'var(--green)'}">${avg.toFixed(2)}ms</span><span class="kpi-sub">${avg > 0.01 ? (1000/avg).toFixed(0) : 'inf'}fps</span></div>
+      <div class="kpi"><span class="kpi-lbl">P50/95</span><span class="kpi-val">${p50.toFixed(2)}/${p95.toFixed(2)}ms</span><span class="kpi-sub">max ${max.toFixed(2)}</span></div>
+      <div class="kpi"><span class="kpi-lbl">Rebuild</span><span class="kpi-val" style="color:${rebs*2 >= f.length ? 'var(--amber)' : 'var(--text-0)'}">${((rebs*100)/f.length).toFixed(0)}%</span><span class="kpi-sub">${rebs}/${f.length}</span></div>
+      <div class="kpi"><span class="kpi-lbl">FullDmg</span><span class="kpi-val">${((dmgAll*100)/f.length).toFixed(0)}%</span><span class="kpi-sub">${dmgAll}/${f.length}</span></div>`;
   }
 
   function renderProfChart() {
@@ -2827,17 +2839,19 @@ pre.json-view {
     const limText = h.unlimited ? 'unlimited' : fmtBytes(h.limitBytes);
     const subMax = Math.max(1, c.liveBytes || 1, c.layerCompBytes || 0, c.asterCacheBytes || 0);
 
+    $('memKpis').innerHTML = `
+      <div class="kpi"><span class="kpi-lbl">Heap</span><span class="kpi-val">${fmtBytes(h.liveBytes)}</span><span class="kpi-sub">/${limText} (${pct.toFixed(0)}%)</span></div>
+      <div class="kpi"><span class="kpi-lbl">Peak</span><span class="kpi-val">${fmtBytes(h.peakBytes)}</span></div>
+      <div class="kpi"><span class="kpi-lbl">Free</span><span class="kpi-val" style="color:var(--green)">${h.unlimited ? 'inf' : fmtBytes(h.headroomBytes)}</span></div>
+      <div class="kpi"><span class="kpi-lbl">Blocks</span><span class="kpi-val">${h.liveBlocks}</span><span class="kpi-sub" style="color:${h.allocationFailures ? 'var(--red)' : 'var(--text-2)'}">fail:${h.allocationFailures}</span></div>
+      <div class="kpi"><span class="kpi-lbl">VRAM</span><span class="kpi-val">${fmtBytes(v.liveBytes)}</span></div>
+      <div class="kpi"><span class="kpi-lbl">DOM/View</span><span class="kpi-val">${cnt.domNodes}/${cnt.viewNodes}</span></div>`;
+
     $('memBody').innerHTML = `
       <div class="mem-card">
-        <h4><span>Instance Heap Budget</span><span class="mono">${fmtBytes(h.liveBytes)} / ${limText} (${pct.toFixed(1)}%)</span></h4>
+        <h4><span>Instance Heap Budget</span><span class="mono">${fmtBytes(h.liveBytes)} / ${limText} (${pct.toFixed(1)}%) | calls=${h.allocationCalls}</span></h4>
         <div class="prog"><div class="prog-fill ${fillCls}" style="width:${pct.toFixed(1)}%"></div>
           ${peakPct > 0 ? `<div class="prog-peak" style="left:${peakPct.toFixed(1)}%" title="Peak ${fmtBytes(h.peakBytes)}"></div>` : ''}
-        </div>
-        <div class="kpi-grid" style="padding:8px 0 0 0;border:none;background:transparent">
-          <div class="kpi"><div class="kpi-lbl">Peak Heap</div><div class="kpi-val">${fmtBytes(h.peakBytes)}</div></div>
-          <div class="kpi"><div class="kpi-lbl">Headroom</div><div class="kpi-val" style="color:var(--green)">${h.unlimited ? 'inf' : fmtBytes(h.headroomBytes)}</div></div>
-          <div class="kpi"><div class="kpi-lbl">Live Blocks</div><div class="kpi-val">${h.liveBlocks}</div><div class="kpi-sub">calls=${h.allocationCalls}</div></div>
-          <div class="kpi"><div class="kpi-lbl">Alloc Failures</div><div class="kpi-val" style="color:${h.allocationFailures ? 'var(--red)' : 'var(--green)'}">${h.allocationFailures}</div></div>
         </div>
       </div>
 
