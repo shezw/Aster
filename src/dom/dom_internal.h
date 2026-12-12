@@ -365,6 +365,7 @@ static inline void dom_binding_changed(AsterNode *n)
 }
 enum { DOM_DAMAGE_GLOBAL, DOM_DAMAGE_PAINT, DOM_DAMAGE_PAINT_REBUILD, DOM_DAMAGE_TRANSFORM, DOM_DAMAGE_BACKGROUND, DOM_DAMAGE_MOTION_SIZE, DOM_DAMAGE_GEOMETRY, DOM_DAMAGE_BG_GRADIENT };
 static inline void dom_changed(AsterDocument *d) { ++d->revision; ++d->sheet_changes; ++d->owner->document_revision; }
+static inline void dom_changed_dom(AsterDocument *d) { ++d->revision; ++d->owner->document_revision; }
 void dom_text_changed(AsterDocument *,AsterNode *parent,AsterNode *child);
 void dom_text_data_changed(AsterDocument *,AsterNode *parent,AsterNode *child);
 void dom_attribute_changed(AsterNode *,const char *name);

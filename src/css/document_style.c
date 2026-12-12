@@ -374,7 +374,8 @@ static void attribute_changed(void *context,AsterNode *node,const char *name,con
 #else
     bool is_svg_pres=false;
 #endif
-    bool inv_ready=d->observed_ready && d->source_revision==d->document->sheet_changes+1 && !d->document->shadow_count;
+    bool inv_ready=d->observed_ready && d->source_revision==d->document->sheet_changes+1 &&
+        !dom_shadow_root(node) && dom_tree_root(node,false)==d->document->root;
     if(!is_style && !is_class && !is_disabled && !is_svg_pres && d->observed_ready && d->source_revision==d->document->sheet_changes+1){
         uint64_t bits=css_selector_feature(SEL_ATTRIBUTE,(AsterStringView){name,strlen(name)});
         if((d->observed_attributes&bits)!=bits){
@@ -388,7 +389,7 @@ static void attribute_changed(void *context,AsterNode *node,const char *name,con
     }
     CssInvResult inv={0};
     bool have_inv=false;
-    if(inv_ready && !d->inv_has_has && !d->relational_attributes && !is_disabled && (is_class || !is_style)){
+    if(inv_ready && !is_disabled && (is_class || !is_style)){
         if(is_class && old_val){
             AsterStringView cur=aster_node_attribute(node,"class",NULL);
             query_diff_tokens(d,*old_val,cur,&inv);
@@ -409,7 +410,7 @@ static void attribute_changed(void *context,AsterNode *node,const char *name,con
         }
     }
     if(d->dirty)return;
-    if (d->relational_attributes) {
+    if (d->relational_attributes && !have_inv && (!is_style || !d->observed_ready || d->inv_has_rel_style)) {
         uint64_t bits=css_selector_feature(SEL_ATTRIBUTE,(AsterStringView){name,strlen(name)});
         if ((d->relational_attributes&bits)==bits) {
             d->attribute_scope_overflow=true;
@@ -465,6 +466,135 @@ static void control_value_changed(void *context,AsterNode *node)
     }
     d->attribute_revision=d->document->revision;
 }
+static uint64_t node_all_features(const AsterNode *n)
+{
+    uint64_t f=css_selector_node_features(n);
+    for(size_t i=0;i<n->attribute_count;++i){
+        AsterStringView nm={html_string(&n->attributes[i].name),n->attributes[i].name.length};
+        if(nm.length)f|=css_selector_feature(SEL_ATTRIBUTE,nm);
+    }
+    return f;
+}
+enum { HAS_KEY_TABLE_SIZE = 512, HAS_KEY_TABLE_MASK = 511 };
+typedef struct {
+    uint32_t slots[HAS_KEY_TABLE_SIZE];
+    unsigned count;
+    bool overflow;
+} HasKeySet;
+static void has_key_set_add_node(HasKeySet *ks,const AsterNode *n)
+{
+    if(ks->overflow)return;
+    CssNodeKeys nk;
+    css_node_keys_collect(n,&nk);
+    if(nk.overflow){ks->overflow=true;return;}
+    for(unsigned i=0;i<nk.count;++i){
+        uint32_t h=nk.hashes[i];
+        unsigned slot=h & HAS_KEY_TABLE_MASK;
+        for(unsigned probe=0;probe<HAS_KEY_TABLE_SIZE;++probe){
+            uint32_t cur=ks->slots[slot];
+            if(!cur){
+                if(ks->count>=384u){ks->overflow=true;return;}
+                ks->slots[slot]=h;++ks->count;break;
+            }
+            if(cur==h)break;
+            slot=(slot+1u)&HAS_KEY_TABLE_MASK;
+        }
+    }
+}
+static bool has_key_set_contains(const HasKeySet *ks,uint32_t h)
+{
+    if(ks->overflow)return true;
+    unsigned slot=h & HAS_KEY_TABLE_MASK;
+    for(unsigned probe=0;probe<HAS_KEY_TABLE_SIZE;++probe){
+        uint32_t cur=ks->slots[slot];
+        if(!cur)return false;
+        if(cur==h)return true;
+        slot=(slot+1u)&HAS_KEY_TABLE_MASK;
+    }
+    return false;
+}
+typedef struct {
+    uint64_t child_feat,anc_feat,lat_feat;
+    const HasKeySet *anc_keys,*lat_keys;
+    bool text_only;
+    bool affected;
+} HasTreeCheck;
+static AsterStatus check_sheet_has_tree(CssSheet *sheet,void *opaque)
+{
+    HasTreeCheck *c=opaque;
+    if(c->affected)return ASTER_OK;
+    CssInvalidationSet *inv=css_sheet_invalidation(sheet);
+    if(!inv || inv->has_entries_overflow){c->affected=true;return ASTER_OK;}
+    for(uint16_t i=0;i<inv->has_entry_count;++i){
+        const CssHasEntry *e=&inv->has_entries[i];
+        if(c->text_only && !e->has_empty)continue;
+        if((c->child_feat & e->inner_feat)!=e->inner_feat)continue;
+        if(e->subj_key){
+            if(!has_key_set_contains(e->lateral?c->lat_keys:c->anc_keys,e->subj_key))continue;
+        }else{
+            uint64_t subj_pool=e->lateral?c->lat_feat:c->anc_feat;
+            if((subj_pool & e->subj_feat)!=e->subj_feat)continue;
+        }
+        c->affected=true;
+        return ASTER_OK;
+    }
+    return ASTER_OK;
+}
+static bool doc_has_tree_affected(CssDocumentStyle *d,AsterNode *parent,AsterNode *child,bool inserted)
+{
+    if(!d->inv_has_has && !d->relational_attributes)return false;
+    if(!d->observed_ready || d->source_revision!=d->document->sheet_changes+1)return true;
+    bool text_only=(child && child->type==ASTER_NODE_TEXT);
+    if(text_only && !d->inv_has_rel_empty)return false;
+    uint64_t child_feat=0;
+    unsigned cnt=0;
+    if(text_only){
+        if(parent && parent->type==ASTER_NODE_ELEMENT)child_feat=node_all_features(parent);
+    }else if(child){
+        for(AsterNode *n=child;n;){
+            if(n->type==ASTER_NODE_ELEMENT){
+                if(++cnt>16u)return true;
+                child_feat|=node_all_features(n);
+            }
+            if(n->first)n=n->first;
+            else{
+                while(n!=child && !n->next)n=n->parent;
+                n=n==child?NULL:n->next;
+            }
+        }
+    }
+    uint64_t anc_feat=0,lat_feat=0;
+    HasKeySet anc_keys={0},lat_keys={0};
+    unsigned lat_cnt=0;
+    for(AsterNode *a=parent;a && a->type==ASTER_NODE_ELEMENT;a=a->parent){
+        uint64_t af=node_all_features(a);
+        anc_feat|=af;lat_feat|=af;
+        has_key_set_add_node(&anc_keys,a);
+        has_key_set_add_node(&lat_keys,a);
+        for(AsterNode *p=a->prev;p;p=p->prev){
+            if(p->type==ASTER_NODE_ELEMENT){
+                if(++lat_cnt>512u){lat_feat=UINT64_MAX;lat_keys.overflow=true;break;}
+                lat_feat|=node_all_features(p);
+                has_key_set_add_node(&lat_keys,p);
+            }
+        }
+    }
+    if(parent && parent->type==ASTER_NODE_ELEMENT && !lat_keys.overflow){
+        AsterNode *stop=inserted?child:NULL;
+        for(AsterNode *p=parent->first;p && p!=stop;p=p->next){
+            if(p->type==ASTER_NODE_ELEMENT){
+                if(++lat_cnt>512u){lat_feat=UINT64_MAX;lat_keys.overflow=true;break;}
+                lat_feat|=node_all_features(p);
+                has_key_set_add_node(&lat_keys,p);
+            }
+        }
+    }
+    HasTreeCheck chk={.child_feat=child_feat,.anc_feat=anc_feat,.lat_feat=lat_feat,
+                      .anc_keys=&anc_keys,.lat_keys=&lat_keys,.text_only=text_only,.affected=false};
+    for(CssSource *s=d->sheet_scope.first;s && !chk.affected;s=s->next)
+        (void)css_sheet_visit(s->sheet,&d->environment,check_sheet_has_tree,&chk);
+    return chk.affected;
+}
 static void tree_changed(void *context,AsterNode *parent,AsterNode *child,bool inserted,bool connected)
 {
     CssDocumentStyle *d=context;
@@ -475,7 +605,19 @@ static void tree_changed(void *context,AsterNode *parent,AsterNode *child,bool i
         else if(d->attribute_revision==previous)d->attribute_revision=d->document->revision;
         return;
     }
-    if(d->relational_attributes){
+    if(child && child->type==ASTER_NODE_TEXT && d->observed_ready &&
+       d->source_revision==d->document->sheet_changes+1 && !doc_has_tree_affected(d,parent,child,inserted)){
+        if(d->revision==previous && !d->attribute_scope_has_state)clear_attribute_scopes(d);
+        else if(d->revision!=previous && d->attribute_revision!=previous){d->attribute_scope_overflow=true;d->attribute_scope_count=0;}
+        d->attribute_scope_style_only=false;d->attribute_scope_exact=false;
+        if(!d->attribute_scope_overflow){
+            AsterNode *sc=(d->sibling_selectors && parent->parent && parent->parent->type==ASTER_NODE_ELEMENT)?parent->parent:parent;
+            record_attribute_scope(d,sc);
+        }
+        d->attribute_revision=d->document->revision;
+        return;
+    }
+    if((d->relational_attributes || d->inv_has_has) && doc_has_tree_affected(d,parent,child,inserted)){
         d->attribute_scope_overflow=true;
         d->attribute_scope_count=0;
         d->attribute_revision=d->document->revision;
@@ -1127,7 +1269,7 @@ static AsterStatus gather(CssDocumentStyle *d,AsterNode *root)
     css_adopt_append_sources(d,scope);
     return css_layers_build(d,scope);
 }
-typedef struct { uint64_t observed; bool siblings,class_attr,style_attr,has_has,tree_structural,has_custom_keyframes; } SheetFacts;
+typedef struct { uint64_t observed; bool siblings,class_attr,style_attr,rel_style_attr,rel_empty,has_has,tree_structural,has_custom_keyframes; } SheetFacts;
 static AsterStatus collect_sheet_facts(CssSheet *sheet,void *opaque)
 {
     SheetFacts *f=opaque;
@@ -1138,9 +1280,13 @@ static AsterStatus collect_sheet_facts(CssSheet *sheet,void *opaque)
     if(inv){
         f->class_attr|=inv->has_class_attr_selector;
         f->style_attr|=inv->has_style_attr_selector;
+        f->rel_style_attr|=inv->has_rel_style_attr;
+        f->rel_empty|=inv->has_rel_empty;
         f->has_has|=inv->has_has_selector;
         f->tree_structural|=inv->has_tree_structural_selector;
     }else{
+        f->rel_style_attr=true;
+        f->rel_empty=true;
         f->has_has=true;
         f->tree_structural=true;
     }
@@ -1176,6 +1322,8 @@ AsterStatus css_document_sources(CssDocumentStyle *d)
         d->sibling_selectors=facts.siblings;
         d->inv_has_class_attr=facts.class_attr;
         d->inv_has_style_attr=facts.style_attr;
+        d->inv_has_rel_style=facts.rel_style_attr;
+        d->inv_has_rel_empty=facts.rel_empty;
         d->inv_has_has=facts.has_has;
         d->inv_has_tree_structural=facts.tree_structural;
         d->has_custom_keyframes=facts.has_custom_keyframes;
@@ -1290,6 +1438,8 @@ typedef struct {CssDocumentStyle *d;CssOrigin origin;AsterNode *node;CssPseudo p
     CssAncestorFilter ancestors;
     uint64_t node_features;
     bool has_node_features;
+    CssNodeKeys node_keys;
+    bool has_node_keys;
     const CssPartTarget *parts;
     size_t part_count;
     bool parts_only;
@@ -1358,9 +1508,85 @@ bool css_document_container_update(CssDocumentStyle *d,AsterNode *node,double wi
     ++d->reuse_epoch;
     return true;
 }
+static void seed_descendant_classes(const CssDocumentStyle *d,NodeStyle *data,const AsterNode *n)
+{
+    if(data->descendant_classes_gen==d->generation)return;
+    const AsterNode *lp=n->parent;
+    if(!lp || lp->type!=ASTER_NODE_ELEMENT){
+        memset(data->descendant_classes,0,sizeof(data->descendant_classes));
+    }else if(lp->style_data && ((NodeStyle *)lp->style_data)->descendant_classes_gen==d->generation){
+        memcpy(data->descendant_classes,((NodeStyle *)lp->style_data)->descendant_classes,sizeof(data->descendant_classes));
+    }else{
+        return;
+    }
+    AsterStringView cls=aster_node_attribute(n,"class",NULL);
+    const char *s=cls.data;size_t len=cls.length;
+    for(size_t at=0;at<len;){
+        while(at<len && html_space((unsigned char)s[at]))++at;
+        size_t start=at;
+        while(at<len && !html_space((unsigned char)s[at]))++at;
+        if(at>start){
+            uint8_t bit=css_ancestor_class_bit((AsterStringView){s+start,at-start});
+            data->descendant_classes[bit/64]|=UINT64_C(1)<<(bit%64);
+        }
+    }
+    data->descendant_classes_gen=d->generation;
+}
+static inline AsterStatus apply_rule_at(CssSheet *sheet,ApplySheet *request,size_t i,
+                                        unsigned pseudo_bit,bool indexed,CssInputReads *reads)
+{
+    CssDocumentStyle *d=request->d;CssOrigin origin=request->origin;AsterNode *node=request->node;
+    CssRule *rule=&sheet->rules[i];
+    if(!indexed && pseudo_bit && !(rule->selector->pseudo_mask&pseudo_bit))return ASTER_OK;
+    if(rule->excluded_by_group || (request->parts_only && !rule->selector->has_parts))return ASTER_OK;
+    if(sheet->has_containers && !container_rules_match(d,sheet,rule,node))return ASTER_OK;
+    uint64_t specificity;
+    if(!request->pseudo && node->style_data){
+        NodeStyle *entry=node->style_data;
+        if(rule->local_effect_only)entry->background_states|=rule->selector->subject_states;
+        else entry->other_states|=rule->selector->subject_states;
+    }
+    const struct CssSelectorTree *tree=NULL;
+#if SVG_ENABLE
+    tree=request->tree;
+#endif
+    if(!tree && request->reuse && request->reuse->probe && request->reuse->same_document &&
+       !rule->selector->interaction_sensitive && css_reuse_sheet_known(request->reuse,sheet)){
+        if(!css_reuse_static_match(request->reuse,sheet,(uint32_t)i,origin,&specificity))return ASTER_OK;
+    }else{
+        AsterStatus status=ASTER_OK;
+        /* Shadow and SVG instance selectors can traverse different parents. */
+        if(!tree && !request->part_count && !request->host &&
+           !css_selector_may_match_ancestors(rule->selector,node,&request->ancestors))return ASTER_OK;
+        specificity=0;
+        bool matched=!request->parts_only && css_rule_specificity(rule->selector,node,&d->selectors,request->host,tree,
+                                          request->pseudo,d->validity_memo,reads,&specificity,&status);
+        if(rule->selector->has_parts)for(size_t j=0;j<request->part_count && status==ASTER_OK;++j){
+            uint64_t weight;
+            if(css_part_specificity(rule->selector,&request->parts[j],&d->selectors,request->host,
+                                    request->pseudo,d->validity_memo,reads,&weight,&status)){
+                if(!matched || weight>specificity)specificity=weight;
+                matched=true;
+            }
+        }
+        if(status!=ASTER_OK)return status;
+        if(!matched)return ASTER_OK;
+    }
+    request->matched=true;
+    uint32_t order=css_layer_order(request->layers,sheet,css_rule_enclosing_layer(sheet,rule));
+    if(request->reuse){
+        AsterStatus status=css_reuse_match(request->reuse,sheet,(uint32_t)i,origin,order,specificity);
+        if(status!=ASTER_OK)return status;
+        if(request->reuse->probe)return ASTER_OK;
+    }
+    css_cascade_layer(d->cascade,order);
+    AsterStatus status=css_cascade_apply_rule(d->cascade,origin,sheet,rule,specificity);
+    css_cascade_layer(d->cascade,UINT32_MAX);
+    return status;
+}
 static AsterStatus apply_one(CssSheet *sheet,void *context)
 {
-    ApplySheet *request=context;CssDocumentStyle *d=request->d;CssOrigin origin=request->origin;AsterNode *node=request->node;
+    ApplySheet *request=context;CssDocumentStyle *d=request->d;AsterNode *node=request->node;
     if(request->parts_only && !sheet->has_parts)return ASTER_OK;
     if(sheet->has_containers)d->has_containers=true;
     d->relational_attributes|=sheet->relational_attributes;
@@ -1374,6 +1600,35 @@ static AsterStatus apply_one(CssSheet *sheet,void *context)
     NodeStyle *origin_style=node->style_data;
     CssInputReads *reads=d->busy && origin_style && request->pseudo!=CSS_PSEUDO_SELECTION
         ? &origin_style->input_reads : NULL;
+    if(!request->ancestors.ready && !request->host && !request->part_count
+#if SVG_ENABLE
+       && !request->tree
+#endif
+       ){
+        AsterNode *lp=node->parent;
+        if(!lp || lp->type!=ASTER_NODE_ELEMENT){
+            memset(request->ancestors.classes,0,sizeof(request->ancestors.classes));
+            request->ancestors.ready=true;
+        }else if(lp->style_data && ((NodeStyle *)lp->style_data)->descendant_classes_gen==d->generation){
+            memcpy(request->ancestors.classes,((NodeStyle *)lp->style_data)->descendant_classes,sizeof(request->ancestors.classes));
+            request->ancestors.ready=true;
+        }
+    }
+    if(!request->parts_only && !request->part_count){
+        if(!request->has_node_keys){
+            css_node_keys_collect(node,&request->node_keys);
+            request->has_node_keys=true;
+        }
+        uint16_t map_rules[512];
+        size_t map_count=0;
+        if(css_rule_map_collect(sheet,&request->node_keys,request->pseudo,map_rules,512,&map_count)){
+            for(size_t m=0;m<map_count;++m){
+                AsterStatus st=apply_rule_at(sheet,request,map_rules[m],pseudo_bit,false,reads);
+                if(st!=ASTER_OK)return st;
+            }
+            return ASTER_OK;
+        }
+    }
     uint64_t features=0;
     if(!request->parts_only){
         if(!request->has_node_features){
@@ -1391,53 +1646,8 @@ static AsterStatus apply_one(CssSheet *sheet,void *context)
         while(candidates){
             size_t i=first+first_rule_bit(candidates);
             candidates&=candidates-1;
-            CssRule *rule=&sheet->rules[i];
-            if(!indexed && pseudo_bit && !(rule->selector->pseudo_mask&pseudo_bit))continue;
-            if(rule->excluded_by_group || (request->parts_only && !rule->selector->has_parts))continue;
-            if(sheet->has_containers && !container_rules_match(d,sheet,rule,node))continue;
-            uint64_t specificity;
-            if(!request->pseudo && node->style_data){
-                NodeStyle *entry=node->style_data;
-                if(rule->local_effect_only)entry->background_states|=rule->selector->subject_states;
-                else entry->other_states|=rule->selector->subject_states;
-            }
-            const struct CssSelectorTree *tree=NULL;
-#if SVG_ENABLE
-            tree=request->tree;
-#endif
-            if(!tree && request->reuse && request->reuse->probe && request->reuse->same_document &&
-               !rule->selector->interaction_sensitive && css_reuse_sheet_known(request->reuse,sheet)){
-                if(!css_reuse_static_match(request->reuse,sheet,(uint32_t)i,origin,&specificity))continue;
-            }else{
-                AsterStatus status=ASTER_OK;
-                /* Shadow and SVG instance selectors can traverse different parents. */
-                if(!tree && !request->part_count && !request->host &&
-                   !css_selector_may_match_ancestors(rule->selector,node,&request->ancestors))continue;
-                specificity=0;
-                bool matched=!request->parts_only && css_rule_specificity(rule->selector,node,&d->selectors,request->host,tree,
-                                                  request->pseudo,d->validity_memo,reads,&specificity,&status);
-                if(rule->selector->has_parts)for(size_t j=0;j<request->part_count && status==ASTER_OK;++j){
-                    uint64_t weight;
-                    if(css_part_specificity(rule->selector,&request->parts[j],&d->selectors,request->host,
-                                            request->pseudo,d->validity_memo,reads,&weight,&status)){
-                        if(!matched || weight>specificity)specificity=weight;
-                        matched=true;
-                    }
-                }
-                if(status!=ASTER_OK)return status;
-                if(!matched)continue;
-            }
-            request->matched=true;
-            uint32_t order=css_layer_order(request->layers,sheet,css_rule_enclosing_layer(sheet,rule));
-            if(request->reuse){
-                AsterStatus status=css_reuse_match(request->reuse,sheet,(uint32_t)i,origin,order,specificity);
-                if(status!=ASTER_OK)return status;
-                if(request->reuse->probe)continue;
-            }
-            css_cascade_layer(d->cascade,order);
-            AsterStatus status=css_cascade_apply_rule(d->cascade,origin,sheet,rule,specificity);
-            css_cascade_layer(d->cascade,UINT32_MAX);
-            if (status!=ASTER_OK) return status;
+            AsterStatus st=apply_rule_at(sheet,request,i,pseudo_bit,indexed,reads);
+            if(st!=ASTER_OK)return st;
         }
     }
     return ASTER_OK;
@@ -2051,6 +2261,9 @@ static bool retain_pseudos(CssDocumentStyle *d,NodeStyle *origin,uint64_t previo
 static AsterStatus compute_pseudos(CssDocumentStyle *d,NodeStyle *origin,CssComputeEnvironment *env,
     uint64_t previous,unsigned pass,bool animation_only,bool *actual_pass)
 {
+    CssNodeKeys shared_keys={0};
+    bool have_shared_keys=false;
+    CssAncestorFilter shared_anc={0};
     for(CssPseudo pseudo=CSS_PSEUDO_BEFORE;pseudo<=CSS_PSEUDO_SELECTION;++pseudo){
         if(pseudo==CSS_PSEUDO_PLACEHOLDER && !dom_has_placeholder(origin->node) && !pseudo_entry(origin,pseudo))continue;
         if(pseudo==CSS_PSEUDO_SPIN_BUTTON && !dom_number_input(origin->node) && !pseudo_entry(origin,pseudo))continue;
@@ -2061,11 +2274,17 @@ static AsterStatus compute_pseudos(CssDocumentStyle *d,NodeStyle *origin,CssComp
         if(pseudo==CSS_PSEUDO_SELECTION && !pseudo_entry(origin,pseudo))continue;
         NodeStyle *data=pseudo_entry(origin,pseudo);
         if(!data && !(d->pseudo_mask&(1u<<pseudo)))continue;
+        if(!have_shared_keys){
+            css_node_keys_collect(origin->node,&shared_keys);
+            have_shared_keys=true;
+        }
         css_cascade_reset(d->cascade);
-        ApplySheet request={.d=d,.origin=CSS_ORIGIN_UA,.node=origin->node,.pseudo=pseudo};
+        ApplySheet request={.d=d,.origin=CSS_ORIGIN_UA,.node=origin->node,.pseudo=pseudo,
+            .ancestors=shared_anc,.node_keys=shared_keys,.has_node_keys=true};
         AsterStatus status=apply_user_agent(&request);request.origin=CSS_ORIGIN_AUTHOR;
         if(status==ASTER_OK)status=apply_host_rules(&request);
         if(status==ASTER_OK)status=apply_tree_rules(&request);
+        if(request.ancestors.ready && !shared_anc.ready)shared_anc=request.ancestors;
         if(status!=ASTER_OK)return status;
         if(!data && !request.matched)continue;
         if(!data){status=add_pseudo(d,origin,pseudo,&data);if(status!=ASTER_OK)return status;}
@@ -3031,10 +3250,16 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
             if (n->type!=ASTER_NODE_ELEMENT) continue;
             if(probe)++probe->style_nodes;
             NodeStyle *data; status=entry(d,n,&data); if (status!=ASTER_OK) break;
+            if(!pass && !dom_shadow_root(n))seed_descendant_classes(d,data,n);
             if (n->parent==root) d->selectors.scope=n;
             AsterNode *inherited=dom_flat_parent(n);
             NodeStyle *parent=inherited?inherited->style_data:NULL;
-            if(d->has_containers && !pass && data->style_parent && data->style_parent!=parent)++d->reuse_epoch;
+            if(d->has_containers && !pass && data->style_parent && data->style_parent!=parent && n->first){
+                for(AsterNode *sub=dom_flat_first(n);sub;sub=style_next(sub,n)){
+                    if(sub->type==ASTER_NODE_ELEMENT && sub->style_data)
+                        css_reuse_forget(d,(NodeStyle *)sub->style_data);
+                }
+            }
             bool eligible=reuse_allowed && (!dom_is(n,"img") || dom_image_dimensions(n)==n) && !dom_shadow_root(n) && !animation_only && !has_web_effect_target(d,n) && css_reuse_eligible(data);
             CssReuseScan scan={0};bool reused=false,vis_pe_fast=false,vis_pe_changed=false,vars_fast=false;
             bool cached=eligible && css_reuse_probe(d,data,parent,&scan);

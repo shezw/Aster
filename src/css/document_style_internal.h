@@ -72,6 +72,8 @@ typedef struct NodeStyle {
     uint32_t order_index;
     uint32_t chain_id;
     uint64_t motion_sample_tick;
+    uint64_t descendant_classes[4];
+    uint64_t descendant_classes_gen;
     bool in_motion_list,motion_sync_needed,sig_static_safe,sig_no_pseudos,chain_has_state;
 } NodeStyle;
 #if SVG_ENABLE
@@ -130,7 +132,7 @@ struct CssDocumentStyle {
     uint64_t attribute_scope_desc[64];
     uint8_t attribute_scope_flags[64];
     bool attribute_scope_has_state;
-    bool inv_has_class_attr,inv_has_style_attr,inv_has_has,inv_has_tree_structural,has_custom_keyframes;
+    bool inv_has_class_attr,inv_has_style_attr,inv_has_rel_style,inv_has_rel_empty,inv_has_has,inv_has_tree_structural,has_custom_keyframes;
     CssSheetCache *sheet_cache;
     bool sheet_cache_probed;
     NodeStyle *motion_nodes_head,*motion_nodes_tail;

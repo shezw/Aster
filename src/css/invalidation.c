@@ -77,29 +77,134 @@ static bool attr_eq_ci(AsterStringView s,const char *lit)
     return true;
 }
 
+static uint64_t compound_direct_features(const AsterSelector *sel,uint32_t comp_idx)
+{
+    uint64_t f=0;
+    for(uint32_t ti=sel->compounds[comp_idx].first;ti!=SEL_NONE;ti=sel->tests[ti].next){
+        const SelTest *t=&sel->tests[ti];
+        if(t->kind==SEL_TYPE || t->kind==SEL_ID || t->kind==SEL_CLASS || t->kind==SEL_ATTRIBUTE){
+            AsterStringView nm={sel->strings.data+t->name.offset,t->name.length};
+            if(nm.length)f|=css_selector_feature(t->kind,nm);
+        }
+    }
+    return f;
+}
+static uint32_t has_key_hash(SelKind kind,AsterStringView value)
+{
+    uint32_t h=UINT32_C(2166136261)^((uint32_t)kind*UINT32_C(0x9e3779b1));
+    for(size_t i=0;i<value.length;++i){
+        unsigned char c=(unsigned char)value.data[i];
+        if(c>='A' && c<='Z')c=(unsigned char)(c+32);
+        h^=c;
+        h*=UINT32_C(16777619);
+    }
+    return h?h:1u;
+}
+static uint32_t compound_best_key(const AsterSelector *sel,uint32_t comp_idx,uint32_t *out_prio)
+{
+    uint32_t best_prio=0,best_h=0;
+    size_t best_len=0;
+    for(uint32_t ti=sel->compounds[comp_idx].first;ti!=SEL_NONE;ti=sel->tests[ti].next){
+        const SelTest *t=&sel->tests[ti];
+        uint32_t prio=0;
+        if(t->kind==SEL_ID)prio=4;
+        else if(t->kind==SEL_CLASS)prio=3;
+        else if(t->kind==SEL_ATTRIBUTE)prio=2;
+        else if(t->kind==SEL_TYPE)prio=1;
+        if(!prio)continue;
+        AsterStringView nm={sel->strings.data+t->name.offset,t->name.length};
+        if(!nm.length)continue;
+        if(prio>best_prio || (prio==best_prio && prio==3 && nm.length>best_len)){
+            best_prio=prio;best_len=nm.length;best_h=has_key_hash(t->kind,nm);
+        }
+    }
+    if(out_prio)*out_prio=best_prio;
+    return best_h;
+}
+static bool sublist_contains_empty(const AsterSelector *sel,uint32_t list_idx)
+{
+    if(list_idx==SEL_NONE)return false;
+    for(uint32_t bi=sel->lists[list_idx].first;bi!=SEL_NONE;bi=sel->branches[bi].next){
+        for(uint32_t ci=sel->branches[bi].last;ci!=SEL_NONE;ci=sel->compounds[ci].previous){
+            for(uint32_t ti=sel->compounds[ci].first;ti!=SEL_NONE;ti=sel->tests[ti].next){
+                const SelTest *t=&sel->tests[ti];
+                if(t->kind==SEL_EMPTY)return true;
+                if((t->kind==SEL_IS || t->kind==SEL_WHERE || t->kind==SEL_NOT || t->kind==SEL_HAS) &&
+                   t->sublist!=SEL_NONE && sublist_contains_empty(sel,t->sublist))return true;
+            }
+        }
+    }
+    return false;
+}
+static bool add_has_entry(Aster *owner,CssInvalidationSet *set,uint64_t subj_feat,uint32_t subj_key,
+                          uint64_t inner_feat,bool lateral,bool has_empty)
+{
+    if(set->has_entries_overflow)return true;
+    for(uint16_t i=0;i<set->has_entry_count;++i){
+        if(set->has_entries[i].subj_feat==subj_feat && set->has_entries[i].subj_key==subj_key &&
+           set->has_entries[i].inner_feat==inner_feat){
+            if(lateral)set->has_entries[i].lateral=true;
+            if(has_empty)set->has_entries[i].has_empty=true;
+            return true;
+        }
+    }
+    if(set->has_entry_count>=CSS_INV_MAX_HAS_RULES){set->has_entries_overflow=true;return true;}
+    if(set->has_entry_count==set->has_entry_capacity){
+        uint16_t ncap=set->has_entry_capacity?(uint16_t)(set->has_entry_capacity*2u):16u;
+        if(ncap>CSS_INV_MAX_HAS_RULES)ncap=CSS_INV_MAX_HAS_RULES;
+        CssHasEntry *next=aster_reallocate(owner,set->has_entries,(size_t)ncap*sizeof(*next));
+        if(!next){set->has_entries_overflow=true;return true;}
+        set->has_entries=next;set->has_entry_capacity=ncap;
+    }
+    set->has_entries[set->has_entry_count++]=(CssHasEntry){subj_feat,inner_feat,subj_key,lateral,has_empty};
+    return true;
+}
+static void record_has_sublist(Aster *owner,CssInvalidationSet *set,const AsterSelector *sel,
+                               uint32_t sublist,uint64_t subj_feat,uint32_t subj_key)
+{
+    if(sublist==SEL_NONE){add_has_entry(owner,set,subj_feat,subj_key,0,true,true);return;}
+    bool any_empty=sublist_contains_empty(sel,sublist);
+    for(uint32_t bi=sel->lists[sublist].first;bi!=SEL_NONE;bi=sel->branches[bi].next){
+        const SelBranch *br=&sel->branches[bi];
+        bool lateral=(br->axis=='+' || br->axis=='~');
+        bool has_inner_sib=false;
+        for(uint32_t ci=br->last;ci!=SEL_NONE;ci=sel->compounds[ci].previous){
+            unsigned char rel=sel->compounds[ci].relation;
+            if(rel=='+' || rel=='~'){has_inner_sib=true;break;}
+        }
+        uint64_t inner_feat=has_inner_sib?0:compound_direct_features(sel,br->last);
+        add_has_entry(owner,set,subj_feat,subj_key,inner_feat,lateral,any_empty);
+    }
+}
 static bool walk_list(Aster *owner,CssInvalidationSet *set,const AsterSelector *sel,uint32_t list_idx,
+                      uint64_t enclosing_feat,uint32_t enclosing_key,uint32_t enclosing_prio,
                       uint8_t outer_flags,uint64_t outer_desc,uint8_t outer_any,bool in_has);
 
 static bool record_test(Aster *owner,CssInvalidationSet *set,const AsterSelector *sel,const SelTest *t,
+                        uint64_t host_comp_feat,uint32_t host_comp_key,uint32_t host_comp_prio,
                         uint8_t flags,uint64_t desc_features,uint8_t desc_any,bool in_has)
 {
     if(t->kind==SEL_HAS){
         set->has_has_selector=true;
         set->has_tree_structural_selector=true;
-        return t->sublist==SEL_NONE || walk_list(owner,set,sel,t->sublist,CSS_INV_WHOLE_DOC,0,CSS_INV_DESC_ANY,true);
+        record_has_sublist(owner,set,sel,t->sublist,in_has?0:host_comp_feat,in_has?0:host_comp_key);
+        return t->sublist==SEL_NONE || walk_list(owner,set,sel,t->sublist,0,0,0,CSS_INV_WHOLE_DOC,0,CSS_INV_DESC_ANY,true);
     }
+    if(in_has && t->kind==SEL_EMPTY)set->has_rel_empty=true;
     if((t->kind>=SEL_EMPTY && t->kind<=SEL_NTH_LAST_TYPE) || t->kind==SEL_DEFAULT){
         set->has_tree_structural_selector=true;
     }
     if(t->kind==SEL_NTH_CHILD || t->kind==SEL_NTH_LAST_CHILD){
         if(t->sublist!=SEL_NONE){
             uint8_t nf=(uint8_t)(flags | CSS_INV_SIBLINGS | CSS_INV_DESCENDANTS | CSS_INV_DESC_ANY);
-            return walk_list(owner,set,sel,t->sublist,nf,0,CSS_INV_DESC_ANY,in_has);
+            return walk_list(owner,set,sel,t->sublist,0,0,0,nf,0,CSS_INV_DESC_ANY,in_has);
         }
         return true;
     }
     if(t->kind==SEL_IS || t->kind==SEL_WHERE || t->kind==SEL_NOT || t->kind==SEL_HOST){
-        return t->sublist==SEL_NONE || walk_list(owner,set,sel,t->sublist,flags,desc_features,desc_any,in_has);
+        return t->sublist==SEL_NONE || walk_list(owner,set,sel,t->sublist,
+            in_has?0:host_comp_feat,in_has?0:host_comp_key,in_has?0:host_comp_prio,
+            flags,desc_features,desc_any,in_has);
     }
     uint8_t eff=in_has ? CSS_INV_WHOLE_DOC : flags;
     uint64_t eff_desc=0;
@@ -117,7 +222,10 @@ static bool record_test(Aster *owner,CssInvalidationSet *set,const AsterSelector
         AsterStringView name={sel->strings.data+t->name.offset,t->name.length};
         if(t->kind==SEL_ATTRIBUTE){
             if(attr_eq_ci(name,"class"))set->has_class_attr_selector=true;
-            else if(attr_eq_ci(name,"style"))set->has_style_attr_selector=true;
+            else if(attr_eq_ci(name,"style")){
+                set->has_style_attr_selector=true;
+                if(in_has)set->has_rel_style_attr=true;
+            }
         }
         uint64_t key=css_invalidation_key(t->kind,name);
         return inv_add_key(owner,set,key,eff,eff_desc);
@@ -125,16 +233,38 @@ static bool record_test(Aster *owner,CssInvalidationSet *set,const AsterSelector
     return true;
 }
 
+static uint32_t branch_ancestor_best_key(const AsterSelector *sel,uint32_t comp_idx,uint32_t *out_prio)
+{
+    uint32_t best_prio=0,best_h=0;
+    for(uint32_t ci=comp_idx;ci!=SEL_NONE;){
+        uint32_t lp=0,lk=compound_best_key(sel,ci,&lp);
+        if(lp>best_prio){best_prio=lp;best_h=lk;}
+        unsigned char rel=sel->compounds[ci].relation;
+        if(rel!=' ' && rel!='>')break;
+        ci=sel->compounds[ci].previous;
+    }
+    if(out_prio)*out_prio=best_prio;
+    return best_h;
+}
 static bool walk_compound(Aster *owner,CssInvalidationSet *set,const AsterSelector *sel,uint32_t comp_idx,
+                          uint64_t enclosing_feat,uint32_t enclosing_key,uint32_t enclosing_prio,
                           uint8_t flags,uint64_t desc_features,uint8_t desc_any,bool in_has)
 {
+    uint64_t cf=0;
+    uint32_t ck=0,cp=0;
+    if(!in_has){
+        cf=enclosing_feat | compound_direct_features(sel,comp_idx);
+        uint32_t lp=0,lk=branch_ancestor_best_key(sel,comp_idx,&lp);
+        if(lp>enclosing_prio){ck=lk;cp=lp;}else{ck=enclosing_key;cp=enclosing_prio;}
+    }
     for(uint32_t ti=sel->compounds[comp_idx].first;ti!=SEL_NONE;ti=sel->tests[ti].next){
-        if(!record_test(owner,set,sel,&sel->tests[ti],flags,desc_features,desc_any,in_has))return false;
+        if(!record_test(owner,set,sel,&sel->tests[ti],cf,ck,cp,flags,desc_features,desc_any,in_has))return false;
     }
     return true;
 }
 
 static bool walk_list(Aster *owner,CssInvalidationSet *set,const AsterSelector *sel,uint32_t list_idx,
+                      uint64_t enclosing_feat,uint32_t enclosing_key,uint32_t enclosing_prio,
                       uint8_t outer_flags,uint64_t outer_desc,uint8_t outer_any,bool in_has)
 {
     for(uint32_t bi=sel->lists[list_idx].first;bi!=SEL_NONE;bi=sel->branches[bi].next){
@@ -160,7 +290,9 @@ static bool walk_list(Aster *owner,CssInvalidationSet *set,const AsterSelector *
                 if(crossed_sib)flags|=CSS_INV_SIBLINGS;
                 if(!flags)flags=CSS_INV_SELF;
             }
-            if(!walk_compound(owner,set,sel,ci,flags,target_feat,target_any,in_has))return false;
+            bool is_last=(ci==br->last);
+            if(!walk_compound(owner,set,sel,ci,is_last?enclosing_feat:0,is_last?enclosing_key:0,is_last?enclosing_prio:0,
+                              flags,target_feat,target_any,in_has))return false;
 
             unsigned char rel=sel->compounds[ci].relation;
             ci=sel->compounds[ci].previous;
@@ -185,7 +317,7 @@ CssInvalidationSet *css_sheet_invalidation(CssSheet *sheet)
     for(size_t i=0;i<sheet->rule_count;++i){
         const CssRule *rule=&sheet->rules[i];
         if(rule->kind!=CSS_STYLE_RULE || !rule->selector)continue;
-        if(!walk_list(owner,set,rule->selector,rule->selector->root,0,0,0,false)){
+        if(!walk_list(owner,set,rule->selector,rule->selector->root,0,0,0,0,0,0,false)){
             css_invalidation_destroy(owner,set);
             return NULL;
         }
@@ -199,6 +331,7 @@ void css_invalidation_destroy(Aster *owner,CssInvalidationSet *set)
     if(!set)return;
     if(!set->borrowed){
         aster_free(owner,set->entries);
+        aster_free(owner,set->has_entries);
         aster_free(owner,set);
     }
 }

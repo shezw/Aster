@@ -575,9 +575,17 @@ void dom_commit_data(AsterNode *n,HtmlBuffer *next,uint32_t offset,uint32_t remo
     dom_edit_children(n->parent);
     if(was_empty && (!n->parent || n->parent->view_slot || (n->parent->dom_flags & DOM_TAG_STYLE_LINK) ||
        (n->parent->ns==ASTER_NS_SVG && n->parent->name.length==5 && !strcmp(html_string(&n->parent->name),"style")))){
-        if(n->parent && n->parent->style_data && n->document->style_sheet_change && !strcmp(html_string(&n->parent->name),"style"))
-            n->document->style_sheet_change(n->document->style,n->parent,NULL);
-        dom_changed(n->document);
+        bool is_style_parent=n->parent && ((n->parent->dom_flags & DOM_TAG_STYLE_LINK) ||
+            (n->parent->ns==ASTER_NS_SVG && n->parent->name.length==5 && !strcmp(html_string(&n->parent->name),"style")));
+        if(is_style_parent){
+            if(n->parent->style_data && n->document->style_sheet_change && !strcmp(html_string(&n->parent->name),"style"))
+                n->document->style_sheet_change(n->document->style,n->parent,NULL);
+            dom_changed(n->document);
+        }else if(n->parent){
+            dom_text_changed(n->document,n->parent,n);
+        }else{
+            dom_changed_dom(n->document);
+        }
     }else dom_text_data_changed(n->document,n->parent,n);
 }
 AsterStatus aster_node_set_data(AsterNode *n,const char *data,size_t length)

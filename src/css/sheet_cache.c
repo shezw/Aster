@@ -526,6 +526,9 @@ static AsterStatus deserialize_sheet(Aster *owner,const unsigned char *payload,s
         inv->has_class_attr_selector=(sh.inv_flags&1u)!=0;
         inv->has_style_attr_selector=(sh.inv_flags&2u)!=0;
         inv->has_has_selector=(sh.inv_flags&4u)!=0;
+        inv->has_entries_overflow=inv->has_has_selector;
+        inv->has_rel_style_attr=inv->has_style_attr_selector && inv->has_has_selector;
+        inv->has_rel_empty=inv->has_has_selector;
         sheet->invalidation=inv;
         for(unsigned k=0;k<CSS_INV_STATE_SLOTS;++k){
             AstcInvEntry we;
@@ -1492,6 +1495,9 @@ static AsterStatus deserialize_pbt_sheet(Aster *owner,const unsigned char *paylo
         inv->has_class_attr_selector=(hflags[2]&1u)!=0;
         inv->has_style_attr_selector=(hflags[2]&2u)!=0;
         inv->has_has_selector=(hflags[2]&4u)!=0;
+        inv->has_entries_overflow=inv->has_has_selector;
+        inv->has_rel_style_attr=inv->has_style_attr_selector && inv->has_has_selector;
+        inv->has_rel_empty=inv->has_has_selector;
         sheet->invalidation=inv;
         uint32_t sm=0;
         if(!br_uvar(&r,&sm))goto fail_invalid;
