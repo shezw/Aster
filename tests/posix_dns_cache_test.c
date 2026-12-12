@@ -86,8 +86,8 @@ int main(void)
     uint16_t port,dns_port;
     int listener=local_socket(SOCK_STREAM,&port),dns=local_socket(SOCK_DGRAM,&dns_port);
     CHECK(listen(listener,32)==0);
-    PosixNetwork network={.owner=owner,.resolver_port=dns_port,.timeout=1000000000,.attempts=1};
-    CHECK(posix_address("127.0.0.1",&network.resolver));
+    PosixNetwork network={.owner=owner,.resolver_port=dns_port,.resolver_count=1,.timeout=1000000000,.attempts=1};
+    CHECK(posix_address("127.0.0.1",&network.resolvers[0]));
     owner->config.platform.now_ns=clock_read;
     size_t baseline=memory.bytes;
     PosixConnection c=open_name(&network,"Shop.Test.",port);
@@ -152,6 +152,19 @@ int main(void)
     network.attempts=1;
     c=open_name(&network,"unanswered.test",port);(void)receive_query(dns,&c);
     now+=network.timeout;CHECK(posix_dns_poll(&c)==ASTER_TIMEOUT);close_name(&c);
+    /* Multi-resolver failover on SERVFAIL & sticky preferred_resolver. */
+    network.resolver_count=2;
+    CHECK(posix_address("127.0.0.1",&network.resolvers[1]));
+    network.preferred_resolver=0;
+    c=open_name(&network,"failover.test",port);
+    Reply servfail=receive_query(dns,&c);
+    servfail.bytes[3]=(unsigned char)((servfail.bytes[3]&0xf0)|2); /* RCODE=SERVFAIL */
+    respond(dns,&servfail,0,0);
+    CHECK(posix_dns_poll(&c)==ASTER_BUSY);
+    answer_a(dns,&c,60);
+    CHECK(network.preferred_resolver==1);
+    close_name(&c);
+    network.resolver_count=1;network.preferred_resolver=0;
     CHECK(posix_dns_retained(&network)==memory.bytes-baseline);
     posix_dns_cache_clear(&network);CHECK(memory.bytes==baseline && !posix_dns_retained(&network));
     OK(aster_destroy(owner));CHECK(!memory.bytes && !memory.blocks);

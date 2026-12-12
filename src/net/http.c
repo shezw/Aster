@@ -195,18 +195,33 @@ static AsterStatus receive_available(HttpRequest *r,uint64_t started)
 {
     NetSystem *s=r->system;
     Aster *a=s->owner;
+#if MCU_OPTIMIZE
     unsigned char bytes[4096];
-    for(unsigned i=0;i<8;++i){
+    const unsigned max_iters=8u;
+    const uint64_t slice_ns=UINT64_C(1000000);
+#else
+    bool desktop_tier=aster_memory_stats(a).limit_bytes>16u*1024u*1024u;
+    unsigned char bytes[16384];
+    const size_t chunk_cap=desktop_tier?sizeof(bytes):4096u;
+    const unsigned max_iters=desktop_tier?64u:8u;
+    const uint64_t slice_ns=desktop_tier?UINT64_C(3000000):UINT64_C(1000000);
+#endif
+    for(unsigned i=0;i<max_iters;++i){
         size_t count=0;
         AsterStatus status;
+#if MCU_OPTIMIZE
+        const size_t read_cap=sizeof(bytes);
+#else
+        const size_t read_cap=chunk_cap;
+#endif
 #if TLS_ENABLE
-        if(r->tls)status=net_tls_read(r->tls,bytes,sizeof(bytes),&count,&r->tls_error);
+        if(r->tls)status=net_tls_read(r->tls,bytes,read_cap,&count,&r->tls_error);
         else
 #endif
-        status=s->transport.read(s->transport.context,r->connection,bytes,sizeof(bytes),&count);
+        status=s->transport.read(s->transport.context,r->connection,bytes,read_cap,&count);
         if(status==ASTER_EOF && !r->reused)return http_parse(r,NULL,0,true);
         if(status!=ASTER_OK)return status;
-        if(!count || count>sizeof(bytes))return ASTER_IO;
+        if(!count || count>read_cap)return ASTER_IO;
         if(r->reused){r->reused=false;if(!r->conditional_offset)net_buffer_free(a,&r->output);}
         s->stats.received_bytes+=count;
         status=http_parse(r,bytes,count,false);
@@ -214,7 +229,7 @@ static AsterStatus receive_available(HttpRequest *r,uint64_t started)
         if(r->progress || (r->headers_completion && r->final_headers && !r->headers_sent))break;
         uint64_t now=aster_now_ns(a);
         if(now>=r->deadline)return ASTER_TIMEOUT;
-        if(now-started>=UINT64_C(1000000))break;
+        if(now-started>=slice_ns)break;
     }
     return ASTER_OK;
 }

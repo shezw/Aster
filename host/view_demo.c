@@ -543,6 +543,7 @@ int main(int argc,char **argv)
 #endif
 #if defined(ASTER_NETWORK_HOST)
     const char *connect_proxy=NULL,*ca_path=NULL,*network_cache=NULL;
+    int dns_profile=0; /* 0=compile-time default, 1=system, 2=global, 3=apac */
 #endif
     bool network=true,remote_local=true,trace_navigation=false,trace_images=false,timed=false;
     char **click_targets=NULL;size_t click_count=0;
@@ -594,6 +595,13 @@ int main(int argc,char **argv)
         else if (!strcmp(argv[i],"--cache-dir") && i+1<argc)network_cache=argv[++i];
         else if (!strcmp(argv[i],"--connect-proxy") && i+1<argc)connect_proxy=argv[++i];
         else if (!strcmp(argv[i],"--ca") && i+1<argc)ca_path=argv[++i];
+        else if (!strcmp(argv[i],"--dns-profile") && i+1<argc) {
+            const char *dp=argv[++i];
+            if (!strcmp(dp,"system")) dns_profile=1;
+            else if (!strcmp(dp,"global")) dns_profile=2;
+            else if (!strcmp(dp,"apac")) dns_profile=3;
+            else return 2;
+        }
 #endif
 #if defined(ASTER_EMB_DEMO)
         else if (!strcmp(argv[i],"--mock-emb"))mock_emb=true;
@@ -680,7 +688,7 @@ int main(int argc,char **argv)
         "[--storage-profile file | --private-storage] "
 #endif
 #if defined(ASTER_NETWORK_HOST)
-        "[--cache-dir directory] [--connect-proxy http://host:port] "
+        "[--cache-dir directory] [--connect-proxy http://host:port] [--dns-profile system|global|apac] "
 #endif
         "[--budget-mib 8|16|unlimited] [--reserved bytes] [--headless] [--mock-emb] [--escape-quit] [--trace-navigation] [--trace-boxes selector] [--trace-fragment decoded-name] [--ca roots.pem] [--language BCP47-tag] [--deny-remote-local] [--dump output.argb] [--record events.ainp] [--replay events.ainp | --timed-replay events.ainp] [--frame-trace output.trace [--frame-trace-region X,Y,W,H]]\n",stderr); return 2; }
     bool url_entry=entry && strstr(entry,"://");
@@ -747,7 +755,7 @@ int main(int argc,char **argv)
             }
         }
     }
-    setup.ca=ca_path;setup.connect_proxy=connect_proxy;
+    setup.ca=ca_path;setup.connect_proxy=connect_proxy;setup.dns_profile=dns_profile;
 #endif
 #if defined(ASTER_EMB_DEMO)
     setup.mock_emb=mock_emb;

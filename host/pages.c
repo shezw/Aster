@@ -16,7 +16,8 @@ AsterStatus host_page_install(HostPageSetup *setup,Aster *owner)
     AsterStatus status=ASTER_OK;
 #if defined(ASTER_NETWORK_HOST)
     uint64_t timeout_ms=(setup->config.memory_limit==SIZE_MAX)?30000u:15000u;
-    status=host_network_install_ex(owner,setup->network,setup->ca,setup->connect_proxy,setup->proxy_bypass_loopback,timeout_ms,&setup->config);
+    status=host_network_install_ex(owner,setup->network,setup->ca,setup->connect_proxy,setup->proxy_bypass_loopback,
+                                   (AsterPosixDnsProfile)setup->dns_profile,timeout_ms,&setup->config);
 #endif
 #if defined(ASTER_EMB_DEMO)
     if(status==ASTER_OK && setup->mock_emb)status=aster_emb_mock_install(owner,1000000);

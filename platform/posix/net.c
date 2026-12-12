@@ -155,8 +155,29 @@ static void destroyed(void *context)
 #endif
     posix_dns_cache_clear(n);aster_free(n->owner,n->proxy_host);aster_free(n->owner,n);
 }
+static void add_resolver_list(PosixNetwork *n, const char *const *addrs, size_t count)
+{
+    for (size_t i = 0; i < count && n->resolver_count < 8u; ++i) {
+        PosixAddress a;
+        if (posix_address(addrs[i], &a)) n->resolvers[n->resolver_count++] = a;
+    }
+}
+static void load_builtin_dns_profile(PosixNetwork *n, AsterPosixDnsProfile profile)
+{
+    static const char *const global_dns[] = {
+        "1.1.1.1", "8.8.8.8", "9.9.9.9", "1.0.0.1", "8.8.4.4"
+    };
+    static const char *const apac_dns[] = {
+        "1.1.1.1", "114.114.114.114", "223.5.5.5", "119.29.29.29", "8.8.8.8", "223.6.6.6"
+    };
+    if (profile == ASTER_POSIX_DNS_APAC) {
+        add_resolver_list(n, apac_dns, sizeof(apac_dns) / sizeof(apac_dns[0]));
+    } else {
+        add_resolver_list(n, global_dns, sizeof(global_dns) / sizeof(global_dns[0]));
+    }
+}
 #ifndef __APPLE__
-static void system_resolver(PosixAddress *out)
+static void system_resolvers(PosixNetwork *n)
 {
     int fd=open("/etc/resolv.conf",O_RDONLY|O_CLOEXEC);if(fd<0)return;
     char line[512];size_t length=0,total=0;bool discard=false;
@@ -170,7 +191,8 @@ static void system_resolver(PosixAddress *out)
             line[length]=0;char *p=line;while(*p==' ' || *p=='\t')++p;
             if(!discard && !strncmp(p,"nameserver",10) && (p[10]==' ' || p[10]=='\t')){
                 p+=10;while(*p==' ' || *p=='\t')++p;char *end=p;while(*end && *end!=' ' && *end!='\t' && *end!='\r' && *end!='#')++end;*end=0;
-                if(posix_address(p,out)){close(fd);return;}
+                PosixAddress addr;
+                if(n->resolver_count<4u && posix_address(p,&addr))n->resolvers[n->resolver_count++]=addr;
             }
             length=0;discard=false;
         }
@@ -186,15 +208,32 @@ AsterStatus aster_posix_network_install(Aster *a,const AsterNetLimits *limits,co
         .timeout=options && options->dns_timeout_ns?options->dns_timeout_ns:UINT64_C(1000000000),
         .attempts=options && options->dns_attempts?options->dns_attempts:2};
     if(n->attempts>10){destroyed(n);return ASTER_INVALID;}
-    if(options && options->dns_server){if(!posix_address(options->dns_server,&n->resolver)){destroyed(n);return ASTER_INVALID;}}
-    else{
-#ifdef __APPLE__
-        n->system_dns=true;
-        if(options && (options->dns_timeout_ns || options->dns_attempts))
-            n->system_dns_budget=n->timeout>UINT64_MAX/n->attempts?UINT64_MAX:n->timeout*n->attempts;
+    if(options && options->dns_server){
+        if(!posix_address(options->dns_server,&n->resolvers[0])){destroyed(n);return ASTER_INVALID;}
+        n->resolver_count=1u;
+    }else{
+        AsterPosixDnsProfile prof=options?options->dns_profile:ASTER_POSIX_DNS_DEFAULT;
+        if(prof==ASTER_POSIX_DNS_DEFAULT){
+#if defined(ASTER_DNS_PROFILE_DEFAULT) && ASTER_DNS_PROFILE_DEFAULT == 1
+            prof=ASTER_POSIX_DNS_GLOBAL;
+#elif defined(ASTER_DNS_PROFILE_DEFAULT) && ASTER_DNS_PROFILE_DEFAULT == 2
+            prof=ASTER_POSIX_DNS_APAC;
 #else
-        system_resolver(&n->resolver);
+            prof=ASTER_POSIX_DNS_SYSTEM;
 #endif
+        }
+        if(prof==ASTER_POSIX_DNS_GLOBAL || prof==ASTER_POSIX_DNS_APAC){
+            load_builtin_dns_profile(n,prof);
+        }else{
+#ifdef __APPLE__
+            n->system_dns=true;
+            if(options && (options->dns_timeout_ns || options->dns_attempts))
+                n->system_dns_budget=n->timeout>UINT64_MAX/n->attempts?UINT64_MAX:n->timeout*n->attempts;
+#else
+            system_resolvers(n);
+            if(!n->resolver_count)load_builtin_dns_profile(n,ASTER_POSIX_DNS_GLOBAL);
+#endif
+        }
     }
     n->proxy_bypass_loopback=options && options->proxy_bypass_loopback;
     AsterStatus configured=posix_proxy_configure(n,options?options->connect_proxy:NULL);

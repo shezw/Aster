@@ -18,6 +18,7 @@ typedef struct {
     AsterConfig config;
     const char *app, *ca, *connect_proxy;
     bool network, mock_emb, cleanup_failed, proxy_bypass_loopback;
+    int dns_profile; /* 0=default(compile-time), 1=system, 2=global, 3=apac */
     void (*wait_tick)(void *ctx, bool navigating);
     void (*on_page_rebound)(void *ctx, struct HostPage *page);
     void *wait_tick_ctx;

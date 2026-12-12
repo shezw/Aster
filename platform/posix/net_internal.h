@@ -22,7 +22,9 @@ typedef struct {
     char *proxy_host;uint16_t proxy_port;
     bool proxy_bypass_loopback;
     struct sqlite3 *file_cache;
-    PosixAddress resolver;
+    PosixAddress resolvers[8];
+    size_t resolver_count;
+    size_t preferred_resolver;
     uint16_t resolver_port;
     uint64_t timeout;
     unsigned attempts;

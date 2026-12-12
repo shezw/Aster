@@ -38,16 +38,17 @@ static const char *host_default_ca_path(void)
     return NULL;
 }
 /* Development-host setup only. Firmware supplies AsterNetTransport directly. */
-static AsterStatus host_network_install_ex(Aster *a,bool enabled,const char *ca_path,const char *proxy,bool proxy_bypass_loopback,uint64_t timeout_ms,const AsterConfig *config)
+static AsterStatus host_network_install_ex(Aster *a,bool enabled,const char *ca_path,const char *proxy,bool proxy_bypass_loopback,AsterPosixDnsProfile dns_profile,uint64_t timeout_ms,const AsterConfig *config)
 {
     if(!enabled)return ASTER_OK;
     AsterNetLimits limits;aster_net_limits_init(&limits);limits.timeout_ns=timeout_ms*UINT64_C(1000000);
     if(config->resource_limit_bytes)limits.response_bytes=config->resource_limit_bytes;
     if(config->memory_limit==SIZE_MAX){
+        limits.requests=16;
         limits.header_count=128;
         limits.header_bytes=64u*1024u;
     }
-    AsterPosixNetOptions options={.connect_proxy=proxy,.proxy_bypass_loopback=proxy_bypass_loopback};
+    AsterPosixNetOptions options={.connect_proxy=proxy,.proxy_bypass_loopback=proxy_bypass_loopback,.dns_profile=dns_profile};
     AsterStatus status=aster_posix_network_install(a,&limits,&options);
     if(status==ASTER_OK && config->memory_limit==SIZE_MAX && aster_http_compiled())
         status=aster_http_set_idle_timeout(a,UINT64_C(15000000000));
@@ -70,6 +71,6 @@ static AsterStatus host_network_install_ex(Aster *a,bool enabled,const char *ca_
 }
 static inline AsterStatus host_network_install(Aster *a,bool enabled,const char *ca_path,const char *proxy,uint64_t timeout_ms,const AsterConfig *config)
 {
-    return host_network_install_ex(a,enabled,ca_path,proxy,false,timeout_ms,config);
+    return host_network_install_ex(a,enabled,ca_path,proxy,false,ASTER_POSIX_DNS_DEFAULT,timeout_ms,config);
 }
 #endif
