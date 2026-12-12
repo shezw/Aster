@@ -9,7 +9,8 @@ add_library(aster_inspector STATIC
   "${aster_root}/src/inspector/inspector_memory.c"
   "${aster_root}/src/inspector/inspector_prof.c"
   "${aster_root}/src/inspector/inspector_page.c"
-  "${aster_root}/src/inspector/inspector_resources.c")
+  "${aster_root}/src/inspector/inspector_resources.c"
+  "${aster_root}/src/inspector/inspector_overlay.c")
 target_include_directories(aster_inspector
   PUBLIC "${aster_root}/include"
   PRIVATE
@@ -52,6 +53,9 @@ if(TARGET aster_posix)
 
   if(TARGET aster_view_demo)
     target_link_libraries(aster_view_demo PRIVATE aster_inspector aster_inspector_posix)
+    if(NOT ASTER_HEADLESS_ONLY)
+      target_sources(aster_view_demo PRIVATE "${aster_root}/host/devtools_window.c")
+    endif()
   endif()
 
   add_executable(aster_inspector_unit_test "${aster_root}/tests/inspector_unit_test.c")

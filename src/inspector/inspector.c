@@ -34,10 +34,10 @@ static void on_frame_committed_cb(void *ctx, const AsterFrameProf *frame)
     }
 
     /* Stream Profiler.frame to subscribed clients respecting frame_every_n. */
-    if (!ins->transport.send_message) return;
     for (size_t i = 0; i < INS_MAX_CLIENTS; ++i) {
         InsClient *cl = &ins->clients[i];
         if (!cl->active || !(cl->subs & INS_SUB_PROFILER_FRAME)) continue;
+        if (!ins_can_send_to_client(ins, cl->client_id)) continue;
         ++cl->frames_seen;
         uint32_t every = cl->frame_every_n ? cl->frame_every_n : 1u;
         if ((cl->frames_seen % every) != 0u) continue;
@@ -49,8 +49,7 @@ static void on_frame_committed_cb(void *ctx, const AsterFrameProf *frame)
         ins_write_frame_prof(&ins->out, frame);
         ins_jw_obj_end(&ins->out);
         if (!ins->out.oom) {
-            (void)ins->transport.send_message(ins->transport.context, cl->client_id,
-                                              ins->out.data, ins->out.len);
+            (void)ins_send_to_client(ins, cl->client_id, ins->out.data, ins->out.len);
         }
     }
 }
@@ -101,6 +100,7 @@ AsterStatus aster_inspector_create(const AsterInspectorConfig *config, AsterInsp
     ins->paused = config->start_paused;
     ins->max_message_bytes = config->max_message_bytes ? config->max_message_bytes : INS_DEFAULT_MAX_MSG;
     ins->next_node_id = 1u;
+    ins->ov_show_box = true;
     aster_prof_copy_str(ins->video_driver, sizeof(ins->video_driver),
                         config->video_driver ? config->video_driver : "meditation");
     ins_jw_init(&ins->out);
@@ -269,14 +269,55 @@ void aster_inspector_client_disconnected(AsterInspector *ins, uint32_t client_id
     if (cl) cl->active = false;
 }
 
+void aster_inspector_set_local_sink(AsterInspector *ins, uint32_t local_client_id,
+                                    AsterInspectorLocalSend send_fn, void *context)
+{
+    if (!ins) return;
+    if (ins->local_client_id && (!send_fn || ins->local_client_id != local_client_id)) {
+        aster_inspector_client_disconnected(ins, ins->local_client_id);
+        ins->ov_hover_node = 0u;
+        ins->ov_selected_node = 0u;
+        ins->ov_pick_mode = false;
+        ins->ov_show_layers = false;
+        ins->ov_show_damage = false;
+        ins->ov_dirty = true;
+    }
+    ins->local_client_id = send_fn ? local_client_id : 0u;
+    ins->local_send = send_fn;
+    ins->local_send_ctx = context;
+    if (send_fn && local_client_id) {
+        aster_inspector_client_connected(ins, local_client_id);
+    }
+}
+
+bool ins_can_send_to_client(const AsterInspector *ins, uint32_t client_id)
+{
+    if (!ins) return false;
+    if (ins->local_send && client_id == ins->local_client_id) return true;
+    return ins->transport.send_message != NULL;
+}
+
+AsterStatus ins_send_to_client(AsterInspector *ins, uint32_t client_id, const char *json, size_t len)
+{
+    if (!ins || !json) return ASTER_INVALID;
+    if (ins->local_send && client_id == ins->local_client_id) {
+        return ins->local_send(ins->local_send_ctx, json, len);
+    }
+    if (ins->transport.send_message) {
+        return ins->transport.send_message(ins->transport.context, client_id, json, len);
+    }
+    return ASTER_OK;
+}
+
 void ins_send_event(AsterInspector *ins, uint32_t sub_mask, const char *method,
                     void (*write_params)(AsterInspector *, InsJsonWriter *, const void *),
                     const void *user)
 {
-    if (!ins || !ins->transport.send_message) return;
+    if (!ins) return;
     bool any = false;
     for (size_t i = 0; i < INS_MAX_CLIENTS; ++i) {
-        if (ins->clients[i].active && (ins->clients[i].subs & sub_mask)) { any = true; break; }
+        if (ins->clients[i].active && (ins->clients[i].subs & sub_mask) &&
+            ins_can_send_to_client(ins, ins->clients[i].client_id)) { any = true; break; }
     }
     if (!any) return;
     ins_jw_reset(&ins->out);
@@ -289,8 +330,7 @@ void ins_send_event(AsterInspector *ins, uint32_t sub_mask, const char *method,
     if (ins->out.oom) return;
     for (size_t i = 0; i < INS_MAX_CLIENTS; ++i) {
         if (ins->clients[i].active && (ins->clients[i].subs & sub_mask)) {
-            (void)ins->transport.send_message(ins->transport.context, ins->clients[i].client_id,
-                                              ins->out.data, ins->out.len);
+            (void)ins_send_to_client(ins, ins->clients[i].client_id, ins->out.data, ins->out.len);
         }
     }
 }
@@ -369,7 +409,8 @@ static uint32_t parse_sub_mask(const InsJsonVal *arr)
         else if (sl == 4 && memcmp(s, "Page", 4) == 0) mask |= INS_SUB_PAGE;
         else if (sl == 15 && memcmp(s, "Memory.pressure", 15) == 0) mask |= INS_SUB_MEMORY;
         else if (sl == 7 && memcmp(s, "Network", 7) == 0) mask |= INS_SUB_NETWORK;
-        else if (sl == 3 && memcmp(s, "all", 3) == 0) mask |= (INS_SUB_PROFILER_FRAME | INS_SUB_CONSOLE | INS_SUB_PAGE | INS_SUB_MEMORY | INS_SUB_NETWORK);
+        else if (sl == 7 && memcmp(s, "Overlay", 7) == 0) mask |= INS_SUB_OVERLAY;
+        else if (sl == 3 && memcmp(s, "all", 3) == 0) mask |= (INS_SUB_PROFILER_FRAME | INS_SUB_CONSOLE | INS_SUB_PAGE | INS_SUB_MEMORY | INS_SUB_NETWORK | INS_SUB_OVERLAY);
     }
     return mask;
 }
@@ -421,6 +462,7 @@ static void write_hello(AsterInspector *ins, InsJsonWriter *w)
     ins_jw_str(w, "Input");
     ins_jw_str(w, "Network");
     ins_jw_str(w, "Resources");
+    ins_jw_str(w, "Overlay");
     ins_jw_arr_end(w);
     ins_jw_obj_end(w);
 }
@@ -541,7 +583,7 @@ AsterStatus aster_inspector_on_message(AsterInspector *ins, uint32_t client_id,
 {
     if (!ins || !json) return ASTER_INVALID;
     if (length > ins->max_message_bytes) {
-        if (ins->transport.send_message) {
+        if (ins_can_send_to_client(ins, client_id)) {
             ins_jw_reset(&ins->out);
             ins_jw_obj_begin(&ins->out);
             ins_jw_key(&ins->out, "jsonrpc"); ins_jw_str(&ins->out, "2.0");
@@ -553,8 +595,7 @@ AsterStatus aster_inspector_on_message(AsterInspector *ins, uint32_t client_id,
             ins_jw_obj_end(&ins->out);
             ins_jw_obj_end(&ins->out);
             if (!ins->out.oom) {
-                (void)ins->transport.send_message(ins->transport.context, client_id,
-                                                  ins->out.data, ins->out.len);
+                (void)ins_send_to_client(ins, client_id, ins->out.data, ins->out.len);
             }
         }
         return ASTER_LIMIT;
@@ -563,7 +604,7 @@ AsterStatus aster_inspector_on_message(AsterInspector *ins, uint32_t client_id,
     InsJsonDoc doc;
     if (!ins_jp_parse(json, length, &doc) || !doc.root || doc.root->kind != INS_JV_OBJECT) {
         ins_jp_free(&doc);
-        if (ins->transport.send_message) {
+        if (ins_can_send_to_client(ins, client_id)) {
             ins_jw_reset(&ins->out);
             ins_jw_obj_begin(&ins->out);
             ins_jw_key(&ins->out, "jsonrpc"); ins_jw_str(&ins->out, "2.0");
@@ -575,8 +616,7 @@ AsterStatus aster_inspector_on_message(AsterInspector *ins, uint32_t client_id,
             ins_jw_obj_end(&ins->out);
             ins_jw_obj_end(&ins->out);
             if (!ins->out.oom) {
-                (void)ins->transport.send_message(ins->transport.context, client_id,
-                                                  ins->out.data, ins->out.len);
+                (void)ins_send_to_client(ins, client_id, ins->out.data, ins->out.len);
             }
         }
         return ASTER_OK;
@@ -607,7 +647,8 @@ AsterStatus aster_inspector_on_message(AsterInspector *ins, uint32_t client_id,
             ins_handle_memory(ins, method, params, &result_w, &err_code, &err_msg) ||
             ins_handle_profiler(ins, method, params, &result_w, &err_code, &err_msg) ||
             ins_handle_page_runtime(ins, client_id, method, params, &result_w, &err_code, &err_msg) ||
-            ins_handle_resources_network(ins, method, params, &result_w, &err_code, &err_msg);
+            ins_handle_resources_network(ins, method, params, &result_w, &err_code, &err_msg) ||
+            ins_handle_overlay(ins, method, params, &result_w, &err_code, &err_msg);
         if (!handled) {
             err_code = -32601;
             err_msg = "method not found";
@@ -616,7 +657,7 @@ AsterStatus aster_inspector_on_message(AsterInspector *ins, uint32_t client_id,
 
     /* JSON-RPC 2.0: omit response only for notifications without id (unless error). */
     AsterStatus st = ASTER_OK;
-    if ((id || err_code) && ins->transport.send_message) {
+    if ((id || err_code) && ins_can_send_to_client(ins, client_id)) {
         ins_jw_reset(&ins->out);
         ins_jw_obj_begin(&ins->out);
         ins_jw_key(&ins->out, "jsonrpc"); ins_jw_str(&ins->out, "2.0");
@@ -634,8 +675,7 @@ AsterStatus aster_inspector_on_message(AsterInspector *ins, uint32_t client_id,
         }
         ins_jw_obj_end(&ins->out);
         if (!ins->out.oom) {
-            st = ins->transport.send_message(ins->transport.context, client_id,
-                                             ins->out.data, ins->out.len);
+            st = ins_send_to_client(ins, client_id, ins->out.data, ins->out.len);
         }
     }
 

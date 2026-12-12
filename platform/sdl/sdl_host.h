@@ -24,11 +24,17 @@ typedef struct {
 } AsterSDL;
 /* Query native backing metrics before constructing the runtime. */
 AsterStatus aster_sdl_open(AsterSDL *,uint32_t width,uint32_t height);
+AsterStatus aster_sdl_open_secondary(AsterSDL *,const char *title,int x,int y,uint32_t width,uint32_t height);
 AsterStatus aster_sdl_create(AsterSDL *host, Aster *owner, uint32_t width, uint32_t height);
 void aster_sdl_destroy(AsterSDL *host);
+void aster_sdl_close_secondary(AsterSDL *host);
 AsterStatus aster_sdl_resize_window(AsterSDL *,uint32_t width,uint32_t height);
+typedef bool (*AsterSDLPreEventFilter)(void *context, const SDL_Event *event);
 AsterStatus aster_sdl_poll(AsterSDL *host, bool *activity);
+AsterStatus aster_sdl_poll_multi(AsterSDL **hosts, size_t count, bool *activity,
+                                 AsterSDLPreEventFilter filter, void *filter_ctx);
 AsterStatus aster_sdl_present(AsterSDL *host);
+AsterStatus aster_sdl_present_buffer(AsterSDL *host, const uint32_t *pixels);
 AsterStatus aster_sdl_present_regions(AsterSDL *,const AsterPixelRect *,size_t);
 AsterStatus aster_sdl_present_region(AsterSDL *,AsterPixelRect);
 AsterDrawTarget aster_sdl_target(AsterSDL *host);

@@ -28,7 +28,8 @@ enum {
     INS_SUB_PAGE           = 1u << 2,
     INS_SUB_MEMORY         = 1u << 3,
     INS_SUB_SCREENCAST     = 1u << 4,
-    INS_SUB_NETWORK        = 1u << 5
+    INS_SUB_NETWORK        = 1u << 5,
+    INS_SUB_OVERLAY        = 1u << 6
 };
 
 /* Host-heap growable byte buffer (never charged to inspected Aster instance). */
@@ -144,6 +145,16 @@ struct AsterInspector {
     uint64_t last_sc_paint_gen;
     uint64_t last_sc_doc_rev;
     uint32_t last_sc_w, last_sc_h;
+    bool ov_show_box;
+    bool ov_show_layers;
+    bool ov_show_damage;
+    bool ov_pick_mode;
+    bool ov_dirty;
+    uint32_t ov_selected_node;
+    uint32_t ov_hover_node;
+    uint32_t local_client_id;
+    AsterInspectorLocalSend local_send;
+    void *local_send_ctx;
     InsJsonWriter out;
 };
 
@@ -155,6 +166,8 @@ void ins_write_node_hint(InsJsonWriter *w, const AsterNode *node);
 void ins_send_event(AsterInspector *ins, uint32_t sub_mask, const char *method,
                     void (*write_params)(AsterInspector *, InsJsonWriter *, const void *),
                     const void *user);
+AsterStatus ins_send_to_client(AsterInspector *ins, uint32_t client_id, const char *json, size_t len);
+bool ins_can_send_to_client(const AsterInspector *ins, uint32_t client_id);
 void ins_write_error(InsJsonWriter *w, int code, const char *message);
 
 /* Domain dispatchers (return true if handled; write result object or error into w) */
@@ -171,6 +184,8 @@ bool ins_handle_page_runtime(AsterInspector *ins, uint32_t client_id, const char
                              int *err_code, const char **err_msg);
 bool ins_handle_resources_network(AsterInspector *ins, const char *method, const InsJsonVal *params,
                                   InsJsonWriter *w, int *err_code, const char **err_msg);
+bool ins_handle_overlay(AsterInspector *ins, const char *method, const InsJsonVal *params,
+                        InsJsonWriter *w, int *err_code, const char **err_msg);
 void ins_write_net_record(InsJsonWriter *w, const AsterNetRecord *r);
 void ins_screencast_on_frame(AsterInspector *ins);
 

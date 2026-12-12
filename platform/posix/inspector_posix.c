@@ -632,8 +632,8 @@ static void list_dir_rec(const char *root, const char *rel, unsigned depth, uint
     closedir(dp);
 }
 
-static AsterStatus transport_list_files(void *ctx, const char *root_dir,
-                                        AsterInspectorFileVisitor visitor, void *vctx)
+AsterStatus aster_inspector_posix_list_files(void *ctx, const char *root_dir,
+                                             AsterInspectorFileVisitor visitor, void *vctx)
 {
     (void)ctx;
     if (!root_dir || !root_dir[0] || !visitor) return ASTER_INVALID;
@@ -696,7 +696,7 @@ AsterStatus aster_inspector_posix_open(const char *endpoint,
     cfg.transport.context = h;
     cfg.transport.send_message = transport_send;
     cfg.transport.resize_target = transport_resize;
-    cfg.transport.list_files = transport_list_files;
+    cfg.transport.list_files = aster_inspector_posix_list_files;
 
     st = aster_inspector_create(&cfg, &h->core);
     if (st != ASTER_OK) {

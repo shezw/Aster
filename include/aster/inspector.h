@@ -67,6 +67,26 @@ bool aster_inspector_paused(const AsterInspector *ins);
 bool aster_inspector_quit_requested(const AsterInspector *ins);
 size_t aster_inspector_overhead_bytes(const AsterInspector *ins);
 
+/* Optional in-process local DevTools sink (coexists with remote POSIX transport, zero sockets/PNG). */
+typedef AsterStatus (*AsterInspectorLocalSend)(void *context, const char *json, size_t length);
+void aster_inspector_set_local_sink(AsterInspector *ins, uint32_t local_client_id,
+                                    AsterInspectorLocalSend send_fn, void *context);
+
+/* Native in-window overlay & Pick Element (drawn directly onto the desktop app framebuffer). */
+bool aster_inspector_pick_mode(const AsterInspector *ins);
+void aster_inspector_set_pick_mode(AsterInspector *ins, bool enabled);
+bool aster_inspector_pick_hover(AsterInspector *ins, double css_x, double css_y);
+bool aster_inspector_pick_click(AsterInspector *ins, double css_x, double css_y);
+bool aster_inspector_overlay_active(const AsterInspector *ins);
+void aster_inspector_draw_overlay(AsterInspector *ins, AsterDrawTarget target);
+
+/* Direct QuickJS host bridge for an Aster-hosted local DevTools window (no WebSocket required). */
+typedef void (*AsterDevToolsOutboxFn)(void *context, const char *json, size_t length);
+AsterStatus aster_inspector_bind_devtools_script(AsterScript *devtools_script,
+                                                 AsterDevToolsOutboxFn on_send, void *context);
+AsterStatus aster_inspector_deliver_devtools_script(AsterScript *devtools_script,
+                                                    const char *json, size_t length);
+
 #endif /* ASTER_INSPECTOR_ENABLE */
 
 #ifdef __cplusplus

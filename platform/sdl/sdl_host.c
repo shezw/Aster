@@ -293,6 +293,27 @@ AsterStatus aster_sdl_open(AsterSDL *h,uint32_t width,uint32_t height)
     int x,y; SDL_GetMouseState(&x,&y); h->mouse_x=(float)x; h->mouse_y=(float)y;
     return ASTER_OK;
 }
+AsterStatus aster_sdl_open_secondary(AsterSDL *h,const char *title,int x,int y,uint32_t width,uint32_t height)
+{
+    if (!h || !width || !height || width>INT_MAX || height>INT_MAX) return ASTER_INVALID;
+    *h=(AsterSDL){.next_pointer=2};
+    h->window=SDL_CreateWindow(title ? title : "Aster DevTools",x,y,
+        (int)width,(int)height,SDL_WINDOW_RESIZABLE|SDL_WINDOW_SHOWN|SDL_WINDOW_ALLOW_HIGHDPI);
+    if (!h->window) return ASTER_IO;
+    AsterStatus s=resize(h);
+    if (s!=ASTER_OK) { aster_sdl_close_secondary(h); return s; }
+    h->modifiers=modifiers(SDL_GetModState());
+    int mx,my; SDL_GetMouseState(&mx,&my); h->mouse_x=(float)mx; h->mouse_y=(float)my;
+    return ASTER_OK;
+}
+void aster_sdl_close_secondary(AsterSDL *h)
+{
+    if (!h) return;
+    if (h->record) fclose(h->record);
+    if (h->window) SDL_DestroyWindow(h->window);
+    free(h->pixels);
+    *h=(AsterSDL){0};
+}
 void aster_sdl_destroy(AsterSDL *h)
 {
     if (!h) return;
@@ -300,38 +321,92 @@ void aster_sdl_destroy(AsterSDL *h)
     SDL_StopTextInput(); if (h->window) SDL_DestroyWindow(h->window); free(h->pixels);
     *h=(AsterSDL){0}; SDL_Quit();
 }
-AsterStatus aster_sdl_poll(AsterSDL *h, bool *activity)
+static Uint32 sdl_event_window_id(const SDL_Event *e)
 {
-    SDL_Event e,pending;bool has_motion=false; *activity=false;
+    switch (e->type) {
+    case SDL_WINDOWEVENT: return e->window.windowID;
+    case SDL_MOUSEMOTION: return e->motion.windowID;
+    case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP: return e->button.windowID;
+    case SDL_MOUSEWHEEL: return e->wheel.windowID;
+    case SDL_KEYDOWN: case SDL_KEYUP: return e->key.windowID;
+    case SDL_TEXTINPUT: return e->text.windowID;
+    case SDL_TEXTEDITING: return e->edit.windowID;
+#if SDL_VERSION_ATLEAST(2,0,22)
+    case SDL_TEXTEDITING_EXT: return e->editExt.windowID;
+#endif
+    case SDL_FINGERDOWN: case SDL_FINGERMOTION: case SDL_FINGERUP: return e->tfinger.windowID;
+    default: return 0;
+    }
+}
+static AsterSDL *route_host(AsterSDL **hosts, size_t count, const SDL_Event *e)
+{
+    Uint32 wid=sdl_event_window_id(e);
+    if (wid) {
+        for (size_t i=0;i<count;++i) {
+            if (hosts[i] && hosts[i]->window && SDL_GetWindowID(hosts[i]->window)==wid)
+                return hosts[i];
+        }
+        return NULL;
+    }
+    return count ? hosts[0] : NULL;
+}
+AsterStatus aster_sdl_poll_multi(AsterSDL **hosts, size_t count, bool *activity,
+                                 AsterSDLPreEventFilter filter, void *filter_ctx)
+{
+    SDL_Event e,pending;bool has_motion=false; AsterSDL *motion_host=NULL; *activity=false;
     while (SDL_PollEvent(&e)) {
         *activity=true;
-        /* Deliver the latest mouse sample in each uninterrupted run. A slow
-         * frame must not turn a high-rate mouse into hundreds of old layouts.
-         * Keys/buttons/wheel/window events are ordering barriers; the core
-         * input API and recorded-stream replay remain lossless. */
-        if(e.type==SDL_MOUSEMOTION && has_motion && e.motion.windowID==pending.motion.windowID &&
-           e.motion.which==pending.motion.which && e.motion.state==pending.motion.state){
+        if (filter && filter(filter_ctx,&e)) {
+#if SDL_VERSION_ATLEAST(2,0,22)
+            if (e.type==SDL_TEXTEDITING_EXT) SDL_free(e.editExt.text);
+#endif
+            continue;
+        }
+        if (e.type==SDL_DISPLAYEVENT) {
+            for (size_t i=0;i<count;++i) if (hosts[i] && hosts[i]->window) hosts[i]->resized=true;
+            continue;
+        }
+        AsterSDL *target=route_host(hosts,count,&e);
+        if (!target) {
+#if SDL_VERSION_ATLEAST(2,0,22)
+            if (e.type==SDL_TEXTEDITING_EXT) SDL_free(e.editExt.text);
+#endif
+            continue;
+        }
+        if (e.type==SDL_MOUSEMOTION && has_motion && motion_host==target &&
+            e.motion.windowID==pending.motion.windowID &&
+            e.motion.which==pending.motion.which && e.motion.state==pending.motion.state) {
             int64_t dx=(int64_t)pending.motion.xrel+e.motion.xrel,dy=(int64_t)pending.motion.yrel+e.motion.yrel;
             pending=e;pending.motion.xrel=(Sint32)(dx>INT_MAX?INT_MAX:dx<INT_MIN?INT_MIN:dx);
             pending.motion.yrel=(Sint32)(dy>INT_MAX?INT_MAX:dy<INT_MIN?INT_MIN:dy);continue;
         }
-        AsterStatus s=has_motion?aster_sdl_event(h,&pending):ASTER_OK;has_motion=false;
-        if(s!=ASTER_OK){
+        AsterStatus s=has_motion?aster_sdl_event(motion_host,&pending):ASTER_OK;has_motion=false;motion_host=NULL;
+        if (s!=ASTER_OK) {
 #if SDL_VERSION_ATLEAST(2,0,22)
-            if(e.type==SDL_TEXTEDITING_EXT)SDL_free(e.editExt.text);
+            if (e.type==SDL_TEXTEDITING_EXT) SDL_free(e.editExt.text);
 #endif
             return s;
         }
-        if(e.type==SDL_MOUSEMOTION){pending=e;has_motion=true;continue;}
-        s=aster_sdl_event(h,&e);
+        if (e.type==SDL_MOUSEMOTION) { pending=e; has_motion=true; motion_host=target; continue; }
+        s=aster_sdl_event(target,&e);
 #if SDL_VERSION_ATLEAST(2,0,22)
         if (e.type==SDL_TEXTEDITING_EXT) SDL_free(e.editExt.text);
 #endif
         if (s!=ASTER_OK) return s;
     }
-    if(has_motion){AsterStatus s=aster_sdl_event(h,&pending);if(s!=ASTER_OK)return s;}
-    if (h->resized) { h->resized=false; return resize(h); }
+    if (has_motion) { AsterStatus s=aster_sdl_event(motion_host,&pending); if (s!=ASTER_OK) return s; }
+    for (size_t i=0;i<count;++i) {
+        if (hosts[i] && hosts[i]->window && hosts[i]->resized) {
+            hosts[i]->resized=false;
+            AsterStatus s=resize(hosts[i]);
+            if (s!=ASTER_OK) return s;
+        }
+    }
     return ASTER_OK;
+}
+AsterStatus aster_sdl_poll(AsterSDL *h, bool *activity)
+{
+    return aster_sdl_poll_multi(&h, 1, activity, NULL, NULL);
 }
 AsterStatus aster_sdl_present_regions(AsterSDL *h,const AsterPixelRect *areas,size_t count)
 {
@@ -368,6 +443,15 @@ AsterStatus aster_sdl_present_region(AsterSDL *h,AsterPixelRect r)
 {return r.width && r.height?aster_sdl_present_regions(h,&r,1):ASTER_OK;}
 AsterStatus aster_sdl_present(AsterSDL *h)
 { return aster_sdl_present_region(h,(AsterPixelRect){0,0,h->width,h->height}); }
+AsterStatus aster_sdl_present_buffer(AsterSDL *h, const uint32_t *pixels)
+{
+    if (!h || !pixels) return ASTER_INVALID;
+    uint32_t *saved=h->pixels;
+    h->pixels=(uint32_t *)pixels;
+    AsterStatus st=aster_sdl_present(h);
+    h->pixels=saved;
+    return st;
+}
 AsterDrawTarget aster_sdl_target(AsterSDL *h) { return (AsterDrawTarget){h->pixels,h->width,h->height,h->width}; }
 void aster_sdl_ime_rect(AsterSDL *h, int x, int y, int width, int height)
 { (void)h; SDL_Rect rect={x,y,width,height}; SDL_SetTextInputRect(&rect); }
