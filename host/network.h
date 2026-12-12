@@ -4,6 +4,26 @@
 #define ASTER_HOST_NETWORK_H
 #include "net.h"
 #include <stdio.h>
+#include <stdlib.h>
+static const char *host_default_ca_path(void)
+{
+    static const char *const candidates[] = {
+        "/etc/ssl/cert.pem",
+        "/etc/ssl/certs/ca-certificates.crt",
+        "/etc/pki/tls/certs/ca-bundle.crt",
+        "/etc/ssl/ca-bundle.pem"
+    };
+    const char *env = getenv("SSL_CERT_FILE");
+    if (env && env[0]) {
+        FILE *f = fopen(env, "rb");
+        if (f) { fclose(f); return env; }
+    }
+    for (size_t i = 0; i < sizeof(candidates) / sizeof(candidates[0]); ++i) {
+        FILE *f = fopen(candidates[i], "rb");
+        if (f) { fclose(f); return candidates[i]; }
+    }
+    return NULL;
+}
 /* Development-host setup only. Firmware supplies AsterNetTransport directly. */
 static AsterStatus host_network_install(Aster *a,bool enabled,const char *ca_path,const char *proxy,uint64_t timeout_ms,const AsterConfig *config)
 {
@@ -18,14 +38,21 @@ static AsterStatus host_network_install(Aster *a,bool enabled,const char *ca_pat
     AsterStatus status=aster_posix_network_install(a,&limits,&options);
     if(status==ASTER_OK && config->memory_limit==SIZE_MAX && aster_http_compiled())
         status=aster_http_set_idle_timeout(a,UINT64_C(15000000000));
-    if(status!=ASTER_OK || !ca_path)return status;
-    FILE *file=fopen(ca_path,"rb");if(!file)return ASTER_IO;
+    if(status!=ASTER_OK)return status;
+    bool auto_ca=false;
+    if(!ca_path && aster_tls_compiled()){
+        ca_path=host_default_ca_path();
+        auto_ca=true;
+    }
+    if(!ca_path)return status;
+    FILE *file=fopen(ca_path,"rb");if(!file)return auto_ca?ASTER_OK:ASTER_IO;
     long size=-1;if(!fseek(file,0,SEEK_END))size=ftell(file);
     unsigned char *ca=NULL;size_t length=0;
-    if(size<=0 || size>262144 || fseek(file,0,SEEK_SET))status=ASTER_IO;
+    if(size<=0 || size>1048576 || fseek(file,0,SEEK_SET))status=ASTER_IO;
     else{ca=aster_allocate(a,(size_t)size);if(!ca)status=ASTER_NOMEM;else length=fread(ca,1,(size_t)size,file);}
     if(status==ASTER_OK && (ferror(file)||length!=(size_t)size))status=ASTER_IO;
     if(status==ASTER_OK){AsterTlsConfig tls={ca,length,ASTER_TLS_CA_PEM};status=aster_tls_configure(a,&tls);}
-    aster_free(a,ca);fclose(file);return status;
+    aster_free(a,ca);fclose(file);
+    return auto_ca?ASTER_OK:status;
 }
 #endif

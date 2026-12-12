@@ -20,7 +20,7 @@ AsterStatus aster_tls_configure(Aster *a,const AsterTlsConfig *config)
     NetSystem *s=a->network;if(!s)return ASTER_UNSUPPORTED;
     if(s->in_hook || s->stats.requests)return ASTER_BUSY;
     if(!a->config.platform.random_bytes || !a->config.platform.wall_time_ms)return ASTER_UNSUPPORTED;
-    if(config->ca_length>262144)return ASTER_LIMIT;
+    if(config->ca_length>1048576)return ASTER_LIMIT;
     if(config->format!=ASTER_TLS_CA_DER && config->format!=ASTER_TLS_CA_PEM)return ASTER_INVALID;
     NetTLS *tls=aster_allocate(a,sizeof(*tls));if(!tls)return ASTER_NOMEM;
     *tls=(NetTLS){.owner=a};
@@ -38,8 +38,11 @@ AsterStatus aster_tls_configure(Aster *a,const AsterTlsConfig *config)
             unsigned char *pem=aster_tls_calloc(config->ca_length+1,1);
             if(!pem)result=MBEDTLS_ERR_X509_ALLOC_FAILED;
             else{memcpy(pem,config->ca_data,config->ca_length);result=mbedtls_x509_crt_parse(&tls->ca,pem,config->ca_length+1);aster_tls_free(pem);}
-        }else result=mbedtls_x509_crt_parse_der(&tls->ca,config->ca_data,config->ca_length);
-        if(result!=0)status=tls->failure!=ASTER_OK?tls->failure:ASTER_CORRUPT;
+            if(result<0 || !tls->ca.raw.len)status=tls->failure!=ASTER_OK?tls->failure:ASTER_CORRUPT;
+        }else{
+            result=mbedtls_x509_crt_parse_der(&tls->ca,config->ca_data,config->ca_length);
+            if(result!=0)status=tls->failure!=ASTER_OK?tls->failure:ASTER_CORRUPT;
+        }
     }
     if(status==ASTER_OK){
         int result=mbedtls_ssl_config_defaults(&tls->config,MBEDTLS_SSL_IS_CLIENT,MBEDTLS_SSL_TRANSPORT_STREAM,MBEDTLS_SSL_PRESET_DEFAULT);

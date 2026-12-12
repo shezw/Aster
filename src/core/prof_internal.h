@@ -260,9 +260,19 @@ static inline const char *aster_prof_infer_kind(const char *url, const char *con
     return "resource";
 }
 
+static inline bool aster_prof_is_internal_cache_probe(const char *url)
+{
+    if (!url || !url[0]) return false;
+    const char *q = strpbrk(url, "?#");
+    size_t len = q ? (size_t)(q - url) : strlen(url);
+    return (len >= 4 && (memcmp(url + len - 4, ".jsb", 4) == 0 || memcmp(url + len - 4, ".pbt", 4) == 0)) ||
+           (len >= 5 && (memcmp(url + len - 5, ".cssb", 5) == 0 || memcmp(url + len - 5, ".astc", 5) == 0));
+}
+
 static inline void aster_prof_record_net_rec(AsterProfRecorder *rec, const AsterNetRecord *in)
 {
     if (!rec || !rec->net_ring || !rec->net_cap || !in) return;
+    if (in->status != ASTER_OK && aster_prof_is_internal_cache_probe(in->url)) return;
     AsterNetRecord entry = *in;
     entry.id = ++rec->net_next_id;
     rec->net_ring[rec->net_head] = entry;
