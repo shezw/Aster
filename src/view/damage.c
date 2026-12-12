@@ -7,6 +7,7 @@
 #include "ui.h"
 #include "shadow.h"
 #include "../css/shadow.h"
+#include "../css/document_style.h"
 #include "filter_layer.h"
 #include "../text/visibility.h"
 #include <math.h>
@@ -531,6 +532,12 @@ static unsigned cluster_regions(const ViewRegions *in,AsterPixelRect out[VIEW_DA
         }
     }
     return n;
+}
+bool aster_view_render_blocked(AsterView *v)
+{
+    if(!v || !v->document || (v->owner && v->owner->closed))return false;
+    (void)css_document_resources_update(v->document);
+    return css_document_resources_pending(v->document,true);
 }
 AsterStatus aster_view_render_changes(AsterView *v,AsterDrawTarget t,bool lost,AsterPixelRect *out)
 {

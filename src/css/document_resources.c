@@ -29,7 +29,7 @@ struct CssLinkedSheet {
     uint64_t seen;
     bool matching;
 };
-enum { CSS_IMPORT_DEPTH=32,CSS_IMPORT_FILES=256,CSS_DOWNLOADS=2,CSS_DOWNLOADS_DESKTOP=6 };
+enum { CSS_IMPORT_DEPTH=32,CSS_IMPORT_FILES=256,CSS_DOWNLOADS=2,CSS_DOWNLOADS_DESKTOP=16 };
 static size_t css_download_limit(const Aster *a)
 {return a && aster_memory_stats(a).limit_bytes>16u*1024u*1024u?CSS_DOWNLOADS_DESKTOP:CSS_DOWNLOADS;}
 static void drive(CssSheetRequest *);

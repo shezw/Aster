@@ -122,6 +122,10 @@ AsterStatus aster_view_render(AsterView *,AsterDrawTarget);
  * loss. Output is the union still awaiting presentation; zero width means no
  * submission. Acknowledge only after the host accepts the pixels. */
 AsterStatus aster_view_render_changes(AsterView *,AsterDrawTarget,bool lost,AsterPixelRect *out);
+/* True while parser-inserted render-blocking stylesheets are still pending.
+ * Triggers discovery of parsed stylesheet links so hosts can suppress FOUC
+ * on the first paint of a newly committed document. */
+bool aster_view_render_blocked(AsterView *);
 /* Pending update areas. Thin crossing regions may overlap. The borrowed
  * array is valid until the next render, resize, acknowledgment or destroy. */
 enum { ASTER_VIEW_MAX_PRESENT_REGIONS=8 };

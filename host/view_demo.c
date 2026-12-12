@@ -249,6 +249,8 @@ typedef struct {
     AsterDrawTarget *target;
     HostLoadBar *bar;
     uint64_t last_present_ns;
+    bool pending_first_paint;
+    uint64_t nav_commit_ns;
 #if ASTER_INSPECTOR_ENABLE
     AsterInspectorPosix *inspector;
     AsterInspector *active_ins;
@@ -259,17 +261,33 @@ typedef struct {
 #endif
 } DesktopWaitTickCtx;
 
+static const uint64_t DESKTOP_FIRST_PAINT_TIMEOUT_NS = UINT64_C(2500000000);
+
+static bool desktop_suppress_paint(DesktopWaitTickCtx *c, AsterView *view, bool parsing_entry)
+{
+    if (!c || !c->pending_first_paint || !view) return false;
+    Aster *owner = (c->page && *c->page) ? (*c->page)->owner : NULL;
+    uint64_t now = owner ? aster_now_ns(owner) : 0;
+    bool timed_out = c->nav_commit_ns && now > c->nav_commit_ns &&
+                     (now - c->nav_commit_ns) >= DESKTOP_FIRST_PAINT_TIMEOUT_NS;
+    bool blocked = aster_view_render_blocked(view);
+    if (!timed_out && (parsing_entry || blocked)) return true;
+    c->pending_first_paint = false;
+    if (c->host) c->host->exposed = true;
+    return false;
+}
+
 static void desktop_on_page_rebound(void *opaque, HostPage *page)
 {
     DesktopWaitTickCtx *c = opaque;
     if (!c || !page) return;
+    c->pending_first_paint = true;
+    c->nav_commit_ns = page->owner ? aster_now_ns(page->owner) : 0;
 #if ASTER_INSPECTOR_ENABLE
     if (c->active_ins && page->view) {
         if (c->target && c->host) *c->target = aster_sdl_target(c->host);
         aster_inspector_rebind(c->active_ins, page->view, page->script, c->target);
     }
-#else
-    (void)c; (void)page;
 #endif
 }
 
@@ -305,7 +323,8 @@ static void desktop_wait_tick(void *opaque, bool navigating)
     if (c->target) *c->target = cur_target;
     const AsterPixelRect *areas = NULL;
     size_t count = 0u;
-    if (view) {
+    bool suppress = desktop_suppress_paint(c, view, navigating && !(*c->page)->entry_done);
+    if (view && !suppress) {
         (void)aster_view_set_display(view, c->host->logical_width, c->host->logical_height, c->host->device_pixel_ratio);
         AsterPixelRect reg = {0};
         if (aster_view_render_changes(view, cur_target, c->host->exposed, &reg) == ASTER_OK) {
@@ -324,7 +343,7 @@ static void desktop_wait_tick(void *opaque, bool navigating)
 #else
     if (count) (void)aster_sdl_present_regions(c->host, areas, count);
 #endif
-    if (view) aster_view_presented(view);
+    if (view && !suppress) aster_view_presented(view);
 }
 #endif
 static void input(Aster *a,const AsterInput *event,void *context)
@@ -896,6 +915,10 @@ int main(int argc,char **argv)
         wait_tick_ctx.page=&dialogs.page;
         wait_tick_ctx.target=&target;
         wait_tick_ctx.bar=&load_bar;
+        if (url_entry) {
+            wait_tick_ctx.pending_first_paint=true;
+            wait_tick_ctx.nav_commit_ns=aster_now_ns(a);
+        }
 #if ASTER_INSPECTOR_ENABLE
         wait_tick_ctx.inspector=inspector;
         wait_tick_ctx.active_ins=active_ins;
@@ -1048,7 +1071,13 @@ int main(int argc,char **argv)
         if (status==ASTER_OK && headless) status=aster_view_resize(view,target.width,target.height);
 #endif
         AsterPixelRect region={0};
-        if (status==ASTER_OK) status=aster_view_render_changes(view,target,host.exposed,&region);
+        bool suppress_paint=false;
+#ifndef ASTER_MEDITATION_ONLY
+        if (status==ASTER_OK && !headless && !frames && !replay_path) {
+            suppress_paint=desktop_suppress_paint(&wait_tick_ctx,view,false);
+        }
+#endif
+        if (status==ASTER_OK && !suppress_paint) status=aster_view_render_changes(view,target,host.exposed,&region);
 #if ASTER_INSPECTOR_ENABLE
         if ((status==ASTER_NOMEM || status==ASTER_LIMIT) && !headless && !frames && !run_ns && !replay_path && active_ins) {
             bool is_oom = (status==ASTER_NOMEM);
@@ -1074,30 +1103,33 @@ int main(int argc,char **argv)
             status=ASTER_OK;
         }
 #endif
-        host.exposed=false;
+        if (!suppress_paint) host.exposed=false;
 #ifndef ASTER_MEDITATION_ONLY
         if(status==ASTER_OK&&!headless){
             if (!frames && !replay_path) {
-                host_load_bar_update(&load_bar,dialogs.page->owner,dialogs.page->incoming_url!=NULL);
+                host_load_bar_update(&load_bar,dialogs.page->owner,dialogs.page->incoming_url!=NULL || suppress_paint);
             }
-            AsterRect caret;AsterStatus queried=aster_view_caret_rect(view,&caret);
-            if(queried==ASTER_OK)aster_sdl_ime_rect(&host,(int)caret.x,(int)caret.y,1,(int)caret.height);
-            else if(queried!=ASTER_NOT_FOUND)status=queried;
             const AsterPixelRect *areas=NULL;
-            size_t count=aster_view_present_regions(view,&areas);
+            size_t count=0u;
+            if (!suppress_paint) {
+                AsterRect caret;AsterStatus queried=aster_view_caret_rect(view,&caret);
+                if(queried==ASTER_OK)aster_sdl_ime_rect(&host,(int)caret.x,(int)caret.y,1,(int)caret.height);
+                else if(queried!=ASTER_NOT_FOUND)status=queried;
+                count=aster_view_present_regions(view,&areas);
+            }
 #if ASTER_INSPECTOR_ENABLE
-            if(status==ASTER_OK)
+            if(status==ASTER_OK && (!suppress_paint || load_bar.visible || load_bar.had_bar_pixels))
                 status=host_devtools_present_app(&host,active_ins,areas,count,&app_had_overlay,&overlay_scratch,&overlay_scratch_cap,
                                                  load_bar.visible?load_bar.progress:0.0,
                                                  load_bar.visible?load_bar.opacity:0.0,
                                                  &load_bar.had_bar_pixels);
 #else
-            if(status==ASTER_OK)status=aster_sdl_present_regions(&host,areas,count);
+            if(status==ASTER_OK && count)status=aster_sdl_present_regions(&host,areas,count);
 #endif
         }
 #endif
-        if(status==ASTER_OK && dialogs.trace && (region.width || !shown))status=trace_frame(&dialogs,target);
-        if(status==ASTER_OK)aster_view_presented(view);
+        if(status==ASTER_OK && !suppress_paint && dialogs.trace && (region.width || !shown))status=trace_frame(&dialogs,target);
+        if(status==ASTER_OK && !suppress_paint)aster_view_presented(view);
 #if ASTER_INSPECTOR_ENABLE
         if(status==ASTER_OK && active_ins)aster_inspector_on_frame(active_ins);
 #ifndef ASTER_MEDITATION_ONLY
@@ -1120,6 +1152,7 @@ int main(int argc,char **argv)
             if(console && delay>16000000)delay=16000000;
 #endif
 #ifndef ASTER_MEDITATION_ONLY
+            if(suppress_paint && delay>2000000)delay=2000000;
             if((load_bar.visible || load_bar.had_bar_pixels) && delay>16000000)delay=16000000;
 #endif
 #if ASTER_INSPECTOR_ENABLE
