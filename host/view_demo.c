@@ -648,6 +648,8 @@ int main(int argc,char **argv)
 #ifndef ASTER_MEDITATION_ONLY
     HostDevToolsWindow *devtools_win=NULL;
     bool app_had_overlay=false;
+    bool prev_pick_mode=false;
+    SDL_Cursor *pick_cursor=NULL;
     uint32_t *overlay_scratch=NULL;
     size_t overlay_scratch_cap=0;
     bool open_devtools_at_start=!headless && !no_devtools && (devtools_requested || inspector_endpoint!=NULL);
@@ -753,6 +755,26 @@ int main(int argc,char **argv)
             if (devtools_win && host_devtools_wants_close(devtools_win)) {
                 host_devtools_close(devtools_win,active_ins);
                 devtools_win=NULL;
+            }
+            /* Poll global mouse during Pick Mode so macOS unfocused app window still tracks hover live! */
+            bool now_pick = active_ins && aster_inspector_pick_mode(active_ins);
+            if (now_pick != prev_pick_mode) {
+                prev_pick_mode = now_pick;
+                if (now_pick) {
+                    if (!pick_cursor) pick_cursor = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_CROSSHAIR);
+                    if (pick_cursor) SDL_SetCursor(pick_cursor);
+                } else {
+                    SDL_SetCursor(SDL_GetDefaultCursor());
+                }
+            }
+            if (now_pick && host.window) {
+                int gx=0, gy=0, wx=0, wy=0;
+                SDL_GetGlobalMouseState(&gx,&gy);
+                SDL_GetWindowPosition(host.window,&wx,&wy);
+                int mx=gx-wx, my=gy-wy;
+                if (mx>=0 && my>=0 && mx<(int)host.logical_width && my<(int)host.logical_height) {
+                    (void)aster_inspector_pick_hover(active_ins,(double)mx,(double)my);
+                }
             }
 #else
             status=aster_sdl_poll(&host,&activity);
@@ -871,6 +893,7 @@ int main(int argc,char **argv)
     log_ctx.inspector=NULL;
 #ifndef ASTER_MEDITATION_ONLY
     if (devtools_win) { host_devtools_close(devtools_win,active_ins); devtools_win=NULL; }
+    if (pick_cursor) { SDL_FreeCursor(pick_cursor); pick_cursor=NULL; }
     free(overlay_scratch); overlay_scratch=NULL;
 #endif
     aster_inspector_posix_close(inspector);

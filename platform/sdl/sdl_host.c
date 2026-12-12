@@ -285,6 +285,9 @@ AsterStatus aster_sdl_open(AsterSDL *h,uint32_t width,uint32_t height)
 #endif
     if (SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)!=0) return ASTER_IO;
     SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS,"0"); SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS,"0");
+#ifdef SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH
+    SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH,"1");
+#endif
     h->window=SDL_CreateWindow("Aster · graphics and input",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
         (int)width,(int)height,SDL_WINDOW_RESIZABLE|SDL_WINDOW_SHOWN|SDL_WINDOW_ALLOW_HIGHDPI);
     if (!h->window) { SDL_Quit(); return ASTER_IO; }

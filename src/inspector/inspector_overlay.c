@@ -4,6 +4,7 @@
 #include "script_internal.h"
 #include "layer_compositor.h"
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -46,6 +47,105 @@ static void stroke_rect(AsterDrawTarget t, int x0, int y0, int x1, int y1, int t
     fill_rect(t, x0, y1 - thick, x1, y1, argb);
     fill_rect(t, x0, y0 + thick, x0 + thick, y1 - thick, argb);
     fill_rect(t, x1 - thick, y0 + thick, x1, y1 - thick, argb);
+}
+
+static void draw_dashed_hline(AsterDrawTarget t, int y, int x0, int x1, int thick, uint32_t argb)
+{
+    if (y < 0 || y >= (int)t.height) return;
+    if (x0 < 0) x0 = 0;
+    if (x1 > (int)t.width) x1 = (int)t.width;
+    int dash = thick * 4;
+    for (int x = x0; x < x1; x += dash * 2) {
+        int e = x + dash;
+        if (e > x1) e = x1;
+        fill_rect(t, x, y, e, y + thick, argb);
+    }
+}
+
+static void draw_dashed_vline(AsterDrawTarget t, int x, int y0, int y1, int thick, uint32_t argb)
+{
+    if (x < 0 || x >= (int)t.width) return;
+    if (y0 < 0) y0 = 0;
+    if (y1 > (int)t.height) y1 = (int)t.height;
+    int dash = thick * 4;
+    for (int y = y0; y < y1; y += dash * 2) {
+        int e = y + dash;
+        if (e > y1) e = y1;
+        fill_rect(t, x, y, x + thick, e, argb);
+    }
+}
+
+/* Minimal 3x5 / 5x7 ASCII glyph rows for crisp Chrome-style inspection tooltip on the live SDL window */
+static void glyph_5x7(char ch, uint8_t rows[7])
+{
+    static const struct { char c; uint8_t r[7]; } tbl[] = {
+        {'0',{0x0E,0x11,0x13,0x15,0x19,0x11,0x0E}}, {'1',{0x04,0x0C,0x04,0x04,0x04,0x04,0x0E}},
+        {'2',{0x0E,0x11,0x01,0x02,0x04,0x08,0x1F}}, {'3',{0x1F,0x02,0x04,0x02,0x01,0x11,0x0E}},
+        {'4',{0x02,0x06,0x0A,0x12,0x1F,0x02,0x02}}, {'5',{0x1F,0x10,0x1E,0x01,0x01,0x11,0x0E}},
+        {'6',{0x06,0x08,0x10,0x1E,0x11,0x11,0x0E}}, {'7',{0x1F,0x01,0x02,0x04,0x08,0x08,0x08}},
+        {'8',{0x0E,0x11,0x11,0x0E,0x11,0x11,0x0E}}, {'9',{0x0E,0x11,0x11,0x0F,0x01,0x02,0x0C}},
+        {'a',{0x00,0x00,0x0E,0x01,0x0F,0x11,0x0F}}, {'b',{0x10,0x10,0x16,0x19,0x11,0x11,0x1E}},
+        {'c',{0x00,0x00,0x0E,0x10,0x10,0x11,0x0E}}, {'d',{0x01,0x01,0x0D,0x13,0x11,0x11,0x0F}},
+        {'e',{0x00,0x00,0x0E,0x11,0x1F,0x10,0x0E}}, {'f',{0x06,0x09,0x08,0x1C,0x08,0x08,0x08}},
+        {'g',{0x00,0x0F,0x11,0x11,0x0F,0x01,0x0E}}, {'h',{0x10,0x10,0x16,0x19,0x11,0x11,0x11}},
+        {'i',{0x04,0x00,0x0C,0x04,0x04,0x04,0x0E}}, {'j',{0x02,0x00,0x06,0x02,0x02,0x12,0x0C}},
+        {'k',{0x10,0x10,0x12,0x14,0x18,0x14,0x12}}, {'l',{0x0C,0x04,0x04,0x04,0x04,0x04,0x0E}},
+        {'m',{0x00,0x00,0x1A,0x15,0x15,0x11,0x11}}, {'n',{0x00,0x00,0x16,0x19,0x11,0x11,0x11}},
+        {'o',{0x00,0x00,0x0E,0x11,0x11,0x11,0x0E}}, {'p',{0x00,0x00,0x1E,0x11,0x1E,0x10,0x10}},
+        {'q',{0x00,0x00,0x0D,0x13,0x0F,0x01,0x01}}, {'r',{0x00,0x00,0x16,0x19,0x10,0x10,0x10}},
+        {'s',{0x00,0x00,0x0E,0x10,0x0E,0x01,0x1E}}, {'t',{0x08,0x08,0x1C,0x08,0x08,0x09,0x06}},
+        {'u',{0x00,0x00,0x11,0x11,0x11,0x13,0x0D}}, {'v',{0x00,0x00,0x11,0x11,0x11,0x0A,0x04}},
+        {'w',{0x00,0x00,0x11,0x11,0x15,0x15,0x0A}}, {'x',{0x00,0x00,0x11,0x0A,0x04,0x0A,0x11}},
+        {'y',{0x00,0x00,0x11,0x11,0x0F,0x01,0x0E}}, {'z',{0x00,0x00,0x1F,0x02,0x04,0x08,0x1F}},
+        {'#',{0x0A,0x0A,0x1F,0x0A,0x1F,0x0A,0x0A}}, {'.',{0x00,0x00,0x00,0x00,0x00,0x0C,0x0C}},
+        {'-',{0x00,0x00,0x00,0x1F,0x00,0x00,0x00}}, {'_',{0x00,0x00,0x00,0x00,0x00,0x00,0x1F}},
+        {':',{0x00,0x0C,0x0C,0x00,0x0C,0x0C,0x00}}, {' ',{0x00,0x00,0x00,0x00,0x00,0x00,0x00}},
+    };
+    if (ch >= 'A' && ch <= 'Z') ch = (char)(ch + ('a' - 'A'));
+    memset(rows, 0, 7);
+    for (size_t i = 0; i < sizeof(tbl) / sizeof(tbl[0]); ++i) {
+        if (tbl[i].c == ch) { memcpy(rows, tbl[i].r, 7); return; }
+    }
+    rows[2] = rows[4] = 0x0E;
+}
+
+static void draw_tooltip_pill(AsterDrawTarget t, int anchor_x, int anchor_y, int box_y1,
+                              int scale, const char *text)
+{
+    if (!text || !text[0]) return;
+    if (scale < 1) scale = 1;
+    size_t len = strlen(text);
+    if (len > 44u) len = 44u;
+    int pad_x = 6 * scale, pad_y = 4 * scale;
+    int char_w = 6 * scale, char_h = 7 * scale;
+    int pw = (int)len * char_w + pad_x * 2;
+    int ph = char_h + pad_y * 2;
+    int tx = anchor_x;
+    int ty = anchor_y - ph - 4 * scale;
+    if (ty < 2) ty = box_y1 + 4 * scale;
+    if (ty + ph > (int)t.height - 2) ty = (int)t.height - ph - 2;
+    if (tx + pw > (int)t.width - 2) tx = (int)t.width - pw - 2;
+    if (tx < 2) tx = 2;
+    if (ty < 2) ty = 2;
+
+    fill_rect(t, tx, ty, tx + pw, ty + ph, 0xEE1A1C20u);
+    stroke_rect(t, tx, ty, tx + pw, ty + ph, scale, 0xFF38BDF8u);
+    int gx = tx + pad_x;
+    int gy = ty + pad_y;
+    for (size_t i = 0; i < len; ++i) {
+        uint8_t rows[7];
+        glyph_5x7(text[i], rows);
+        uint32_t col = (text[i] == '#' || text[i] == '.') ? 0xFF7DD3FCu : 0xFFF1F5F9u;
+        for (int r = 0; r < 7; ++r) {
+            for (int c = 0; c < 5; ++c) {
+                if (rows[r] & (1u << (4 - c))) {
+                    fill_rect(t, gx + c * scale, gy + r * scale,
+                              gx + (c + 1) * scale, gy + (r + 1) * scale, col);
+                }
+            }
+        }
+        gx += char_w;
+    }
 }
 
 static void draw_node_box(AsterInspector *ins, AsterDrawTarget t, uint32_t node_id, bool is_hover)
@@ -113,16 +213,46 @@ static void draw_node_box(AsterInspector *ins, AsterDrawTarget t, uint32_t node_
         fill_rect(t, cx1, cy0, px1, cy1, pc);
     }
 
-    /* Content (blue) + crisp outline */
-    fill_rect(t, cx0, cy0, cx1, cy1, is_hover ? 0x666FA8DCu : 0x558AB4F8u);
-    int lw = dpr >= 1.5 ? 2 : 1;
-    stroke_rect(t, bx0, by0, bx1, by1, lw, is_hover ? 0xFF8AB4F8u : 0xFFC58AF9u);
+    /* Content (blue) + crisp outline + Chrome-style dashed guide lines & label pill */
+    fill_rect(t, cx0, cy0, cx1, cy1, is_hover ? 0x6638BDF8u : 0x558AB4F8u);
+    int scale = dpr >= 1.5 ? 2 : 1;
+    int lw = scale * 2;
+    uint32_t border_col = is_hover ? 0xFF0EA5E9u : 0xFFA855F7u;
+    stroke_rect(t, bx0, by0, bx1, by1, lw, border_col);
+    if (is_hover) {
+        uint32_t guide_col = 0xAA0EA5E9u;
+        draw_dashed_hline(t, by0, 0, (int)t.width, scale, guide_col);
+        draw_dashed_hline(t, by1 - scale, 0, (int)t.width, scale, guide_col);
+        draw_dashed_vline(t, bx0, 0, (int)t.height, scale, guide_col);
+        draw_dashed_vline(t, bx1 - scale, 0, (int)t.height, scale, guide_col);
+    }
+    char label[96];
+    const char *tag = aster_node_type(node) == ASTER_NODE_ELEMENT && aster_node_name(node)
+        ? aster_node_name(node) : "node";
+    bool has_id = false, has_cls = false;
+    AsterStringView idv = aster_node_attribute(node, "id", &has_id);
+    AsterStringView clsv = aster_node_attribute(node, "class", &has_cls);
+    if (has_id && idv.length) {
+        snprintf(label, sizeof(label), "%s#%.*s %dx%d", tag,
+                 (int)(idv.length > 16 ? 16 : idv.length), idv.data,
+                 (int)floor(r.width + 0.5), (int)floor(r.height + 0.5));
+    } else if (has_cls && clsv.length) {
+        size_t clen = 0;
+        while (clen < clsv.length && clsv.data[clen] != ' ' && clen < 16u) ++clen;
+        snprintf(label, sizeof(label), "%s.%.*s %dx%d", tag, (int)clen, clsv.data,
+                 (int)floor(r.width + 0.5), (int)floor(r.height + 0.5));
+    } else {
+        snprintf(label, sizeof(label), "%s %dx%d", tag,
+                 (int)floor(r.width + 0.5), (int)floor(r.height + 0.5));
+    }
+    draw_tooltip_pill(t, bx0, by0, by1, scale, label);
 }
 
 bool aster_inspector_overlay_active(const AsterInspector *ins)
 {
     if (!ins) return false;
     if (ins->ov_show_layers || ins->ov_show_damage) return true;
+    if (ins->ov_pick_mode && ins->ov_hover_node) return true;
     if (ins->ov_show_box && (ins->ov_selected_node || ins->ov_hover_node)) return true;
     return false;
 }
@@ -156,11 +286,12 @@ void aster_inspector_draw_overlay(AsterInspector *ins, AsterDrawTarget target)
         }
     }
 
-    if (ins->ov_show_box) {
-        if (ins->ov_selected_node) draw_node_box(ins, target, ins->ov_selected_node, false);
-        if (ins->ov_hover_node && ins->ov_hover_node != ins->ov_selected_node) {
-            draw_node_box(ins, target, ins->ov_hover_node, true);
-        }
+    if (ins->ov_show_box && ins->ov_selected_node &&
+        (!ins->ov_pick_mode || ins->ov_hover_node != ins->ov_selected_node)) {
+        draw_node_box(ins, target, ins->ov_selected_node, false);
+    }
+    if ((ins->ov_show_box || ins->ov_pick_mode) && ins->ov_hover_node) {
+        draw_node_box(ins, target, ins->ov_hover_node, true);
     }
     ins->ov_dirty = false;
 }

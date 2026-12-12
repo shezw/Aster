@@ -2,6 +2,8 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "inspector_internal.h"
 #include "computed_value.h"
+#include "document_style_internal.h"
+#include <ctype.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -638,6 +640,123 @@ static AsterStatus parse_html_fragment(AsterDocument *doc, AsterNode *context,
     return st;
 }
 
+static bool node_same_tag(const AsterNode *a, const AsterNode *b)
+{
+    if (!a || !b || aster_node_type(a) != ASTER_NODE_ELEMENT || aster_node_type(b) != ASTER_NODE_ELEMENT)
+        return false;
+    if (aster_node_namespace(a) != aster_node_namespace(b)) return false;
+    const char *na = aster_node_name(a), *nb = aster_node_name(b);
+    return na && nb && strcmp(na, nb) == 0;
+}
+
+static bool attr_sv_eq(AsterStringView a, AsterStringView b)
+{
+    return a.length == b.length && (!a.length || memcmp(a.data, b.data, a.length) == 0);
+}
+
+static AsterStatus reconcile_children_in_place(AsterNode *live_parent, AsterNode *parsed_parent);
+
+static AsterStatus reconcile_element_in_place(AsterNode *live, AsterNode *parsed)
+{
+    /* 1. Remove attributes that no longer exist on parsed element */
+    for (size_t i = aster_node_attribute_count(live); i > 0; --i) {
+        AsterAttributeView av = aster_node_attribute_at(live, i - 1u);
+        if (!av.name) continue;
+        bool still_present = false;
+        (void)aster_node_attribute(parsed, av.name, &still_present);
+        if (!still_present) {
+            AsterStatus st = aster_node_remove_attribute(live, av.name);
+            if (st != ASTER_OK) return st;
+        }
+    }
+    /* 2. Add or update attributes from parsed element */
+    size_t pac = aster_node_attribute_count(parsed);
+    for (size_t i = 0; i < pac; ++i) {
+        AsterAttributeView av = aster_node_attribute_at(parsed, i);
+        if (!av.name) continue;
+        bool cur_present = false;
+        AsterStringView cur_val = aster_node_attribute(live, av.name, &cur_present);
+        if (!cur_present || !attr_sv_eq(cur_val, av.value)) {
+            AsterStatus st = aster_node_set_attribute(live, av.name, av.value.data ? av.value.data : "", av.value.length);
+            if (st != ASTER_OK) return st;
+        }
+    }
+    /* 3. Recursively reconcile children while preserving live element identities & JS listeners */
+    return reconcile_children_in_place(live, parsed);
+}
+
+static AsterStatus reconcile_children_in_place(AsterNode *live_parent, AsterNode *parsed_parent)
+{
+    AsterNode *cursor = aster_node_first_child(live_parent);
+    AsterNode *p_ch = aster_node_first_child(parsed_parent);
+    while (p_ch) {
+        AsterNode *p_next = aster_node_next_sibling(p_ch);
+        AsterNodeType pt = aster_node_type(p_ch);
+        if (pt == ASTER_NODE_ELEMENT) {
+            bool has_pid = false;
+            AsterStringView pid = aster_node_attribute(p_ch, "id", &has_pid);
+            AsterNode *match = NULL;
+            /* Pass 1: exact id + tag match among remaining live children */
+            if (has_pid && pid.length) {
+                for (AsterNode *scan = cursor; scan; scan = aster_node_next_sibling(scan)) {
+                    if (!node_same_tag(scan, p_ch)) continue;
+                    bool has_lid = false;
+                    AsterStringView lid = aster_node_attribute(scan, "id", &has_lid);
+                    if (has_lid && attr_sv_eq(lid, pid)) { match = scan; break; }
+                }
+            }
+            /* Pass 2: first remaining live child with same tag (and no conflicting id) */
+            if (!match) {
+                for (AsterNode *scan = cursor; scan; scan = aster_node_next_sibling(scan)) {
+                    if (!node_same_tag(scan, p_ch)) continue;
+                    bool has_lid = false;
+                    AsterStringView lid = aster_node_attribute(scan, "id", &has_lid);
+                    if (has_lid && lid.length && (!has_pid || !attr_sv_eq(lid, pid))) continue;
+                    match = scan;
+                    break;
+                }
+            }
+            if (match) {
+                if (match == cursor) {
+                    cursor = aster_node_next_sibling(cursor);
+                } else {
+                    AsterStatus st = aster_node_insert(live_parent, match, cursor);
+                    if (st != ASTER_OK) return st;
+                }
+                AsterStatus st = reconcile_element_in_place(match, p_ch);
+                if (st != ASTER_OK) return st;
+            } else {
+                AsterStatus st = aster_node_insert(live_parent, p_ch, cursor);
+                if (st != ASTER_OK) return st;
+            }
+        } else if (pt == ASTER_NODE_TEXT || pt == ASTER_NODE_COMMENT) {
+            AsterStringView pdata = aster_node_data(p_ch);
+            if (cursor && aster_node_type(cursor) == pt) {
+                AsterStringView ldata = aster_node_data(cursor);
+                if (!attr_sv_eq(ldata, pdata)) {
+                    AsterStatus st = aster_node_set_data(cursor, pdata.data ? pdata.data : "", pdata.length);
+                    if (st != ASTER_OK) return st;
+                }
+                cursor = aster_node_next_sibling(cursor);
+            } else {
+                AsterStatus st = aster_node_insert(live_parent, p_ch, cursor);
+                if (st != ASTER_OK) return st;
+            }
+        } else {
+            AsterStatus st = aster_node_insert(live_parent, p_ch, cursor);
+            if (st != ASTER_OK) return st;
+        }
+        p_ch = p_next;
+    }
+    while (cursor) {
+        AsterNode *next_c = aster_node_next_sibling(cursor);
+        AsterStatus st = aster_node_remove(cursor);
+        if (st != ASTER_OK) return st;
+        cursor = next_c;
+    }
+    return ASTER_OK;
+}
+
 static bool handle_dom_set_outer_html(AsterInspector *ins, const InsJsonVal *params,
                                       InsJsonWriter *w, int *err_code, const char **err_msg)
 {
@@ -671,9 +790,18 @@ static bool handle_dom_set_outer_html(AsterInspector *ins, const InsJsonVal *par
         *err_code = -32000; *err_msg = aster_status_string(st != ASTER_OK ? st : ASTER_INVALID); return true;
     }
     AsterNode *first_new = aster_node_first_child(frag);
-    st = aster_node_insert(parent, frag, node);
-    aster_node_release(frag);
-    if (st == ASTER_OK) st = aster_node_remove(node);
+    AsterNode *result_node = NULL;
+    if (first_new && !aster_node_next_sibling(first_new) && node_same_tag(node, first_new)) {
+        /* Patch element in-place so JS event listeners on the node and matching descendants survive! */
+        st = reconcile_element_in_place(node, first_new);
+        result_node = node;
+        aster_node_release(frag);
+    } else {
+        result_node = first_new;
+        st = aster_node_insert(parent, frag, node);
+        aster_node_release(frag);
+        if (st == ASTER_OK) st = aster_node_remove(node);
+    }
     if (st != ASTER_OK) { *err_code = -32000; *err_msg = aster_status_string(st); return true; }
 
     (void)css_document_resources_update(v->document);
@@ -684,7 +812,7 @@ static bool handle_dom_set_outer_html(AsterInspector *ins, const InsJsonVal *par
     ins_jw_obj_begin(w);
     ins_jw_key(w, "replaced"); ins_jw_bool(w, true);
     ins_jw_key(w, "newNodeId");
-    if (first_new) ins_jw_u64(w, ins_node_id(ins, first_new));
+    if (result_node) ins_jw_u64(w, ins_node_id(ins, result_node));
     else ins_jw_null(w);
     ins_jw_key(w, "parentNodeId"); ins_jw_u64(w, ins_node_id(ins, parent));
     ins_jw_obj_end(w);
@@ -712,11 +840,7 @@ static bool handle_dom_set_inner_html(AsterInspector *ins, const InsJsonVal *par
         if (frag) aster_node_release(frag);
         *err_code = -32000; *err_msg = aster_status_string(st != ASTER_OK ? st : ASTER_INVALID); return true;
     }
-    AsterNode *ch = NULL;
-    while ((ch = aster_node_first_child(node)) != NULL) {
-        (void)aster_node_remove(ch);
-    }
-    st = aster_node_insert(node, frag, NULL);
+    st = reconcile_children_in_place(node, frag);
     aster_node_release(frag);
     if (st != ASTER_OK) { *err_code = -32000; *err_msg = aster_status_string(st); return true; }
 
@@ -726,7 +850,7 @@ static bool handle_dom_set_inner_html(AsterInspector *ins, const InsJsonVal *par
     (void)aster_view_update(v);
 
     size_t child_count = 0;
-    for (ch = aster_node_first_child(node); ch; ch = aster_node_next_sibling(ch)) ++child_count;
+    for (AsterNode *ch = aster_node_first_child(node); ch; ch = aster_node_next_sibling(ch)) ++child_count;
     ins_jw_obj_begin(w);
     ins_jw_key(w, "nodeId"); ins_jw_u64(w, (uint64_t)nid);
     ins_jw_key(w, "updated"); ins_jw_bool(w, true);
@@ -1039,6 +1163,582 @@ static bool handle_css_set_stylesheet_text(AsterInspector *ins, const InsJsonVal
     return true;
 }
 
+static bool is_prop_inheritable(const char *name, size_t len)
+{
+    if (!name || !len) return false;
+    if (len >= 2 && name[0] == '-' && name[1] == '-') return true;
+    CssProperty p = css_property_find((AsterStringView){ name, len });
+    if (p < CSS_LONGHAND_COUNT) return css_property_inherited(p);
+    if (p < CSS_PROPERTY_COUNT) {
+        CssProperty lh[CSS_LONGHAND_COUNT];
+        size_t n = css_property_longhands(p, lh);
+        for (size_t i = 0; i < n; ++i) {
+            if (lh[i] < CSS_LONGHAND_COUNT && css_property_inherited(lh[i])) return true;
+        }
+    }
+    return false;
+}
+
+typedef struct {
+    char name[64];
+    char value[256];
+    bool important;
+    bool disabled;
+    bool inheritable;
+    bool overridden;
+} ParsedDecl;
+
+static void trim_span(const char *src, size_t *s, size_t *e)
+{
+    while (*s < *e && (unsigned char)src[*s] <= ' ') ++(*s);
+    while (*e > *s && (unsigned char)src[*e - 1] <= ' ') --(*e);
+}
+
+static size_t parse_decl_block_text(const char *src, size_t len, ParsedDecl *out, size_t cap,
+                                    bool inheritable_only)
+{
+    if (!src || !len || !out || !cap) return 0;
+    size_t count = 0;
+    size_t i = 0;
+    while (i < len && count < cap) {
+        while (i < len && ((unsigned char)src[i] <= ' ' || src[i] == ';')) ++i;
+        if (i >= len) break;
+        bool disabled = false;
+        size_t seg_s = i, seg_e = i;
+        if (i + 1 < len && src[i] == '/' && src[i + 1] == '*') {
+            /* Treat commented-out "prop: val;" as a Chrome-style disabled declaration */
+            size_t cs = i + 2;
+            size_t ce = cs;
+            while (ce + 1 < len && !(src[ce] == '*' && src[ce + 1] == '/')) ++ce;
+            i = (ce + 1 < len) ? (ce + 2) : len;
+            disabled = true;
+            seg_s = cs;
+            seg_e = ce;
+            while (seg_e > seg_s && (src[seg_e - 1] == ';' || (unsigned char)src[seg_e - 1] <= ' ')) --seg_e;
+        } else {
+            int depth_paren = 0;
+            char quote = 0;
+            while (i < len) {
+                char c = src[i];
+                if (quote) {
+                    if (c == '\\' && i + 1 < len) i += 2;
+                    else { if (c == quote) quote = 0; ++i; }
+                    continue;
+                }
+                if (c == '"' || c == '\'') { quote = c; ++i; continue; }
+                if (c == '(') { ++depth_paren; ++i; continue; }
+                if (c == ')' && depth_paren > 0) { --depth_paren; ++i; continue; }
+                if (c == ';' && depth_paren == 0) { seg_e = i; ++i; break; }
+                if (c == '/' && i + 1 < len && src[i + 1] == '*' && depth_paren == 0) { seg_e = i; break; }
+                ++i;
+            }
+            if (seg_e == seg_s && i == len) seg_e = len;
+        }
+        /* Split seg_s..seg_e at first ':' */
+        size_t colon = seg_s;
+        while (colon < seg_e && src[colon] != ':') ++colon;
+        if (colon >= seg_e) continue;
+        size_t ns = seg_s, ne = colon;
+        size_t vs = colon + 1, ve = seg_e;
+        trim_span(src, &ns, &ne);
+        trim_span(src, &vs, &ve);
+        if (ne <= ns || ve <= vs) continue;
+        /* Basic identifier check for disabled comment so prose comments are ignored */
+        bool valid_name = true;
+        for (size_t k = ns; k < ne; ++k) {
+            unsigned char ch = (unsigned char)src[k];
+            if (!(isalnum(ch) || ch == '-' || ch == '_')) { valid_name = false; break; }
+        }
+        if (!valid_name) continue;
+        bool important = false;
+        if (ve - vs >= 10) {
+            size_t ts = ve;
+            while (ts > vs && (unsigned char)src[ts - 1] > ' ') --ts;
+            if (ve - ts == 9) {
+                const char *imp = "important";
+                bool m = true;
+                for (size_t k = 0; k < 9; ++k) {
+                    unsigned char c = (unsigned char)src[ts + k];
+                    if (c >= 'A' && c <= 'Z') c += 'a' - 'A';
+                    if (c != (unsigned char)imp[k]) { m = false; break; }
+                }
+                if (m) {
+                    size_t bs = ts;
+                    while (bs > vs && (unsigned char)src[bs - 1] <= ' ') --bs;
+                    if (bs > vs && src[bs - 1] == '!') {
+                        important = true;
+                        ve = bs - 1;
+                        trim_span(src, &vs, &ve);
+                    }
+                }
+            }
+        }
+        bool inh = is_prop_inheritable(src + ns, ne - ns);
+        if (inheritable_only && !inh) continue;
+        ParsedDecl *d = &out[count++];
+        memset(d, 0, sizeof(*d));
+        size_t ncopy = (ne - ns) < sizeof(d->name) - 1u ? (ne - ns) : sizeof(d->name) - 1u;
+        size_t vcopy = (ve - vs) < sizeof(d->value) - 1u ? (ve - vs) : sizeof(d->value) - 1u;
+        memcpy(d->name, src + ns, ncopy);
+        memcpy(d->value, src + vs, vcopy);
+        d->important = important;
+        d->disabled = disabled;
+        d->inheritable = inh;
+    }
+    return count;
+}
+
+typedef struct {
+    AsterNode *sheet_node;
+    uint32_t sheet_node_id;
+    char label[96];
+    const CssSheet *sheet;
+    uint32_t source_order;
+} ActiveSheetRef;
+
+static void collect_active_sheets_walk(AsterInspector *ins, AsterNode *node,
+                                       ActiveSheetRef *out, size_t *count, size_t cap)
+{
+    if (!node || *count >= cap) return;
+    if (aster_node_type(node) == ASTER_NODE_ELEMENT && aster_node_name(node)) {
+        const char *tag = aster_node_name(node);
+        bool is_style = strcmp(tag, "style") == 0;
+        bool is_link = strcmp(tag, "link") == 0;
+        if (is_style || is_link) {
+            bool disabled = false;
+            (void)aster_node_attribute(node, "disabled", &disabled);
+            NodeStyle *ns = (NodeStyle *)node->style_data;
+            const CssSheet *sheet = (!disabled && ns) ? ns->source.sheet : NULL;
+            if (sheet) {
+                ActiveSheetRef *ref = &out[*count];
+                memset(ref, 0, sizeof(*ref));
+                ref->sheet_node = node;
+                ref->sheet_node_id = ins_node_id(ins, node);
+                ref->sheet = sheet;
+                ref->source_order = (uint32_t)(*count);
+                if (is_link) {
+                    bool hh = false;
+                    AsterStringView href = aster_node_attribute(node, "href", &hh);
+                    if (hh && href.length) {
+                        size_t n = href.length < sizeof(ref->label) - 1u ? href.length : sizeof(ref->label) - 1u;
+                        memcpy(ref->label, href.data, n);
+                    } else {
+                        aster_prof_copy_str(ref->label, sizeof(ref->label), "<link>");
+                    }
+                } else {
+                    bool hdt = false;
+                    AsterStringView dtv = aster_node_attribute(node, "data-aster-devtools", &hdt);
+                    if (hdt && dtv.length) {
+                        size_t n = dtv.length < sizeof(ref->label) - 1u ? dtv.length : sizeof(ref->label) - 1u;
+                        memcpy(ref->label, dtv.data, n);
+                    } else {
+                        aster_prof_copy_str(ref->label, sizeof(ref->label), "<style>");
+                    }
+                }
+                ++(*count);
+            }
+        }
+    }
+    for (AsterNode *ch = aster_node_first_child(node); ch; ch = aster_node_next_sibling(ch)) {
+        collect_active_sheets_walk(ins, ch, out, count, cap);
+    }
+}
+
+typedef struct {
+    uint32_t sheet_node_id;
+    char sheet_label[96];
+    uint32_t rule_index;
+    uint32_t source_order;
+    uint64_t specificity;
+    char selector[192];
+    ParsedDecl decls[48];
+    size_t decl_count;
+} MatchedRuleRec;
+
+static int cmp_matched_rules_desc(const void *pa, const void *pb)
+{
+    const MatchedRuleRec *a = pa, *b = pb;
+    if (a->specificity != b->specificity) return a->specificity < b->specificity ? 1 : -1;
+    if (a->source_order != b->source_order) return a->source_order < b->source_order ? 1 : -1;
+    if (a->rule_index != b->rule_index) return a->rule_index < b->rule_index ? 1 : -1;
+    return 0;
+}
+
+static bool extract_rule_block_span(const CssSheet *sheet, const CssRule *rule,
+                                    size_t *body_start, size_t *body_end)
+{
+    const CssSyntax *syn = &sheet->syntax;
+    uint32_t t = rule->prelude.end;
+    while (t < syn->count && syn->tokens[t].kind != CSS_OPEN_CURLY) ++t;
+    if (t >= syn->count || syn->tokens[t].kind != CSS_OPEN_CURLY) return false;
+    uint32_t close_t = syn->tokens[t].match;
+    if (close_t <= t || close_t >= syn->count) return false;
+    *body_start = syn->tokens[t].end;
+    *body_end = syn->tokens[close_t].start;
+    return *body_start <= *body_end && *body_end <= syn->input.length;
+}
+
+static size_t collect_matched_rules_for_node(AsterView *v, AsterNode *node,
+                                             const ActiveSheetRef *sheets, size_t sheet_count,
+                                             bool require_inheritable,
+                                             MatchedRuleRec *out, size_t cap)
+{
+    AsterSelectorContext sctx = v->styles ? v->styles->selectors : (AsterSelectorContext){0};
+    sctx.scope = aster_document_node(v->document);
+    size_t count = 0;
+
+    for (size_t si = 0; si < sheet_count && count < cap; ++si) {
+        const CssSheet *sheet = sheets[si].sheet;
+        const CssSyntax *syn = &sheet->syntax;
+        const char *src = html_string(&syn->input);
+        for (size_t ri = 0; ri < sheet->rule_count && count < cap; ++ri) {
+            const CssRule *rule = &sheet->rules[ri];
+            if (rule->kind != CSS_STYLE_RULE || !rule->selector || rule->excluded_by_group) continue;
+            uint64_t spec = 0;
+            if (!aster_selector_specificity(rule->selector, node, &sctx, &spec)) continue;
+
+            size_t bs = 0, be = 0;
+            if (!extract_rule_block_span(sheet, rule, &bs, &be)) continue;
+
+            MatchedRuleRec *rec = &out[count];
+            memset(rec, 0, sizeof(*rec));
+            /* Keep all declarations so live edits to inherited rules never drop non-inheritable props. */
+            rec->decl_count = parse_decl_block_text(src + bs, be - bs, rec->decls, 48u, false);
+            if (require_inheritable) {
+                bool has_inh = false;
+                for (size_t di = 0; di < rec->decl_count; ++di) {
+                    if (rec->decls[di].inheritable) { has_inh = true; break; }
+                }
+                if (!has_inh) continue;
+            }
+
+            rec->sheet_node_id = sheets[si].sheet_node_id;
+            aster_prof_copy_str(rec->sheet_label, sizeof(rec->sheet_label), sheets[si].label);
+            rec->rule_index = (uint32_t)ri;
+            rec->source_order = sheets[si].source_order;
+            rec->specificity = spec;
+
+            /* Extract clean selector text from rule->prelude tokens */
+            if (rule->prelude.begin < rule->prelude.end && rule->prelude.end <= syn->count) {
+                size_t ss = syn->tokens[rule->prelude.begin].start;
+                size_t se = syn->tokens[rule->prelude.end - 1u].end;
+                if (se <= syn->input.length && se > ss) {
+                    trim_span(src, &ss, &se);
+                    size_t dst = 0;
+                    bool prev_ws = false;
+                    for (size_t k = ss; k < se && dst < sizeof(rec->selector) - 1u; ++k) {
+                        char ch = src[k];
+                        if ((unsigned char)ch <= ' ') {
+                            if (!prev_ws && dst > 0) rec->selector[dst++] = ' ';
+                            prev_ws = true;
+                        } else {
+                            rec->selector[dst++] = ch;
+                            prev_ws = false;
+                        }
+                    }
+                    rec->selector[dst] = '\0';
+                }
+            }
+            if (!rec->selector[0]) aster_prof_copy_str(rec->selector, sizeof(rec->selector), "*");
+            ++count;
+        }
+    }
+    if (count > 1) qsort(out, count, sizeof(*out), cmp_matched_rules_desc);
+    return count;
+}
+
+typedef struct {
+    char name[64];
+    bool important;
+} SeenProp;
+
+static bool prop_seen(const SeenProp *seen, size_t count, const char *name, bool important)
+{
+    for (size_t i = 0; i < count; ++i) {
+        if (strcmp(seen[i].name, name) == 0) {
+            if (seen[i].important || !important) return true;
+        }
+    }
+    return false;
+}
+
+static void mark_prop_seen(SeenProp *seen, size_t *count, size_t cap, const char *name, bool important)
+{
+    for (size_t i = 0; i < *count; ++i) {
+        if (strcmp(seen[i].name, name) == 0) {
+            if (important) seen[i].important = true;
+            return;
+        }
+    }
+    if (*count < cap) {
+        aster_prof_copy_str(seen[*count].name, sizeof(seen[*count].name), name);
+        seen[*count].important = important;
+        ++(*count);
+    }
+}
+
+static void write_decls_json(InsJsonWriter *w, const ParsedDecl *decls, size_t count)
+{
+    ins_jw_arr_begin(w);
+    for (size_t i = 0; i < count; ++i) {
+        ins_jw_obj_begin(w);
+        ins_jw_key(w, "name"); ins_jw_str(w, decls[i].name);
+        ins_jw_key(w, "value"); ins_jw_str(w, decls[i].value);
+        ins_jw_key(w, "important"); ins_jw_bool(w, decls[i].important);
+        ins_jw_key(w, "disabled"); ins_jw_bool(w, decls[i].disabled);
+        ins_jw_key(w, "inheritable"); ins_jw_bool(w, decls[i].inheritable);
+        ins_jw_key(w, "overridden"); ins_jw_bool(w, decls[i].overridden);
+        ins_jw_obj_end(w);
+    }
+    ins_jw_arr_end(w);
+}
+
+static void write_rules_json(InsJsonWriter *w, const MatchedRuleRec *rules, size_t count)
+{
+    ins_jw_arr_begin(w);
+    for (size_t i = 0; i < count; ++i) {
+        ins_jw_obj_begin(w);
+        ins_jw_key(w, "sheetNodeId"); ins_jw_u64(w, rules[i].sheet_node_id);
+        ins_jw_key(w, "sheetLabel"); ins_jw_str(w, rules[i].sheet_label);
+        ins_jw_key(w, "ruleIndex"); ins_jw_u64(w, rules[i].rule_index);
+        ins_jw_key(w, "selector"); ins_jw_str(w, rules[i].selector);
+        ins_jw_key(w, "specificity"); ins_jw_u64(w, rules[i].specificity);
+        ins_jw_key(w, "declarations");
+        write_decls_json(w, rules[i].decls, rules[i].decl_count);
+        ins_jw_obj_end(w);
+    }
+    ins_jw_arr_end(w);
+}
+
+static bool handle_css_get_matched_styles(AsterInspector *ins, const InsJsonVal *params,
+                                          InsJsonWriter *w, int *err_code, const char **err_msg)
+{
+    AsterView *v = ins->view;
+    int64_t nid = 0;
+    if (!ins_jp_i64(ins_jp_get(params, "nodeId"), &nid) || nid <= 0) {
+        *err_code = -32602; *err_msg = "nodeId required"; return true;
+    }
+    AsterNode *node = ins_resolve_node(ins, (uint32_t)nid);
+    if (!node || aster_node_type(node) != ASTER_NODE_ELEMENT) {
+        *err_code = -32004; *err_msg = "element nodeId not found"; return true;
+    }
+    (void)aster_view_update(v);
+
+    ActiveSheetRef sheets[32];
+    size_t sheet_count = 0;
+    collect_active_sheets_walk(ins, aster_document_node(v->document), sheets, &sheet_count, 32u);
+
+    /* 1. Selected element inline style & matched author rules */
+    bool has_inline = false;
+    AsterStringView inline_sv = aster_node_attribute(node, "style", &has_inline);
+    ParsedDecl *inline_decls = calloc(48u, sizeof(*inline_decls));
+    MatchedRuleRec *rules = calloc(48u, sizeof(*rules));
+    SeenProp *seen = calloc(256u, sizeof(*seen));
+    if (!inline_decls || !rules || !seen) {
+        free(inline_decls); free(rules); free(seen);
+        *err_code = -32002; *err_msg = "out of memory"; return true;
+    }
+    size_t inline_cnt = has_inline ? parse_decl_block_text(inline_sv.data, inline_sv.length, inline_decls, 48u, false) : 0;
+    size_t rule_cnt = collect_matched_rules_for_node(v, node, sheets, sheet_count, false, rules, 48u);
+
+    /* Compute cascade winners (important first, then normal, top-down) */
+    size_t seen_cnt = 0;
+    for (int pass = 0; pass < 2; ++pass) {
+        bool want_imp = (pass == 0);
+        for (size_t i = inline_cnt; i > 0; --i) {
+            ParsedDecl *d = &inline_decls[i - 1u];
+            if (d->disabled || d->important != want_imp) continue;
+            if (prop_seen(seen, seen_cnt, d->name, d->important)) d->overridden = true;
+            else mark_prop_seen(seen, &seen_cnt, 256u, d->name, d->important);
+        }
+        for (size_t ri = 0; ri < rule_cnt; ++ri) {
+            for (size_t i = rules[ri].decl_count; i > 0; --i) {
+                ParsedDecl *d = &rules[ri].decls[i - 1u];
+                if (d->disabled || d->important != want_imp) continue;
+                if (prop_seen(seen, seen_cnt, d->name, d->important)) d->overridden = true;
+                else mark_prop_seen(seen, &seen_cnt, 256u, d->name, d->important);
+            }
+        }
+    }
+
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "nodeId"); ins_jw_u64(w, (uint64_t)nid);
+    ins_jw_key(w, "hint"); ins_write_node_hint(w, node);
+    ins_jw_key(w, "inlineStyle"); ins_jw_strn(w, has_inline ? inline_sv.data : "", has_inline ? inline_sv.length : 0u);
+    ins_jw_key(w, "inlineDeclarations"); write_decls_json(w, inline_decls, inline_cnt);
+    ins_jw_key(w, "matchedRules"); write_rules_json(w, rules, rule_cnt);
+
+    /* 2. Inherited chain (child -> parent -> ... -> html) */
+    ins_jw_key(w, "inherited");
+    ins_jw_arr_begin(w);
+    unsigned depth = 0;
+    for (AsterNode *anc = aster_node_parent(node); anc && depth < 16u; anc = aster_node_parent(anc), ++depth) {
+        if (aster_node_type(anc) != ASTER_NODE_ELEMENT) continue;
+        bool ah = false;
+        AsterStringView a_inl = aster_node_attribute(anc, "style", &ah);
+        size_t a_inl_cnt = ah ? parse_decl_block_text(a_inl.data, a_inl.length, inline_decls, 48u, false) : 0;
+        bool a_inl_has_inh = false;
+        for (size_t i = 0; i < a_inl_cnt; ++i) {
+            if (inline_decls[i].inheritable) { a_inl_has_inh = true; break; }
+        }
+        if (!a_inl_has_inh) a_inl_cnt = 0;
+        size_t a_rule_cnt = collect_matched_rules_for_node(v, anc, sheets, sheet_count, true, rules, 48u);
+        if (a_inl_cnt == 0 && a_rule_cnt == 0) continue;
+
+        for (size_t i = a_inl_cnt; i > 0; --i) {
+            ParsedDecl *d = &inline_decls[i - 1u];
+            if (d->disabled || !d->inheritable) continue;
+            if (prop_seen(seen, seen_cnt, d->name, false)) d->overridden = true;
+            else mark_prop_seen(seen, &seen_cnt, 256u, d->name, false);
+        }
+        for (size_t ri = 0; ri < a_rule_cnt; ++ri) {
+            for (size_t i = rules[ri].decl_count; i > 0; --i) {
+                ParsedDecl *d = &rules[ri].decls[i - 1u];
+                if (d->disabled || !d->inheritable) continue;
+                if (prop_seen(seen, seen_cnt, d->name, false)) d->overridden = true;
+                else mark_prop_seen(seen, &seen_cnt, 256u, d->name, false);
+            }
+        }
+
+        ins_jw_obj_begin(w);
+        ins_jw_key(w, "nodeId"); ins_jw_u64(w, ins_node_id(ins, anc));
+        ins_jw_key(w, "hint"); ins_write_node_hint(w, anc);
+        ins_jw_key(w, "inlineDeclarations"); write_decls_json(w, inline_decls, a_inl_cnt);
+        ins_jw_key(w, "matchedRules"); write_rules_json(w, rules, a_rule_cnt);
+        ins_jw_obj_end(w);
+    }
+    ins_jw_arr_end(w);
+    ins_jw_obj_end(w);
+
+    free(inline_decls);
+    free(rules);
+    free(seen);
+    return true;
+}
+
+static bool handle_css_set_rule_declarations(AsterInspector *ins, const InsJsonVal *params,
+                                             InsJsonWriter *w, int *err_code, const char **err_msg)
+{
+    AsterView *v = ins->view;
+    int64_t sheet_nid = 0, rule_idx = -1;
+    const InsJsonVal *decls_val = ins_jp_get(params, "declarations");
+    if (!ins_jp_i64(ins_jp_get(params, "sheetNodeId"), &sheet_nid) || sheet_nid <= 0 ||
+        !ins_jp_i64(ins_jp_get(params, "ruleIndex"), &rule_idx) || rule_idx < 0 ||
+        !decls_val || decls_val->kind != INS_JV_ARRAY) {
+        *err_code = -32602; *err_msg = "sheetNodeId, ruleIndex, and declarations[] required"; return true;
+    }
+    AsterNode *snode = ins_resolve_node(ins, (uint32_t)sheet_nid);
+    if (!snode || aster_node_type(snode) != ASTER_NODE_ELEMENT || !aster_node_name(snode)) {
+        *err_code = -32004; *err_msg = "stylesheet nodeId not found"; return true;
+    }
+    NodeStyle *ns = (NodeStyle *)snode->style_data;
+    const CssSheet *sheet = ns ? ns->source.sheet : NULL;
+    if (!sheet || (size_t)rule_idx >= sheet->rule_count) {
+        *err_code = -32004; *err_msg = "ruleIndex not found in stylesheet"; return true;
+    }
+    const CssRule *rule = &sheet->rules[rule_idx];
+    size_t bs = 0, be = 0;
+    if (!extract_rule_block_span(sheet, rule, &bs, &be)) {
+        *err_code = -32000; *err_msg = "failed to locate rule declaration block"; return true;
+    }
+
+    /* Format new declarations block */
+    HtmlBuffer body = {0};
+    if (!html_buffer_append(v->owner, &body, " ", 1)) {
+        *err_code = -32002; *err_msg = "out of memory"; return true;
+    }
+    for (size_t i = 0; i < decls_val->count; ++i) {
+        const InsJsonVal *it = decls_val->items[i];
+        const char *dn = NULL, *dv = NULL;
+        size_t dnl = 0, dvl = 0;
+        bool imp = false, dis = false;
+        if (!ins_jp_str(ins_jp_get(it, "name"), &dn, &dnl) || !dnl ||
+            !ins_jp_str(ins_jp_get(it, "value"), &dv, &dvl) || !dvl) continue;
+        (void)ins_jp_bool(ins_jp_get(it, "important"), &imp);
+        (void)ins_jp_bool(ins_jp_get(it, "disabled"), &dis);
+        if (dis) (void)html_buffer_append(v->owner, &body, "/* ", 3);
+        (void)html_buffer_append(v->owner, &body, dn, dnl);
+        (void)html_buffer_append(v->owner, &body, ": ", 2);
+        (void)html_buffer_append(v->owner, &body, dv, dvl);
+        if (imp) (void)html_buffer_append(v->owner, &body, " !important", 11);
+        (void)html_buffer_append(v->owner, &body, ";", 1);
+        if (dis) (void)html_buffer_append(v->owner, &body, " */", 3);
+        (void)html_buffer_append(v->owner, &body, " ", 1);
+    }
+
+    /* Splice into stylesheet source */
+    const char *src = html_string(&sheet->syntax.input);
+    size_t src_len = sheet->syntax.input.length;
+    size_t new_len = bs + body.length + (src_len - be);
+    char *patched = malloc(new_len + 1u);
+    if (!patched) {
+        html_buffer_free(v->owner, &body);
+        *err_code = -32002; *err_msg = "out of memory"; return true;
+    }
+    memcpy(patched, src, bs);
+    if (body.length) memcpy(patched + bs, html_string(&body), body.length);
+    memcpy(patched + bs + body.length, src + be, src_len - be);
+    patched[new_len] = '\0';
+    html_buffer_free(v->owner, &body);
+
+    /* Apply patched CSS onto <style> or adjacent live override for <link> */
+    AsterNode *target_style = NULL;
+    AsterStatus st = ASTER_OK;
+    if (strcmp(aster_node_name(snode), "style") == 0) {
+        target_style = snode;
+    } else if (strcmp(aster_node_name(snode), "link") == 0) {
+        bool hh = false;
+        AsterStringView href = aster_node_attribute(snode, "href", &hh);
+        (void)aster_node_set_attribute(snode, "disabled", "", 0);
+        AsterNode *next = aster_node_next_sibling(snode);
+        if (next && aster_node_type(next) == ASTER_NODE_ELEMENT && aster_node_name(next) &&
+            strcmp(aster_node_name(next), "style") == 0) {
+            bool is_ov = false;
+            (void)aster_node_attribute(next, "data-aster-devtools", &is_ov);
+            if (is_ov) target_style = next;
+        }
+        if (!target_style) {
+            st = aster_node_create(v->document, ASTER_NODE_ELEMENT, ASTER_NS_HTML, "style", NULL, 0, &target_style);
+            if (st == ASTER_OK && target_style) {
+                const char *lbl = (hh && href.length) ? href.data : "link-override";
+                size_t ll = (hh && href.length) ? href.length : strlen(lbl);
+                (void)aster_node_set_attribute(target_style, "data-aster-devtools", lbl, ll);
+                AsterNode *parent = aster_node_parent(snode);
+                st = aster_node_insert(parent ? parent : find_head_or_html(v->document), target_style, aster_node_next_sibling(snode));
+                aster_node_release(target_style);
+            }
+        }
+    }
+    if (st == ASTER_OK && target_style) {
+        AsterNode *ch = aster_node_first_child(target_style);
+        if (ch && aster_node_type(ch) == ASTER_NODE_TEXT && !aster_node_next_sibling(ch)) {
+            st = aster_node_set_data(ch, patched, new_len);
+        } else {
+            while ((ch = aster_node_first_child(target_style)) != NULL) (void)aster_node_remove(ch);
+            AsterNode *tn = NULL;
+            st = aster_node_create(v->document, ASTER_NODE_TEXT, ASTER_NS_NONE, NULL, patched, new_len, &tn);
+            if (st == ASTER_OK && tn) {
+                st = aster_node_insert(target_style, tn, NULL);
+                aster_node_release(tn);
+            }
+        }
+    }
+    free(patched);
+    if (st != ASTER_OK || !target_style) {
+        *err_code = -32000; *err_msg = aster_status_string(st != ASTER_OK ? st : ASTER_INVALID); return true;
+    }
+    (void)css_document_resources_update(v->document);
+    css_document_style_invalidate(v->styles);
+    v->dirty = true;
+    (void)aster_view_update(v);
+
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "sheetNodeId"); ins_jw_u64(w, ins_node_id(ins, target_style));
+    ins_jw_key(w, "updated"); ins_jw_bool(w, true);
+    ins_jw_obj_end(w);
+    return true;
+}
+
 bool ins_handle_dom_css(AsterInspector *ins, const char *method, const InsJsonVal *params,
                         InsJsonWriter *w, int *err_code, const char **err_msg)
 {
@@ -1054,6 +1754,8 @@ bool ins_handle_dom_css(AsterInspector *ins, const char *method, const InsJsonVa
     if (strcmp(method, "DOM.setInnerHTML") == 0) return handle_dom_set_inner_html(ins, params, w, err_code, err_msg);
     if (strcmp(method, "DOM.removeNode") == 0) return handle_dom_remove_node(ins, params, w, err_code, err_msg);
     if (strcmp(method, "CSS.getComputedStyle") == 0) return handle_css_get_computed(ins, params, w, err_code, err_msg);
+    if (strcmp(method, "CSS.getMatchedStyles") == 0) return handle_css_get_matched_styles(ins, params, w, err_code, err_msg);
+    if (strcmp(method, "CSS.setRuleDeclarations") == 0) return handle_css_set_rule_declarations(ins, params, w, err_code, err_msg);
     if (strcmp(method, "CSS.setInlineStyle") == 0) return handle_css_set_inline(ins, params, w, err_code, err_msg);
     if (strcmp(method, "CSS.setInlineCssText") == 0) return handle_css_set_inline_text(ins, params, w, err_code, err_msg);
     if (strcmp(method, "CSS.getStyleSheets") == 0) return handle_css_get_stylesheets(ins, w, err_code, err_msg);

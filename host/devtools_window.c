@@ -2,12 +2,36 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #if ASTER_INSPECTOR_ENABLE && !defined(ASTER_MEDITATION_ONLY)
 
+#define _POSIX_C_SOURCE 200809L
 #include "devtools_window.h"
 #include "meditation.h"
 #include "posix.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+
+static bool detect_system_dark_mode(void)
+{
+    const char *env = getenv("ASTER_COLOR_SCHEME");
+    if (env) {
+        if (strcmp(env, "dark") == 0) return true;
+        if (strcmp(env, "light") == 0) return false;
+    }
+#ifdef __APPLE__
+    FILE *fp = popen("defaults read -g AppleInterfaceStyle 2>/dev/null", "r");
+    if (fp) {
+        char buf[32] = {0};
+        size_t n = fread(buf, 1, sizeof(buf) - 1u, fp);
+        (void)pclose(fp);
+        if (n >= 4 && strstr(buf, "Dark") != NULL) return true;
+    }
+    return false;
+#else
+    const char *gtk = getenv("GTK_THEME");
+    if (gtk && (strstr(gtk, ":dark") || strstr(gtk, "-dark") || strstr(gtk, "Dark"))) return true;
+    return false;
+#endif
+}
 
 extern const unsigned char aster_inspector_ui_html[];
 extern const size_t aster_inspector_ui_html_len;
@@ -136,6 +160,7 @@ AsterStatus host_devtools_open(HostDevToolsWindow **out, AsterSDL *app_sdl,
     cfg.memory_limit = SIZE_MAX; /* DevTools UI never shares app 8/16 MiB budget. */
     cfg.resource_limit_bytes = 16u * 1024u * 1024u;
     cfg.policy.network = false;
+    cfg.prefers_dark_color_scheme = detect_system_dark_mode();
 
     st = aster_create(&cfg, &dev->owner);
     if (st == ASTER_OK) dev->sdl.owner = dev->owner;
@@ -252,20 +277,24 @@ AsterStatus host_devtools_tick(HostDevToolsWindow *dev, AsterInspector *target_i
 {
     if (!dev || !dev->open || !target_ins) return ASTER_OK;
 
-    /* 1. Drain DevTools JS -> Target Inspector (outbox) */
-    for (unsigned i = 0; i < 32u; ++i) {
-        DevMsg *m = mq_pop(&dev->outbox);
-        if (!m) break;
-        (void)aster_inspector_on_message(target_ins, DEVTOOLS_LOCAL_CLIENT_ID, m->data, m->len);
-        free(m);
-    }
-
-    /* 2. Drain Target Inspector -> DevTools JS (inbox) */
-    for (unsigned i = 0; i < 32u; ++i) {
-        DevMsg *m = mq_pop(&dev->inbox);
-        if (!m) break;
-        (void)aster_inspector_deliver_devtools_script(dev->script, m->data, m->len);
-        free(m);
+    /* 1-2. Multi-pass drain so chained in-process RPCs resolve within a single frame! */
+    for (unsigned pass = 0; pass < 4u; ++pass) {
+        bool progress = false;
+        for (unsigned i = 0; i < 32u; ++i) {
+            DevMsg *m = mq_pop(&dev->outbox);
+            if (!m) break;
+            progress = true;
+            (void)aster_inspector_on_message(target_ins, DEVTOOLS_LOCAL_CLIENT_ID, m->data, m->len);
+            free(m);
+        }
+        for (unsigned i = 0; i < 32u; ++i) {
+            DevMsg *m = mq_pop(&dev->inbox);
+            if (!m) break;
+            progress = true;
+            (void)aster_inspector_deliver_devtools_script(dev->script, m->data, m->len);
+            free(m);
+        }
+        if (!progress) break;
     }
 
     /* 3. Pump DevTools Aster runtime and render DevTools SDL window */

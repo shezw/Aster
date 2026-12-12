@@ -1,6 +1,7 @@
 /* Aster | A S T E R | Remote Inspector Page, Runtime & Input domains | 2026-12-12
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "inspector_internal.h"
+#include "script_internal.h"
 #include "base64.h"
 #include "inspect.h"
 #include <stdio.h>
@@ -326,6 +327,10 @@ static void eval_inspect_cb(JSContext *ctx, JSValueConst value, bool threw,
     if (threw && JS_IsError(ctx, value)) {
         JS_PrintValue(ctx, eval_preview_write, ec, value, &options);
     } else {
+        /* Store last result as $_ like Chrome/Safari DevTools Console */
+        JSValue g = JS_GetGlobalObject(ctx);
+        (void)JS_SetPropertyStr(ctx, g, "$_", JS_DupValue(ctx, value));
+        JS_FreeValue(ctx, g);
         /* RT-only inspection never executes application getters. */
         JS_PrintValueRT(JS_GetRuntime(ctx), eval_preview_write, ec, value, &options);
     }
@@ -340,6 +345,23 @@ static bool handle_runtime_evaluate(AsterInspector *ins, const InsJsonVal *param
     size_t expr_len = 0;
     if (!ins_jp_str(ins_jp_get(params, "expression"), &expr, &expr_len)) {
         *err_code = -32602; *err_msg = "expression string required"; return true;
+    }
+    int64_t sel_nid = 0;
+    (void)ins_jp_i64(ins_jp_get(params, "selectedNodeId"), &sel_nid);
+    uint32_t bind_nid = sel_nid > 0 ? (uint32_t)sel_nid : ins->ov_selected_node;
+    if (bind_nid && ins->script->context) {
+        AsterNode *sn = ins_resolve_node(ins, bind_nid);
+        if (sn) {
+            JSContext *ctx = ins->script->context;
+            JSValue wrapped = script_wrap(ins->script, sn);
+            if (!JS_IsException(wrapped)) {
+                JSValue g = JS_GetGlobalObject(ctx);
+                (void)JS_SetPropertyStr(ctx, g, "$0", wrapped);
+                JS_FreeValue(ctx, g);
+            } else {
+                JS_FreeValue(ctx, JS_GetException(ctx));
+            }
+        }
     }
     EvalCapture ec = {0};
     AsterStatus st = script_run_classic(ins->script, expr, expr_len, "<inspector>",

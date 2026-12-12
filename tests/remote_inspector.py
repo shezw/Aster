@@ -158,7 +158,7 @@ def make_test_app(root, font_src):
 <title>Inspector E2E</title>
 <link rel="stylesheet" href="extra.css">
 <style>
-  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #102030; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #102030; color: #ddeeff; }
   #card {
     position: absolute; left: 20px; top: 20px; width: 120px; height: 60px;
     background: #2080c0;
@@ -305,7 +305,24 @@ def main():
             assert rrem["removed"] is True
             assert sess.call("DOM.querySelector", {"selector": "#replaced"})["nodeId"] is None
 
-            # Live CSS editing (setInlineCssText, getStyleSheets, setStyleSheetText)
+            # HTML edit MUST preserve JS addEventListener bindings via in-place reconciliation
+            qbtn = sess.call("DOM.querySelector", {"selector": "#btn"})
+            btn_id = qbtn["nodeId"]
+            assert btn_id > 0
+            rbtn = sess.call("DOM.setOuterHTML", {"nodeId": btn_id, "html": '<button id="btn" data-edited="1">Click Edited</button>'})
+            assert rbtn["newNodeId"] == btn_id, rbtn
+            sess.call("Input.dispatch", {"type": "click", "x": 50, "y": 115})
+            time.sleep(0.08)
+            ev_clicks2 = sess.call("Runtime.evaluate", {"expression": "globalThis.clicks"})
+            assert ev_clicks2["threw"] is False and ev_clicks2["value"] == "2", ev_clicks2
+
+            # Console $0 (selectedNodeId) and $_ (last result)
+            ev_d0 = sess.call("Runtime.evaluate", {"expression": "$0.id", "selectedNodeId": card_id})
+            assert ev_d0["threw"] is False and ev_d0["value"] == '"card"', ev_d0
+            ev_du = sess.call("Runtime.evaluate", {"expression": "$_.toUpperCase()"})
+            assert ev_du["threw"] is False and ev_du["value"] == '"CARD"', ev_du
+
+            # Live CSS editing (setInlineCssText, getStyleSheets, setStyleSheetText, getMatchedStyles, setRuleDeclarations)
             sess.call("CSS.setInlineCssText", {"nodeId": card_id, "cssText": "width: 140px; background-color: #2080c0;"})
             st2 = sess.call("CSS.getComputedStyle", {"nodeId": card_id, "properties": ["width"]})
             assert st2["properties"]["width"] == "140px", st2
@@ -315,6 +332,36 @@ def main():
             assert live_res["updated"] is True and live_res["nodeId"] > 0
             st3 = sess.call("CSS.getComputedStyle", {"nodeId": card_id, "properties": ["height"]})
             assert st3["properties"]["height"] == "84px", st3
+
+            # Chrome/Safari Cascade Styles: element.style -> matchedRules -> inherited (child -> parent)
+            ms = sess.call("CSS.getMatchedStyles", {"nodeId": card_id})
+            assert any(d["name"] == "width" and d["value"] == "140px" for d in ms["inlineDeclarations"]), ms
+            assert len(ms["matchedRules"]) >= 2, ms
+            assert any("#card" in r["selector"] for r in ms["matchedRules"]), ms
+            assert any(a["hint"] == "body" for a in ms["inherited"]), ms
+            # Edit a matched rule live (disable height !important -> falls back to 60px)
+            live_rule = next(r for r in ms["matchedRules"] if r["sheetNodeId"] == live_res["nodeId"])
+            toggled = [{**d, "disabled": True} if d["name"] == "height" else d for d in live_rule["declarations"]]
+            sess.call("CSS.setRuleDeclarations", {
+                "sheetNodeId": live_rule["sheetNodeId"],
+                "ruleIndex": live_rule["ruleIndex"],
+                "declarations": toggled,
+            })
+            st4 = sess.call("CSS.getComputedStyle", {"nodeId": card_id, "properties": ["height"]})
+            assert st4["properties"]["height"] == "60px", st4
+            # Edit inherited body rule color while preserving body's non-inheritable background
+            body_inh = next(a for a in ms["inherited"] if a["hint"] == "body")
+            body_rule = body_inh["matchedRules"][0]
+            patched_body = [{**d, "value": "#112233"} if d["name"] == "color" else d for d in body_rule["declarations"]]
+            sess.call("CSS.setRuleDeclarations", {
+                "sheetNodeId": body_rule["sheetNodeId"],
+                "ruleIndex": body_rule["ruleIndex"],
+                "declarations": patched_body,
+            })
+            st5 = sess.call("CSS.getComputedStyle", {"nodeId": card_id, "properties": ["color"]})
+            assert "17, 34, 51" in st5["properties"]["color"] or "#112233" in st5["properties"]["color"], st5
+            st_body = sess.call("CSS.getComputedStyle", {"nodeId": body_inh["nodeId"], "properties": ["background-color"]})
+            assert "16, 32, 48" in st_body["properties"]["background-color"], st_body
 
             # Network & Files (Resources) verification
             nlog = sess.call("Network.getLog", {"limit": 64})
