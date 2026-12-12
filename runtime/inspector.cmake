@@ -8,7 +8,8 @@ add_library(aster_inspector STATIC
   "${aster_root}/src/inspector/inspector_layers.c"
   "${aster_root}/src/inspector/inspector_memory.c"
   "${aster_root}/src/inspector/inspector_prof.c"
-  "${aster_root}/src/inspector/inspector_page.c")
+  "${aster_root}/src/inspector/inspector_page.c"
+  "${aster_root}/src/inspector/inspector_resources.c")
 target_include_directories(aster_inspector
   PUBLIC "${aster_root}/include"
   PRIVATE
@@ -18,6 +19,7 @@ target_include_directories(aster_inspector
     "${aster_root}/src/css"
     "${aster_root}/src/dom"
     "${aster_root}/src/html"
+    "${aster_root}/src/resource"
     "${aster_root}/src/graphics"
     "${aster_root}/src/script"
     "${aster_root}/platform/meditation")
@@ -61,6 +63,7 @@ if(TARGET aster_posix)
     "${aster_root}/src/css"
     "${aster_root}/src/dom"
     "${aster_root}/src/html"
+    "${aster_root}/src/resource"
     "${aster_root}/src/graphics"
     "${aster_root}/platform/meditation")
   target_compile_options(aster_inspector_unit_test PRIVATE -Wall -Wextra -Wpedantic -Werror)

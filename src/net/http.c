@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-17
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "net_internal.h"
+#include "prof_internal.h"
 /* Private completion payload shared by the header and EOF paths. */
 typedef struct { AsterHttpResult result; ResourceWireTiming wire; } HttpCompletion;
 const ResourceWireTiming *web_http_result_timing(const AsterHttpResult *result)
@@ -68,6 +69,38 @@ static void deliver(Aster *a,void *context)
         *r->body_recipient=(unsigned char *)r->body.data;
         r->body=(NetBuffer){0};
     }
+#if ASTER_INSPECTOR_ENABLE
+    if(ASTER_PROF_REC(a)){
+        AsterNetRecord nrec={0};
+        nrec.start_ns=r->prof_start_ns?r->prof_start_ns:r->timing.connect_start;
+        nrec.end_ns=r->timing.end?r->timing.end:aster_now_ns(a);
+        if(r->timing.connect_end>r->timing.connect_start)nrec.connect_ns=r->timing.connect_end-r->timing.connect_start;
+        if(r->timing.tls_start && r->timing.connect_end>r->timing.tls_start)nrec.tls_ns=r->timing.connect_end-r->timing.tls_start;
+        if(r->timing.headers>r->timing.request_start && r->timing.request_start)nrec.ttfb_ns=r->timing.headers-r->timing.request_start;
+        if(r->timing.end>r->timing.headers && r->timing.headers)nrec.download_ns=r->timing.end-r->timing.headers;
+        nrec.bytes=sample.result.body_length;
+        nrec.encoded_bytes=r->timing.encoded;
+        nrec.http_status=r->code;
+        nrec.status=sample.result.status;
+        nrec.remote=true;
+        nrec.cached=r->timing.cached;
+        nrec.validated=r->timing.validated;
+        aster_prof_copy_str(nrec.method,sizeof(nrec.method),r->prof_method[0]?r->prof_method:"GET");
+        aster_prof_copy_str(nrec.url,sizeof(nrec.url),r->url.original?r->url.original:"");
+        const char *ctype="";
+        for(size_t i=0;i<sample.result.header_count;++i){
+            const char *k=sample.result.headers[i].name;
+            if(!k)continue;
+            const char *ref="content-type";
+            size_t j=0;
+            while(k[j] && ref[j]){unsigned char c=(unsigned char)k[j];if(c>='A'&&c<='Z')c+=32;if(c!=(unsigned char)ref[j])break;++j;}
+            if(!k[j] && !ref[j]){ctype=sample.result.headers[i].value?sample.result.headers[i].value:"";break;}
+        }
+        aster_prof_copy_str(nrec.content_type,sizeof(nrec.content_type),ctype);
+        aster_prof_copy_str(nrec.kind,sizeof(nrec.kind),aster_prof_infer_kind(nrec.url,ctype));
+        aster_prof_record_net_rec(ASTER_PROF_REC(a),&nrec);
+    }
+#endif
     r->completion(a,&sample.result,r->context);release(r);
 }
 void http_finish(HttpRequest *r,AsterStatus status)

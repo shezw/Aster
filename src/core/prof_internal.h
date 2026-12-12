@@ -11,7 +11,29 @@
 
 #if ASTER_INSPECTOR_ENABLE
 
-enum { ASTER_PROF_RING_SIZE = 64 };
+enum { ASTER_PROF_RING_SIZE = 64, ASTER_NET_RING_SIZE = 128 };
+
+typedef struct AsterNetRecord {
+    uint64_t id;
+    uint64_t start_ns;
+    uint64_t end_ns;
+    uint64_t connect_ns;
+    uint64_t tls_ns;
+    uint64_t ttfb_ns;
+    uint64_t download_ns;
+    size_t bytes;
+    size_t encoded_bytes;
+    uint32_t http_status;
+    uint32_t redirects;
+    AsterStatus status;
+    bool remote;
+    bool cached;
+    bool validated;
+    char method[12];
+    char kind[16];
+    char content_type[64];
+    char url[256];
+} AsterNetRecord;
 
 typedef struct AsterFrameProf {
     uint64_t frame_seq;
@@ -184,6 +206,15 @@ typedef struct AsterProfRecorder {
     uint64_t base_sync_cpu;
     void (*on_frame_committed)(void *ctx, const AsterFrameProf *frame);
     void *on_frame_ctx;
+    /* Network / resource load ring buffer (host-heap owned by inspector). */
+    AsterNetRecord *net_ring;
+    uint32_t net_cap;
+    uint32_t net_head;
+    uint32_t net_count;
+    uint64_t net_next_id;
+    bool suppress_net;
+    void (*on_net_record)(void *ctx, const AsterNetRecord *rec);
+    void *on_net_ctx;
 } AsterProfRecorder;
 
 static inline void aster_prof_copy_str(char *dst, size_t cap, const char *src)
@@ -194,6 +225,52 @@ static inline void aster_prof_copy_str(char *dst, size_t cap, const char *src)
     if (n >= cap) n = cap - 1;
     memcpy(dst, src, n);
     dst[n] = '\0';
+}
+
+static inline const char *aster_prof_infer_kind(const char *url, const char *content_type)
+{
+    if (content_type && content_type[0]) {
+        if (strstr(content_type, "text/html")) return "document";
+        if (strstr(content_type, "text/css")) return "stylesheet";
+        if (strstr(content_type, "javascript")) return "script";
+        if (strstr(content_type, "image/")) return "image";
+        if (strstr(content_type, "font/") || strstr(content_type, "woff")) return "font";
+        if (strstr(content_type, "json")) return "fetch";
+    }
+    if (url && url[0]) {
+        const char *q = strpbrk(url, "?#");
+        size_t len = q ? (size_t)(q - url) : strlen(url);
+        const char *dot = NULL;
+        for (size_t i = len; i > 0; --i) {
+            if (url[i - 1] == '/') break;
+            if (url[i - 1] == '.') { dot = url + i; break; }
+        }
+        if (dot) {
+            size_t elen = (size_t)((url + len) - dot);
+            if ((elen == 3 && memcmp(dot, "css", 3) == 0)) return "stylesheet";
+            if ((elen == 2 && memcmp(dot, "js", 2) == 0) || (elen == 3 && memcmp(dot, "mjs", 3) == 0)) return "script";
+            if ((elen == 4 && memcmp(dot, "html", 4) == 0) || (elen == 3 && memcmp(dot, "htm", 3) == 0)) return "document";
+            if ((elen == 3 && (memcmp(dot, "png", 3) == 0 || memcmp(dot, "jpg", 3) == 0 || memcmp(dot, "gif", 3) == 0 || memcmp(dot, "svg", 3) == 0)) ||
+                (elen == 4 && (memcmp(dot, "jpeg", 4) == 0 || memcmp(dot, "webp", 4) == 0))) return "image";
+            if ((elen == 3 && (memcmp(dot, "ttf", 3) == 0 || memcmp(dot, "otf", 3) == 0)) ||
+                (elen == 4 && memcmp(dot, "woff", 4) == 0) || (elen == 5 && memcmp(dot, "woff2", 5) == 0)) return "font";
+            if (elen == 4 && memcmp(dot, "json", 4) == 0) return "fetch";
+        }
+    }
+    return "resource";
+}
+
+static inline void aster_prof_record_net_rec(AsterProfRecorder *rec, const AsterNetRecord *in)
+{
+    if (!rec || !rec->net_ring || !rec->net_cap || !in) return;
+    AsterNetRecord entry = *in;
+    entry.id = ++rec->net_next_id;
+    rec->net_ring[rec->net_head] = entry;
+    rec->net_head = (rec->net_head + 1u) % rec->net_cap;
+    if (rec->net_count < rec->net_cap) ++rec->net_count;
+    if (rec->on_net_record) {
+        rec->on_net_record(rec->on_net_ctx, &entry);
+    }
 }
 
 #define ASTER_PROF_REC(owner) ((owner) ? (owner)->prof_recorder : NULL)

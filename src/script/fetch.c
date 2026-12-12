@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-17
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "network_internal.h"
+#include "prof_internal.h"
 static int own(JSContext *ctx,JSValue object,const char *key,JSValue value)
 {return JS_DefinePropertyValueStr(ctx,object,key,value,JS_PROP_C_W_E);}
 #if NET_ENABLE && HTTP_ENABLE
@@ -55,6 +56,9 @@ struct ScriptFetch {
 #endif
     JSValue callback;AsterDeferred delivery;AsterResource *resource;
     HtmlBuffer url,body,origin;size_t limit;unsigned phase;bool head_only,cancelled,cors,send_credentials,opaque;
+#if ASTER_INSPECTOR_ENABLE
+    uint64_t prof_start_ns;
+#endif
 };
 static JSValue throw_status(JSContext *ctx,AsterStatus status)
 {JSValue value=script_network_error(ctx,status);return JS_IsException(value)?value:JS_Throw(ctx,value);}
@@ -462,7 +466,26 @@ static void local_step(Aster *a,void *context)
             if(count>r->limit || r->body.length>r->limit-count)st=ASTER_LIMIT;
             else if(!html_buffer_append(a,&r->body,(const char *)bytes,count))st=ASTER_NOMEM;
         }
-        if(st!=ASTER_OK){finished(r,st==ASTER_EOF?ASTER_OK:st,r->body.data,r->body.length);return;}
+        if(st!=ASTER_OK){
+            AsterStatus final_st=st==ASTER_EOF?ASTER_OK:st;
+#if ASTER_INSPECTOR_ENABLE
+            if(ASTER_PROF_REC(a)){
+                AsterNetRecord nrec={0};
+                nrec.start_ns=r->prof_start_ns;
+                nrec.end_ns=aster_now_ns(a);
+                nrec.bytes=final_st==ASTER_OK?r->body.length:0u;
+                nrec.encoded_bytes=nrec.bytes;
+                nrec.http_status=final_st==ASTER_OK?200u:0u;
+                nrec.status=final_st;
+                nrec.remote=false;
+                aster_prof_copy_str(nrec.method,sizeof(nrec.method),r->head_only?"HEAD":"GET");
+                aster_prof_copy_str(nrec.kind,sizeof(nrec.kind),"fetch");
+                aster_prof_copy_str(nrec.url,sizeof(nrec.url),html_string(&r->url));
+                aster_prof_record_net_rec(ASTER_PROF_REC(a),&nrec);
+            }
+#endif
+            finished(r,final_st,r->body.data,r->body.length);return;
+        }
     }
     if(!a->closed)(void)aster_defer(a,&r->delivery,local_step,r);
 }
@@ -486,6 +509,9 @@ static AsterStatus start_local(ScriptFetch *r,const char *url,const char *method
     if(status==ASTER_OK)status=aster_resource_open(a,html_string(&path),&r->resource);
     if(status==ASTER_OK && aster_resource_size(r->resource)>r->limit)status=ASTER_LIMIT;
     if(status==ASTER_OK && !html_buffer_append(a,&r->url,url,strlen(url)))status=ASTER_NOMEM;
+#if ASTER_INSPECTOR_ENABLE
+    r->prof_start_ns=aster_now_ns(a);
+#endif
     html_buffer_free(a,&decoded);html_buffer_free(a,&path);r->head_only=!strcmp(method,"HEAD");return status;
 }
 JSValue script_fetch_access(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv)

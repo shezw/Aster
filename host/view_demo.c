@@ -107,13 +107,25 @@ static AsterStatus inspector_resize_target(void *opaque,uint32_t width,uint32_t 
     HostInspectorResizeCtx *rc=opaque;
     if (!rc || !rc->page || !*rc->page || !(*rc->page)->view || !width || !height || dpr<=0.0)
         return ASTER_INVALID;
-    uint32_t pw=(uint32_t)((double)width*dpr+0.5);
-    uint32_t ph=(uint32_t)((double)height*dpr+0.5);
-    if (!pw) pw=1;
-    if (!ph) ph=1;
     AsterStatus st=ASTER_OK;
-    if (rc->headless && rc->target) st=aster_meditation_resize(rc->target,pw,ph);
-    if (st==ASTER_OK) st=aster_view_set_display((*rc->page)->view,width,height,dpr);
+    if (rc->headless) {
+        uint32_t pw=(uint32_t)((double)width*dpr+0.5);
+        uint32_t ph=(uint32_t)((double)height*dpr+0.5);
+        if (!pw) pw=1;
+        if (!ph) ph=1;
+        if (rc->target) st=aster_meditation_resize(rc->target,pw,ph);
+        if (st==ASTER_OK) st=aster_view_set_display((*rc->page)->view,width,height,dpr);
+    } else {
+#ifndef ASTER_MEDITATION_ONLY
+        if (rc->host) {
+            st=aster_sdl_resize_window(rc->host,width,height);
+            if (st==ASTER_OK && rc->target) *rc->target=aster_sdl_target(rc->host);
+            if (st==ASTER_OK) st=aster_view_set_display((*rc->page)->view,rc->host->logical_width,rc->host->logical_height,rc->host->device_pixel_ratio);
+        }
+#else
+        st=ASTER_UNSUPPORTED;
+#endif
+    }
     if (st==ASTER_OK) { rc->host->exposed=true; rc->resized=true; }
     return st;
 }
@@ -401,7 +413,7 @@ int main(int argc,char **argv)
         else if (!strcmp(argv[i],"--console")) {console_requested=true;meditation=true;}
 #endif
 #if ASTER_INSPECTOR_ENABLE
-        else if (!strcmp(argv[i],"--inspector") && i+1<argc) {inspector_endpoint=argv[++i];meditation=true;}
+        else if (!strcmp(argv[i],"--inspector") && i+1<argc) {inspector_endpoint=argv[++i];}
         else if (!strcmp(argv[i],"--inspector-pause")) {inspector_pause=true;}
 #endif
         else if (!strcmp(argv[i],"--meditation")) meditation=true;
@@ -567,20 +579,6 @@ int main(int argc,char **argv)
         if(!dialogs.trace)status=ASTER_IO;
         else dialogs.start_ns=aster_now_ns(a);
     }
-    if (status==ASTER_OK)status=url_entry?host_page_load(&page,&host,headless,&(AsterResourceLoadOptions){.url=entry}):aster_document_load(page.document,entry,NULL);
-    while (status==ASTER_OK && !host.quit && dialogs.input && !timed) {
-        AsterStatus read=replay_one(&dialogs);
-        if (read==ASTER_EOF) break;
-        status=read==ASTER_OK?aster_pump(dialogs.page->owner,64,NULL):read;
-        if(status==ASTER_OK && host_page_has_work(dialogs.page))status=host_page_dispatch(&dialogs.page,&host,headless,target,true);
-    }
-#if ENABLE_CMD_CONSOLE
-    HostConsole *console=NULL;
-    if(status==ASTER_OK && console_requested){
-        console=host_console_open();
-        if(!console)status=ASTER_NOMEM;
-    }
-#endif
 #if ASTER_INSPECTOR_ENABLE
     AsterInspectorPosix *inspector=NULL;
     HostInspectorResizeCtx inspector_resize_ctx={.host=&host,.target=&target,.page=&dialogs.page,.headless=headless};
@@ -593,7 +591,7 @@ int main(int argc,char **argv)
         AsterInspectorConfig icfg={
             .view=dialogs.page->view,
             .script=dialogs.page->script,
-            .target=headless?&target:NULL,
+            .target=&target,
             .video_driver=vdrv,
             .transport={.context=&inspector_resize_ctx,.resize_target=inspector_resize_target},
             .start_paused=inspector_pause
@@ -607,6 +605,20 @@ int main(int argc,char **argv)
             if(!strncmp(iaddr,"tcp://",6))fprintf(stderr,"devtools=http://%s/\n",iaddr+6);
             fflush(stderr);
         }
+    }
+#endif
+    if (status==ASTER_OK)status=url_entry?host_page_load(&page,&host,headless,&(AsterResourceLoadOptions){.url=entry}):aster_document_load(page.document,entry,NULL);
+    while (status==ASTER_OK && !host.quit && dialogs.input && !timed) {
+        AsterStatus read=replay_one(&dialogs);
+        if (read==ASTER_EOF) break;
+        status=read==ASTER_OK?aster_pump(dialogs.page->owner,64,NULL):read;
+        if(status==ASTER_OK && host_page_has_work(dialogs.page))status=host_page_dispatch(&dialogs.page,&host,headless,target,true);
+    }
+#if ENABLE_CMD_CONSOLE
+    HostConsole *console=NULL;
+    if(status==ASTER_OK && console_requested){
+        console=host_console_open();
+        if(!console)status=ASTER_NOMEM;
     }
 #endif
     unsigned shown=0;
@@ -643,7 +655,7 @@ int main(int argc,char **argv)
             delay=0;
 #if ASTER_INSPECTOR_ENABLE
             if(status==ASTER_OK && inspector)
-                aster_inspector_rebind(aster_inspector_posix_core(inspector),dialogs.page->view,dialogs.page->script,headless?&target:NULL);
+                aster_inspector_rebind(aster_inspector_posix_core(inspector),dialogs.page->view,dialogs.page->script,&target);
 #endif
         }
         AsterView *view=dialogs.page->view;
@@ -691,13 +703,17 @@ int main(int argc,char **argv)
                 if (elapsed>=run_ns) break;
                 if (delay>run_ns-elapsed) delay=run_ns-elapsed;
 #if ASTER_INSPECTOR_ENABLE
-                if(inspector) status=aster_inspector_posix_poll(inspector,(int)(delay/1000000),&host.quit);
+                if(headless && inspector) status=aster_inspector_posix_poll(inspector,(int)(delay/1000000),&host.quit);
                 else
 #endif
                 wait_briefly(headless,delay);
             }
 #ifndef ASTER_MEDITATION_ONLY
+#if ASTER_INSPECTOR_ENABLE
+            else if (!headless) wait_window(delay,frames!=0 || inspector!=NULL);
+#else
             else if (!headless) wait_window(delay,frames!=0);
+#endif
 #endif
 #if ASTER_INSPECTOR_ENABLE
             else if(inspector) status=aster_inspector_posix_poll(inspector,delay? (int)(delay/1000000+(delay%1000000!=0)) : 0,&host.quit);

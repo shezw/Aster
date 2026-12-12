@@ -27,7 +27,8 @@ enum {
     INS_SUB_CONSOLE        = 1u << 1,
     INS_SUB_PAGE           = 1u << 2,
     INS_SUB_MEMORY         = 1u << 3,
-    INS_SUB_SCREENCAST     = 1u << 4
+    INS_SUB_SCREENCAST     = 1u << 4,
+    INS_SUB_NETWORK        = 1u << 5
 };
 
 /* Host-heap growable byte buffer (never charged to inspected Aster instance). */
@@ -135,6 +136,7 @@ struct AsterInspector {
     size_t node_count, node_cap;
     InsClient clients[INS_MAX_CLIENTS];
     AsterProfRecorder prof;
+    AsterNetRecord net_ring_storage[ASTER_NET_RING_SIZE];
     AsterHotpathStats last_hotpath;
     bool hotpath_primed;
     uint64_t last_alloc_failures;
@@ -167,6 +169,9 @@ bool ins_handle_profiler(AsterInspector *ins, const char *method, const InsJsonV
 bool ins_handle_page_runtime(AsterInspector *ins, uint32_t client_id, const char *method,
                              const InsJsonVal *params, InsJsonWriter *w,
                              int *err_code, const char **err_msg);
+bool ins_handle_resources_network(AsterInspector *ins, const char *method, const InsJsonVal *params,
+                                  InsJsonWriter *w, int *err_code, const char **err_msg);
+void ins_write_net_record(InsJsonWriter *w, const AsterNetRecord *r);
 void ins_screencast_on_frame(AsterInspector *ins);
 
 /* Shared snapshot writers for Inspector.aiSnapshot */

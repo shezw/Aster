@@ -38,6 +38,7 @@ button, input, select {
   background: var(--bg-2); border: 1px solid var(--border); border-radius: 4px;
   padding: 3px 7px; outline: none;
 }
+select { flex-shrink: 0; white-space: nowrap; }
 button { cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 button:hover { background: var(--bg-3); }
 button.active { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
@@ -60,10 +61,10 @@ input:focus, select:focus { border-color: var(--accent); }
 }
 .brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); transition: background 0.2s; flex-shrink: 0; }
 .brand-dot.ok { background: var(--green); box-shadow: 0 0 6px rgba(129,201,149,0.6); }
-.tabs { display: flex; align-items: stretch; height: 100%; gap: 1px; margin-left: 2px; min-width: 0; }
+.tabs { display: flex; align-items: stretch; height: 100%; gap: 1px; margin-left: 2px; flex-shrink: 0; }
 .tab {
   background: transparent; border: none; border-bottom: 2px solid transparent;
-  border-radius: 0; padding: 0 8px; height: 100%; color: var(--text-1); font-weight: 500;
+  border-radius: 0; padding: 0 6px; height: 100%; color: var(--text-1); font-weight: 500; font-size: 11px; flex-shrink: 0;
 }
 .tab:hover { color: var(--text-0); background: rgba(255,255,255,0.03); }
 .tab.active { color: var(--accent); border-bottom-color: var(--accent); background: transparent; }
@@ -75,7 +76,7 @@ input:focus, select:focus { border-color: var(--accent); }
 .pill {
   font-family: var(--mono); font-size: 10.5px; color: var(--text-1);
   background: var(--bg-2); border: 1px solid var(--border); border-radius: 4px;
-  padding: 2px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 230px; flex-shrink: 1;
+  padding: 2px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; flex-shrink: 1;
 }
 
 .workspace { flex: 1; display: flex; min-height: 0; }
@@ -115,6 +116,59 @@ input:focus, select:focus { border-color: var(--accent); }
 .device-frame canvas {
   position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
 }
+.ime-sink {
+  position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0;
+  border: 0; padding: 0; margin: 0; resize: none; pointer-events: none;
+}
+.code-editor {
+  width: 100%; font-family: var(--mono); font-size: 11px; line-height: 1.45;
+  background: var(--bg-0); color: var(--text-0); border: 1px solid var(--border);
+  border-radius: 4px; padding: 6px 8px; resize: vertical; outline: none; tab-size: 2;
+}
+.code-editor:focus { border-color: var(--accent); }
+.html-drawer {
+  display: none; flex-direction: column; gap: 6px; padding: 8px;
+  background: var(--bg-1); border-bottom: 1px solid var(--border);
+}
+.html-drawer.open { display: flex; }
+.split-h { flex: 1; display: flex; min-height: 0; }
+.files-list {
+  width: 38%; min-width: 210px; max-width: 55%; border-right: 1px solid var(--border);
+  overflow: auto; padding: 6px; background: var(--bg-1);
+}
+.files-preview {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; background: var(--bg-0);
+}
+.file-row {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  padding: 4px 7px; border-radius: 4px; cursor: pointer; font-family: var(--mono); font-size: 11px;
+}
+.file-row:hover { background: rgba(138,180,248,0.08); }
+.file-row.selected { background: rgba(138,180,248,0.20); color: var(--accent); }
+.file-row.dir { color: var(--text-2); cursor: default; }
+.file-sec-hdr {
+  font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text-2); padding: 8px 6px 4px 6px;
+}
+.net-detail {
+  height: 165px; flex: 0 0 165px; border-top: 1px solid var(--border);
+  background: var(--bg-1); overflow: auto; padding: 8px 10px; display: none;
+}
+.net-detail.open { display: block; }
+.wf-mini {
+  display: inline-block; width: 64px; height: 8px; background: var(--bg-2);
+  border-radius: 2px; overflow: hidden; vertical-align: middle; margin-left: 4px;
+}
+.wf-mini-bar { height: 100%; background: var(--accent); min-width: 2px; }
+.img-preview-box {
+  flex: 1; display: flex; align-items: center; justify-content: center; padding: 16px; overflow: auto;
+  background-image: linear-gradient(45deg, #191b1f 25%, transparent 25%),
+    linear-gradient(-45deg, #191b1f 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #191b1f 75%),
+    linear-gradient(-45deg, transparent 75%, #191b1f 75%);
+  background-size: 16px 16px; background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+.img-preview-box img { max-width: 100%; max-height: 100%; border: 1px solid var(--border); }
 .device-footer {
   height: 26px; flex: 0 0 26px; display: flex; align-items: center; gap: 10px;
   padding: 0 10px; background: var(--bg-1); border-top: 1px solid var(--border);
@@ -283,21 +337,23 @@ pre.json-view {
   <div class="topbar">
     <div class="brand">
       <span id="connDot" class="brand-dot"></span>
-      <span>Aster DevTools</span>
+      <span>Aster</span>
     </div>
     <button id="btnPick" title="Inspect element on live screen (Ctrl/Cmd+Shift+C)">&#9654; Pick</button>
     <div class="tabs" id="tabBar">
       <button class="tab active" data-tab="elements">Elements</button>
       <button class="tab" data-tab="layers">Layers <span id="badgeLayers" class="tab-badge">0</span></button>
-      <button class="tab" data-tab="performance">Performance <span id="badgeFrames" class="tab-badge">0</span></button>
+      <button class="tab" data-tab="network">Network <span id="badgeNet" class="tab-badge">0</span></button>
+      <button class="tab" data-tab="files">Files <span id="badgeFiles" class="tab-badge">0</span></button>
+      <button class="tab" data-tab="performance">Perf <span id="badgeFrames" class="tab-badge">0</span></button>
       <button class="tab" data-tab="memory">Memory</button>
       <button class="tab" data-tab="console">Console <span id="badgeConsole" class="tab-badge">0</span></button>
-      <button class="tab" data-tab="ai">AI Diagnostics</button>
+      <button class="tab" data-tab="ai">AI</button>
     </div>
     <div class="spacer"></div>
     <button id="btnResume" style="display:none" class="active">&#9654; Resume</button>
-    <select id="selViewport" title="Resize Meditation viewport">
-      <option value="">Viewport...</option>
+    <select id="selViewport" title="Resize viewport" style="width:78px">
+      <option value="">Size...</option>
       <option value="320x240">320×240 (MCU)</option>
       <option value="480x320">480×320 (Small)</option>
       <option value="800x480">800×480 (HMI)</option>
@@ -313,6 +369,7 @@ pre.json-view {
     <div class="device-pane" id="devicePane">
       <div class="pane-bar">
         <strong style="color:var(--text-0)">Live Screen</strong>
+        <button id="btnTouchMode" title="Switch remote pointer between Mouse and Touch">Mouse</button>
         <button id="btnOvBox" class="active" title="Show selected/hovered element box model">Box</button>
         <button id="btnOvLayers" title="Overlay compositor layers on screen">Layers</button>
         <button id="btnOvDamage" title="Overlay last frame present regions">Damage</button>
@@ -322,15 +379,16 @@ pre.json-view {
       </div>
       <div class="stage-wrap">
         <div class="device-frame" id="deviceFrame" tabindex="0">
-          <img id="screenImg" alt="Remote Aster Viewport">
+          <img id="screenImg" alt="Remote Aster Viewport" draggable="false">
           <canvas id="overlayCanvas"></canvas>
+          <textarea id="remoteInput" class="ime-sink" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"></textarea>
         </div>
       </div>
       <div class="device-footer">
         <span id="coordReadout">x:- y:-</span>
         <span id="screenInfo">0×0</span>
         <span class="spacer"></span>
-        <span id="interactMode">Mode: Remote Input</span>
+        <span id="interactMode">Interactive (Mouse)</span>
       </div>
     </div>
 
@@ -341,14 +399,29 @@ pre.json-view {
       <!-- 1. Elements & Styles -->
       <section class="panel active" id="panel-elements">
         <div class="pane-bar">
-          <input id="domSearch" placeholder="Find by CSS selector (e.g. #card, button, .panel)..." style="flex:1;max-width:340px">
+          <input id="domSearch" placeholder="Find CSS selector..." style="flex:1;max-width:240px">
           <button id="btnDomFind">Find</button>
-          <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input id="chkDomText" type="checkbox"> Text</label>
+          <label style="display:flex;align-items:center;gap:3px;cursor:pointer"><input id="chkDomText" type="checkbox"> Text</label>
+          <button id="btnEditHtml" title="Live edit selected node HTML (outerHTML / innerHTML)">Edit HTML</button>
+          <button id="btnDelNode" class="danger" title="Remove selected node from DOM">Delete</button>
           <div class="spacer"></div>
-          <button id="btnDomRefresh">&#8635; Refresh DOM</button>
+          <button id="btnDomRefresh">&#8635; Refresh</button>
         </div>
         <div class="el-split">
           <div class="dom-pane">
+            <div class="html-drawer" id="htmlDrawer">
+              <div style="display:flex;align-items:center;gap:6px">
+                <strong id="htmlDrawerTitle" class="mono" style="color:var(--accent);white-space:nowrap;flex-shrink:0">Edit HTML</strong>
+                <select id="selHtmlMode">
+                  <option value="outer">outerHTML</option>
+                  <option value="inner">innerHTML</option>
+                </select>
+                <div class="spacer"></div>
+                <button id="btnHtmlApply" class="active">Apply (Ctrl+Enter)</button>
+                <button id="btnHtmlCancel">Close</button>
+              </div>
+              <textarea id="htmlEditor" class="code-editor" rows="6" spellcheck="false"></textarea>
+            </div>
             <div class="dom-tree" id="domTree"></div>
           </div>
           <div class="style-pane">
@@ -366,18 +439,32 @@ pre.json-view {
               </div>
             </div>
             <div class="sec">
-              <div class="sec-title"><span>Live Inline Style</span></div>
-              <div id="inlineText" class="mono" style="font-size:11px;color:var(--val);word-break:break-all;margin-bottom:4px"></div>
+              <div class="sec-title">
+                <span>element.style (Live CSS)</span>
+                <button id="btnApplyInlineCss" style="padding:1px 6px">Apply</button>
+              </div>
+              <textarea id="inlineCssEditor" class="code-editor" rows="3" placeholder="color: #fff; background: #1e293b;" spellcheck="false"></textarea>
               <div class="inline-form">
                 <input id="inProp" placeholder="property">
                 <input id="inVal" placeholder="value">
-                <button id="btnSetStyle">Apply</button>
+                <button id="btnSetStyle">Set</button>
               </div>
               <div class="inline-form" style="margin-top:5px">
-                <input id="inAttrName" placeholder="attribute">
-                <input id="inAttrVal" placeholder="value (blank=del)">
-                <button id="btnSetAttr">Set</button>
+                <input id="inAttrName" placeholder="attr">
+                <input id="inAttrVal" placeholder="val (blank=del)">
+                <button id="btnSetAttr">Attr</button>
               </div>
+            </div>
+            <div class="sec">
+              <div class="sec-title">
+                <span>Stylesheets</span>
+                <div style="display:flex;gap:4px">
+                  <button id="btnNewSheet" style="padding:1px 6px" title="Create/focus live override stylesheet">+ Live</button>
+                  <button id="btnApplySheet" class="active" style="padding:1px 6px">Apply CSS</button>
+                </div>
+              </div>
+              <select id="selStyleSheet" style="width:100%;margin-bottom:5px"></select>
+              <textarea id="sheetEditor" class="code-editor" rows="5" placeholder="/* Select a stylesheet or click + Live to edit rules live */" spellcheck="false"></textarea>
             </div>
             <div class="sec" style="flex:1">
               <div class="sec-title">
@@ -413,6 +500,58 @@ pre.json-view {
             <thead><tr><th>Owner</th><th>Kind</th><th>Surface</th><th>Box</th><th>RAM</th><th>State</th></tr></thead>
             <tbody></tbody>
           </table>
+        </div>
+      </section>
+
+      <!-- 2b. Network -->
+      <section class="panel" id="panel-network">
+        <div class="pane-bar">
+          <button id="btnNetRefresh">&#8635; Refresh</button>
+          <button id="btnNetClear">Clear</button>
+          <input id="netFilter" placeholder="Filter URL..." style="width:140px;min-width:80px;flex:0 1 140px">
+          <select id="netKindFilter">
+            <option value="all">All</option>
+            <option value="document">Doc</option>
+            <option value="stylesheet">CSS</option>
+            <option value="script">JS</option>
+            <option value="image">Img</option>
+            <option value="font">Font</option>
+            <option value="fetch">Fetch</option>
+          </select>
+          <div class="spacer"></div>
+          <span id="netPolicyPill" class="pill" style="max-width:220px">policy...</span>
+        </div>
+        <div class="kpi-grid" id="netKpis"></div>
+        <div class="scroll-body" style="padding:0">
+          <table class="dt" id="netTable">
+            <thead><tr><th>#</th><th>Name / URL</th><th>Method</th><th>Status</th><th>Kind</th><th>Src</th><th>Size</th><th>Time</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="net-detail" id="netDetail"></div>
+      </section>
+
+      <!-- 2c. Files & Resources -->
+      <section class="panel" id="panel-files">
+        <div class="pane-bar">
+          <button id="btnFilesRefresh">&#8635; Refresh</button>
+          <input id="filesFilter" placeholder="Filter files or assets..." style="width:200px">
+          <div class="spacer"></div>
+          <span id="mountPill" class="pill" style="max-width:340px">mount...</span>
+        </div>
+        <div class="split-h">
+          <div class="files-list" id="filesList"></div>
+          <div class="files-preview">
+            <div class="pane-bar" id="filePreviewBar">
+              <span id="filePreviewTitle" class="mono" style="color:var(--text-0)">Select a file or asset</span>
+              <div class="spacer"></div>
+              <button id="btnFileEditCss" style="display:none" class="active">Edit Live CSS</button>
+              <button id="btnFileCopyPath" style="display:none">Copy Path</button>
+            </div>
+            <div id="filePreviewBody" style="flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column">
+              <div style="padding:18px;color:var(--text-2)">Choose any mounted app file, archive entry, or loaded DOM resource on the left to inspect its contents.</div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -519,6 +658,19 @@ pre.json-view {
     cmdHistIdx: -1,
     aiData: null,
     lastHitAt: 0,
+    touchMode: false,
+    pointerDown: false,
+    lastMoveAt: 0,
+    ripples: [],
+    composing: false,
+    sheets: [],
+    selectedSheetKey: '',
+    netEntries: [],
+    netPolicy: null,
+    selectedNetId: 0,
+    filesData: null,
+    selectedFilePath: '',
+    lastFileRes: null,
   };
 
   function fmtBytes(n) {
@@ -542,16 +694,16 @@ pre.json-view {
       try {
         state.hello = await rpc('Inspector.hello');
         updateTargetBadge();
-        await rpc('Inspector.subscribe', { events: ['Runtime.console', 'Page', 'Memory.pressure'] });
+        await rpc('Inspector.subscribe', { events: ['Runtime.console', 'Page', 'Memory.pressure', 'Network'] });
         if (state.hello.profilerActive) {
           state.profActive = true;
           updateProfButton();
           await rpc('Inspector.subscribe', { events: ['Profiler.frame'] });
         }
         if (state.hello.features && state.hello.features.capture) {
-          await rpc('Page.startScreencast', { maxFps: 12, onlyWhenDirty: true });
+          await rpc('Page.startScreencast', { maxFps: 15, onlyWhenDirty: true });
         }
-        await Promise.all([refreshDom(), refreshLayers(), refreshMemory(), refreshProf()]);
+        await Promise.all([refreshDom(), refreshStyleSheets(), refreshLayers(), refreshNetwork(), refreshFiles(), refreshMemory(), refreshProf()]);
       } catch (e) {
         appendConsole('err', 'Init error: ' + e.message);
       }
@@ -595,7 +747,8 @@ pre.json-view {
     const h = state.hello;
     const vp = h.viewport || { width: 0, height: 0, dpr: 1 };
     state.viewport = vp;
-    $('targetPill').textContent = `${h.backend} · ${h.videoDriver} · ${vp.width}×${vp.height}@${vp.dpr}x`;
+    const dprSuffix = vp.dpr && Math.abs(vp.dpr - 1) > 0.01 ? `@${vp.dpr}x` : '';
+    $('targetPill').textContent = `${h.backend} · ${h.videoDriver} · ${vp.width}×${vp.height}${dprSuffix}`;
     $('screenInfo').textContent = `${vp.width}×${vp.height} (${vp.pixelWidth}×${vp.pixelHeight}px)`;
     $('btnResume').style.display = h.paused ? '' : 'none';
   }
@@ -627,7 +780,14 @@ pre.json-view {
     } else if (method === 'Page.navigated') {
       appendConsole('out', '[navigated] ' + (params.url || ''));
       refreshDom();
+      refreshStyleSheets();
       refreshLayers();
+      refreshFiles();
+    } else if (method === 'Network.requestFinished') {
+      state.netEntries.push(params);
+      if (state.netEntries.length > 256) state.netEntries.shift();
+      $('badgeNet').textContent = String(state.netEntries.length);
+      if (state.activeTab === 'network') renderNetwork();
     } else if (method === 'Memory.pressure') {
       appendConsole('err', `[Memory.pressure] heap ${fmtBytes(params.heap.liveBytes)} / ${fmtBytes(params.heap.limitBytes)} (${params.heap.utilizationPct.toFixed(1)}%)`);
       if (state.activeTab === 'memory') renderMemory(params);
@@ -739,9 +899,26 @@ pre.json-view {
         drawBoxHighlight(ctx, state.hoverBox, cssSX, cssSY, true);
       }
     }
+
+    // 4. Remote interaction ripples
+    const now = performance.now();
+    if (state.ripples.length) {
+      state.ripples = state.ripples.filter(rp => now - rp.t < 360);
+      for (const rp of state.ripples) {
+        const p = (now - rp.t) / 360;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(rp.x * cssSX, rp.y * cssSY, 5 + p * 16, 0, Math.PI * 2);
+        ctx.strokeStyle = rp.touch ? `rgba(120,217,236,${(1 - p).toFixed(2)})` : `rgba(138,180,248,${(1 - p).toFixed(2)})`;
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (state.ripples.length) requestAnimationFrame(drawOverlay);
+    }
   }
 
-  /* ---- Viewport Mouse / Wheel / Keyboard Interaction ---- */
+  /* ---- Full Remote Viewport Interaction (Mouse/Touch/Drag/Hover/Wheel/Keyboard/IME) ---- */
   function clientToCss(ev) {
     const rect = $('screenImg').getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
@@ -750,31 +927,46 @@ pre.json-view {
     return { x: Math.max(0, x), y: Math.max(0, y) };
   }
 
-  $('deviceFrame').addEventListener('mousemove', async ev => {
+  function eventMods(ev) {
+    return (ev.shiftKey ? 1 : 0) | (ev.ctrlKey ? 2 : 0) | (ev.altKey ? 4 : 0) | (ev.metaKey ? 8 : 0);
+  }
+
+  function addRipple(pt) {
+    state.ripples.push({ x: pt.x, y: pt.y, t: performance.now(), touch: state.touchMode });
+    requestAnimationFrame(drawOverlay);
+  }
+
+  function updateInteractFooter() {
+    $('interactMode').textContent = state.pickMode
+      ? 'Pick Element (hover & click)'
+      : (state.touchMode ? 'Interactive (Touch)' : 'Interactive (Mouse)');
+  }
+
+  $('btnTouchMode').onclick = () => {
+    state.touchMode = !state.touchMode;
+    $('btnTouchMode').classList.toggle('active', state.touchMode);
+    $('btnTouchMode').textContent = state.touchMode ? 'Touch' : 'Mouse';
+    updateInteractFooter();
+  };
+
+  $('deviceFrame').addEventListener('contextmenu', ev => { if (!state.pickMode) ev.preventDefault(); });
+
+  $('deviceFrame').addEventListener('pointerenter', ev => {
+    if (state.pickMode || state.touchMode) return;
     const pt = clientToCss(ev);
     if (!pt) return;
-    $('coordReadout').textContent = `x:${Math.round(pt.x)} y:${Math.round(pt.y)}`;
-    if (!state.pickMode) return;
-    const now = performance.now();
-    if (now - state.lastHitAt < 45) return;
-    state.lastHitAt = now;
-    try {
-      const hit = await rpc('DOM.hitTest', { x: pt.x, y: pt.y });
-      if (hit && hit.hits && hit.hits.length) {
-        const topId = hit.hits[0].nodeId;
-        if (!state.hoverBox || state.hoverBox.nodeId !== topId) {
-          state.hoverBox = await rpc('DOM.getBoxModel', { nodeId: topId });
-          drawOverlay();
-        }
-      }
-    } catch {}
+    rpc('Input.dispatch', { type: 'pointer', action: 'enter', pointerType: 'mouse', x: pt.x, y: pt.y, buttons: ev.buttons, modifiers: eventMods(ev) }).catch(() => {});
   });
 
-  $('deviceFrame').addEventListener('mouseleave', () => {
+  $('deviceFrame').addEventListener('pointerleave', ev => {
     if (state.hoverBox) { state.hoverBox = null; drawOverlay(); }
+    if (state.pickMode || state.touchMode) return;
+    const pt = clientToCss(ev);
+    if (!pt) return;
+    rpc('Input.dispatch', { type: 'pointer', action: 'leave', pointerType: 'mouse', x: pt.x, y: pt.y, buttons: 0, modifiers: eventMods(ev) }).catch(() => {});
   });
 
-  $('deviceFrame').addEventListener('click', async ev => {
+  $('deviceFrame').addEventListener('pointerdown', async ev => {
     const pt = clientToCss(ev);
     if (!pt) return;
     if (state.pickMode) {
@@ -787,13 +979,78 @@ pre.json-view {
           await selectNode(hit.hits[0].nodeId);
         }
       } catch {}
-    } else {
-      $('deviceFrame').focus();
-      try {
-        await rpc('Input.dispatch', { type: 'click', x: pt.x, y: pt.y });
-        setTimeout(() => { refreshDom(); refreshLayers(); }, 120);
-      } catch {}
+      return;
     }
+    ev.preventDefault();
+    state.pointerDown = true;
+    try { $('deviceFrame').setPointerCapture(ev.pointerId); } catch {}
+    $('remoteInput').focus({ preventScroll: true });
+    addRipple(pt);
+    const ptype = state.touchMode ? 'touch' : 'mouse';
+    try {
+      await rpc('Input.dispatch', {
+        type: 'pointer', action: 'down', pointerType: ptype,
+        button: ev.button, buttons: ev.buttons || (ev.button === 2 ? 2 : 1),
+        modifiers: eventMods(ev), x: pt.x, y: pt.y, pressure: 0.5
+      });
+    } catch {}
+  });
+
+  $('deviceFrame').addEventListener('pointermove', async ev => {
+    const pt = clientToCss(ev);
+    if (!pt) return;
+    $('coordReadout').textContent = `x:${Math.round(pt.x)} y:${Math.round(pt.y)}`;
+    const now = performance.now();
+    if (state.pickMode) {
+      if (now - state.lastHitAt < 45) return;
+      state.lastHitAt = now;
+      try {
+        const hit = await rpc('DOM.hitTest', { x: pt.x, y: pt.y });
+        if (hit && hit.hits && hit.hits.length) {
+          const topId = hit.hits[0].nodeId;
+          if (!state.hoverBox || state.hoverBox.nodeId !== topId) {
+            state.hoverBox = await rpc('DOM.getBoxModel', { nodeId: topId });
+            drawOverlay();
+          }
+        }
+      } catch {}
+      return;
+    }
+    if (state.touchMode && !state.pointerDown) return;
+    if (now - state.lastMoveAt < 24) return;
+    state.lastMoveAt = now;
+    const ptype = state.touchMode ? 'touch' : 'mouse';
+    rpc('Input.dispatch', {
+      type: 'pointer', action: 'move', pointerType: ptype,
+      buttons: state.pointerDown ? (ev.buttons || 1) : ev.buttons,
+      modifiers: eventMods(ev), x: pt.x, y: pt.y, pressure: state.pointerDown ? 0.5 : 0
+    }).catch(() => {});
+  });
+
+  $('deviceFrame').addEventListener('pointerup', async ev => {
+    if (state.pickMode || !state.pointerDown) return;
+    state.pointerDown = false;
+    try { $('deviceFrame').releasePointerCapture(ev.pointerId); } catch {}
+    const pt = clientToCss(ev);
+    if (!pt) return;
+    const ptype = state.touchMode ? 'touch' : 'mouse';
+    try {
+      await rpc('Input.dispatch', {
+        type: 'pointer', action: 'up', pointerType: ptype,
+        button: ev.button, buttons: ev.buttons, modifiers: eventMods(ev), x: pt.x, y: pt.y, pressure: 0
+      });
+      setTimeout(() => { refreshDom(); refreshLayers(); }, 130);
+    } catch {}
+  });
+
+  $('deviceFrame').addEventListener('pointercancel', ev => {
+    if (!state.pointerDown) return;
+    state.pointerDown = false;
+    const pt = clientToCss(ev) || { x: 0, y: 0 };
+    rpc('Input.dispatch', {
+      type: 'pointer', action: 'cancel', pointerType: state.touchMode ? 'touch' : 'mouse',
+      x: pt.x, y: pt.y
+    }).catch(() => {});
   });
 
   $('deviceFrame').addEventListener('wheel', async ev => {
@@ -802,25 +1059,63 @@ pre.json-view {
     if (!pt) return;
     ev.preventDefault();
     try {
-      await rpc('Input.dispatch', { type: 'wheel', x: pt.x, y: pt.y, deltaX: ev.deltaX, deltaY: ev.deltaY });
+      await rpc('Input.dispatch', {
+        type: 'wheel', x: pt.x, y: pt.y, deltaX: ev.deltaX, deltaY: ev.deltaY, modifiers: eventMods(ev)
+      });
     } catch {}
   }, { passive: false });
 
-  $('deviceFrame').addEventListener('keydown', async ev => {
-    if (state.pickMode) return;
-    if (ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
-      await rpc('Input.dispatch', { type: 'text', text: ev.key }).catch(() => {});
-    } else {
-      await rpc('Input.dispatch', { type: 'key', action: 'press', key: ev.key, code: ev.code }).catch(() => {});
+  /* Keyboard + IME streaming via focused remoteInput sink */
+  const remoteInput = $('remoteInput');
+  remoteInput.addEventListener('focus', () => {
+    rpc('Input.dispatch', { type: 'focus', window: true }).catch(() => {});
+  });
+  remoteInput.addEventListener('blur', () => {
+    rpc('Input.dispatch', { type: 'focus', window: false }).catch(() => {});
+  });
+  remoteInput.addEventListener('compositionstart', () => {
+    state.composing = true;
+    rpc('Input.dispatch', { type: 'composition', action: 'start', text: '' }).catch(() => {});
+  });
+  remoteInput.addEventListener('compositionupdate', ev => {
+    rpc('Input.dispatch', { type: 'composition', action: 'update', text: ev.data || '' }).catch(() => {});
+  });
+  remoteInput.addEventListener('compositionend', ev => {
+    state.composing = false;
+    remoteInput.value = '';
+    rpc('Input.dispatch', { type: 'composition', action: 'end', text: ev.data || '' }).catch(() => {});
+  });
+  remoteInput.addEventListener('input', ev => {
+    if (state.composing || ev.isComposing) return;
+    const txt = remoteInput.value || ev.data || '';
+    remoteInput.value = '';
+    if (txt) rpc('Input.dispatch', { type: 'text', text: txt }).catch(() => {});
+  });
+  remoteInput.addEventListener('keydown', ev => {
+    if (state.pickMode || state.composing || ev.isComposing) return;
+    if ((ev.metaKey || ev.ctrlKey) && ev.shiftKey && ev.key.toLowerCase() === 'c') return;
+    rpc('Input.dispatch', {
+      type: 'key', action: 'down', key: ev.key, code: ev.code,
+      repeat: ev.repeat, location: ev.location || 0, modifiers: eventMods(ev)
+    }).catch(() => {});
+    if (ev.key === 'Tab' || ev.key === 'Backspace' || ev.key === 'Delete' || ev.key === 'Enter' ||
+        ev.key.startsWith('Arrow') || ev.key === 'Escape' || ev.ctrlKey || ev.metaKey || ev.altKey) {
+      ev.preventDefault();
     }
-    ev.preventDefault();
+  });
+  remoteInput.addEventListener('keyup', ev => {
+    if (state.pickMode || state.composing || ev.isComposing) return;
+    rpc('Input.dispatch', {
+      type: 'key', action: 'up', key: ev.key, code: ev.code,
+      location: ev.location || 0, modifiers: eventMods(ev)
+    }).catch(() => {});
   });
 
   function setPickMode(on) {
     state.pickMode = on;
     $('btnPick').classList.toggle('active', on);
     $('deviceFrame').classList.toggle('pick-mode', on);
-    $('interactMode').textContent = on ? 'Mode: Pick Element (hover & click)' : 'Mode: Remote Input';
+    updateInteractFooter();
     if (!on) { state.hoverBox = null; drawOverlay(); }
   }
   $('btnPick').onclick = () => setPickMode(!state.pickMode);
@@ -895,6 +1190,21 @@ pre.json-view {
       }
       row.appendChild(content);
       row.onclick = () => selectNode(node.nodeId);
+      row.ondblclick = async e => {
+        e.stopPropagation();
+        await selectNode(node.nodeId);
+        if (!node.tag) {
+          const next = prompt('Edit text content:', node.text || '');
+          if (next != null) {
+            try {
+              await rpc('DOM.setText', { nodeId: node.nodeId, text: next });
+              await refreshDom();
+            } catch (err) { appendConsole('err', err.message); }
+          }
+        } else {
+          openHtmlEditor();
+        }
+      };
       row.onmouseenter = async () => {
         if (!state.ovBox) return;
         try {
@@ -953,7 +1263,7 @@ pre.json-view {
 
   function renderStyles(s) {
     if (!s) {
-      $('inlineText').textContent = '';
+      $('inlineCssEditor').value = '';
       $('computedList').innerHTML = '<span style="color:var(--text-2)">No computed style</span>';
       return;
     }
@@ -962,7 +1272,10 @@ pre.json-view {
     $('hItem').value = h.item || 'none';
     $('hIso').value = h.isolation || 'none';
     $('hSurf').value = h.surface || 'auto';
-    $('inlineText').textContent = s.inlineStyle ? `style="${s.inlineStyle}"` : '(no inline style)';
+    const raw = (s.inlineStyle || '').trim();
+    $('inlineCssEditor').value = raw
+      ? raw.split(';').map(x => x.trim()).filter(Boolean).join(';\n') + ';'
+      : '';
     filterComputedList();
   }
 
@@ -1004,6 +1317,130 @@ pre.json-view {
       await refreshDom();
     } catch (e) { appendConsole('err', e.message); }
   };
+
+  /* Live HTML editor (outerHTML / innerHTML) & Delete Node */
+  async function openHtmlEditor() {
+    if (!state.selectedNodeId) { appendConsole('err', 'Select a DOM node first'); return; }
+    const includeSelf = $('selHtmlMode').value === 'outer';
+    try {
+      const res = await rpc('DOM.getOuterHTML', { nodeId: state.selectedNodeId, includeSelf });
+      $('htmlDrawerTitle').textContent = `Edit #${state.selectedNodeId}`;
+      $('htmlEditor').value = res.html || '';
+      $('htmlDrawer').classList.add('open');
+      $('htmlEditor').focus();
+    } catch (e) { appendConsole('err', e.message); }
+  }
+  async function applyHtmlEditor() {
+    if (!state.selectedNodeId) return;
+    const mode = $('selHtmlMode').value;
+    const html = $('htmlEditor').value;
+    try {
+      if (mode === 'outer') {
+        const res = await rpc('DOM.setOuterHTML', { nodeId: state.selectedNodeId, html });
+        state.selectedNodeId = res.newNodeId || res.parentNodeId || 0;
+      } else {
+        await rpc('DOM.setInnerHTML', { nodeId: state.selectedNodeId, html });
+      }
+      $('htmlDrawer').classList.remove('open');
+      await Promise.all([refreshDom(), refreshStyleSheets(), refreshLayers()]);
+    } catch (e) { appendConsole('err', 'HTML edit failed: ' + e.message); }
+  }
+  $('btnEditHtml').onclick = openHtmlEditor;
+  $('selHtmlMode').onchange = openHtmlEditor;
+  $('btnHtmlApply').onclick = applyHtmlEditor;
+  $('btnHtmlCancel').onclick = () => $('htmlDrawer').classList.remove('open');
+  $('htmlEditor').addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); applyHtmlEditor(); }
+    else if (e.key === 'Escape') { $('htmlDrawer').classList.remove('open'); }
+  });
+  $('btnDelNode').onclick = async () => {
+    if (!state.selectedNodeId) return;
+    try {
+      const res = await rpc('DOM.removeNode', { nodeId: state.selectedNodeId });
+      state.selectedNodeId = res.parentNodeId || 0;
+      $('htmlDrawer').classList.remove('open');
+      await Promise.all([refreshDom(), refreshLayers()]);
+    } catch (e) { appendConsole('err', e.message); }
+  };
+
+  /* Live element.style block editor */
+  async function applyInlineCssBlock() {
+    if (!state.selectedNodeId) return;
+    const cssText = $('inlineCssEditor').value.replace(/\r?\n/g, ' ').trim();
+    try {
+      await rpc('CSS.setInlineCssText', { nodeId: state.selectedNodeId, cssText });
+      await Promise.all([selectNode(state.selectedNodeId, true), refreshDom(), refreshLayers()]);
+    } catch (e) { appendConsole('err', e.message); }
+  }
+  $('btnApplyInlineCss').onclick = applyInlineCssBlock;
+  $('inlineCssEditor').addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); applyInlineCssBlock(); }
+  });
+
+  /* Live Stylesheets Inspector & Editor */
+  async function refreshStyleSheets() {
+    try {
+      const res = await rpc('CSS.getStyleSheets');
+      state.sheets = res.styleSheets || [];
+      const sel = $('selStyleSheet');
+      const prev = sel.value || state.selectedSheetKey;
+      sel.innerHTML = '';
+      state.sheets.forEach((sh, i) => {
+        const opt = document.createElement('option');
+        opt.value = String(sh.nodeId);
+        const tag = sh.kind === 'link'
+          ? `<link> ${sh.href || '(stylesheet)'}${sh.disabled ? ' [disabled]' : ''}`
+          : (sh.liveOverride ? `<style live:${sh.label || 'override'}>` : `<style #${sh.nodeId}> (${sh.length}B)`);
+        opt.textContent = `[${i + 1}] ${tag}`;
+        sel.appendChild(opt);
+      });
+      const liveOpt = document.createElement('option');
+      liveOpt.value = '__new_live__';
+      liveOpt.textContent = '+ Live Override (<style data-aster-devtools="live">)';
+      sel.appendChild(liveOpt);
+      if (prev && Array.from(sel.options).some(o => o.value === prev)) sel.value = prev;
+      else if (state.sheets.length) sel.value = String(state.sheets[0].nodeId);
+      else sel.value = '__new_live__';
+      loadSelectedSheetEditor();
+    } catch {}
+  }
+
+  function loadSelectedSheetEditor() {
+    const key = $('selStyleSheet').value;
+    state.selectedSheetKey = key;
+    if (key === '__new_live__') {
+      const existing = state.sheets.find(s => s.liveOverride && s.label === 'live');
+      $('sheetEditor').value = existing ? existing.text : '/* Live CSS rules applied instantly */\n';
+      return;
+    }
+    const sh = state.sheets.find(s => String(s.nodeId) === key);
+    $('sheetEditor').value = sh ? (sh.text || '') : '';
+  }
+
+  async function applyStyleSheetText() {
+    const key = $('selStyleSheet').value;
+    const text = $('sheetEditor').value;
+    const params = (key && key !== '__new_live__')
+      ? { nodeId: Number(key), text }
+      : { createLive: true, text };
+    try {
+      const res = await rpc('CSS.setStyleSheetText', params);
+      state.selectedSheetKey = String(res.nodeId || '');
+      await Promise.all([refreshStyleSheets(), refreshDom(), refreshLayers()]);
+      if (state.selectedNodeId) await selectNode(state.selectedNodeId, true);
+    } catch (e) { appendConsole('err', 'CSS apply failed: ' + e.message); }
+  }
+
+  $('selStyleSheet').onchange = loadSelectedSheetEditor;
+  $('btnApplySheet').onclick = applyStyleSheetText;
+  $('btnNewSheet').onclick = () => {
+    $('selStyleSheet').value = '__new_live__';
+    loadSelectedSheetEditor();
+    $('sheetEditor').focus();
+  };
+  $('sheetEditor').addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); applyStyleSheetText(); }
+  });
   $('styleFilter').oninput = filterComputedList;
   $('chkNonDefault').onchange = () => { if (state.selectedNodeId) selectNode(state.selectedNodeId, true); };
   $('chkDomText').onchange = refreshDom;
@@ -1020,6 +1457,216 @@ pre.json-view {
     } catch (e) { appendConsole('err', e.message); }
   };
   $('domSearch').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnDomFind').click(); });
+
+  /* ---- Network Panel ---- */
+  async function refreshNetwork() {
+    try {
+      const [logRes, polRes] = await Promise.all([
+        rpc('Network.getLog', { limit: 128 }),
+        rpc('Network.getPolicy')
+      ]);
+      state.netEntries = logRes.entries || [];
+      state.netPolicy = polRes;
+      $('badgeNet').textContent = String(state.netEntries.length);
+      const p = polRes || {};
+      $('netPolicyPill').textContent = `NET:${p.netCompiled ? (p.networkAllowed ? 'on' : 'deny') : 'off'} · local:${p.localFilesAllowed ? 'on' : 'off'}`;
+      renderNetwork();
+    } catch {}
+  }
+
+  function renderNetwork() {
+    const q = $('netFilter').value.trim().toLowerCase();
+    const kind = $('netKindFilter').value;
+    const rows = state.netEntries.filter(r => {
+      if (kind !== 'all' && r.kind !== kind && !(kind === 'fetch' && (r.kind === 'fetch' || r.kind === 'xhr'))) return false;
+      if (q && !(r.url || '').toLowerCase().includes(q) && !(r.kind || '').toLowerCase().includes(q) && !(r.contentType || '').toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const totalBytes = rows.reduce((a, r) => a + (r.bytes || 0), 0);
+    const cachedCnt = rows.filter(r => r.cached || r.validated).length;
+    const failCnt = rows.filter(r => !r.ok).length;
+    const avgMs = rows.length ? rows.reduce((a, r) => a + (r.durationMs || 0), 0) / rows.length : 0;
+    const maxDur = Math.max(1, ...rows.map(r => r.durationMs || 0));
+
+    $('netKpis').innerHTML = `
+      <div class="kpi"><div class="kpi-lbl">Requests</div><div class="kpi-val">${rows.length}</div><div class="kpi-sub">buffered ${state.netEntries.length}</div></div>
+      <div class="kpi"><div class="kpi-lbl">Transferred</div><div class="kpi-val">${fmtBytes(totalBytes)}</div><div class="kpi-sub">cached=${cachedCnt}</div></div>
+      <div class="kpi"><div class="kpi-lbl">Errors</div><div class="kpi-val" style="color:${failCnt ? 'var(--red)' : 'var(--green)'}">${failCnt}</div><div class="kpi-sub">${failCnt ? 'check status' : 'all OK'}</div></div>
+      <div class="kpi"><div class="kpi-lbl">Avg Time</div><div class="kpi-val">${avgMs.toFixed(2)} ms</div><div class="kpi-sub">max ${maxDur.toFixed(2)} ms</div></div>`;
+
+    const tb = $('netTable').querySelector('tbody');
+    tb.innerHTML = '';
+    for (const r of rows) {
+      const tr = document.createElement('tr');
+      if (r.id === state.selectedNetId) tr.className = 'selected';
+      const shortName = (r.url || '').split('/').filter(Boolean).pop() || r.url || '(empty)';
+      const stCls = !r.ok ? 'b-red' : (r.httpStatus >= 300 ? 'b-amber' : 'b-green');
+      const stLabel = r.httpStatus ? String(r.httpStatus) : r.status;
+      const srcBadge = r.cached ? '<span class="badge b-cyan">cache</span>'
+        : (r.remote ? '<span class="badge b-purple">http</span>' : '<span class="badge b-muted">local</span>');
+      const wfPct = Math.min(100, ((r.durationMs || 0) / maxDur) * 100);
+      tr.innerHTML = `<td>${r.id}</td><td title="${esc(r.url)}" style="color:var(--accent);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(shortName)}</td>
+        <td>${esc(r.method)}</td><td><span class="badge ${stCls}">${esc(stLabel)}</span></td>
+        <td>${esc(r.kind)}</td><td>${srcBadge}</td><td>${fmtBytes(r.bytes)}</td>
+        <td>${(r.durationMs || 0).toFixed(2)}ms <span class="wf-mini"><span class="wf-mini-bar" style="width:${wfPct.toFixed(0)}%"></span></span></td>`;
+      tr.onclick = () => {
+        state.selectedNetId = r.id;
+        renderNetwork();
+        renderNetDetail(r);
+      };
+      tb.appendChild(tr);
+    }
+    if (!rows.length) {
+      tb.innerHTML = '<tr><td colspan="8" style="color:var(--text-2);text-align:center;padding:16px">No network or resource requests match the filter yet.</td></tr>';
+    }
+  }
+
+  function renderNetDetail(r) {
+    const d = $('netDetail');
+    if (!r) { d.classList.remove('open'); return; }
+    d.classList.add('open');
+    const tm = r.timings || {};
+    const tot = Math.max(0.01, r.durationMs || 0.01);
+    d.innerHTML = `
+      <div class="sec-title"><span>Request #${r.id} Details</span><button onclick="document.getElementById('netDetail').classList.remove('open')" style="padding:1px 6px">✕</button></div>
+      <div class="kv-list" style="margin-bottom:6px">
+        <div class="kv-row"><span class="kv-k">URL</span><span class="kv-v">${esc(r.url)}</span></div>
+        <div class="kv-row"><span class="kv-k">Status / Type</span><span class="kv-v">${esc(r.method)} · HTTP ${r.httpStatus} (${esc(r.status)}) · ${esc(r.contentType || '-')}</span></div>
+        <div class="kv-row"><span class="kv-k">Transfer</span><span class="kv-v">decoded=${fmtBytes(r.bytes)} · encoded=${fmtBytes(r.encodedBytes)} · redirects=${r.redirects || 0} · cached=${r.cached ? 'yes' : 'no'}</span></div>
+      </div>
+      ${wfRow('Connect', tm.connectMs || 0, tot, '#8ab4f8')}
+      ${wfRow('TLS Handshake', tm.tlsMs || 0, tot, '#c58af9')}
+      ${wfRow('TTFB / Wait', tm.ttfbMs || 0, tot, '#fdd663')}
+      ${wfRow('Download', tm.downloadMs || 0, tot, '#81c995')}`;
+  }
+
+  $('btnNetRefresh').onclick = refreshNetwork;
+  $('btnNetClear').onclick = async () => {
+    await rpc('Network.clear').catch(() => {});
+    state.netEntries = [];
+    state.selectedNetId = 0;
+    $('badgeNet').textContent = '0';
+    $('netDetail').classList.remove('open');
+    renderNetwork();
+  };
+  $('netFilter').oninput = renderNetwork;
+  $('netKindFilter').onchange = renderNetwork;
+
+  /* ---- Files & Resources Panel ---- */
+  async function refreshFiles() {
+    try {
+      const res = await rpc('Resources.listFiles');
+      state.filesData = res;
+      const fcnt = (res.files || []).filter(f => !f.isDir).length;
+      const acnt = (res.assets || []).length;
+      $('badgeFiles').textContent = String(fcnt || acnt);
+      $('mountPill').textContent = `${res.isArchive ? '[.astp] ' : '[dir] '}${res.mountedPath || '(unmounted)'}`;
+      renderFilesList();
+    } catch {}
+  }
+
+  function renderFilesList() {
+    const host = $('filesList');
+    host.innerHTML = '';
+    const d = state.filesData;
+    if (!d) return;
+    const q = $('filesFilter').value.trim().toLowerCase();
+
+    const files = (d.files || []).filter(f => !q || (f.path || '').toLowerCase().includes(q));
+    const hdr1 = document.createElement('div');
+    hdr1.className = 'file-sec-hdr';
+    hdr1.textContent = `Mounted Files (${files.filter(f => !f.isDir).length})`;
+    host.appendChild(hdr1);
+    if (!files.length) {
+      const empty = document.createElement('div');
+      empty.style.cssText = 'padding:6px 8px;color:var(--text-2);font-size:11px';
+      empty.textContent = 'No mounted files found';
+      host.appendChild(empty);
+    }
+    for (const f of files) {
+      const row = document.createElement('div');
+      row.className = 'file-row' + (f.isDir ? ' dir' : '') + (f.path === state.selectedFilePath ? ' selected' : '');
+      row.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.isDir ? '📁 ' : '📄 '}${esc(f.path)}</span>
+        <span style="color:var(--text-2);flex-shrink:0">${f.isDir ? '' : fmtBytes(f.size)}</span>`;
+      if (!f.isDir) {
+        row.onclick = () => openFilePreview(f.path);
+      }
+      host.appendChild(row);
+    }
+
+    const assets = (d.assets || []).filter(a => !q || (a.url || '').toLowerCase().includes(q) || (a.kind || '').toLowerCase().includes(q));
+    const hdr2 = document.createElement('div');
+    hdr2.className = 'file-sec-hdr';
+    hdr2.textContent = `Loaded DOM Assets (${assets.length})`;
+    host.appendChild(hdr2);
+    for (const a of assets) {
+      const row = document.createElement('div');
+      row.className = 'file-row';
+      const extra = a.kind === 'image' ? `${a.width}×${a.height}${a.broken ? ' ERR' : ''}` : (a.bytes != null ? fmtBytes(a.bytes) : a.kind);
+      row.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span class="badge b-muted">${esc(a.tag)}</span> ${esc(a.url)}</span>
+        <span style="color:var(--text-2);flex-shrink:0">${esc(extra)}</span>`;
+      row.onclick = () => {
+        if (a.url && !a.url.startsWith('<') && !a.url.includes('://')) {
+          const clean = a.url.replace(/^\.?\//, '').split(/[?#]/)[0];
+          openFilePreview(clean);
+        } else if (a.nodeId) {
+          switchTab('elements');
+          selectNode(a.nodeId);
+        }
+      };
+      host.appendChild(row);
+    }
+  }
+
+  async function openFilePreview(path) {
+    state.selectedFilePath = path;
+    renderFilesList();
+    $('filePreviewTitle').textContent = path + ' (loading...)';
+    $('btnFileEditCss').style.display = 'none';
+    $('btnFileCopyPath').style.display = '';
+    try {
+      const res = await rpc('Resources.readFile', { path, maxBytes: 131072 });
+      state.lastFileRes = res;
+      $('filePreviewTitle').textContent = `${res.path} · ${res.mime} · ${fmtBytes(res.size)}`;
+      const body = $('filePreviewBody');
+      if (res.encoding === 'utf8') {
+        if (res.mime === 'text/css') $('btnFileEditCss').style.display = '';
+        if (res.mime === 'image/svg+xml') {
+          const b64 = btoa(unescape(encodeURIComponent(res.text || '')));
+          body.innerHTML = `<div class="img-preview-box" style="max-height:220px;flex:0 0 auto"><img src="data:image/svg+xml;base64,${b64}" alt="${esc(res.path)}"></div>
+            <pre class="json-view" style="flex:1;max-height:none;border-radius:0;border:none;border-top:1px solid var(--border)">${esc(res.text)}</pre>`;
+        } else {
+          body.innerHTML = `<pre class="json-view" style="flex:1;max-height:none;border-radius:0;border:none">${esc(res.text)}</pre>`;
+        }
+      } else if (res.mime && res.mime.startsWith('image/')) {
+        body.innerHTML = `<div class="img-preview-box"><img src="data:${esc(res.mime)};base64,${res.dataBase64}" alt="${esc(res.path)}"></div>`;
+      } else {
+        body.innerHTML = `<div style="padding:16px;color:var(--text-1)" class="mono">Binary file (${esc(res.mime)}, ${fmtBytes(res.size)}). Base64 length: ${(res.dataBase64 || '').length}</div>`;
+      }
+    } catch (e) {
+      $('filePreviewTitle').textContent = path;
+      $('filePreviewBody').innerHTML = `<div style="padding:16px;color:var(--red)" class="mono">Failed to read file: ${esc(e.message)}</div>`;
+    }
+  }
+
+  $('btnFileEditCss').onclick = async () => {
+    if (!state.lastFileRes || state.lastFileRes.encoding !== 'utf8') return;
+    switchTab('elements');
+    await refreshStyleSheets();
+    const match = state.sheets.find(s => s.kind === 'link' && s.href && s.href.replace(/^\.?\//, '').split(/[?#]/)[0] === state.lastFileRes.path);
+    if (match) {
+      $('selStyleSheet').value = String(match.nodeId);
+    } else {
+      $('selStyleSheet').value = '__new_live__';
+    }
+    $('sheetEditor').value = state.lastFileRes.text || '';
+    $('sheetEditor').focus();
+  };
+  $('btnFileCopyPath').onclick = () => {
+    if (state.selectedFilePath && navigator.clipboard) navigator.clipboard.writeText(state.selectedFilePath).catch(() => {});
+  };
+  $('btnFilesRefresh').onclick = refreshFiles;
+  $('filesFilter').oninput = renderFilesList;
 
   /* ---- Layers Panel ---- */
   async function refreshLayers() {
@@ -1455,6 +2102,8 @@ pre.json-view {
     $('tabBar').querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
     document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
     if (name === 'layers') refreshLayers();
+    else if (name === 'network') refreshNetwork();
+    else if (name === 'files') refreshFiles();
     else if (name === 'memory') refreshMemory();
     else if (name === 'performance') refreshProf();
     else if (name === 'ai' && !state.aiData) refreshAi();

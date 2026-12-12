@@ -16,6 +16,9 @@ extern "C" {
 
 typedef struct AsterInspector AsterInspector;
 
+typedef void (*AsterInspectorFileVisitor)(void *visitor_ctx, const char *rel_path,
+                                          uint64_t size, bool is_dir);
+
 /* Transport-agnostic output and host-control callbacks.
  * All inspector calls are strictly owner-thread calls. */
 typedef struct {
@@ -25,6 +28,9 @@ typedef struct {
                                 const char *json, size_t length);
     /* Optional: resize Meditation/host backing target when Page.resize is called. */
     AsterStatus (*resize_target)(void *context, uint32_t width, uint32_t height, double dpr);
+    /* Optional: list files inside a mounted directory (for directory-backed apps). */
+    AsterStatus (*list_files)(void *context, const char *root_dir,
+                              AsterInspectorFileVisitor visitor, void *visitor_ctx);
 } AsterInspectorTransport;
 
 typedef struct {

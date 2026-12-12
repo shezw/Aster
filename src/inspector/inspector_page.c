@@ -361,6 +361,32 @@ static bool handle_runtime_evaluate(AsterInspector *ins, const InsJsonVal *param
     return true;
 }
 
+static uint32_t parse_input_modifiers(const InsJsonVal *params)
+{
+    uint32_t mods = 0u;
+    int64_t mask = 0;
+    if (ins_jp_i64(ins_jp_get(params, "modifiers"), &mask) && mask >= 0) {
+        mods = (uint32_t)mask;
+    }
+    bool b = false;
+    if (ins_jp_bool(ins_jp_get(params, "shift"), &b) && b) mods |= ASTER_MOD_SHIFT;
+    if (ins_jp_bool(ins_jp_get(params, "ctrl"), &b) && b) mods |= ASTER_MOD_CONTROL;
+    if (ins_jp_bool(ins_jp_get(params, "alt"), &b) && b) mods |= ASTER_MOD_ALT;
+    if (ins_jp_bool(ins_jp_get(params, "meta"), &b) && b) mods |= ASTER_MOD_META;
+    return mods;
+}
+
+static AsterPointerType parse_pointer_type(const InsJsonVal *params)
+{
+    const char *pt = NULL;
+    size_t pt_len = 0;
+    if (ins_jp_str(ins_jp_get(params, "pointerType"), &pt, &pt_len) && pt_len == 5 &&
+        memcmp(pt, "touch", 5) == 0) {
+        return ASTER_POINTER_TOUCH;
+    }
+    return ASTER_POINTER_MOUSE;
+}
+
 static bool handle_input_dispatch(AsterInspector *ins, const InsJsonVal *params,
                                   InsJsonWriter *w, int *err_code, const char **err_msg)
 {
@@ -368,55 +394,100 @@ static bool handle_input_dispatch(AsterInspector *ins, const InsJsonVal *params,
     const char *kind = NULL;
     size_t kind_len = 0;
     if (!ins_jp_str(ins_jp_get(params, "type"), &kind, &kind_len) || !kind_len) {
-        *err_code = -32602; *err_msg = "type required (click|pointer|wheel|key|text|focus)"; return true;
+        *err_code = -32602; *err_msg = "type required (click|pointer|wheel|key|text|composition|focus)"; return true;
     }
 
+    uint32_t mods = parse_input_modifiers(params);
     AsterStatus st = ASTER_OK;
     if (strcmp(kind, "click") == 0) {
         double x = 0, y = 0;
+        int64_t button = 0;
         if (!ins_jp_f64(ins_jp_get(params, "x"), &x) || !ins_jp_f64(ins_jp_get(params, "y"), &y)) {
             *err_code = -32602; *err_msg = "x and y required"; return true;
         }
-        AsterInput move = { .type = ASTER_POINTER_MOVE, .pointer_id = 1, .pointer_type = ASTER_POINTER_MOUSE, .button = -1, .x = (float)x, .y = (float)y };
-        AsterInput down = { .type = ASTER_POINTER_DOWN, .pointer_id = 1, .pointer_type = ASTER_POINTER_MOUSE, .button = 0, .buttons = 1, .x = (float)x, .y = (float)y, .pressure = 0.5f };
-        AsterInput up   = { .type = ASTER_POINTER_UP,   .pointer_id = 1, .pointer_type = ASTER_POINTER_MOUSE, .button = 0, .buttons = 0, .x = (float)x, .y = (float)y, .pressure = 0.0f };
-        st = aster_input_post(v->owner, &move);
+        (void)ins_jp_i64(ins_jp_get(params, "button"), &button);
+        AsterPointerType ptype = parse_pointer_type(params);
+        uint32_t bmask = button == 2 ? 2u : (button == 1 ? 4u : 1u);
+        uint64_t pid = ptype == ASTER_POINTER_TOUCH ? 2u : 1u;
+        AsterInput move = { .type = ASTER_POINTER_MOVE, .pointer_id = pid, .pointer_type = ptype, .modifiers = mods, .button = -1, .x = (float)x, .y = (float)y };
+        AsterInput down = { .type = ASTER_POINTER_DOWN, .pointer_id = pid, .pointer_type = ptype, .modifiers = mods, .button = (int32_t)button, .buttons = bmask, .x = (float)x, .y = (float)y, .pressure = 0.5f };
+        AsterInput up   = { .type = ASTER_POINTER_UP,   .pointer_id = pid, .pointer_type = ptype, .modifiers = mods, .button = (int32_t)button, .buttons = 0, .x = (float)x, .y = (float)y, .pressure = 0.0f };
+        st = (ptype == ASTER_POINTER_MOUSE) ? aster_input_post(v->owner, &move) : ASTER_OK;
         if (st == ASTER_OK) st = aster_input_post(v->owner, &down);
         if (st == ASTER_OK) st = aster_input_post(v->owner, &up);
     } else if (strcmp(kind, "pointer") == 0) {
         const char *action = NULL;
         size_t alen = 0;
-        double x = 0, y = 0;
-        int64_t button = 0, buttons = 0;
+        double x = 0, y = 0, pressure = -1.0;
+        int64_t button = -1, buttons = 0, pointer_id = 0;
         if (!ins_jp_str(ins_jp_get(params, "action"), &action, &alen) ||
             !ins_jp_f64(ins_jp_get(params, "x"), &x) || !ins_jp_f64(ins_jp_get(params, "y"), &y)) {
-            *err_code = -32602; *err_msg = "action (move|down|up), x, y required"; return true;
+            *err_code = -32602; *err_msg = "action (move|down|up|cancel|enter|leave), x, y required"; return true;
         }
         (void)ins_jp_i64(ins_jp_get(params, "button"), &button);
         (void)ins_jp_i64(ins_jp_get(params, "buttons"), &buttons);
-        AsterInput inp = { .pointer_id = 1, .pointer_type = ASTER_POINTER_MOUSE, .x = (float)x, .y = (float)y, .button = (int32_t)button, .buttons = (uint32_t)buttons };
-        if (strcmp(action, "move") == 0) { inp.type = ASTER_POINTER_MOVE; inp.button = -1; }
-        else if (strcmp(action, "down") == 0) { inp.type = ASTER_POINTER_DOWN; inp.pressure = 0.5f; }
-        else if (strcmp(action, "up") == 0) { inp.type = ASTER_POINTER_UP; }
-        else { *err_code = -32602; *err_msg = "unknown pointer action"; return true; }
-        st = aster_input_post(v->owner, &inp);
+        (void)ins_jp_i64(ins_jp_get(params, "pointerId"), &pointer_id);
+        (void)ins_jp_f64(ins_jp_get(params, "pressure"), &pressure);
+        AsterPointerType ptype = parse_pointer_type(params);
+        uint64_t pid = pointer_id > 0 ? (uint64_t)pointer_id : (ptype == ASTER_POINTER_TOUCH ? 2u : 1u);
+        AsterInput inp = {
+            .pointer_id = pid,
+            .pointer_type = ptype,
+            .modifiers = mods,
+            .x = (float)x,
+            .y = (float)y,
+            .button = (int32_t)button,
+            .buttons = buttons >= 0 ? (uint32_t)buttons : 0u,
+            .pressure = pressure >= 0.0 ? (float)pressure : 0.0f
+        };
+        bool coalesce = false;
+        if (strcmp(action, "move") == 0) {
+            inp.type = ASTER_POINTER_MOVE;
+            inp.button = -1;
+            if (pressure < 0.0 && inp.buttons) inp.pressure = 0.5f;
+            coalesce = true;
+        } else if (strcmp(action, "down") == 0) {
+            inp.type = ASTER_POINTER_DOWN;
+            if (inp.button < 0) inp.button = 0;
+            if (inp.buttons == 0) inp.buttons = inp.button == 2 ? 2u : (inp.button == 1 ? 4u : 1u);
+            if (pressure < 0.0) inp.pressure = 0.5f;
+        } else if (strcmp(action, "up") == 0) {
+            inp.type = ASTER_POINTER_UP;
+            if (inp.button < 0) inp.button = 0;
+        } else if (strcmp(action, "cancel") == 0) {
+            inp.type = ASTER_POINTER_CANCEL;
+            inp.buttons = 0;
+        } else if (strcmp(action, "enter") == 0) {
+            inp.type = ASTER_POINTER_ENTER_VIEW;
+            inp.button = -1;
+        } else if (strcmp(action, "leave") == 0) {
+            inp.type = ASTER_POINTER_LEAVE_VIEW;
+            inp.button = -1;
+        } else {
+            *err_code = -32602; *err_msg = "unknown pointer action"; return true;
+        }
+        st = coalesce ? aster_input_post_coalesced(v->owner, &inp) : aster_input_post(v->owner, &inp);
     } else if (strcmp(kind, "wheel") == 0) {
         double x = 0, y = 0, dx = 0, dy = 0;
         (void)ins_jp_f64(ins_jp_get(params, "x"), &x);
         (void)ins_jp_f64(ins_jp_get(params, "y"), &y);
         (void)ins_jp_f64(ins_jp_get(params, "deltaX"), &dx);
         (void)ins_jp_f64(ins_jp_get(params, "deltaY"), &dy);
-        AsterInput inp = { .type = ASTER_WHEEL, .x = (float)x, .y = (float)y, .delta_x = (float)dx, .delta_y = (float)dy };
+        AsterInput inp = { .type = ASTER_WHEEL, .modifiers = mods, .x = (float)x, .y = (float)y, .delta_x = (float)dx, .delta_y = (float)dy };
         st = aster_input_post(v->owner, &inp);
     } else if (strcmp(kind, "key") == 0) {
         const char *action = NULL, *key = NULL, *code = NULL;
         size_t alen = 0, klen = 0, clen = 0;
+        bool repeat = false;
+        int64_t location = 0;
         if (!ins_jp_str(ins_jp_get(params, "action"), &action, &alen) ||
             !ins_jp_str(ins_jp_get(params, "key"), &key, &klen) || !klen) {
             *err_code = -32602; *err_msg = "action (down|up|press) and key required"; return true;
         }
         (void)ins_jp_str(ins_jp_get(params, "code"), &code, &clen);
-        AsterInput inp = {0};
+        (void)ins_jp_bool(ins_jp_get(params, "repeat"), &repeat);
+        (void)ins_jp_i64(ins_jp_get(params, "location"), &location);
+        AsterInput inp = { .modifiers = mods, .repeat = repeat, .key_location = location > 0 ? (uint32_t)location : 0u };
         aster_prof_copy_str(inp.key, sizeof(inp.key), key);
         aster_prof_copy_str(inp.code, sizeof(inp.code), code ? code : key);
         if (strcmp(action, "down") == 0) {
@@ -428,7 +499,7 @@ static bool handle_input_dispatch(AsterInspector *ins, const InsJsonVal *params,
         } else if (strcmp(action, "press") == 0) {
             inp.type = ASTER_KEY_DOWN;
             st = aster_input_post(v->owner, &inp);
-            if (st == ASTER_OK) { inp.type = ASTER_KEY_UP; st = aster_input_post(v->owner, &inp); }
+            if (st == ASTER_OK) { inp.type = ASTER_KEY_UP; inp.repeat = false; st = aster_input_post(v->owner, &inp); }
         } else {
             *err_code = -32602; *err_msg = "unknown key action"; return true;
         }
@@ -438,16 +509,35 @@ static bool handle_input_dispatch(AsterInspector *ins, const InsJsonVal *params,
         if (!ins_jp_str(ins_jp_get(params, "text"), &txt, &tlen)) {
             *err_code = -32602; *err_msg = "text string required"; return true;
         }
-        AsterInput inp = { .type = ASTER_TEXT_INPUT, .text = txt, .text_length = tlen };
+        AsterInput inp = { .type = ASTER_TEXT_INPUT, .modifiers = mods, .text = txt, .text_length = tlen };
+        st = aster_input_post(v->owner, &inp);
+    } else if (strcmp(kind, "composition") == 0) {
+        const char *action = NULL, *txt = "";
+        size_t alen = 0, tlen = 0;
+        if (!ins_jp_str(ins_jp_get(params, "action"), &action, &alen)) {
+            *err_code = -32602; *err_msg = "action (start|update|end) required"; return true;
+        }
+        (void)ins_jp_str(ins_jp_get(params, "text"), &txt, &tlen);
+        AsterInput inp = { .modifiers = mods, .text = txt, .text_length = tlen };
+        if (strcmp(action, "start") == 0) inp.type = ASTER_COMPOSITION_START;
+        else if (strcmp(action, "update") == 0) inp.type = ASTER_COMPOSITION_UPDATE;
+        else if (strcmp(action, "end") == 0) inp.type = ASTER_COMPOSITION_END;
+        else { *err_code = -32602; *err_msg = "unknown composition action"; return true; }
         st = aster_input_post(v->owner, &inp);
     } else if (strcmp(kind, "focus") == 0) {
-        int64_t nid = 0;
-        AsterNode *node = NULL;
-        if (ins_jp_i64(ins_jp_get(params, "nodeId"), &nid) && nid > 0) {
-            node = ins_resolve_node(ins, (uint32_t)nid);
-            if (!node) { *err_code = -32004; *err_msg = "nodeId not found"; return true; }
+        bool win_focus = false;
+        if (ins_jp_bool(ins_jp_get(params, "window"), &win_focus)) {
+            AsterInput inp = { .type = win_focus ? ASTER_FOCUS_IN : ASTER_FOCUS_OUT };
+            st = aster_input_post(v->owner, &inp);
+        } else {
+            int64_t nid = 0;
+            AsterNode *node = NULL;
+            if (ins_jp_i64(ins_jp_get(params, "nodeId"), &nid) && nid > 0) {
+                node = ins_resolve_node(ins, (uint32_t)nid);
+                if (!node) { *err_code = -32004; *err_msg = "nodeId not found"; return true; }
+            }
+            st = aster_view_focus(v, node, false);
         }
-        st = aster_view_focus(v, node, false);
     } else {
         *err_code = -32602; *err_msg = "unsupported input type"; return true;
     }

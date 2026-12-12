@@ -5,6 +5,7 @@
 #include "base64.h"
 #include <arpa/inet.h>
 #include <ctype.h>
+#include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <netdb.h>
@@ -16,6 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/un.h>
 #include <unistd.h>
@@ -599,6 +601,47 @@ static AsterStatus open_unix(AsterInspectorPosix *h, const char *path)
     return ASTER_OK;
 }
 
+static void list_dir_rec(const char *root, const char *rel, unsigned depth, uint32_t *emitted,
+                         AsterInspectorFileVisitor visitor, void *vctx)
+{
+    if (depth > 6u || *emitted >= 512u) return;
+    char dir_path[1024];
+    int n = (rel && rel[0]) ? snprintf(dir_path, sizeof(dir_path), "%s/%s", root, rel)
+                            : snprintf(dir_path, sizeof(dir_path), "%s", root);
+    if (n <= 0 || (size_t)n >= sizeof(dir_path)) return;
+    DIR *dp = opendir(dir_path);
+    if (!dp) return;
+    struct dirent *de;
+    while ((de = readdir(dp)) != NULL && *emitted < 512u) {
+        const char *name = de->d_name;
+        if (!name || (name[0] == '.' && (name[1] == '\0' || (name[1] == '.' && name[2] == '\0')))) continue;
+        if (strcmp(name, ".git") == 0 || strcmp(name, "node_modules") == 0) continue;
+        char child_rel[512];
+        char child_full[1024];
+        int rn = (rel && rel[0]) ? snprintf(child_rel, sizeof(child_rel), "%s/%s", rel, name)
+                                 : snprintf(child_rel, sizeof(child_rel), "%s", name);
+        int fn = snprintf(child_full, sizeof(child_full), "%s/%s", dir_path, name);
+        if (rn <= 0 || (size_t)rn >= sizeof(child_rel) || fn <= 0 || (size_t)fn >= sizeof(child_full)) continue;
+        struct stat st;
+        if (stat(child_full, &st) != 0) continue;
+        bool is_dir = S_ISDIR(st.st_mode);
+        visitor(vctx, child_rel, is_dir ? 0u : (uint64_t)st.st_size, is_dir);
+        ++(*emitted);
+        if (is_dir) list_dir_rec(root, child_rel, depth + 1u, emitted, visitor, vctx);
+    }
+    closedir(dp);
+}
+
+static AsterStatus transport_list_files(void *ctx, const char *root_dir,
+                                        AsterInspectorFileVisitor visitor, void *vctx)
+{
+    (void)ctx;
+    if (!root_dir || !root_dir[0] || !visitor) return ASTER_INVALID;
+    uint32_t emitted = 0;
+    list_dir_rec(root_dir, "", 0u, &emitted, visitor, vctx);
+    return ASTER_OK;
+}
+
 AsterStatus aster_inspector_posix_open(const char *endpoint,
                                        const AsterInspectorConfig *base_config,
                                        AsterInspectorPosix **out)
@@ -653,6 +696,7 @@ AsterStatus aster_inspector_posix_open(const char *endpoint,
     cfg.transport.context = h;
     cfg.transport.send_message = transport_send;
     cfg.transport.resize_target = transport_resize;
+    cfg.transport.list_files = transport_list_files;
 
     st = aster_inspector_create(&cfg, &h->core);
     if (st != ASTER_OK) {

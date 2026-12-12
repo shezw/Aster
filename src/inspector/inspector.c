@@ -55,11 +55,28 @@ static void on_frame_committed_cb(void *ctx, const AsterFrameProf *frame)
     }
 }
 
+static void write_net_event(AsterInspector *ins, InsJsonWriter *w, const void *user)
+{
+    (void)ins;
+    ins_write_net_record(w, (const AsterNetRecord *)user);
+}
+
+static void on_net_record_cb(void *ctx, const AsterNetRecord *rec)
+{
+    AsterInspector *ins = ctx;
+    if (!ins || !rec) return;
+    ins_send_event(ins, INS_SUB_NETWORK, "Network.requestFinished", write_net_event, rec);
+}
+
 void ins_prof_attach(AsterInspector *ins)
 {
     if (!ins || !ins->view || !ins->view->owner) return;
     ins->prof.on_frame_committed = on_frame_committed_cb;
     ins->prof.on_frame_ctx = ins;
+    ins->prof.net_ring = ins->net_ring_storage;
+    ins->prof.net_cap = ASTER_NET_RING_SIZE;
+    ins->prof.on_net_record = on_net_record_cb;
+    ins->prof.on_net_ctx = ins;
     ins->view->owner->prof_recorder = &ins->prof;
 }
 
@@ -351,7 +368,8 @@ static uint32_t parse_sub_mask(const InsJsonVal *arr)
         else if (sl == 15 && memcmp(s, "Runtime.console", 15) == 0) mask |= INS_SUB_CONSOLE;
         else if (sl == 4 && memcmp(s, "Page", 4) == 0) mask |= INS_SUB_PAGE;
         else if (sl == 15 && memcmp(s, "Memory.pressure", 15) == 0) mask |= INS_SUB_MEMORY;
-        else if (sl == 3 && memcmp(s, "all", 3) == 0) mask |= (INS_SUB_PROFILER_FRAME | INS_SUB_CONSOLE | INS_SUB_PAGE | INS_SUB_MEMORY);
+        else if (sl == 7 && memcmp(s, "Network", 7) == 0) mask |= INS_SUB_NETWORK;
+        else if (sl == 3 && memcmp(s, "all", 3) == 0) mask |= (INS_SUB_PROFILER_FRAME | INS_SUB_CONSOLE | INS_SUB_PAGE | INS_SUB_MEMORY | INS_SUB_NETWORK);
     }
     return mask;
 }
@@ -401,6 +419,8 @@ static void write_hello(AsterInspector *ins, InsJsonWriter *w)
     ins_jw_str(w, "Page");
     ins_jw_str(w, "Runtime");
     ins_jw_str(w, "Input");
+    ins_jw_str(w, "Network");
+    ins_jw_str(w, "Resources");
     ins_jw_arr_end(w);
     ins_jw_obj_end(w);
 }
@@ -441,6 +461,22 @@ static void write_ai_snapshot(AsterInspector *ins, const InsJsonVal *params, Ins
 
     ins_jw_key(w, "profiler");
     ins_write_prof_summary(ins, w, (uint32_t)frame_limit);
+
+    ins_jw_key(w, "network");
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "totalRecorded"); ins_jw_u64(w, ins->prof.net_next_id);
+    ins_jw_key(w, "buffered"); ins_jw_u64(w, ins->prof.net_count);
+    uint32_t net_failed = 0;
+    size_t net_bytes = 0;
+    uint32_t nstart = (ins->prof.net_count < ins->prof.net_cap) ? 0u : ins->prof.net_head;
+    for (uint32_t i = 0; i < ins->prof.net_count && ins->prof.net_cap; ++i) {
+        const AsterNetRecord *r = &ins->prof.net_ring[(nstart + i) % ins->prof.net_cap];
+        net_bytes += r->bytes;
+        if (r->status != ASTER_OK || (r->http_status >= 400)) ++net_failed;
+    }
+    ins_jw_key(w, "failedCount"); ins_jw_u64(w, net_failed);
+    ins_jw_key(w, "totalBytes"); ins_jw_u64(w, net_bytes);
+    ins_jw_obj_end(w);
     ins_jw_obj_end(w);
 }
 
@@ -570,7 +606,8 @@ AsterStatus aster_inspector_on_message(AsterInspector *ins, uint32_t client_id,
             ins_handle_layers(ins, method, params, &result_w, &err_code, &err_msg) ||
             ins_handle_memory(ins, method, params, &result_w, &err_code, &err_msg) ||
             ins_handle_profiler(ins, method, params, &result_w, &err_code, &err_msg) ||
-            ins_handle_page_runtime(ins, client_id, method, params, &result_w, &err_code, &err_msg);
+            ins_handle_page_runtime(ins, client_id, method, params, &result_w, &err_code, &err_msg) ||
+            ins_handle_resources_network(ins, method, params, &result_w, &err_code, &err_msg);
         if (!handled) {
             err_code = -32601;
             err_msg = "method not found";

@@ -151,10 +151,12 @@ def test_ws_handshake_and_rpc(host, port):
 def make_test_app(root, font_src):
     for f in Path(font_src).glob("*.[ot]tf"):
         (root / f.name).symlink_to(f)
+    (root / "extra.css").write_text(".panel { border-radius: 4px; }\n")
     (root / "index.html").write_text("""<!doctype html>
 <html>
 <head>
 <title>Inspector E2E</title>
+<link rel="stylesheet" href="extra.css">
 <style>
   html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #102030; }
   #card {
@@ -172,13 +174,18 @@ def make_test_app(root, font_src):
 <body>
   <div id="card" class="panel">Card</div>
   <button id="btn">Click</button>
+  <div id="scratch"><span>old</span></div>
   <script>
     globalThis.clicks = 0;
+    globalThis.drags = 0;
     globalThis.tickCount = 0;
     const btn = document.getElementById('btn');
     btn.addEventListener('click', () => {
       globalThis.clicks++;
       document.getElementById('card').style.backgroundColor = '#cc4422';
+    });
+    document.addEventListener('pointermove', (e) => {
+      if (e.buttons & 1) globalThis.drags++;
     });
     function pulse() {
       globalThis.tickCount++;
@@ -271,11 +278,58 @@ def main():
             assert len(sc_events) >= 1 and sc_events[-1]["params"]["width"] == 200, sc_events
             sess.call("Page.stopScreencast")
 
-            # Input dispatch click -> JS handler increments globalThis.clicks
+            # Input dispatch click + drag pointer streaming -> JS handlers fire
             sess.call("Input.dispatch", {"type": "click", "x": 50, "y": 115})
+            sess.call("Input.dispatch", {"type": "pointer", "action": "down", "pointerType": "mouse", "button": 0, "buttons": 1, "x": 30, "y": 30})
+            sess.call("Input.dispatch", {"type": "pointer", "action": "move", "pointerType": "mouse", "buttons": 1, "x": 60, "y": 40})
+            sess.call("Input.dispatch", {"type": "pointer", "action": "up", "pointerType": "mouse", "button": 0, "buttons": 0, "x": 60, "y": 40})
+            sess.call("Input.dispatch", {"type": "key", "action": "press", "key": "a", "code": "KeyA", "modifiers": 1})
             time.sleep(0.08)
             ev_clicks = sess.call("Runtime.evaluate", {"expression": "globalThis.clicks"})
             assert ev_clicks["threw"] is False and ev_clicks["value"] == "1", ev_clicks
+            ev_drags = sess.call("Runtime.evaluate", {"expression": "globalThis.drags"})
+            assert ev_drags["threw"] is False and int(ev_drags["value"]) >= 1, ev_drags
+
+            # Live HTML editing (getOuterHTML, setInnerHTML, setOuterHTML, removeNode)
+            qscr = sess.call("DOM.querySelector", {"selector": "#scratch"})
+            scr_id = qscr["nodeId"]
+            assert scr_id > 0
+            oh = sess.call("DOM.getOuterHTML", {"nodeId": scr_id})
+            assert "old" in oh["html"], oh
+            sess.call("DOM.setInnerHTML", {"nodeId": scr_id, "html": "<em id='edited'>new</em>"})
+            qed = sess.call("DOM.querySelector", {"selector": "#edited"})
+            assert qed["nodeId"] > 0
+            rrep = sess.call("DOM.setOuterHTML", {"nodeId": qed["nodeId"], "html": "<b id='replaced'>ok</b>"})
+            assert rrep["replaced"] is True and rrep["newNodeId"] > 0
+            rrem = sess.call("DOM.removeNode", {"nodeId": rrep["newNodeId"]})
+            assert rrem["removed"] is True
+            assert sess.call("DOM.querySelector", {"selector": "#replaced"})["nodeId"] is None
+
+            # Live CSS editing (setInlineCssText, getStyleSheets, setStyleSheetText)
+            sess.call("CSS.setInlineCssText", {"nodeId": card_id, "cssText": "width: 140px; background-color: #2080c0;"})
+            st2 = sess.call("CSS.getComputedStyle", {"nodeId": card_id, "properties": ["width"]})
+            assert st2["properties"]["width"] == "140px", st2
+            sheets = sess.call("CSS.getStyleSheets")
+            assert sheets["count"] >= 2, sheets
+            live_res = sess.call("CSS.setStyleSheetText", {"createLive": True, "text": "#card { height: 84px !important; }"})
+            assert live_res["updated"] is True and live_res["nodeId"] > 0
+            st3 = sess.call("CSS.getComputedStyle", {"nodeId": card_id, "properties": ["height"]})
+            assert st3["properties"]["height"] == "84px", st3
+
+            # Network & Files (Resources) verification
+            nlog = sess.call("Network.getLog", {"limit": 64})
+            assert nlog["count"] >= 2, nlog
+            assert any("index.html" in e["url"] for e in nlog["entries"]), nlog
+            assert any("extra.css" in e["url"] for e in nlog["entries"]), nlog
+            npol = sess.call("Network.getPolicy")
+            assert "localFilesAllowed" in npol and npol["localFilesAllowed"] is True
+            flist = sess.call("Resources.listFiles")
+            assert flist["fileCount"] >= 2 and any(f["path"] == "extra.css" for f in flist["files"]), flist
+            assert flist["assetCount"] >= 2, flist
+            fread = sess.call("Resources.readFile", {"path": "extra.css"})
+            assert fread["encoding"] == "utf8" and "border-radius" in fread["text"], fread
+            sess.call("Network.clear")
+            assert sess.call("Network.getLog")["count"] == 0
 
             # Safe RT-only getter inspection (must NOT invoke throwing getter)
             ev_getter = sess.call("Runtime.evaluate", {"expression": "({get trap(){throw Error('boom')}})"})
