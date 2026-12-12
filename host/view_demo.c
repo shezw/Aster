@@ -246,6 +246,7 @@ static void host_load_bar_update(HostLoadBar *b, Aster *owner, bool navigating)
 typedef struct {
     HostDisplay *host;
     HostPage **page;
+    AsterDrawTarget *target;
     HostLoadBar *bar;
     uint64_t last_present_ns;
 #if ASTER_INSPECTOR_ENABLE
@@ -257,6 +258,20 @@ typedef struct {
     size_t *overlay_scratch_cap;
 #endif
 } DesktopWaitTickCtx;
+
+static void desktop_on_page_rebound(void *opaque, HostPage *page)
+{
+    DesktopWaitTickCtx *c = opaque;
+    if (!c || !page) return;
+#if ASTER_INSPECTOR_ENABLE
+    if (c->active_ins && page->view) {
+        if (c->target && c->host) *c->target = aster_sdl_target(c->host);
+        aster_inspector_rebind(c->active_ins, page->view, page->script, c->target);
+    }
+#else
+    (void)c; (void)page;
+#endif
+}
 
 static void desktop_wait_tick(void *opaque, bool navigating)
 {
@@ -285,15 +300,31 @@ static void desktop_wait_tick(void *opaque, bool navigating)
     if (c->last_present_ns && now > c->last_present_ns && (now - c->last_present_ns) < UINT64_C(16000000)) return;
     c->last_present_ns = now;
     host_load_bar_update(c->bar, owner, navigating);
+    AsterView *view = (*c->page)->view;
+    AsterDrawTarget cur_target = aster_sdl_target(c->host);
+    if (c->target) *c->target = cur_target;
+    const AsterPixelRect *areas = NULL;
+    size_t count = 0u;
+    if (view) {
+        (void)aster_view_set_display(view, c->host->logical_width, c->host->logical_height, c->host->device_pixel_ratio);
+        AsterPixelRect reg = {0};
+        if (aster_view_render_changes(view, cur_target, c->host->exposed, &reg) == ASTER_OK) {
+            c->host->exposed = false;
+            count = aster_view_present_regions(view, &areas);
+        }
+    }
 #if ASTER_INSPECTOR_ENABLE
-    if (c->bar->visible || c->bar->had_bar_pixels) {
-        (void)host_devtools_present_app(c->host, c->active_ins, NULL, 0u,
+    if (count || c->bar->visible || c->bar->had_bar_pixels) {
+        (void)host_devtools_present_app(c->host, c->active_ins, areas, count,
                                         c->app_had_overlay, c->overlay_scratch, c->overlay_scratch_cap,
                                         c->bar->visible ? c->bar->progress : 0.0,
                                         c->bar->visible ? c->bar->opacity : 0.0,
                                         &c->bar->had_bar_pixels);
     }
+#else
+    if (count) (void)aster_sdl_present_regions(c->host, areas, count);
 #endif
+    if (view) aster_view_presented(view);
 }
 #endif
 static void input(Aster *a,const AsterInput *event,void *context)
@@ -855,6 +886,7 @@ int main(int argc,char **argv)
     if (!headless && !frames && !replay_path) {
         wait_tick_ctx.host=&host;
         wait_tick_ctx.page=&dialogs.page;
+        wait_tick_ctx.target=&target;
         wait_tick_ctx.bar=&load_bar;
 #if ASTER_INSPECTOR_ENABLE
         wait_tick_ctx.inspector=inspector;
@@ -865,6 +897,7 @@ int main(int argc,char **argv)
         wait_tick_ctx.overlay_scratch_cap=&overlay_scratch_cap;
 #endif
         setup.wait_tick=desktop_wait_tick;
+        setup.on_page_rebound=desktop_on_page_rebound;
         setup.wait_tick_ctx=&wait_tick_ctx;
     }
 #endif
