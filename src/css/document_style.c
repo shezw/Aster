@@ -1905,7 +1905,7 @@ static bool paint_difference(CssDocumentStyle *d,NodeStyle *node,const CssComput
             if(css_transform_equal(old->values[i].data.transform,next->values[i].data.transform,&equal)==ASTER_OK && equal)continue;
         }
         changed=true;
-        if(i==CSS_TRANSFORM || i==CSS_TRANSLATE){
+        if(i==CSS_TRANSFORM || i==CSS_TRANSLATE || i==CSS_ROTATE || i==CSS_SCALE){
             if(css_computed_keyword(old,(CssProperty)i,"none")!=css_computed_keyword(next,(CssProperty)i,"none")){
                 bool prealloc=(!css_computed_keyword(old,CSS_Z_INDEX,"auto") && !css_computed_keyword(next,CSS_Z_INDEX,"auto") &&
                     !css_computed_keyword(old,CSS_POSITION,"static") && !css_computed_keyword(next,CSS_POSITION,"static") &&
@@ -2155,7 +2155,9 @@ static AsterStatus compute_node(CssDocumentStyle *d,NodeStyle *data,NodeStyle *p
             if(!css_computed_value_equal(&old->values[CSS_BACKGROUND_COLOR],&data->computed->values[CSS_BACKGROUND_COLOR]))
                 d->document->view_style_damage(d->document->view,data->node,data->pseudo,DOM_DAMAGE_BACKGROUND);
             if(!css_computed_value_equal(&old->values[CSS_TRANSFORM],&data->computed->values[CSS_TRANSFORM]) ||
-               !css_computed_value_equal(&old->values[CSS_TRANSLATE],&data->computed->values[CSS_TRANSLATE])){
+               !css_computed_value_equal(&old->values[CSS_TRANSLATE],&data->computed->values[CSS_TRANSLATE]) ||
+               !css_computed_value_equal(&old->values[CSS_ROTATE],&data->computed->values[CSS_ROTATE]) ||
+               !css_computed_value_equal(&old->values[CSS_SCALE],&data->computed->values[CSS_SCALE])){
                 d->local_motion_changes|=2;
                 d->document->view_style_damage(d->document->view,data->node,data->pseudo,DOM_DAMAGE_TRANSFORM);
             }

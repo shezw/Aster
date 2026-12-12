@@ -4,7 +4,7 @@
 #include "../css/sparse_style.h"
 #include <math.h>
 bool view_has_transform(const ViewNode *n)
-{ return n->style && n->kind!=VIEW_INLINE && n->kind!=VIEW_TEXT && (!css_computed_keyword(n->style,CSS_TRANSFORM,"none") || !css_computed_keyword(n->style,CSS_TRANSLATE,"none")); }
+{ return n->style && n->kind!=VIEW_INLINE && n->kind!=VIEW_TEXT && (!css_computed_keyword(n->style,CSS_TRANSFORM,"none") || !css_computed_keyword(n->style,CSS_TRANSLATE,"none") || !css_computed_keyword(n->style,CSS_ROTATE,"none") || !css_computed_keyword(n->style,CSS_SCALE,"none")); }
 bool view_viewport_fixed(const AsterView *v,uint32_t i)
 { return view_fixed(&v->nodes[i]) && !v->nodes[i].positioning_parent; }
 AsterRect view_transform_reference(const ViewNode *n)
@@ -27,7 +27,11 @@ AsterStatus view_transforms(AsterView *v,bool sampled_only)
         if(!n->owned_style && n->kind!=VIEW_TEXT)css_document_pseudo_reference(v->styles,n->node,n->pseudo,reference.width,reference.height);
         css_transform_origin(n->style->values[CSS_TRANSFORM_ORIGIN].data.transform,reference.width,reference.height,origin);
         CssAffine m=css_transform_matrix(n->style->values[CSS_TRANSFORM].data.transform,reference.width,reference.height);
+        CssAffine scale=css_transform_matrix(n->style->values[CSS_SCALE].data.transform,reference.width,reference.height);
+        CssAffine rotate=css_transform_matrix(n->style->values[CSS_ROTATE].data.transform,reference.width,reference.height);
         CssAffine translate=css_transform_matrix(n->style->values[CSS_TRANSLATE].data.transform,reference.width,reference.height);
+        m=css_affine_multiply(scale,m);
+        m=css_affine_multiply(rotate,m);
         m=css_affine_multiply(translate,m);
         double x=reference.x+origin[0],y=reference.y+origin[1];m.e+=x-m.a*x-m.c*y;m.f+=y-m.b*x-m.d*y;
         if(retained){

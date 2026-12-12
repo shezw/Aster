@@ -206,7 +206,8 @@ static void assign(CssComputedValue *slot,CssComputedValue value)
 static bool context(const CssComputed *s)
 { return s->values[CSS_OPACITY].data.number<1 || (s->animation_active&1); }
 static bool transformed(const CssComputed *s)
-{ return !css_computed_keyword(s,CSS_TRANSFORM,"none") || !css_computed_keyword(s,CSS_TRANSLATE,"none"); }
+{ return !css_computed_keyword(s,CSS_TRANSFORM,"none") || !css_computed_keyword(s,CSS_TRANSLATE,"none") ||
+         !css_computed_keyword(s,CSS_ROTATE,"none") || !css_computed_keyword(s,CSS_SCALE,"none"); }
 static void geometry(CssDocumentStyle *d,NodeStyle *n,const CssComputed *s,bool *changed)
 {
     bool transform=transformed(s),stack=context(s);
