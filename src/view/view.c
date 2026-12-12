@@ -281,8 +281,8 @@ static bool backing_size(uint32_t width,uint32_t height,double ratio,uint32_t *p
 AsterStatus aster_view_create(AsterDocument *document,const AsterViewConfig *config,AsterView **out)
 {
     if (out) *out=NULL;
-    if (!document || !config || !out || !config->width || !config->height || !config->font_count ||
-        !config->fonts || config->font_count>32) return ASTER_INVALID;
+    if (!document || !config || !out || !config->width || !config->height ||
+        (config->font_count && !config->fonts) || config->font_count>32) return ASTER_INVALID;
     Aster *a=document->owner; if (a->closed) return ASTER_CLOSED;
     double ratio=config->device_pixel_ratio;
     if (ratio==0) ratio=a->config.platform.device_pixel_ratio;
@@ -318,6 +318,15 @@ AsterStatus aster_view_create(AsterDocument *document,const AsterViewConfig *con
         const char *family=font->family ? font->family : "serif";
         if (status==ASTER_OK) status=view_fonts_bind(v->fonts,ids[i],(AsterStringView){family,strlen(family)},
             font->family ? font->generic : true,font->weight ? font->weight : 400,(ViewFontStyle)font->style,font->angle);
+    }
+    if (status==ASTER_OK && config->font_count==0) {
+        uint32_t fb_id=0;
+        status=aster_text_add_builtin_font(v->text,&fb_id);
+        static const char *const generics[]={"sans-serif","serif","monospace"};
+        for (size_t g=0;g<3 && status==ASTER_OK;++g) {
+            status=view_fonts_bind(v->fonts,fb_id,(AsterStringView){generics[g],strlen(generics[g])},
+                true,400,VIEW_FONT_NORMAL,0);
+        }
     }
     if (status==ASTER_OK) status=aster_graphics_create(a,config->backend,&v->graphics);
 #if SVG_ENABLE && XML_ENABLE

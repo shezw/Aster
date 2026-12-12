@@ -74,7 +74,7 @@ endforeach()
 add_library(aster_unibreak STATIC ${aster_ub_sources})
 target_include_directories(aster_unibreak SYSTEM PUBLIC "${aster_libunibreak_source}/src")
 
-add_library(aster_text STATIC "${aster_text_src}/text.c" "${aster_text_src}/font.c" "${aster_text_src}/static_font.c" "${aster_text_src}/layout.c" "${aster_text_src}/caret.c" "${aster_text_src}/edges.c" "${aster_text_src}/raster.c" "${aster_text_src}/metrics.c")
+add_library(aster_text STATIC "${aster_text_src}/text.c" "${aster_text_src}/font.c" "${aster_text_src}/static_font.c" "${aster_text_src}/builtin_font.c" "${aster_text_src}/layout.c" "${aster_text_src}/caret.c" "${aster_text_src}/edges.c" "${aster_text_src}/raster.c" "${aster_text_src}/metrics.c")
 target_include_directories(aster_text PRIVATE "${aster_root}/src/core" "${aster_gfx}" "${aster_text_src}")
 target_sources(aster_text PRIVATE "${aster_text_src}/layout_cache.c")
 target_sources(aster_text PRIVATE "${aster_text_src}/outline.c")

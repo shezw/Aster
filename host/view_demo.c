@@ -553,8 +553,19 @@ int main(int argc,char **argv)
 #if defined(ASTER_SANITIZED_HOST)
     js.stack_limit=4*1024*1024; /* Instrumentation increases native stack use. */
 #endif
-    const AsterViewFont fonts[]={{.path="NotoSans-Regular.ttf",.family="Test"},{.path="NotoNaskhArabic-Regular.ttf",.family="Arabic"},{.path="NotoSansCJKsc-Regular.otf",.family="CJK"}};
-    vc.backend=backend;vc.fonts=fonts;vc.font_count=3;
+    const AsterViewFont default_fonts[]={{.path="NotoSans-Regular.ttf",.family="Test"},{.path="NotoNaskhArabic-Regular.ttf",.family="Arabic"},{.path="NotoSansCJKsc-Regular.otf",.family="CJK"}};
+    AsterViewFont active_fonts[3];
+    size_t active_font_count=0;
+    if (status==ASTER_OK) {
+        for (size_t fi=0;fi<3;++fi) {
+            AsterResource *probe=NULL;
+            if (aster_resource_open(a,default_fonts[fi].path,&probe)==ASTER_OK) {
+                aster_resource_close(probe);
+                active_fonts[active_font_count++]=default_fonts[fi];
+            }
+        }
+    }
+    vc.backend=backend;vc.fonts=active_font_count?active_fonts:NULL;vc.font_count=active_font_count;
     AsterDrawTarget target={.width=vc.width,.height=vc.height,.stride_pixels=vc.width};
     DialogHost dialogs={.owner=a,.sdl=&host,.target=&target,.headless=headless,.timed=timed,
         .click_targets=click_targets,.click_count=click_count,.checkpoint_dir=checkpoint_dir,.box_selector=trace_boxes};

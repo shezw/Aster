@@ -85,6 +85,8 @@ typedef struct {
  * is copied into the instance budget; caller bytes are borrowed for this call. */
 AsterStatus aster_text_add_font_source(AsterText *,const char *path,const AsterFontOptions *,uint32_t *font_id);
 AsterStatus aster_text_add_font_memory(AsterText *,const void *,size_t,const AsterFontOptions *,uint32_t *font_id);
+/* Register the built-in minimal ASCII fallback font (Noto Sans Regular subset, <10 KiB). */
+AsterStatus aster_text_add_builtin_font(AsterText *,uint32_t *font_id);
 /* BUSY while a live layout references this face. Removes its glyph cache too.
  * IDs carry a generation: a removed ID never aliases a later font in this text
  * context. At most 32 faces may be simultaneously registered. */
