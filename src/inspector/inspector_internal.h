@@ -125,6 +125,7 @@ typedef struct {
 
 struct AsterInspector {
     AsterView *view;
+    Aster *prof_owner;
     AsterScript *script;
     const AsterDrawTarget *target;
     char video_driver[32];

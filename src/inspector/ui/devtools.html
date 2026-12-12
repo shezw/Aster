@@ -179,7 +179,7 @@ body.local-window .local-ov-bar { display: inline-flex !important; }
 .html-drawer.open { display: flex; }
 .split-h { flex: 1; display: flex; min-height: 0; }
 .files-list {
-  width: 38%; min-width: 210px; max-width: 55%; border-right: 1px solid var(--border);
+  width: 34%; min-width: 220px; max-width: 50%; border-right: 1px solid var(--border);
   overflow: auto; padding: 6px; background: var(--bg-1);
 }
 .files-preview {
@@ -187,17 +187,54 @@ body.local-window .local-ov-bar { display: inline-flex !important; }
 }
 .file-row {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
-  padding: 4px 7px; border-radius: 4px; cursor: pointer; font-family: var(--mono); font-size: 11px;
+  padding: 3px 6px; border-radius: 4px; cursor: pointer; font-family: var(--mono); font-size: 11px;
 }
 .file-row:hover { background: var(--row-hover); }
-.file-row.selected { background: var(--row-sel); color: var(--accent); }
-.file-row.dir { color: var(--text-2); cursor: default; }
+.file-row.selected { background: var(--row-sel); color: var(--accent); font-weight: 600; }
+.file-row.dir { color: var(--text-0); font-weight: 500; }
+.file-left { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
+.file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ftype {
+  font-size: 9px; font-weight: 700; padding: 0 4px; border-radius: 3px; flex-shrink: 0;
+  text-transform: uppercase; letter-spacing: 0.2px;
+}
+.ft-html { background: rgba(207,34,46,0.14); color: var(--red); }
+.ft-css  { background: rgba(9,105,218,0.14); color: var(--accent); }
+.ft-js   { background: rgba(154,103,0,0.16); color: var(--amber); }
+.ft-json { background: rgba(26,127,55,0.14); color: var(--green); }
+.ft-svg  { background: rgba(130,80,223,0.14); color: var(--purple); }
+.ft-img  { background: rgba(5,80,174,0.14); color: var(--cyan); }
+.ft-bin  { background: var(--bg-3); color: var(--text-1); }
 .file-sec-hdr {
   font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
-  color: var(--text-2); padding: 8px 6px 4px 6px;
+  color: var(--text-2); padding: 8px 6px 4px 6px; display: flex; justify-content: space-between; align-items: center;
+}
+.code-view {
+  flex: 1; min-height: 0; overflow: auto; font-family: var(--mono); font-size: 11px; line-height: 1.45;
+  background: var(--bg-0); color: var(--text-0); padding: 4px 0;
+}
+.code-line {
+  display: flex; align-items: baseline; padding: 0 10px 0 0; min-height: 16px;
+}
+.code-line:hover { background: var(--row-hover); }
+.code-line.hit { background: rgba(154,103,0,0.16); }
+.code-ln {
+  width: 44px; flex: 0 0 44px; text-align: right; padding-right: 10px; margin-right: 8px;
+  color: var(--text-2); border-right: 1px solid var(--border); user-select: none;
+}
+.code-txt { flex: 1; white-space: pre; overflow-wrap: normal; }
+.code-mark { background: rgba(253,214,99,0.45); color: var(--text-0); border-radius: 2px; }
+.file-find-bar {
+  display: none; align-items: center; gap: 6px; padding: 4px 8px;
+  background: var(--bg-1); border-bottom: 1px solid var(--border); font-size: 11px; flex-shrink: 0;
+}
+.file-find-bar.open { display: flex; }
+.net-nav-bar {
+  height: 32px; flex: 0 0 32px; display: flex; align-items: center; gap: 6px;
+  padding: 0 8px; background: var(--bg-0); border-bottom: 1px solid var(--border);
 }
 .net-detail {
-  height: 165px; flex: 0 0 165px; border-top: 1px solid var(--border);
+  height: 185px; flex: 0 0 185px; border-top: 1px solid var(--border);
   background: var(--bg-1); overflow: auto; padding: 8px 10px; display: none;
 }
 .net-detail.open { display: block; }
@@ -465,6 +502,7 @@ pre.json-view {
       <span>Aster</span>
     </div>
     <button id="btnPick" title="Inspect element (Ctrl/Cmd+Shift+C)">Pick</button>
+    <button id="btnReload" title="Reload page (F5 / Cmd+R)">Reload</button>
     <span class="local-ov-bar" id="localOvBar">
       <button id="btnLocBox" class="active" title="Highlight element box on Aster window">Box</button>
       <button id="btnLocLayers" title="Overlay compositor layers on Aster window">Layers</button>
@@ -649,10 +687,17 @@ pre.json-view {
 
       <!-- 2b. Network -->
       <section class="panel" id="panel-network">
+        <div class="net-nav-bar">
+          <button id="btnNetReload" title="Reload current page and capture requests">Reload</button>
+          <input id="netUrlInput" placeholder="Navigate or fetch URL (https://..., index.html, app.css)..." style="flex:1;min-width:140px;font-family:var(--mono)">
+          <button id="btnNetGo" class="active" title="Navigate page to URL (Page.navigate)">Go</button>
+          <button id="btnNetFetch" title="Run fetch(url) in page realm to test Network">Fetch</button>
+        </div>
         <div class="pane-bar">
-          <button id="btnNetRefresh">Refresh</button>
+          <button id="btnNetRefresh">Sync</button>
           <button id="btnNetClear">Clear</button>
-          <input id="netFilter" placeholder="Filter URL..." style="width:140px;min-width:80px;flex:0 1 140px">
+          <label style="display:flex;align-items:center;gap:3px;cursor:pointer;white-space:nowrap"><input id="chkNetPreserve" type="checkbox" checked> Preserve</label>
+          <input id="netFilter" placeholder="Filter URL..." style="width:130px;min-width:70px;flex:0 1 130px">
           <select id="netKindFilter">
             <option value="all">All</option>
             <option value="document">Doc</option>
@@ -663,7 +708,7 @@ pre.json-view {
             <option value="fetch">Fetch</option>
           </select>
           <div class="spacer"></div>
-          <span id="netPolicyPill" class="pill" style="max-width:220px">policy...</span>
+          <span id="netPolicyPill" class="pill" style="max-width:260px">policy...</span>
         </div>
         <div class="kpi-grid" id="netKpis"></div>
         <div class="scroll-body" style="padding:0">
@@ -679,21 +724,34 @@ pre.json-view {
       <section class="panel" id="panel-files">
         <div class="pane-bar">
           <button id="btnFilesRefresh">Refresh</button>
-          <input id="filesFilter" placeholder="Filter files or assets..." style="width:200px">
+          <button id="btnFilesModeAll" class="active">All</button>
+          <button id="btnFilesModeTree">Files</button>
+          <button id="btnFilesModeAssets">Assets</button>
+          <input id="filesFilter" placeholder="Filter path or asset..." style="width:160px;flex:0 1 160px">
           <div class="spacer"></div>
-          <span id="mountPill" class="pill" style="max-width:340px">mount...</span>
+          <span id="mountPill" class="pill" style="max-width:300px">mount...</span>
         </div>
         <div class="split-h">
           <div class="files-list" id="filesList"></div>
           <div class="files-preview">
             <div class="pane-bar" id="filePreviewBar">
-              <span id="filePreviewTitle" class="mono" style="color:var(--text-0)">Select a file or asset</span>
+              <span id="filePreviewTitle" class="mono" style="color:var(--text-0);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Select a file or asset</span>
               <div class="spacer"></div>
-              <button id="btnFileEditCss" style="display:none" class="active">Edit Live CSS</button>
-              <button id="btnFileCopyPath" style="display:none">Copy Path</button>
+              <span id="fileActionStatus" class="mono" style="color:var(--green);font-size:10.5px"></span>
+              <button id="btnFileViewMode" style="display:none" class="active">View</button>
+              <button id="btnFileEditMode" style="display:none">Edit</button>
+              <button id="btnFileApplyLive" style="display:none" class="active">Apply Live</button>
+              <button id="btnFileImgZoom" style="display:none">Zoom: Fit</button>
+              <button id="btnFileCopyPath" style="display:none">Copy</button>
             </div>
-            <div id="filePreviewBody" style="flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column">
-              <div style="padding:18px;color:var(--text-2)">Choose any mounted app file, archive entry, or loaded DOM resource on the left to inspect its contents.</div>
+            <div class="file-find-bar" id="fileFindBar">
+              <input id="fileFindInput" placeholder="Find in file..." style="width:190px;font-family:var(--mono)">
+              <span id="fileFindCount" class="mono" style="color:var(--text-2)">0 matches</span>
+              <div class="spacer"></div>
+              <span id="fileMetaInfo" class="mono" style="color:var(--text-2)"></span>
+            </div>
+            <div id="filePreviewBody" style="flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column">
+              <div style="padding:18px;color:var(--text-2)">Choose any file in the workspace tree or DOM asset on the left to inspect or live-edit its contents.</div>
             </div>
           </div>
         </div>
@@ -827,8 +885,14 @@ pre.json-view {
     netPolicy: null,
     selectedNetId: 0,
     filesData: null,
+    filesSidebarMode: 'all',
+    collapsedDirs: new Set(),
     selectedFilePath: '',
     lastFileRes: null,
+    fileEditMode: false,
+    fileEditedText: '',
+    fileImgZoom: 0,
+    currentUrl: '',
   };
 
   function fmtBytes(n) {
@@ -873,7 +937,7 @@ pre.json-view {
       } else if (state.hello.features && state.hello.features.capture) {
         await rpc('Page.startScreencast', { maxFps: 15, onlyWhenDirty: true });
       }
-      await Promise.all([refreshDom(), refreshStyleSheets(), refreshLayers(), refreshNetwork(), refreshFiles(), refreshMemory(), refreshProf()]);
+      await Promise.all([refreshPageInfo(), refreshDom(), refreshStyleSheets(), refreshLayers(), refreshNetwork(), refreshFiles(), refreshMemory(), refreshProf()]);
     } catch (e) {
       appendConsole('err', 'Init error: ' + e.message);
     }
@@ -956,10 +1020,16 @@ pre.json-view {
     } else if (method === 'Runtime.console') {
       appendConsole(params.level === 'error' ? 'err' : 'out', params.text);
     } else if (method === 'Page.navigated') {
-      appendConsole('out', '[navigated] ' + (params.url || ''));
+      const u = (params && params.url) || '';
+      state.currentUrl = u;
+      if ($('netUrlInput')) $('netUrlInput').value = u;
+      state.selectedNodeId = 0;
+      appendConsole('out', '[navigated] ' + u);
+      refreshPageInfo();
       refreshDom();
       refreshStyleSheets();
       refreshLayers();
+      refreshNetwork();
       refreshFiles();
     } else if (method === 'Network.requestFinished') {
       state.netEntries.push(params);
@@ -1310,11 +1380,65 @@ pre.json-view {
       state.hoverBox = null; drawOverlay();
     }
   }
+  async function refreshPageInfo() {
+    try {
+      const info = await rpc('Page.getInfo');
+      if (info && info.url) {
+        state.currentUrl = info.url;
+        if (document.activeElement !== $('netUrlInput')) $('netUrlInput').value = info.url;
+      }
+    } catch {}
+  }
+
+  async function reloadPage() {
+    try {
+      const clearNetwork = !$('chkNetPreserve').checked;
+      if (clearNetwork) {
+        state.netEntries = [];
+        state.selectedNetId = 0;
+        $('badgeNet').textContent = '0';
+        $('netDetail').classList.remove('open');
+        renderNetwork();
+      }
+      await rpc('Page.reload', { clearNetwork });
+    } catch (e) { appendConsole('err', 'Reload failed: ' + e.message); }
+  }
+
+  async function navigateToUrl(rawUrl) {
+    let url = String(rawUrl || '').trim();
+    if (!url) return;
+    try {
+      const clearNetwork = !$('chkNetPreserve').checked;
+      if (clearNetwork) {
+        state.netEntries = [];
+        state.selectedNetId = 0;
+        $('badgeNet').textContent = '0';
+        $('netDetail').classList.remove('open');
+        renderNetwork();
+      }
+      await rpc('Page.navigate', { url, clearNetwork });
+    } catch (e) { appendConsole('err', 'Navigate failed: ' + e.message); }
+  }
+
+  async function runFetchTest(rawUrl) {
+    const url = String(rawUrl || '').trim();
+    if (!url) return;
+    const expr = `fetch(${JSON.stringify(url)}).then(r => console.log('[fetch]', r.status, r.url)).catch(e => console.error('[fetch err]', String(e)))`;
+    try {
+      await rpc('Runtime.evaluate', { expression: expr });
+      setTimeout(refreshNetwork, 250);
+    } catch (e) { appendConsole('err', 'Fetch failed: ' + e.message); }
+  }
+
+  $('btnReload').onclick = reloadPage;
   $('btnPick').onclick = () => setPickMode(!state.pickMode);
   window.addEventListener('keydown', ev => {
     if ((ev.metaKey || ev.ctrlKey) && ev.shiftKey && ev.key.toLowerCase() === 'c') {
       ev.preventDefault();
       setPickMode(!state.pickMode);
+    } else if (ev.key === 'F5' || ((ev.metaKey || ev.ctrlKey) && !ev.shiftKey && ev.key.toLowerCase() === 'r')) {
+      ev.preventDefault();
+      reloadPage();
     }
   });
 
@@ -1963,7 +2087,8 @@ pre.json-view {
       state.netPolicy = polRes;
       $('badgeNet').textContent = String(state.netEntries.length);
       const p = polRes || {};
-      $('netPolicyPill').textContent = `NET:${p.netCompiled ? (p.networkAllowed ? 'on' : 'deny') : 'off'} | local:${p.localFilesAllowed ? 'on' : 'off'}`;
+      const tlsTxt = p.tlsCompiled ? ' TLS:on' : '';
+      $('netPolicyPill').textContent = `NET:${p.netCompiled ? (p.networkAllowed ? 'on' : 'deny') : 'off'}${tlsTxt} | local:${p.localFilesAllowed ? 'on' : 'off'}`;
       renderNetwork();
     } catch {}
   }
@@ -2021,8 +2146,18 @@ pre.json-view {
     d.classList.add('open');
     const tm = r.timings || {};
     const tot = Math.max(0.01, r.durationMs || 0.01);
+    const localPath = (!r.remote && r.url)
+      ? r.url.replace(/^file:\/\//i, '').replace(/^\.?\//, '').split(/[?#]/)[0]
+      : '';
     d.innerHTML = `
-      <div class="sec-title"><span>Request #${r.id} Details</span><button onclick="document.getElementById('netDetail').classList.remove('open')" style="padding:1px 6px">x</button></div>
+      <div class="sec-title">
+        <span>Request #${r.id} Details</span>
+        <div style="display:flex;gap:4px">
+          ${localPath ? `<button id="btnNetOpenFile" style="padding:1px 6px">Open in Files</button>` : ''}
+          <button id="btnNetReplay" style="padding:1px 6px">Replay Fetch</button>
+          <button id="btnNetCloseDetail" style="padding:1px 6px">x</button>
+        </div>
+      </div>
       <div class="kv-list" style="margin-bottom:6px">
         <div class="kv-row"><span class="kv-k">URL</span><span class="kv-v">${esc(r.url)}</span></div>
         <div class="kv-row"><span class="kv-k">Status / Type</span><span class="kv-v">${esc(r.method)} | HTTP ${r.httpStatus} (${esc(r.status)}) | ${esc(r.contentType || '-')}</span></div>
@@ -2032,8 +2167,18 @@ pre.json-view {
       ${wfRow('TLS Handshake', tm.tlsMs || 0, tot, '#c58af9')}
       ${wfRow('TTFB / Wait', tm.ttfbMs || 0, tot, '#fdd663')}
       ${wfRow('Download', tm.downloadMs || 0, tot, '#81c995')}`;
+    const btnClose = $('btnNetCloseDetail');
+    if (btnClose) btnClose.onclick = () => d.classList.remove('open');
+    const btnReplay = $('btnNetReplay');
+    if (btnReplay) btnReplay.onclick = () => runFetchTest(r.url);
+    const btnOpen = $('btnNetOpenFile');
+    if (btnOpen && localPath) btnOpen.onclick = () => { switchTab('files'); openFilePreview(localPath); };
   }
 
+  $('btnNetReload').onclick = reloadPage;
+  $('btnNetGo').onclick = () => navigateToUrl($('netUrlInput').value);
+  $('btnNetFetch').onclick = () => runFetchTest($('netUrlInput').value);
+  $('netUrlInput').addEventListener('keydown', e => { if (e.key === 'Enter') navigateToUrl($('netUrlInput').value); });
   $('btnNetRefresh').onclick = refreshNetwork;
   $('btnNetClear').onclick = async () => {
     await rpc('Network.clear').catch(() => {});
@@ -2046,17 +2191,63 @@ pre.json-view {
   $('netFilter').oninput = renderNetwork;
   $('netKindFilter').onchange = renderNetwork;
 
-  /* ---- Files & Resources Panel ---- */
+  /* ---- Files & Resources Panel (Hierarchical Tree + Line-Numbered Viewer + Live Editor) ---- */
+  function fileTypeBadge(path, mime) {
+    const ext = (String(path || '').split('.').pop() || '').toLowerCase();
+    if (ext === 'html' || ext === 'htm' || mime === 'text/html') return { label: 'HTML', cls: 'ft-html' };
+    if (ext === 'css' || mime === 'text/css') return { label: 'CSS', cls: 'ft-css' };
+    if (ext === 'js' || ext === 'mjs' || (mime && mime.includes('javascript'))) return { label: 'JS', cls: 'ft-js' };
+    if (ext === 'json' || mime === 'application/json') return { label: 'JSON', cls: 'ft-json' };
+    if (ext === 'svg' || mime === 'image/svg+xml') return { label: 'SVG', cls: 'ft-svg' };
+    if (['png','jpg','jpeg','webp','gif'].includes(ext) || (mime && mime.startsWith('image/'))) return { label: 'IMG', cls: 'ft-img' };
+    if (['ttf','otf','woff','woff2'].includes(ext) || (mime && mime.startsWith('font/'))) return { label: 'FONT', cls: 'ft-bin' };
+    if (['txt','md','xml','csv'].includes(ext) || (mime && mime.startsWith('text/'))) return { label: 'TXT', cls: 'ft-bin' };
+    return { label: (ext && ext.length <= 4 ? ext.toUpperCase() : 'BIN'), cls: 'ft-bin' };
+  }
+
   async function refreshFiles() {
     try {
       const res = await rpc('Resources.listFiles');
       state.filesData = res;
-      const fcnt = (res.files || []).filter(f => !f.isDir).length;
+      const nonDirs = (res.files || []).filter(f => !f.isDir);
       const acnt = (res.assets || []).length;
-      $('badgeFiles').textContent = String(fcnt || acnt);
+      $('badgeFiles').textContent = String(nonDirs.length || acnt);
       $('mountPill').textContent = `${res.isArchive ? '[.astp] ' : '[dir] '}${res.mountedPath || '(unmounted)'}`;
       renderFilesList();
+      if (!state.selectedFilePath && nonDirs.length) {
+        const preferred = nonDirs.find(f => /(^|\/)index\.html?$/i.test(f.path)) || nonDirs[0];
+        if (preferred) openFilePreview(preferred.path);
+      }
     } catch {}
+  }
+
+  function buildFileTree(files) {
+    const root = { name: '', path: '', dirs: new Map(), files: [] };
+    for (const f of files) {
+      const clean = String(f.path || '').replace(/^\/+/, '');
+      if (!clean) continue;
+      const parts = clean.split('/').filter(Boolean);
+      let cur = root;
+      let acc = '';
+      for (let i = 0; i < parts.length; ++i) {
+        const part = parts[i];
+        acc = acc ? (acc + '/' + part) : part;
+        const isLast = i === parts.length - 1;
+        if (!isLast || f.isDir) {
+          if (!cur.dirs.has(part)) cur.dirs.set(part, { name: part, path: acc, dirs: new Map(), files: [] });
+          cur = cur.dirs.get(part);
+        } else {
+          cur.files.push({ ...f, name: part });
+        }
+      }
+    }
+    return root;
+  }
+
+  function countTreeFiles(node) {
+    let n = node.files.length;
+    for (const d of node.dirs.values()) n += countTreeFiles(d);
+    return n;
   }
 
   function renderFilesList() {
@@ -2065,98 +2256,283 @@ pre.json-view {
     const d = state.filesData;
     if (!d) return;
     const q = $('filesFilter').value.trim().toLowerCase();
+    const mode = state.filesSidebarMode;
 
-    const files = (d.files || []).filter(f => !q || (f.path || '').toLowerCase().includes(q));
-    const hdr1 = document.createElement('div');
-    hdr1.className = 'file-sec-hdr';
-    hdr1.textContent = `Mounted Files (${files.filter(f => !f.isDir).length})`;
-    host.appendChild(hdr1);
-    if (!files.length) {
-      const empty = document.createElement('div');
-      empty.style.cssText = 'padding:6px 8px;color:var(--text-2);font-size:11px';
-      empty.textContent = 'No mounted files found';
-      host.appendChild(empty);
-    }
-    for (const f of files) {
-      const row = document.createElement('div');
-      row.className = 'file-row' + (f.isDir ? ' dir' : '') + (f.path === state.selectedFilePath ? ' selected' : '');
-      row.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${f.isDir ? '[D] ' : ''}${esc(f.path)}</span>
-        <span style="color:var(--text-2);flex-shrink:0">${f.isDir ? '' : fmtBytes(f.size)}</span>`;
-      if (!f.isDir) {
-        row.onclick = () => openFilePreview(f.path);
+    if (mode === 'all' || mode === 'tree') {
+      const allFiles = (d.files || []).filter(f => !f.isDir && (!q || (f.path || '').toLowerCase().includes(q)));
+      const hdr1 = document.createElement('div');
+      hdr1.className = 'file-sec-hdr';
+      hdr1.innerHTML = `<span>Workspace Files</span><span>${allFiles.length}</span>`;
+      host.appendChild(hdr1);
+      if (!allFiles.length) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'padding:6px 8px;color:var(--text-2);font-size:11px';
+        empty.textContent = 'No mounted files match filter';
+        host.appendChild(empty);
+      } else {
+        const tree = buildFileTree(allFiles);
+        const renderDir = (node, depth) => {
+          const dirs = Array.from(node.dirs.values()).sort((a, b) => a.name.localeCompare(b.name));
+          const files = node.files.slice().sort((a, b) => a.name.localeCompare(b.name));
+          for (const dir of dirs) {
+            const collapsed = !q && state.collapsedDirs.has(dir.path);
+            const row = document.createElement('div');
+            row.className = 'file-row dir';
+            row.style.paddingLeft = (6 + depth * 12) + 'px';
+            row.innerHTML = `<span class="file-left"><span class="twisty">${collapsed ? '+' : '-'}</span><span class="ftype ft-bin">DIR</span><span class="file-name">${esc(dir.name)}</span></span>
+              <span style="color:var(--text-2);flex-shrink:0;font-size:10px">${countTreeFiles(dir)}</span>`;
+            row.onclick = () => {
+              if (state.collapsedDirs.has(dir.path)) state.collapsedDirs.delete(dir.path);
+              else state.collapsedDirs.add(dir.path);
+              renderFilesList();
+            };
+            host.appendChild(row);
+            if (!collapsed) renderDir(dir, depth + 1);
+          }
+          for (const f of files) {
+            const b = fileTypeBadge(f.path, f.mime);
+            const row = document.createElement('div');
+            row.className = 'file-row' + (f.path === state.selectedFilePath ? ' selected' : '');
+            row.style.paddingLeft = (6 + depth * 12) + 'px';
+            row.title = f.path;
+            row.innerHTML = `<span class="file-left"><span class="ftype ${b.cls}">${esc(b.label)}</span><span class="file-name">${esc(f.name)}</span></span>
+              <span style="color:var(--text-2);flex-shrink:0;font-size:10px">${fmtBytes(f.size)}</span>`;
+            row.onclick = () => openFilePreview(f.path);
+            host.appendChild(row);
+          }
+        };
+        renderDir(tree, 0);
       }
-      host.appendChild(row);
     }
 
-    const assets = (d.assets || []).filter(a => !q || (a.url || '').toLowerCase().includes(q) || (a.kind || '').toLowerCase().includes(q));
-    const hdr2 = document.createElement('div');
-    hdr2.className = 'file-sec-hdr';
-    hdr2.textContent = `Loaded DOM Assets (${assets.length})`;
-    host.appendChild(hdr2);
-    for (const a of assets) {
-      const row = document.createElement('div');
-      row.className = 'file-row';
-      const extra = a.kind === 'image' ? `${a.width}x${a.height}${a.broken ? ' ERR' : ''}` : (a.bytes != null ? fmtBytes(a.bytes) : a.kind);
-      row.innerHTML = `<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><span class="badge b-muted">${esc(a.tag)}</span> ${esc(a.url)}</span>
-        <span style="color:var(--text-2);flex-shrink:0">${esc(extra)}</span>`;
-      row.onclick = () => {
-        if (a.url && !a.url.startsWith('<') && !a.url.includes('://')) {
-          const clean = a.url.replace(/^\.?\//, '').split(/[?#]/)[0];
-          openFilePreview(clean);
-        } else if (a.nodeId) {
-          switchTab('elements');
-          selectNode(a.nodeId);
+    if (mode === 'all' || mode === 'assets') {
+      const assets = (d.assets || []).filter(a => !q || (a.url || '').toLowerCase().includes(q) || (a.kind || '').toLowerCase().includes(q) || (a.tag || '').toLowerCase().includes(q));
+      const hdr2 = document.createElement('div');
+      hdr2.className = 'file-sec-hdr';
+      hdr2.innerHTML = `<span>Loaded DOM Assets</span><span>${assets.length}</span>`;
+      host.appendChild(hdr2);
+      if (!assets.length) {
+        const empty = document.createElement('div');
+        empty.style.cssText = 'padding:6px 8px;color:var(--text-2);font-size:11px';
+        empty.textContent = 'No DOM assets match filter';
+        host.appendChild(empty);
+      }
+      for (const a of assets) {
+        const row = document.createElement('div');
+        row.className = 'file-row';
+        const extra = a.kind === 'image' ? `${a.width}x${a.height}${a.broken ? ' ERR' : ''}` : (a.bytes != null ? fmtBytes(a.bytes) : a.kind);
+        const tagCls = a.tag === 'link' || a.tag === 'style' ? 'ft-css' : (a.tag === 'script' ? 'ft-js' : (a.tag === 'img' ? 'ft-img' : 'ft-bin'));
+        row.innerHTML = `<span class="file-left"><span class="ftype ${tagCls}">${esc(a.tag)}</span><span class="file-name" title="${esc(a.url)}">${esc(a.url)}</span></span>
+          <span style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+            <span style="color:${a.broken ? 'var(--red)' : 'var(--text-2)'};font-size:10px">${esc(extra)}</span>
+            ${a.nodeId ? `<button class="chip" data-nid="${a.nodeId}" title="Inspect in Elements">#${a.nodeId}</button>` : ''}
+          </span>`;
+        const jumpBtn = row.querySelector('[data-nid]');
+        if (jumpBtn) {
+          jumpBtn.onclick = ev => { ev.stopPropagation(); switchTab('elements'); selectNode(a.nodeId); };
         }
-      };
-      host.appendChild(row);
+        row.onclick = () => {
+          if (a.url && !a.url.startsWith('<') && !a.url.includes('://')) {
+            const clean = a.url.replace(/^\.?\//, '').split(/[?#]/)[0];
+            openFilePreview(clean);
+          } else if (a.nodeId) {
+            switchTab('elements');
+            selectNode(a.nodeId);
+          }
+        };
+        host.appendChild(row);
+      }
+    }
+  }
+
+  function renderFileCodeView(text) {
+    const lines = String(text || '').split(/\r?\n/);
+    const q = $('fileFindInput').value.trim();
+    const ql = q.toLowerCase();
+    let matches = 0;
+    const body = $('filePreviewBody');
+    const wrap = document.createElement('div');
+    wrap.className = 'code-view';
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < lines.length; ++i) {
+      const line = lines[i];
+      const div = document.createElement('div');
+      let lineHtml = esc(line);
+      let isHit = false;
+      if (ql) {
+        const lower = line.toLowerCase();
+        let pos = 0, idx = lower.indexOf(ql, pos);
+        if (idx !== -1) {
+          isHit = true;
+          lineHtml = '';
+          while (idx !== -1) {
+            matches++;
+            lineHtml += esc(line.slice(pos, idx)) + `<span class="code-mark">${esc(line.slice(idx, idx + q.length))}</span>`;
+            pos = idx + q.length;
+            idx = lower.indexOf(ql, pos);
+          }
+          lineHtml += esc(line.slice(pos));
+        }
+      }
+      div.className = 'code-line' + (isHit ? ' hit' : '');
+      div.innerHTML = `<span class="code-ln">${i + 1}</span><span class="code-txt">${lineHtml || ' '}</span>`;
+      frag.appendChild(div);
+    }
+    wrap.appendChild(frag);
+    body.innerHTML = '';
+    body.appendChild(wrap);
+    $('fileFindCount').textContent = q ? `${matches} match${matches === 1 ? '' : 'es'}` : `${lines.length} lines`;
+  }
+
+  function renderCurrentFileBody() {
+    const res = state.lastFileRes;
+    if (!res) return;
+    const body = $('filePreviewBody');
+    const isCss = res.mime === 'text/css';
+    const isJs = res.mime && res.mime.includes('javascript');
+    const isHtml = res.mime === 'text/html';
+    const isSvg = res.mime === 'image/svg+xml';
+    const isImg = res.mime && res.mime.startsWith('image/') && !isSvg;
+
+    $('btnFileViewMode').style.display = res.encoding === 'utf8' ? '' : 'none';
+    $('btnFileEditMode').style.display = res.encoding === 'utf8' ? '' : 'none';
+    $('btnFileViewMode').classList.toggle('active', !state.fileEditMode);
+    $('btnFileEditMode').classList.toggle('active', state.fileEditMode);
+    $('btnFileImgZoom').style.display = (isImg || (isSvg && !state.fileEditMode)) ? '' : 'none';
+    $('btnFileCopyPath').style.display = '';
+    $('fileFindBar').classList.toggle('open', res.encoding === 'utf8' && !state.fileEditMode);
+
+    const applyBtn = $('btnFileApplyLive');
+    if (res.encoding === 'utf8' && (isCss || isJs || isHtml)) {
+      applyBtn.style.display = '';
+      applyBtn.textContent = isCss ? 'Apply CSS' : (isJs ? 'Run JS' : 'Apply HTML');
+    } else {
+      applyBtn.style.display = 'none';
+    }
+
+    if (res.encoding === 'utf8') {
+      const text = state.fileEditedText;
+      const lineCount = text.split(/\r?\n/).length;
+      $('fileMetaInfo').textContent = `${res.mime} | ${fmtBytes(res.size)} | ${lineCount} lines`;
+      if (state.fileEditMode) {
+        body.innerHTML = '';
+        const ta = document.createElement('textarea');
+        ta.id = 'fileCodeEditor';
+        ta.className = 'code-editor';
+        ta.style.cssText = 'flex:1;min-height:0;border:none;border-radius:0;resize:none;padding:8px 10px';
+        ta.spellcheck = false;
+        ta.value = text;
+        ta.oninput = () => { state.fileEditedText = ta.value; };
+        ta.addEventListener('keydown', e => {
+          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); applyCurrentFileLive(); }
+        });
+        body.appendChild(ta);
+        try { ta.focus(); } catch {}
+      } else if (isSvg) {
+        const b64 = btoa(unescape(encodeURIComponent(text || '')));
+        const zoomModes = ['max-width:100%;max-height:100%', 'width:auto;height:auto;max-width:none;max-height:none', 'transform:scale(2);transform-origin:center'];
+        const zLabels = ['Zoom: Fit', 'Zoom: 100%', 'Zoom: 200%'];
+        $('btnFileImgZoom').textContent = zLabels[state.fileImgZoom % 3];
+        body.innerHTML = `<div class="img-preview-box" style="max-height:210px;flex:0 0 auto;border-bottom:1px solid var(--border)"><img src="data:image/svg+xml;base64,${b64}" style="${zoomModes[state.fileImgZoom % 3]}" alt="${esc(res.path)}"></div>`;
+        const codeHost = document.createElement('div');
+        codeHost.style.cssText = 'flex:1;min-height:0;display:flex;flex-direction:column';
+        body.appendChild(codeHost);
+        const origBody = body;
+        const lines = String(text || '').split(/\r?\n/);
+        const wrap = document.createElement('div');
+        wrap.className = 'code-view';
+        for (let i = 0; i < lines.length; ++i) {
+          const div = document.createElement('div');
+          div.className = 'code-line';
+          div.innerHTML = `<span class="code-ln">${i + 1}</span><span class="code-txt">${esc(lines[i]) || ' '}</span>`;
+          wrap.appendChild(div);
+        }
+        codeHost.appendChild(wrap);
+        void origBody;
+      } else {
+        renderFileCodeView(text);
+      }
+    } else if (isImg) {
+      const zoomStyles = ['max-width:100%;max-height:100%', 'width:auto;height:auto;max-width:none;max-height:none', 'transform:scale(2);transform-origin:center'];
+      const zLabels = ['Zoom: Fit', 'Zoom: 100%', 'Zoom: 200%'];
+      $('btnFileImgZoom').textContent = zLabels[state.fileImgZoom % 3];
+      body.innerHTML = `<div class="img-preview-box"><img src="data:${esc(res.mime)};base64,${res.dataBase64}" style="${zoomStyles[state.fileImgZoom % 3]}" alt="${esc(res.path)}"></div>`;
+    } else {
+      body.innerHTML = `<div style="padding:16px;color:var(--text-1)" class="mono">Binary asset: ${esc(res.path)}<br>MIME: ${esc(res.mime)}<br>Size: ${fmtBytes(res.size)} (${res.size} B)</div>`;
+    }
+  }
+
+  async function applyCurrentFileLive() {
+    const res = state.lastFileRes;
+    if (!res || res.encoding !== 'utf8') return;
+    const text = state.fileEditedText;
+    const stEl = $('fileActionStatus');
+    try {
+      if (res.mime === 'text/css') {
+        await refreshStyleSheets();
+        const match = state.sheets.find(s => s.kind === 'link' && s.href && s.href.replace(/^\.?\//, '').split(/[?#]/)[0] === res.path);
+        const params = match ? { nodeId: match.nodeId, text } : { createLive: true, text };
+        await rpc('CSS.setStyleSheetText', params);
+        await Promise.all([refreshStyleSheets(), state.selectedNodeId ? selectNode(state.selectedNodeId, true) : Promise.resolve()]);
+        stEl.textContent = 'Applied live CSS';
+      } else if (res.mime && res.mime.includes('javascript')) {
+        const ev = await rpc('Runtime.evaluate', { expression: text });
+        appendConsole(ev.threw ? 'err' : 'out', `[Run ${res.path}] ${ev.threw ? 'Uncaught ' : '<= '}${ev.value}`, ev.nodeId);
+        stEl.textContent = ev.threw ? 'JS threw (see Console)' : 'Executed JS';
+      } else if (res.mime === 'text/html') {
+        const qh = await rpc('DOM.querySelector', { selector: 'body' });
+        const bodyMatch = text.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+        if (qh && qh.nodeId && bodyMatch) {
+          await rpc('DOM.setInnerHTML', { nodeId: qh.nodeId, html: bodyMatch[1] });
+          await refreshDom();
+          stEl.textContent = 'Applied body HTML live';
+        } else {
+          stEl.textContent = 'Reload page to apply full document';
+        }
+      }
+      setTimeout(() => { if (stEl.textContent) stEl.textContent = ''; }, 3000);
+    } catch (e) {
+      stEl.textContent = '';
+      appendConsole('err', 'Apply failed: ' + e.message);
     }
   }
 
   async function openFilePreview(path) {
     state.selectedFilePath = path;
+    state.fileEditMode = false;
+    state.fileImgZoom = 0;
+    $('fileActionStatus').textContent = '';
     renderFilesList();
     $('filePreviewTitle').textContent = path + ' (loading...)';
-    $('btnFileEditCss').style.display = 'none';
-    $('btnFileCopyPath').style.display = '';
     try {
       const res = await rpc('Resources.readFile', { path, maxBytes: 131072 });
       state.lastFileRes = res;
-      $('filePreviewTitle').textContent = `${res.path} | ${res.mime} | ${fmtBytes(res.size)}`;
-      const body = $('filePreviewBody');
-      if (res.encoding === 'utf8') {
-        if (res.mime === 'text/css') $('btnFileEditCss').style.display = '';
-        if (res.mime === 'image/svg+xml') {
-          const b64 = btoa(unescape(encodeURIComponent(res.text || '')));
-          body.innerHTML = `<div class="img-preview-box" style="max-height:220px;flex:0 0 auto"><img src="data:image/svg+xml;base64,${b64}" alt="${esc(res.path)}"></div>
-            <pre class="json-view" style="flex:1;max-height:none;border-radius:0;border:none;border-top:1px solid var(--border)">${esc(res.text)}</pre>`;
-        } else {
-          body.innerHTML = `<pre class="json-view" style="flex:1;max-height:none;border-radius:0;border:none">${esc(res.text)}</pre>`;
-        }
-      } else if (res.mime && res.mime.startsWith('image/')) {
-        body.innerHTML = `<div class="img-preview-box"><img src="data:${esc(res.mime)};base64,${res.dataBase64}" alt="${esc(res.path)}"></div>`;
-      } else {
-        body.innerHTML = `<div style="padding:16px;color:var(--text-1)" class="mono">Binary file (${esc(res.mime)}, ${fmtBytes(res.size)}). Base64 length: ${(res.dataBase64 || '').length}</div>`;
-      }
+      state.fileEditedText = res.encoding === 'utf8' ? (res.text || '') : '';
+      const b = fileTypeBadge(res.path, res.mime);
+      $('filePreviewTitle').textContent = `${res.path} [${b.label}] (${fmtBytes(res.size)})`;
+      renderCurrentFileBody();
     } catch (e) {
       $('filePreviewTitle').textContent = path;
+      $('fileFindBar').classList.remove('open');
       $('filePreviewBody').innerHTML = `<div style="padding:16px;color:var(--red)" class="mono">Failed to read file: ${esc(e.message)}</div>`;
     }
   }
 
-  $('btnFileEditCss').onclick = async () => {
-    if (!state.lastFileRes || state.lastFileRes.encoding !== 'utf8') return;
-    switchTab('elements');
-    switchStyleSubTab('sheets');
-    await refreshStyleSheets();
-    const match = state.sheets.find(s => s.kind === 'link' && s.href && s.href.replace(/^\.?\//, '').split(/[?#]/)[0] === state.lastFileRes.path);
-    if (match) {
-      $('selStyleSheet').value = String(match.nodeId);
-    } else {
-      $('selStyleSheet').value = '__new_live__';
-    }
-    $('sheetEditor').value = state.lastFileRes.text || '';
-    try { $('sheetEditor').focus(); } catch {}
-  };
+  function setFilesSidebarMode(mode) {
+    state.filesSidebarMode = mode;
+    $('btnFilesModeAll').classList.toggle('active', mode === 'all');
+    $('btnFilesModeTree').classList.toggle('active', mode === 'tree');
+    $('btnFilesModeAssets').classList.toggle('active', mode === 'assets');
+    renderFilesList();
+  }
+  $('btnFilesModeAll').onclick = () => setFilesSidebarMode('all');
+  $('btnFilesModeTree').onclick = () => setFilesSidebarMode('tree');
+  $('btnFilesModeAssets').onclick = () => setFilesSidebarMode('assets');
+  $('btnFileViewMode').onclick = () => { state.fileEditMode = false; renderCurrentFileBody(); };
+  $('btnFileEditMode').onclick = () => { state.fileEditMode = true; renderCurrentFileBody(); };
+  $('btnFileApplyLive').onclick = applyCurrentFileLive;
+  $('btnFileImgZoom').onclick = () => { state.fileImgZoom = (state.fileImgZoom + 1) % 3; renderCurrentFileBody(); };
+  $('fileFindInput').oninput = () => { if (state.lastFileRes && !state.fileEditMode) renderFileCodeView(state.fileEditedText); };
   $('btnFileCopyPath').onclick = () => {
     if (state.selectedFilePath && navigator.clipboard) navigator.clipboard.writeText(state.selectedFilePath).catch(() => {});
   };

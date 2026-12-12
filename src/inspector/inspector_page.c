@@ -573,11 +573,73 @@ static bool handle_input_dispatch(AsterInspector *ins, const InsJsonVal *params,
     return true;
 }
 
+static bool handle_page_reload(AsterInspector *ins, const InsJsonVal *params,
+                               InsJsonWriter *w, int *err_code, const char **err_msg)
+{
+    AsterView *v = ins->view;
+    if (!v || !v->document) { *err_code = -32001; *err_msg = "no document"; return true; }
+    bool clear_net = false;
+    (void)ins_jp_bool(ins_jp_get(params, "clearNetwork"), &clear_net);
+    if (clear_net) {
+        ins->prof.net_head = 0u;
+        ins->prof.net_count = 0u;
+    }
+    AsterStatus st = dom_location_write(v->document, LOC_RELOAD, "");
+    if (st != ASTER_OK && st != ASTER_UNSUPPORTED) {
+        *err_code = -32000; *err_msg = aster_status_string(st); return true;
+    }
+    char *url = NULL;
+    (void)aster_document_current_url(v->document, &url);
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "reloading"); ins_jw_bool(w, true);
+    ins_jw_key(w, "url"); ins_jw_str(w, url ? url : "");
+    ins_jw_obj_end(w);
+    if (url) aster_free(v->owner, url);
+    return true;
+}
+
+static bool handle_page_navigate(AsterInspector *ins, const InsJsonVal *params,
+                                 InsJsonWriter *w, int *err_code, const char **err_msg)
+{
+    AsterView *v = ins->view;
+    if (!v || !v->document) { *err_code = -32001; *err_msg = "no document"; return true; }
+    const char *url = NULL;
+    size_t ulen = 0;
+    if (!ins_jp_str(ins_jp_get(params, "url"), &url, &ulen) || !ulen) {
+        *err_code = -32602; *err_msg = "url string required"; return true;
+    }
+    char *url_z = malloc(ulen + 1u);
+    if (!url_z) { *err_code = -32002; *err_msg = "out of memory"; return true; }
+    memcpy(url_z, url, ulen);
+    url_z[ulen] = '\0';
+    bool clear_net = false;
+    (void)ins_jp_bool(ins_jp_get(params, "clearNetwork"), &clear_net);
+    if (clear_net) {
+        ins->prof.net_head = 0u;
+        ins->prof.net_count = 0u;
+    }
+    AsterStatus st = dom_location_write(v->document, LOC_HREF, url_z);
+    if (st != ASTER_OK && st != ASTER_UNSUPPORTED) {
+        free(url_z);
+        *err_code = (st == ASTER_DENIED) ? -32003 : -32000;
+        *err_msg = aster_status_string(st);
+        return true;
+    }
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "navigating"); ins_jw_bool(w, true);
+    ins_jw_key(w, "url"); ins_jw_strn(w, url_z, ulen);
+    ins_jw_obj_end(w);
+    free(url_z);
+    return true;
+}
+
 bool ins_handle_page_runtime(AsterInspector *ins, uint32_t client_id, const char *method,
                              const InsJsonVal *params, InsJsonWriter *w,
                              int *err_code, const char **err_msg)
 {
     if (strcmp(method, "Page.getInfo") == 0) return handle_page_info(ins, w);
+    if (strcmp(method, "Page.reload") == 0) return handle_page_reload(ins, params, w, err_code, err_msg);
+    if (strcmp(method, "Page.navigate") == 0) return handle_page_navigate(ins, params, w, err_code, err_msg);
     if (strcmp(method, "Page.resize") == 0) return handle_page_resize(ins, params, w, err_code, err_msg);
     if (strcmp(method, "Page.capture") == 0) return handle_page_capture(ins, params, w, err_code, err_msg);
     if (strcmp(method, "Page.startScreencast") == 0) return handle_page_start_screencast(ins, client_id, params, w, err_code, err_msg);

@@ -76,15 +76,17 @@ void ins_prof_attach(AsterInspector *ins)
     ins->prof.net_cap = ASTER_NET_RING_SIZE;
     ins->prof.on_net_record = on_net_record_cb;
     ins->prof.on_net_ctx = ins;
-    ins->view->owner->prof_recorder = &ins->prof;
+    ins->prof_owner = ins->view->owner;
+    ins->prof_owner->prof_recorder = &ins->prof;
 }
 
 void ins_prof_detach(AsterInspector *ins)
 {
-    if (!ins || !ins->view || !ins->view->owner) return;
-    if (ins->view->owner->prof_recorder == &ins->prof) {
-        ins->view->owner->prof_recorder = NULL;
+    if (!ins || !ins->prof_owner) return;
+    if (ins->prof_owner->prof_recorder == &ins->prof) {
+        ins->prof_owner->prof_recorder = NULL;
     }
+    ins->prof_owner = NULL;
 }
 
 AsterStatus aster_inspector_create(const AsterInspectorConfig *config, AsterInspector **out)
@@ -143,11 +145,18 @@ void aster_inspector_rebind(AsterInspector *ins, AsterView *view, AsterScript *s
                             const AsterDrawTarget *target)
 {
     if (!ins) return;
-    ins_prof_detach(ins);
+    /* Old ins->view may already have been destroyed during replace_document();
+     * detach via ins->prof_owner (never dereferencing old ins->view). */
+    if (!view || view->owner != ins->prof_owner) {
+        ins_prof_detach(ins);
+    }
     ins->view = view;
     ins->script = script;
     ins->target = target;
     ins->node_count = 0;
+    ins->ov_selected_node = 0;
+    ins->ov_hover_node = 0;
+    ins->ov_dirty = true;
     ins->hotpath_primed = false;
     ins_prof_attach(ins);
     if (ins->prof.track_hotpath && ins->script) {
@@ -347,7 +356,7 @@ static void write_console_event(AsterInspector *ins, InsJsonWriter *w, const voi
     ins_jw_obj_begin(w);
     ins_jw_key(w, "level"); ins_jw_str(w, ev->error ? "error" : "log");
     ins_jw_key(w, "text");  ins_jw_strn(w, ev->text, ev->length);
-    ins_jw_key(w, "timestampNs"); ins_jw_u64(w, ins->view && ins->view->owner ? aster_now_ns(ins->view->owner) : 0u);
+    ins_jw_key(w, "timestampNs"); ins_jw_u64(w, ins->prof_owner ? aster_now_ns(ins->prof_owner) : 0u);
     ins_jw_obj_end(w);
 }
 

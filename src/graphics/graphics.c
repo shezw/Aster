@@ -190,7 +190,7 @@ void aster_graphics_destroy(AsterGraphics *g)
     aster_free(a, g);
     AsterGraphics *remaining=domain->contexts;
     while(remaining && remaining->owner!=a)remaining=remaining->domain_next;
-    if(!remaining){a->graphics=NULL;a->graphics_close=NULL;}
+    if(!remaining && (!domain->contexts || a!=domain->owner)){a->graphics=NULL;a->graphics_close=NULL;}
     if(!domain->contexts){
         aster_acc2d_detach_domain(domain);
         aster_pixels_close(domain);

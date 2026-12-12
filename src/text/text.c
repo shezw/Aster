@@ -9,17 +9,22 @@
 /* HarfBuzz has process-global lazy caches. Alpha admits one text owner,
  * and runs its registered finalizers at that owner's destruction. */
 static atomic_flag text_in_use = ATOMIC_FLAG_INIT;
+static Aster *text_domain_owner;
+static size_t text_domain_refs;
 #if !MCU_OPTIMIZE
 static AsterText *active_text;
+static void (*domain_finalizers[ASTER_TEXT_FINALIZERS])(void);
+static size_t domain_finalizer_count;
 void aster_text_at_exit(void (*cleanup)(void))
 {
-    AsterText *t = active_text;
-    if (!t) return;
-    for (size_t i = 0; i < t->finalizer_count; ++i)
-        if (t->finalizers[i] == cleanup) return;
+    for (size_t i = 0; i < domain_finalizer_count; ++i)
+        if (domain_finalizers[i] == cleanup) return;
     /* The pinned shaping-only build has fewer than 32 lazy cache sites. */
-    if (t->finalizer_count == ASTER_TEXT_FINALIZERS) { t->scope.failed = true; return; }
-    t->finalizers[t->finalizer_count++] = cleanup;
+    if (domain_finalizer_count == ASTER_TEXT_FINALIZERS) {
+        if (active_text) active_text->scope.failed = true;
+        return;
+    }
+    domain_finalizers[domain_finalizer_count++] = cleanup;
 }
 #endif
 static void *ft_allocate(FT_Memory memory, long bytes)
@@ -57,16 +62,31 @@ AsterStatus aster_text_create(Aster *owner, size_t cache_bytes, AsterText **out)
     *out = NULL;
     if (owner->closed) return ASTER_CLOSED;
     Aster *domain=owner->presentation_owner;
-    if(owner->text || (domain && !domain->text))return ASTER_BUSY;
-    if(!domain && atomic_flag_test_and_set(&text_in_use))return ASTER_BUSY;
+    Aster *dom=domain?domain:owner;
+    if(owner->text)return ASTER_BUSY;
+    if(domain && text_domain_owner!=domain)return ASTER_BUSY;
+    bool acquired=false;
+    if(!domain){
+        if(text_domain_refs==0){
+            if(atomic_flag_test_and_set(&text_in_use))return ASTER_BUSY;
+            text_domain_owner=owner;
+            acquired=true;
+        }else if(text_domain_owner!=owner){
+            return ASTER_BUSY;
+        }
+    }
     AsterText *t = aster_allocate(owner,sizeof(*t));
-    if (!t) { if(!domain)atomic_flag_clear(&text_in_use); return ASTER_NOMEM; }
+    if (!t) {
+        if(acquired){text_domain_owner=NULL;atomic_flag_clear(&text_in_use);}
+        return ASTER_NOMEM;
+    }
+    ++text_domain_refs;
     memset(t,0,sizeof(*t));
     t->owner=owner; t->cache_limit=cache_bytes;
     for(uint32_t i=0;i<ASTER_MAX_FONTS;++i){t->fonts[i].id=i;t->fonts[i].text=t;}
     /* Each page owns its FT library and faces. HB lazy singletons can be
      * initialized by any page and survive until the domain's last teardown. */
-    t->scope=(AsterVendorScope){.owner=domain?domain:owner,.tag=domain?domain->text:t};
+    t->scope=(AsterVendorScope){.owner=dom,.tag=dom};
     t->memory=(struct FT_MemoryRec_){t,ft_allocate,ft_release,ft_resize};
 #if !MCU_OPTIMIZE
     if(!domain)active_text=t;
@@ -126,6 +146,8 @@ void aster_text_destroy(AsterText *t)
 {
     if (!t) return;
     Aster *owner=t->owner;
+    bool last = (text_domain_refs <= 1u);
+    if (text_domain_refs) --text_domain_refs;
     AsterVendorScope *previous=aster_vendor_enter(&t->scope);
     aster_text_trim_cache(t);
     /* Owner destruction invalidates every outstanding public handle. */
@@ -133,16 +155,18 @@ void aster_text_destroy(AsterText *t)
     for(size_t i=0;i<ASTER_MAX_FONTS;++i)aster_font_dispose(t,&t->fonts[i]);
 #if !MCU_OPTIMIZE
     if(t->hb_buffer){hb_buffer_destroy(t->hb_buffer);t->hb_buffer=NULL;}
-    while (t->finalizer_count) t->finalizers[--t->finalizer_count]();
+    if(last){
+        while (domain_finalizer_count) domain_finalizers[--domain_finalizer_count]();
+    }
 #endif
     if (t->library) FT_Done_Library(t->library);
     aster_vendor_leave(previous);
 #if !MCU_OPTIMIZE
-    if(!owner->presentation_owner)active_text=NULL;
+    if(active_text==t)active_text=NULL;
 #endif
     if (owner->text == t) { owner->text=NULL; owner->text_close=NULL; }
     aster_free(owner,t);
-    if(!owner->presentation_owner)atomic_flag_clear(&text_in_use);
+    if(last){text_domain_owner=NULL;atomic_flag_clear(&text_in_use);}
 }
 AsterStatus text_slice_ink(const AsterTextLayout *source,const TextGlyphSlice *slices,size_t count,AsterTextLayout **out)
 {

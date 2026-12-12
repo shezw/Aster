@@ -137,6 +137,7 @@ typedef struct {
     HostDisplay *app_sdl;
     AsterInspector *ins;
     bool toggle_devtools;
+    bool reload_app;
 } DesktopPreFilterCtx;
 static bool desktop_pre_event_filter(void *opaque, const SDL_Event *e)
 {
@@ -150,6 +151,13 @@ static bool desktop_pre_event_filter(void *opaque, const SDL_Event *e)
         bool is_lin_dt=(sc==SDL_SCANCODE_I && (mod&KMOD_CTRL) && (mod&KMOD_SHIFT));
         if (is_f12 || is_mac_dt || is_lin_dt) {
             fc->toggle_devtools=true;
+            return true;
+        }
+        bool is_f5=(sc==SDL_SCANCODE_F5);
+        bool is_app_win=(fc->app_sdl && fc->app_sdl->window && e->key.windowID==SDL_GetWindowID(fc->app_sdl->window));
+        bool is_cmd_r=(sc==SDL_SCANCODE_R && ((mod&KMOD_GUI) || (mod&KMOD_CTRL)));
+        if (is_f5 || (is_app_win && is_cmd_r)) {
+            fc->reload_app=true;
             return true;
         }
         if (sc==SDL_SCANCODE_ESCAPE && fc->ins && aster_inspector_pick_mode(fc->ins)) {
@@ -720,10 +728,13 @@ int main(int argc,char **argv)
         if (!headless) {
             bool activity=false;
 #if ASTER_INSPECTOR_ENABLE
-            DesktopPreFilterCtx pfc={.app_sdl=&host,.ins=active_ins,.toggle_devtools=false};
+            DesktopPreFilterCtx pfc={.app_sdl=&host,.ins=active_ins,.toggle_devtools=false,.reload_app=false};
             AsterSDL *sdl_list[2]={&host, devtools_win ? host_devtools_sdl(devtools_win) : NULL};
             size_t sdl_cnt=devtools_win ? 2u : 1u;
             status=aster_sdl_poll_multi(sdl_list,sdl_cnt,&activity,desktop_pre_event_filter,&pfc);
+            if (status==ASTER_OK && pfc.reload_app && dialogs.page && dialogs.page->document) {
+                (void)aster_document_history_go(dialogs.page->document,0);
+            }
             if (status==ASTER_OK && pfc.toggle_devtools) {
                 if (devtools_win) {
                     host_devtools_close(devtools_win,active_ins);

@@ -413,6 +413,19 @@ def main():
             cli_json = json.loads(cli_out)
             assert cli_json["session"]["backend"] == backend
 
+            # Page.reload, Page.navigate & location.reload() (must NOT UAF on rebind, must record Network!)
+            sess.call("Page.reload", {"clearNetwork": True})
+            time.sleep(0.18)
+            nrel = sess.call("Network.getLog", {"limit": 64})
+            assert nrel["count"] >= 2 and any("index.html" in e["url"] for e in nrel["entries"]), nrel
+            sess.call("Page.navigate", {"url": "index.html?nav=1"})
+            time.sleep(0.18)
+            pinfo_nav = sess.call("Page.getInfo")
+            assert "nav=1" in pinfo_nav["url"], pinfo_nav
+            sess.call("Runtime.evaluate", {"expression": "location.reload()"})
+            time.sleep(0.18)
+            assert sess.call("Network.getLog", {"limit": 64})["count"] >= 4
+
             # Graceful quit
             sess.call("Runtime.quit")
             sock.close()
