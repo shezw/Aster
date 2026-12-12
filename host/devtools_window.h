@@ -21,10 +21,12 @@ bool host_devtools_wants_close(const HostDevToolsWindow *dev);
 AsterStatus host_devtools_tick(HostDevToolsWindow *dev, AsterInspector *target_ins,
                                uint64_t *delay_ns);
 
-/* Present main app SDL window with optional in-window Box/Layers/Damage overlay (zero PNG). */
+/* Present main app SDL window with optional in-window Box/Layers/Damage overlay
+ * and optional native top-of-page loading progress bar (zero PNG). */
 AsterStatus host_devtools_present_app(AsterSDL *app_sdl, AsterInspector *ins,
                                       const AsterPixelRect *areas, size_t count,
-                                      bool *had_overlay, uint32_t **scratch, size_t *scratch_pixels);
+                                      bool *had_overlay, uint32_t **scratch, size_t *scratch_pixels,
+                                      double progress, double progress_opacity, bool *had_progress);
 
 #endif /* ASTER_INSPECTOR_ENABLE && !ASTER_MEDITATION_ONLY */
 #endif /* ASTER_HOST_DEVTOOLS_WINDOW_H */

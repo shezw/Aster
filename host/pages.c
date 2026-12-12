@@ -244,13 +244,17 @@ static AsterStatus wait_entry(HostPage *page,HostDisplay *host,bool headless,con
         if(supersedable && (page->url || page->closing))return ASTER_CANCELLED;
         uint64_t delay=UINT64_MAX;
         AsterStatus status=ASTER_OK;
+        if(page->setup && page->setup->wait_tick){
+            page->setup->wait_tick(page->setup->wait_tick_ctx,true);
+        }else{
 #ifndef ASTER_MEDITATION_ONLY
-        if(!headless){bool activity;status=aster_sdl_poll(host,&activity);}
+            if(!headless){bool activity;status=aster_sdl_poll(host,&activity);}
 #endif
+        }
         if(status==ASTER_OK)status=aster_pump_for(page->owner,256,headless?UINT64_MAX:HOST_TASK_BATCH_NS,&delay);
         if(status!=ASTER_OK)return status;
         if(!*ready && !host->quit){
-            if(delay>10000000)delay=10000000;
+            if(delay>16000000)delay=16000000;
             if(delay)host_sleep_ns(delay);
         }
     }

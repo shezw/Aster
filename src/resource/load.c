@@ -35,7 +35,7 @@ struct AsterResourceLoad {
     uint64_t prof_start_ns;
 #endif
     AsterStatus status;unsigned redirects,http_status;
-    bool remote,remote_initiator,ready,delivered,dispatching,released,track_fragment,retain_body;
+    bool remote,remote_initiator,ready,delivered,dispatching,released,track_fragment,retain_body,counted_active,http_started;
 };
 static void stop(AsterResourceLoad *r)
 {
@@ -52,6 +52,11 @@ static void dispose(AsterResourceLoad *r)
     stop(r);
     *r->owner_link=r->next;
     if(r->next)r->next->owner_link=r->owner_link;
+    if(r->counted_active){
+        r->counted_active=false;
+        if(a->load_active)--a->load_active;
+        ++a->load_completed;
+    }
     if(r->native_handle)--a->native_resource_handles;
 #if NET_ENABLE && HTTP_ENABLE
     aster_free(a,r->server_timing);aster_free(a,r->initiator_origin);aster_free(a,r->first_url);
@@ -172,6 +177,11 @@ void resource_observe_timing(AsterResourceLoad *r,const char *kind,ResourceTimin
 static void deliver(AsterResourceLoad *r,const void *data,size_t length,const char *type)
 {
     Aster *a=r->owner;r->ready=r->delivered=r->dispatching=true;
+    if(r->counted_active){
+        r->counted_active=false;
+        if(a->load_active)--a->load_active;
+        ++a->load_completed;
+    }
     AsterResourceLoadResult result={r->status,r->url,type,data,r->status==ASTER_OK?length:0,r->http_status,r->remote};
     if(r->status!=ASTER_OK)result.data=NULL;
 #if NET_ENABLE && HTTP_ENABLE
@@ -184,7 +194,7 @@ static void deliver(AsterResourceLoad *r,const void *data,size_t length,const ch
     }
 #endif
 #if ASTER_INSPECTOR_ENABLE
-    if(ASTER_PROF_REC(a) && (!r->remote || (r->http_status==0 && r->status!=ASTER_OK))){
+    if(ASTER_PROF_REC(a) && (!r->remote || (!r->http_started && r->http_status==0 && r->status!=ASTER_OK))){
         AsterNetRecord nrec={0};
         nrec.start_ns=r->prof_start_ns;
         nrec.end_ns=aster_now_ns(a);
@@ -368,7 +378,7 @@ static AsterStatus http_start(void *context)
     if(r->referrer)fields[request.header_count++]=(AsterHttpHeader){"Referer",r->referrer};
     request.headers=fields;
     AsterStatus status=net_web_http_receive(r->owner,&request,&r->cookies,http_done,r,&r->http_id,r->retain_body?&r->bytes:NULL);
-    if(status==ASTER_OK){r->timeout_on_admission=false;r->deadline=deadline;}
+    if(status==ASTER_OK){r->http_started=true;r->timeout_on_admission=false;r->deadline=deadline;}
     return status;
 }
 #endif
@@ -436,8 +446,15 @@ static AsterStatus start_load(Aster *a,const AsterResourceLoadOptions *options,A
     r->next=a->resource_loads;
     if(r->next)r->next->owner_link=&r->next;
     a->resource_loads=r;
+    if(a->load_active==0){a->load_started=0;a->load_completed=0;}
+    ++a->load_active;++a->load_started;r->counted_active=true;
     st=queue(r);if(st!=ASTER_OK){dispose(r);return st;}
     *out=r;return ASTER_OK;
+}
+AsterResourceLoadStats aster_resource_load_stats(const Aster *a)
+{
+    if(!a)return (AsterResourceLoadStats){0};
+    return (AsterResourceLoadStats){.active=a->load_active,.started=a->load_started,.completed=a->load_completed};
 }
 AsterStatus aster_resource_load(Aster *a,const AsterResourceLoadOptions *options,AsterResourceLoaded cb,
                                 void *context,AsterResourceLoad **out)

@@ -35,18 +35,23 @@ static const char *infer_mime_from_path(const char *path, bool *is_text)
 void ins_write_net_record(InsJsonWriter *w, const AsterNetRecord *r)
 {
     double dur_ms = (r->end_ns >= r->start_ns) ? (double)(r->end_ns - r->start_ns) / 1e6 : 0.0;
+    bool is_ok = !r->finished ||
+                 (r->status == ASTER_OK && (r->http_status == 0u || (r->http_status >= 200u && r->http_status < 400u)));
     ins_jw_obj_begin(w);
     ins_jw_key(w, "id"); ins_jw_u64(w, r->id);
     ins_jw_key(w, "url"); ins_jw_str(w, r->url);
     ins_jw_key(w, "method"); ins_jw_str(w, r->method[0] ? r->method : "GET");
     ins_jw_key(w, "kind"); ins_jw_str(w, r->kind[0] ? r->kind : "resource");
     ins_jw_key(w, "remote"); ins_jw_bool(w, r->remote);
+    ins_jw_key(w, "finished"); ins_jw_bool(w, r->finished);
+    ins_jw_key(w, "phase"); ins_jw_str(w, aster_prof_net_phase_name(r->phase));
     ins_jw_key(w, "httpStatus"); ins_jw_u64(w, r->http_status);
-    ins_jw_key(w, "status"); ins_jw_str(w, aster_status_string(r->status));
-    ins_jw_key(w, "ok"); ins_jw_bool(w, r->status == ASTER_OK && (r->http_status == 0 || (r->http_status >= 200 && r->http_status < 400)));
+    ins_jw_key(w, "status"); ins_jw_str(w, r->finished ? aster_status_string(r->status) : aster_prof_net_phase_name(r->phase));
+    ins_jw_key(w, "ok"); ins_jw_bool(w, is_ok);
     ins_jw_key(w, "contentType"); ins_jw_str(w, r->content_type);
     ins_jw_key(w, "bytes"); ins_jw_u64(w, r->bytes);
     ins_jw_key(w, "encodedBytes"); ins_jw_u64(w, r->encoded_bytes);
+    ins_jw_key(w, "expectedBytes"); ins_jw_u64(w, r->expected_bytes);
     ins_jw_key(w, "cached"); ins_jw_bool(w, r->cached);
     ins_jw_key(w, "validated"); ins_jw_bool(w, r->validated);
     ins_jw_key(w, "redirects"); ins_jw_u64(w, r->redirects);
@@ -85,11 +90,13 @@ static bool handle_network_get_log(AsterInspector *ins, const InsJsonVal *params
     ins_jw_key(w, "entries");
     ins_jw_arr_begin(w);
     if (ins->prof.net_ring && cap > 0) {
+        uint64_t now_ns = (ins->view && ins->view->owner) ? aster_now_ns(ins->view->owner) : 0u;
         for (uint32_t i = 0; i < count && emitted < (uint32_t)limit; ++i) {
             uint32_t idx = (start + i) % cap;
-            const AsterNetRecord *rec = &ins->prof.net_ring[idx];
-            if (since_id > 0 && rec->id <= (uint64_t)since_id) continue;
-            ins_write_net_record(w, rec);
+            AsterNetRecord rec = ins->prof.net_ring[idx];
+            if (since_id > 0 && rec.id <= (uint64_t)since_id) continue;
+            if (!rec.finished && now_ns > rec.end_ns) rec.end_ns = now_ns;
+            ins_write_net_record(w, &rec);
             ++emitted;
         }
     }

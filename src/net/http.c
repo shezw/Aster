@@ -14,8 +14,81 @@ static void release(HttpRequest *r)
     net_buffer_free(a,&r->output);net_buffer_free(a,&r->body);net_buffer_free(a,&r->headers);net_buffer_free(a,&r->reason);
     aster_free(a,r->cache_variant);aster_free(a,r->cookie_top_host);aster_free(a,r->offsets);aster_free(a,r->fields);aster_free(a,r);
 }
+#if ASTER_INSPECTOR_ENABLE
+static AsterNetPhase http_prof_phase(const HttpRequest *r)
+{
+    switch (r->phase) {
+    case NET_HTTP_CONNECT: return ASTER_NET_PHASE_CONNECTING;
+    case NET_HTTP_TLS:     return ASTER_NET_PHASE_TLS;
+    case NET_HTTP_SEND:    return ASTER_NET_PHASE_SENDING;
+    case NET_HTTP_RECEIVE: return r->final_headers ? ASTER_NET_PHASE_RECEIVING : ASTER_NET_PHASE_WAITING;
+    case NET_HTTP_CACHED:  return ASTER_NET_PHASE_RECEIVING;
+    default:               return ASTER_NET_PHASE_CONNECTING;
+    }
+}
+static const char *http_prof_find_ctype_raw(const HttpRequest *r)
+{
+    if (!r || !r->final_headers || !r->headers.data || !r->offsets) return "";
+    for (size_t i = 0; i < r->response_fields; ++i) {
+        const char *k = r->headers.data + r->offsets[i].name;
+        const char *ref = "content-type";
+        size_t j = 0;
+        while (k[j] && ref[j]) {
+            unsigned char c = (unsigned char)k[j];
+            if (c >= 'A' && c <= 'Z') c += 32;
+            if (c != (unsigned char)ref[j]) break;
+            ++j;
+        }
+        if (!k[j] && !ref[j]) return r->headers.data + r->offsets[i].value;
+    }
+    return "";
+}
+static void http_prof_sync(HttpRequest *r, uint64_t now)
+{
+    if (!r || !r->prof_net_id) return;
+    AsterProfRecorder *rec = ASTER_PROF_REC(r->system->owner);
+    if (!rec) return;
+    AsterNetPhase ph = http_prof_phase(r);
+    uint32_t code = r->final_headers ? (uint32_t)r->code : 0u;
+    size_t bytes = r->body.length;
+    bool changed = ((uint8_t)ph != r->prof_last_phase) || (code != r->prof_last_code) ||
+                   (bytes > r->prof_last_bytes && now >= r->prof_last_update_ns && (now - r->prof_last_update_ns) >= UINT64_C(100000000));
+    if (!changed) return;
+    uint64_t expected = (r->final_headers && (r->parser.flags & F_CONTENT_LENGTH)) ? (uint64_t)r->parser.content_length : 0u;
+    const char *ctype = (code && code != r->prof_last_code) ? http_prof_find_ctype_raw(r) : NULL;
+    r->prof_last_phase = (uint8_t)ph;
+    r->prof_last_code = code;
+    r->prof_last_bytes = bytes;
+    r->prof_last_update_ns = now;
+    aster_prof_net_update(rec, r->prof_net_id, ph, code, bytes, expected, ctype, now);
+}
+static void http_prof_abort(HttpRequest *r)
+{
+    if (!r || !r->prof_net_id) return;
+    Aster *a = r->system->owner;
+    AsterProfRecorder *rec = ASTER_PROF_REC(a);
+    uint64_t id = r->prof_net_id;
+    r->prof_net_id = 0u;
+    if (!rec) return;
+    AsterNetRecord nrec = {0};
+    nrec.start_ns = r->prof_start_ns ? r->prof_start_ns : r->timing.connect_start;
+    nrec.end_ns = r->timing.end ? r->timing.end : aster_now_ns(a);
+    nrec.bytes = r->body.length;
+    nrec.encoded_bytes = r->body.length;
+    nrec.http_status = r->code;
+    nrec.status = (r->status != ASTER_OK) ? r->status : ASTER_CANCELLED;
+    nrec.remote = true;
+    aster_prof_copy_str(nrec.method, sizeof(nrec.method), r->prof_method[0] ? r->prof_method : "GET");
+    aster_prof_copy_str(nrec.url, sizeof(nrec.url), r->url.original ? r->url.original : "");
+    aster_prof_copy_str(nrec.kind, sizeof(nrec.kind), aster_prof_infer_kind(nrec.url, ""));
+    aster_prof_net_finish(rec, id, &nrec);
+}
+#endif
 void http_dispose(HttpRequest *r)
 {NetSystem *s=r->system;aster_deferred_cancel(s->owner,&r->delivery);aster_deferred_cancel(s->owner,&r->headers_delivery);aster_deferred_cancel(s->owner,&r->progress_delivery);aster_deferred_cancel(s->owner,&r->upload_delivery);
+#if ASTER_INSPECTOR_ENABLE
+    http_prof_abort(r);
+#endif
     if(r->dispatching){r->forgotten=true;http_disconnect(r);return;}
     unlink_request(r);release(r);net_stop_if_idle(s);}
 static void deliver_headers(Aster *a,void *context)
@@ -80,6 +153,7 @@ static void deliver(Aster *a,void *context)
         if(r->timing.end>r->timing.headers && r->timing.headers)nrec.download_ns=r->timing.end-r->timing.headers;
         nrec.bytes=sample.result.body_length;
         nrec.encoded_bytes=r->timing.encoded;
+        nrec.expected_bytes=(r->parser.flags & F_CONTENT_LENGTH)?(uint64_t)r->parser.content_length:0u;
         nrec.http_status=r->code;
         nrec.status=sample.result.status;
         nrec.remote=true;
@@ -98,7 +172,9 @@ static void deliver(Aster *a,void *context)
         }
         aster_prof_copy_str(nrec.content_type,sizeof(nrec.content_type),ctype);
         aster_prof_copy_str(nrec.kind,sizeof(nrec.kind),aster_prof_infer_kind(nrec.url,ctype));
-        aster_prof_record_net_rec(ASTER_PROF_REC(a),&nrec);
+        uint64_t nid=r->prof_net_id;
+        r->prof_net_id=0u;
+        aster_prof_net_finish(ASTER_PROF_REC(a),nid,&nrec);
     }
 #endif
     r->completion(a,&sample.result,r->context);release(r);
@@ -239,6 +315,9 @@ static void step(HttpRequest *r)
         (void)aster_defer(a,&r->progress_delivery,deliver_progress,r);
     if(st!=ASTER_OK && st!=ASTER_BUSY)http_finish(r,st);
     else if(r->complete)http_finish(r,ASTER_OK);
+#if ASTER_INSPECTOR_ENABLE
+    else http_prof_sync(r,aster_now_ns(a));
+#endif
 }
 /* Resource loaders intersect their own per-file bound with this transport
  * bound. A larger caller upper bound does not reserve that much memory. */
@@ -277,7 +356,26 @@ static AsterStatus start_request(Aster *a,const AsterHttpRequest *request,const 
     if(http_cache_prepare(r,request,cookies,method))r->phase=NET_HTTP_CACHED;
     else st=http_connect(r,true);
     if(st!=ASTER_OK || a->closed){release(r);net_stop_if_idle(s);return a->closed?ASTER_CLOSED:st;}
-    r->next=s->requests;s->requests=r;++s->stats.requests;*id=r->id;return ASTER_OK;
+    r->next=s->requests;s->requests=r;++s->stats.requests;*id=r->id;
+#if ASTER_INSPECTOR_ENABLE
+    if(ASTER_PROF_REC(a)){
+        AsterNetRecord nrec={0};
+        nrec.start_ns=r->prof_start_ns?r->prof_start_ns:now;
+        nrec.end_ns=nrec.start_ns;
+        nrec.status=ASTER_OK;
+        nrec.phase=http_prof_phase(r);
+        nrec.finished=false;
+        nrec.remote=true;
+        nrec.cached=(r->phase==NET_HTTP_CACHED);
+        aster_prof_copy_str(nrec.method,sizeof(nrec.method),r->prof_method[0]?r->prof_method:(method?method:"GET"));
+        aster_prof_copy_str(nrec.url,sizeof(nrec.url),r->url.original?r->url.original:"");
+        aster_prof_copy_str(nrec.kind,sizeof(nrec.kind),aster_prof_infer_kind(nrec.url,""));
+        r->prof_last_phase=(uint8_t)nrec.phase;
+        r->prof_last_update_ns=nrec.start_ns;
+        r->prof_net_id=aster_prof_net_start(ASTER_PROF_REC(a),&nrec);
+    }
+#endif
+    return ASTER_OK;
 }
 AsterStatus net_web_http_fetch(Aster *a,const AsterHttpRequest *request,const WebCookieRequest *cookies,
                                const char *method,AsterHttpCompletion done,void *context,uint64_t *id)

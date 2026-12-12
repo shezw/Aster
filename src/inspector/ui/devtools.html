@@ -1041,15 +1041,17 @@ pre.json-view {
       else if (state.activeTab === 'files') refreshFiles();
       else if (state.activeTab === 'memory') refreshMemory();
       else if (state.activeTab === 'performance') refreshProf();
-    } else if (method === 'Network.requestFinished') {
-      state.netEntries.push(params);
-      if (state.netEntries.length > 256) state.netEntries.shift();
-      $('badgeNet').textContent = String(state.netEntries.length);
-      if (state.activeTab === 'network' && !state.netRenderTimer) {
-        state.netRenderTimer = setTimeout(() => {
-          state.netRenderTimer = 0;
-          if (state.activeTab === 'network') renderNetwork();
-        }, 150);
+    } else if (method === 'Network.requestStarted' || method === 'Network.requestUpdated' || method === 'Network.requestFinished') {
+      upsertNetEntry(params);
+      if (state.activeTab === 'network') {
+        if (method === 'Network.requestStarted' && !state.netRenderTimer) {
+          renderNetwork();
+        } else if (!state.netRenderTimer) {
+          state.netRenderTimer = setTimeout(() => {
+            state.netRenderTimer = 0;
+            if (state.activeTab === 'network') renderNetwork();
+          }, 120);
+        }
       }
     } else if (method === 'Overlay.pickModeChanged') {
       state.pickMode = !!params.enabled;
@@ -2112,6 +2114,25 @@ pre.json-view {
   $('domSearch').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnDomFind').click(); });
 
   /* ---- Network Panel ---- */
+  function upsertNetEntry(entry) {
+    if (!entry || !entry.id) return;
+    let idx = -1;
+    for (let i = state.netEntries.length - 1; i >= 0; i--) {
+      if (state.netEntries[i].id === entry.id) { idx = i; break; }
+    }
+    if (idx >= 0) {
+      state.netEntries[idx] = entry;
+    } else {
+      state.netEntries.push(entry);
+      if (state.netEntries.length > 256) state.netEntries.shift();
+    }
+    const activeCnt = state.netEntries.filter(r => r.finished === false).length;
+    $('badgeNet').textContent = activeCnt ? `${state.netEntries.length}*` : String(state.netEntries.length);
+    if (state.selectedNetId === entry.id && $('netDetail') && $('netDetail').classList.contains('open')) {
+      renderNetDetail(entry);
+    }
+  }
+
   async function refreshNetwork() {
     try {
       const [logRes, polRes] = await Promise.all([
@@ -2120,7 +2141,8 @@ pre.json-view {
       ]);
       state.netEntries = logRes.entries || [];
       state.netPolicy = polRes;
-      $('badgeNet').textContent = String(state.netEntries.length);
+      const activeCnt = state.netEntries.filter(r => r.finished === false).length;
+      $('badgeNet').textContent = activeCnt ? `${state.netEntries.length}*` : String(state.netEntries.length);
       const p = polRes || {};
       const tlsTxt = p.tlsCompiled ? ' TLS:on' : '';
       $('netPolicyPill').textContent = `NET:${p.netCompiled ? (p.networkAllowed ? 'on' : 'deny') : 'off'}${tlsTxt} | local:${p.localFilesAllowed ? 'on' : 'off'}`;
@@ -2133,17 +2155,19 @@ pre.json-view {
     const kind = $('netKindFilter').value;
     const rows = state.netEntries.filter(r => {
       if (kind !== 'all' && r.kind !== kind && !(kind === 'fetch' && (r.kind === 'fetch' || r.kind === 'xhr'))) return false;
-      if (q && !(r.url || '').toLowerCase().includes(q) && !(r.kind || '').toLowerCase().includes(q) && !(r.contentType || '').toLowerCase().includes(q)) return false;
+      if (q && !(r.url || '').toLowerCase().includes(q) && !(r.kind || '').toLowerCase().includes(q) && !(r.contentType || '').toLowerCase().includes(q) && !(r.phase || '').toLowerCase().includes(q)) return false;
       return true;
     });
     const totalBytes = rows.reduce((a, r) => a + (r.bytes || 0), 0);
+    const activeCnt = rows.filter(r => r.finished === false).length;
     const cachedCnt = rows.filter(r => r.cached || r.validated).length;
-    const failCnt = rows.filter(r => !r.ok).length;
-    const avgMs = rows.length ? rows.reduce((a, r) => a + (r.durationMs || 0), 0) / rows.length : 0;
+    const failCnt = rows.filter(r => r.finished !== false && !r.ok).length;
+    const doneRows = rows.filter(r => r.finished !== false);
+    const avgMs = doneRows.length ? doneRows.reduce((a, r) => a + (r.durationMs || 0), 0) / doneRows.length : 0;
     const maxDur = Math.max(1, ...rows.map(r => r.durationMs || 0));
 
     $('netKpis').innerHTML = `
-      <div class="kpi"><span class="kpi-lbl">Req</span><span class="kpi-val">${rows.length}</span><span class="kpi-sub">/${state.netEntries.length}</span></div>
+      <div class="kpi"><span class="kpi-lbl">Req</span><span class="kpi-val">${rows.length}</span><span class="kpi-sub">${activeCnt ? 'run:' + activeCnt : '/' + state.netEntries.length}</span></div>
       <div class="kpi"><span class="kpi-lbl">Transfer</span><span class="kpi-val">${fmtBytes(totalBytes)}</span><span class="kpi-sub">cache:${cachedCnt}</span></div>
       <div class="kpi"><span class="kpi-lbl">Err</span><span class="kpi-val" style="color:${failCnt ? 'var(--red)' : 'var(--green)'}">${failCnt}</span></div>
       <div class="kpi"><span class="kpi-lbl">Avg</span><span class="kpi-val">${avgMs.toFixed(2)}ms</span><span class="kpi-sub">max ${maxDur.toFixed(2)}ms</span></div>`;
@@ -2153,16 +2177,29 @@ pre.json-view {
     for (const r of rows) {
       const tr = document.createElement('tr');
       if (r.id === state.selectedNetId) tr.className = 'selected';
+      const pending = r.finished === false;
       const shortName = (r.url || '').split('/').filter(Boolean).pop() || r.url || '(empty)';
-      const stCls = !r.ok ? 'b-red' : (r.httpStatus >= 300 ? 'b-amber' : 'b-green');
-      const stLabel = r.httpStatus ? String(r.httpStatus) : r.status;
+      let stCls, stLabel;
+      if (pending) {
+        stCls = (r.phase === 'receiving') ? 'b-cyan' : 'b-amber';
+        stLabel = r.httpStatus ? `${r.httpStatus} ${r.phase || 'recv'}` : (r.phase || 'pending');
+      } else {
+        stCls = !r.ok ? 'b-red' : (r.httpStatus >= 300 ? 'b-amber' : 'b-green');
+        stLabel = r.httpStatus ? String(r.httpStatus) : r.status;
+      }
       const srcBadge = r.cached ? '<span class="badge b-cyan">cache</span>'
         : (r.remote ? '<span class="badge b-purple">http</span>' : '<span class="badge b-muted">local</span>');
-      const wfPct = Math.min(100, ((r.durationMs || 0) / maxDur) * 100);
+      const sizeTxt = (pending && r.expectedBytes > 0)
+        ? `${fmtBytes(r.bytes)}/${fmtBytes(r.expectedBytes)}`
+        : (pending && !r.bytes ? '...' : fmtBytes(r.bytes));
+      const durTxt = pending ? `${(r.durationMs || 0).toFixed(0)}ms...` : `${(r.durationMs || 0).toFixed(2)}ms`;
+      const wfPct = pending ? Math.max(15, r.expectedBytes > 0 ? Math.min(100, (r.bytes / r.expectedBytes) * 100) : 35)
+        : Math.min(100, ((r.durationMs || 0) / maxDur) * 100);
+      const wfStyle = pending ? `width:${wfPct.toFixed(0)}%;background:var(--amber)` : `width:${wfPct.toFixed(0)}%`;
       tr.innerHTML = `<td>${r.id}</td><td title="${esc(r.url)}" style="color:var(--accent);max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(shortName)}</td>
         <td>${esc(r.method)}</td><td><span class="badge ${stCls}">${esc(stLabel)}</span></td>
-        <td>${esc(r.kind)}</td><td>${srcBadge}</td><td>${fmtBytes(r.bytes)}</td>
-        <td>${(r.durationMs || 0).toFixed(2)}ms <span class="wf-mini"><span class="wf-mini-bar" style="width:${wfPct.toFixed(0)}%"></span></span></td>`;
+        <td>${esc(r.kind)}</td><td>${srcBadge}</td><td>${sizeTxt}</td>
+        <td>${durTxt} <span class="wf-mini"><span class="wf-mini-bar" style="${wfStyle}"></span></span></td>`;
       tr.onclick = () => {
         state.selectedNetId = r.id;
         renderNetwork();

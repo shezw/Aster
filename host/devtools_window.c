@@ -327,12 +327,73 @@ AsterStatus host_devtools_tick(HostDevToolsWindow *dev, AsterInspector *target_i
     return st;
 }
 
+static inline uint32_t blend_argb_over(uint32_t dst, uint8_t sr, uint8_t sg, uint8_t sb, uint8_t sa)
+{
+    if (sa == 0u) return dst;
+    if (sa == 255u) return 0xff000000u | ((uint32_t)sr << 16) | ((uint32_t)sg << 8) | (uint32_t)sb;
+    uint32_t inv = 255u - (uint32_t)sa;
+    uint32_t dr = (dst >> 16) & 0xffu;
+    uint32_t dg = (dst >> 8) & 0xffu;
+    uint32_t db = dst & 0xffu;
+    uint32_t rr = ((uint32_t)sr * sa + dr * inv + 127u) / 255u;
+    uint32_t rg = ((uint32_t)sg * sa + dg * inv + 127u) / 255u;
+    uint32_t rb = ((uint32_t)sb * sa + db * inv + 127u) / 255u;
+    return 0xff000000u | (rr << 16) | (rg << 8) | rb;
+}
+
+static uint32_t draw_top_progress_bar(uint32_t *pixels, uint32_t w, uint32_t h, double dpr,
+                                      double progress, double opacity)
+{
+    if (!pixels || !w || !h || opacity <= 0.005 || progress <= 0.0) return 0u;
+    if (progress > 1.0) progress = 1.0;
+    if (opacity > 1.0) opacity = 1.0;
+    double scale = dpr > 0.5 ? dpr : 1.0;
+    uint32_t bar_h = (uint32_t)(3.0 * scale + 0.5);
+    if (bar_h < 3u) bar_h = 3u;
+    if (bar_h > 8u) bar_h = 8u;
+    if (bar_h > h) bar_h = h;
+    uint32_t fill_w = (uint32_t)((double)w * progress + 0.5);
+    if (fill_w < 4u) fill_w = 4u;
+    if (fill_w > w) fill_w = w;
+    uint32_t tip_w = (uint32_t)(40.0 * scale);
+    if (tip_w > fill_w) tip_w = fill_w;
+
+    uint8_t track_a = (uint8_t)(36.0 * opacity + 0.5);
+    uint8_t fill_a  = (uint8_t)(242.0 * opacity + 0.5);
+    for (uint32_t y = 0; y < bar_h; ++y) {
+        uint32_t *row = pixels + (size_t)y * w;
+        bool bottom_edge = (bar_h >= 3u && y == bar_h - 1u);
+        for (uint32_t x = 0; x < w; ++x) {
+            if (x < fill_w) {
+                double t = (double)x / (double)(fill_w > 1u ? fill_w - 1u : 1u);
+                double r = 37.0 + (56.0 - 37.0) * t;
+                double g = 99.0 + (189.0 - 99.0) * t;
+                double b = 235.0 + (248.0 - 235.0) * t;
+                if (tip_w > 0u && x + tip_w >= fill_w) {
+                    double glow = (double)(x + tip_w - fill_w) / (double)tip_w;
+                    glow = glow * glow;
+                    r += (165.0 - r) * glow * 0.75;
+                    g += (228.0 - g) * glow * 0.75;
+                    b += (255.0 - b) * glow * 0.75;
+                }
+                if (bottom_edge) { r *= 0.85; g *= 0.88; b *= 0.92; }
+                row[x] = blend_argb_over(row[x], (uint8_t)r, (uint8_t)g, (uint8_t)b, fill_a);
+            } else {
+                row[x] = blend_argb_over(row[x], 37u, 99u, 235u, track_a);
+            }
+        }
+    }
+    return bar_h;
+}
+
 AsterStatus host_devtools_present_app(AsterSDL *app_sdl, AsterInspector *ins,
                                       const AsterPixelRect *areas, size_t count,
-                                      bool *had_overlay, uint32_t **scratch, size_t *scratch_pixels)
+                                      bool *had_overlay, uint32_t **scratch, size_t *scratch_pixels,
+                                      double progress, double progress_opacity, bool *had_progress)
 {
     if (!app_sdl) return ASTER_INVALID;
     bool ov = ins && aster_inspector_overlay_active(ins);
+    bool show_bar = (progress > 0.0 && progress_opacity > 0.005);
     if (ov) {
         size_t need = (size_t)app_sdl->width * (size_t)app_sdl->height;
         if (need > *scratch_pixels) {
@@ -344,12 +405,89 @@ AsterStatus host_devtools_present_app(AsterSDL *app_sdl, AsterInspector *ins,
         memcpy(*scratch, app_sdl->pixels, need * sizeof(uint32_t));
         AsterDrawTarget ot = { *scratch, app_sdl->width, app_sdl->height, app_sdl->width };
         aster_inspector_draw_overlay(ins, ot);
+        if (show_bar) {
+            (void)draw_top_progress_bar(*scratch, app_sdl->width, app_sdl->height,
+                                        app_sdl->device_pixel_ratio, progress, progress_opacity);
+        }
         *had_overlay = true;
+        if (had_progress) *had_progress = show_bar;
         return aster_sdl_present_buffer(app_sdl, *scratch);
     }
     if (*had_overlay) {
         *had_overlay = false;
+        if (had_progress) *had_progress = show_bar;
+        if (show_bar) {
+            size_t need = (size_t)app_sdl->width * (size_t)app_sdl->height;
+            if (need > *scratch_pixels) {
+                uint32_t *nb = realloc(*scratch, need * sizeof(uint32_t));
+                if (!nb) return ASTER_NOMEM;
+                *scratch = nb;
+                *scratch_pixels = need;
+            }
+            memcpy(*scratch, app_sdl->pixels, need * sizeof(uint32_t));
+            (void)draw_top_progress_bar(*scratch, app_sdl->width, app_sdl->height,
+                                        app_sdl->device_pixel_ratio, progress, progress_opacity);
+            return aster_sdl_present_buffer(app_sdl, *scratch);
+        }
         return aster_sdl_present(app_sdl);
+    }
+    if (show_bar && app_sdl->pixels && app_sdl->width && app_sdl->height) {
+        double scale = app_sdl->device_pixel_ratio > 0.5 ? app_sdl->device_pixel_ratio : 1.0;
+        uint32_t bar_h = (uint32_t)(3.0 * scale + 0.5);
+        if (bar_h < 3u) bar_h = 3u;
+        if (bar_h > 8u) bar_h = 8u;
+        if (bar_h > app_sdl->height) bar_h = app_sdl->height;
+        size_t strip_pixels = (size_t)app_sdl->width * (size_t)bar_h;
+        if (strip_pixels > *scratch_pixels) {
+            uint32_t *nb = realloc(*scratch, strip_pixels * sizeof(uint32_t));
+            if (!nb) return ASTER_NOMEM;
+            *scratch = nb;
+            *scratch_pixels = strip_pixels;
+        }
+        memcpy(*scratch, app_sdl->pixels, strip_pixels * sizeof(uint32_t));
+        (void)draw_top_progress_bar(app_sdl->pixels, app_sdl->width, app_sdl->height,
+                                    app_sdl->device_pixel_ratio, progress, progress_opacity);
+        AsterPixelRect bar_rect = { 0u, 0u, app_sdl->width, bar_h };
+        AsterStatus st = ASTER_OK;
+        if (count) {
+            AsterPixelRect stack_rects[17];
+            AsterPixelRect *merged = (count < 16u) ? stack_rects : malloc((count + 1u) * sizeof(AsterPixelRect));
+            if (merged) {
+                memcpy(merged, areas, count * sizeof(AsterPixelRect));
+                merged[count] = bar_rect;
+                st = aster_sdl_present_regions(app_sdl, merged, count + 1u);
+                if (merged != stack_rects) free(merged);
+            } else {
+                st = aster_sdl_present_regions(app_sdl, areas, count);
+                if (st == ASTER_OK) st = aster_sdl_present_regions(app_sdl, &bar_rect, 1u);
+            }
+        } else {
+            st = aster_sdl_present_regions(app_sdl, &bar_rect, 1u);
+        }
+        memcpy(app_sdl->pixels, *scratch, strip_pixels * sizeof(uint32_t));
+        if (had_progress) *had_progress = true;
+        return st;
+    }
+    if (had_progress && *had_progress && app_sdl->width && app_sdl->height) {
+        *had_progress = false;
+        double scale = app_sdl->device_pixel_ratio > 0.5 ? app_sdl->device_pixel_ratio : 1.0;
+        uint32_t bar_h = (uint32_t)(3.0 * scale + 0.5);
+        if (bar_h < 3u) bar_h = 3u;
+        if (bar_h > 8u) bar_h = 8u;
+        if (bar_h > app_sdl->height) bar_h = app_sdl->height;
+        AsterPixelRect bar_rect = { 0u, 0u, app_sdl->width, bar_h };
+        if (count) {
+            AsterPixelRect stack_rects[17];
+            AsterPixelRect *merged = (count < 16u) ? stack_rects : malloc((count + 1u) * sizeof(AsterPixelRect));
+            if (merged) {
+                memcpy(merged, areas, count * sizeof(AsterPixelRect));
+                merged[count] = bar_rect;
+                AsterStatus st = aster_sdl_present_regions(app_sdl, merged, count + 1u);
+                if (merged != stack_rects) free(merged);
+                return st;
+            }
+        }
+        return aster_sdl_present_regions(app_sdl, &bar_rect, 1u);
     }
     return count ? aster_sdl_present_regions(app_sdl, areas, count) : ASTER_OK;
 }

@@ -13,6 +13,38 @@
 
 enum { ASTER_PROF_RING_SIZE = 64, ASTER_NET_RING_SIZE = 128 };
 
+typedef enum AsterNetPhase {
+    ASTER_NET_PHASE_QUEUED = 0,
+    ASTER_NET_PHASE_CONNECTING,
+    ASTER_NET_PHASE_TLS,
+    ASTER_NET_PHASE_SENDING,
+    ASTER_NET_PHASE_WAITING,
+    ASTER_NET_PHASE_RECEIVING,
+    ASTER_NET_PHASE_DONE,
+    ASTER_NET_PHASE_FAILED
+} AsterNetPhase;
+
+typedef enum AsterNetEventKind {
+    ASTER_NET_EVT_STARTED = 0,
+    ASTER_NET_EVT_UPDATED,
+    ASTER_NET_EVT_FINISHED
+} AsterNetEventKind;
+
+static inline const char *aster_prof_net_phase_name(AsterNetPhase p)
+{
+    switch (p) {
+    case ASTER_NET_PHASE_QUEUED:     return "queued";
+    case ASTER_NET_PHASE_CONNECTING: return "connecting";
+    case ASTER_NET_PHASE_TLS:        return "tls";
+    case ASTER_NET_PHASE_SENDING:    return "sending";
+    case ASTER_NET_PHASE_WAITING:    return "waiting";
+    case ASTER_NET_PHASE_RECEIVING:  return "receiving";
+    case ASTER_NET_PHASE_DONE:       return "done";
+    case ASTER_NET_PHASE_FAILED:     return "failed";
+    default:                         return "pending";
+    }
+}
+
 typedef struct AsterNetRecord {
     uint64_t id;
     uint64_t start_ns;
@@ -23,9 +55,12 @@ typedef struct AsterNetRecord {
     uint64_t download_ns;
     size_t bytes;
     size_t encoded_bytes;
+    uint64_t expected_bytes;
     uint32_t http_status;
     uint32_t redirects;
     AsterStatus status;
+    AsterNetPhase phase;
+    bool finished;
     bool remote;
     bool cached;
     bool validated;
@@ -214,6 +249,7 @@ typedef struct AsterProfRecorder {
     uint64_t net_next_id;
     bool suppress_net;
     void (*on_net_record)(void *ctx, const AsterNetRecord *rec);
+    void (*on_net_event)(void *ctx, AsterNetEventKind kind, const AsterNetRecord *rec);
     void *on_net_ctx;
 } AsterProfRecorder;
 
@@ -269,18 +305,85 @@ static inline bool aster_prof_is_internal_cache_probe(const char *url)
            (len >= 5 && (memcmp(url + len - 5, ".cssb", 5) == 0 || memcmp(url + len - 5, ".astc", 5) == 0));
 }
 
-static inline void aster_prof_record_net_rec(AsterProfRecorder *rec, const AsterNetRecord *in)
+static inline AsterNetRecord *aster_prof_find_net(AsterProfRecorder *rec, uint64_t id)
+{
+    if (!rec || !rec->net_ring || !rec->net_cap || !id) return NULL;
+    uint32_t start = (rec->net_count < rec->net_cap) ? 0u : rec->net_head;
+    for (uint32_t i = rec->net_count; i > 0; --i) {
+        uint32_t idx = (start + i - 1u) % rec->net_cap;
+        if (rec->net_ring[idx].id == id) return &rec->net_ring[idx];
+    }
+    return NULL;
+}
+
+static inline uint64_t aster_prof_net_start(AsterProfRecorder *rec, const AsterNetRecord *in)
+{
+    if (!rec || !rec->net_ring || !rec->net_cap || !in) return 0u;
+    if (aster_prof_is_internal_cache_probe(in->url)) return 0u;
+    AsterNetRecord entry = *in;
+    entry.id = ++rec->net_next_id;
+    entry.finished = false;
+    if (entry.end_ns < entry.start_ns) entry.end_ns = entry.start_ns;
+    rec->net_ring[rec->net_head] = entry;
+    rec->net_head = (rec->net_head + 1u) % rec->net_cap;
+    if (rec->net_count < rec->net_cap) ++rec->net_count;
+    if (rec->on_net_event) {
+        rec->on_net_event(rec->on_net_ctx, ASTER_NET_EVT_STARTED, &entry);
+    }
+    return entry.id;
+}
+
+static inline void aster_prof_net_update(AsterProfRecorder *rec, uint64_t id, AsterNetPhase phase,
+                                         uint32_t http_status, size_t bytes, uint64_t expected_bytes,
+                                         const char *content_type, uint64_t now_ns)
+{
+    AsterNetRecord *slot = aster_prof_find_net(rec, id);
+    if (!slot || slot->finished) return;
+    slot->phase = phase;
+    if (http_status) slot->http_status = http_status;
+    slot->bytes = bytes;
+    slot->encoded_bytes = bytes;
+    if (expected_bytes) slot->expected_bytes = expected_bytes;
+    if (content_type && content_type[0]) {
+        aster_prof_copy_str(slot->content_type, sizeof(slot->content_type), content_type);
+        aster_prof_copy_str(slot->kind, sizeof(slot->kind), aster_prof_infer_kind(slot->url, content_type));
+    }
+    if (now_ns >= slot->start_ns) slot->end_ns = now_ns;
+    if (rec->on_net_event) {
+        rec->on_net_event(rec->on_net_ctx, ASTER_NET_EVT_UPDATED, slot);
+    }
+}
+
+static inline void aster_prof_net_finish(AsterProfRecorder *rec, uint64_t id, const AsterNetRecord *in)
 {
     if (!rec || !rec->net_ring || !rec->net_cap || !in) return;
     if (in->status != ASTER_OK && aster_prof_is_internal_cache_probe(in->url)) return;
     AsterNetRecord entry = *in;
-    entry.id = ++rec->net_next_id;
-    rec->net_ring[rec->net_head] = entry;
-    rec->net_head = (rec->net_head + 1u) % rec->net_cap;
-    if (rec->net_count < rec->net_cap) ++rec->net_count;
-    if (rec->on_net_record) {
+    entry.finished = true;
+    bool ok = (entry.status == ASTER_OK && (entry.http_status == 0u || (entry.http_status >= 200u && entry.http_status < 400u)));
+    entry.phase = ok ? ASTER_NET_PHASE_DONE : ASTER_NET_PHASE_FAILED;
+    AsterNetRecord *slot = aster_prof_find_net(rec, id);
+    if (slot) {
+        entry.id = slot->id;
+        if (!entry.start_ns) entry.start_ns = slot->start_ns;
+        if (!entry.expected_bytes) entry.expected_bytes = slot->expected_bytes;
+        *slot = entry;
+    } else {
+        entry.id = id ? id : ++rec->net_next_id;
+        rec->net_ring[rec->net_head] = entry;
+        rec->net_head = (rec->net_head + 1u) % rec->net_cap;
+        if (rec->net_count < rec->net_cap) ++rec->net_count;
+    }
+    if (rec->on_net_event) {
+        rec->on_net_event(rec->on_net_ctx, ASTER_NET_EVT_FINISHED, &entry);
+    } else if (rec->on_net_record) {
         rec->on_net_record(rec->on_net_ctx, &entry);
     }
+}
+
+static inline void aster_prof_record_net_rec(AsterProfRecorder *rec, const AsterNetRecord *in)
+{
+    aster_prof_net_finish(rec, 0u, in);
 }
 
 #define ASTER_PROF_REC(owner) ((owner) ? (owner)->prof_recorder : NULL)

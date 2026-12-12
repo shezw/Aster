@@ -17,6 +17,7 @@
 #include "storage.h"
 #endif
 #include "meditation.h"
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/resource.h>
@@ -183,6 +184,117 @@ static bool desktop_pre_event_filter(void *opaque, const SDL_Event *e)
     return false;
 }
 #endif
+#endif
+#ifndef ASTER_MEDITATION_ONLY
+typedef struct {
+    bool visible;
+    bool was_active;
+    bool had_bar_pixels;
+    double progress;
+    double opacity;
+    uint64_t last_ns;
+    uint64_t start_ns;
+} HostLoadBar;
+
+static void host_load_bar_update(HostLoadBar *b, Aster *owner, bool navigating)
+{
+    if (!b || !owner) return;
+    uint64_t now = aster_now_ns(owner);
+    double dt = (b->last_ns && now > b->last_ns) ? (double)(now - b->last_ns) / 1e9 : 0.016;
+    if (dt > 0.1) dt = 0.1;
+    b->last_ns = now;
+    AsterResourceLoadStats st = aster_resource_load_stats(owner);
+    bool active = navigating || st.active > 0u;
+    if (active) {
+        if (!b->was_active) {
+            b->visible = true;
+            b->opacity = 1.0;
+            if (b->progress < 0.08 || b->progress >= 0.98) b->progress = 0.08;
+            b->start_ns = now;
+        }
+        double elapsed = (now >= b->start_ns) ? (double)(now - b->start_ns) / 1e9 : 0.0;
+        double target = 0.12;
+        if (navigating) {
+            target = 0.12 + 0.28 * (1.0 - exp(-elapsed * 0.65));
+        } else {
+            double frac = st.started ? (double)st.completed / (double)st.started : 0.0;
+            double trickle = 0.16 * (1.0 - exp(-elapsed * 0.35));
+            target = 0.28 + 0.62 * frac + trickle * (1.0 - frac);
+            if (target > 0.94) target = 0.94;
+        }
+        if (target > b->progress) {
+            double alpha = 1.0 - exp(-dt * 9.0);
+            b->progress += (target - b->progress) * alpha;
+        }
+        b->opacity = 1.0;
+    } else if (b->visible) {
+        double alpha = 1.0 - exp(-dt * 16.0);
+        b->progress += (1.0 - b->progress) * alpha;
+        if (b->progress >= 0.985) {
+            b->progress = 1.0;
+            b->opacity -= dt * 4.5;
+            if (b->opacity <= 0.01) {
+                b->visible = false;
+                b->opacity = 0.0;
+                b->progress = 0.0;
+            }
+        }
+    }
+    b->was_active = active;
+}
+
+typedef struct {
+    HostDisplay *host;
+    HostPage **page;
+    HostLoadBar *bar;
+    uint64_t last_present_ns;
+#if ASTER_INSPECTOR_ENABLE
+    AsterInspectorPosix *inspector;
+    AsterInspector *active_ins;
+    HostDevToolsWindow **devtools_win;
+    bool *app_had_overlay;
+    uint32_t **overlay_scratch;
+    size_t *overlay_scratch_cap;
+#endif
+} DesktopWaitTickCtx;
+
+static void desktop_wait_tick(void *opaque, bool navigating)
+{
+    DesktopWaitTickCtx *c = opaque;
+    if (!c || !c->host || !c->page || !*c->page) return;
+    bool activity = false;
+#if ASTER_INSPECTOR_ENABLE
+    HostDevToolsWindow *dw = c->devtools_win ? *c->devtools_win : NULL;
+    AsterSDL *sdl_list[2] = { c->host, dw ? host_devtools_sdl(dw) : NULL };
+    size_t sdl_cnt = dw ? 2u : 1u;
+    (void)aster_sdl_poll_multi(sdl_list, sdl_cnt, &activity, NULL, NULL);
+    if (c->inspector) {
+        (void)aster_inspector_posix_poll(c->inspector, 0, &c->host->quit);
+    }
+    if (dw && c->active_ins) {
+        uint64_t dummy_delay = UINT64_MAX;
+        (void)host_devtools_tick(dw, c->active_ins, &dummy_delay);
+        if (aster_inspector_quit_requested(c->active_ins)) c->host->quit = true;
+    }
+#else
+    (void)aster_sdl_poll(c->host, &activity);
+#endif
+    if (c->host->quit) return;
+    Aster *owner = (*c->page)->owner;
+    uint64_t now = aster_now_ns(owner);
+    if (c->last_present_ns && now > c->last_present_ns && (now - c->last_present_ns) < UINT64_C(16000000)) return;
+    c->last_present_ns = now;
+    host_load_bar_update(c->bar, owner, navigating);
+#if ASTER_INSPECTOR_ENABLE
+    if (c->bar->visible || c->bar->had_bar_pixels) {
+        (void)host_devtools_present_app(c->host, c->active_ins, NULL, 0u,
+                                        c->app_had_overlay, c->overlay_scratch, c->overlay_scratch_cap,
+                                        c->bar->visible ? c->bar->progress : 0.0,
+                                        c->bar->visible ? c->bar->opacity : 0.0,
+                                        &c->bar->had_bar_pixels);
+    }
+#endif
+}
 #endif
 static void input(Aster *a,const AsterInput *event,void *context)
 { (void)a; HostDisplay *host=context; if (event->type==ASTER_KEY_DOWN && !strcmp(event->key,"Escape")) host->quit=true; }
@@ -674,6 +786,12 @@ int main(int argc,char **argv)
 #else
     (void)no_devtools;
 #endif
+#endif
+#ifndef ASTER_MEDITATION_ONLY
+    HostLoadBar load_bar={0};
+    DesktopWaitTickCtx wait_tick_ctx={0};
+#endif
+#if ASTER_INSPECTOR_ENABLE
     if(status==ASTER_OK && (inspector_endpoint || devtools_requested)){
         const char *vdrv=meditation?"meditation":"headless";
 #ifndef ASTER_MEDITATION_ONLY
@@ -711,6 +829,29 @@ int main(int argc,char **argv)
         }
     }
 #endif
+#if ASTER_INSPECTOR_ENABLE && !defined(ASTER_MEDITATION_ONLY)
+    if (status==ASTER_OK && open_devtools_at_start && active_ins) {
+        AsterStatus dts=host_devtools_open(&devtools_win,&host,dialogs.page->view,active_ins,backend,app);
+        if (dts!=ASTER_OK) fprintf(stderr,"warning: local DevTools window unavailable (%s)\n",aster_status_string(dts));
+    }
+#endif
+#ifndef ASTER_MEDITATION_ONLY
+    if (!headless && !frames && !replay_path) {
+        wait_tick_ctx.host=&host;
+        wait_tick_ctx.page=&dialogs.page;
+        wait_tick_ctx.bar=&load_bar;
+#if ASTER_INSPECTOR_ENABLE
+        wait_tick_ctx.inspector=inspector;
+        wait_tick_ctx.active_ins=active_ins;
+        wait_tick_ctx.devtools_win=&devtools_win;
+        wait_tick_ctx.app_had_overlay=&app_had_overlay;
+        wait_tick_ctx.overlay_scratch=&overlay_scratch;
+        wait_tick_ctx.overlay_scratch_cap=&overlay_scratch_cap;
+#endif
+        setup.wait_tick=desktop_wait_tick;
+        setup.wait_tick_ctx=&wait_tick_ctx;
+    }
+#endif
     if (status==ASTER_OK)status=url_entry?host_page_load(&page,&host,headless,&(AsterResourceLoadOptions){.url=entry}):aster_document_load(page.document,entry,NULL);
 #if ASTER_INSPECTOR_ENABLE
     if ((status==ASTER_NOMEM || status==ASTER_LIMIT) && !headless && !frames && !run_ns && !replay_path && active_ins) {
@@ -721,12 +862,6 @@ int main(int argc,char **argv)
         aster_inspector_on_console(active_ins,true,init_msg,strlen(init_msg));
         fprintf(stderr,"%s\n",init_msg);
         status=ASTER_OK;
-    }
-#endif
-#if ASTER_INSPECTOR_ENABLE && !defined(ASTER_MEDITATION_ONLY)
-    if (status==ASTER_OK && open_devtools_at_start && active_ins) {
-        AsterStatus dts=host_devtools_open(&devtools_win,&host,dialogs.page->view,active_ins,backend,app);
-        if (dts!=ASTER_OK) fprintf(stderr,"warning: local DevTools window unavailable (%s)\n",aster_status_string(dts));
     }
 #endif
     while (status==ASTER_OK && !host.quit && dialogs.input && !timed) {
@@ -885,6 +1020,9 @@ int main(int argc,char **argv)
         host.exposed=false;
 #ifndef ASTER_MEDITATION_ONLY
         if(status==ASTER_OK&&!headless){
+            if (!frames && !replay_path) {
+                host_load_bar_update(&load_bar,dialogs.page->owner,dialogs.page->incoming_url!=NULL);
+            }
             AsterRect caret;AsterStatus queried=aster_view_caret_rect(view,&caret);
             if(queried==ASTER_OK)aster_sdl_ime_rect(&host,(int)caret.x,(int)caret.y,1,(int)caret.height);
             else if(queried!=ASTER_NOT_FOUND)status=queried;
@@ -892,7 +1030,10 @@ int main(int argc,char **argv)
             size_t count=aster_view_present_regions(view,&areas);
 #if ASTER_INSPECTOR_ENABLE
             if(status==ASTER_OK)
-                status=host_devtools_present_app(&host,active_ins,areas,count,&app_had_overlay,&overlay_scratch,&overlay_scratch_cap);
+                status=host_devtools_present_app(&host,active_ins,areas,count,&app_had_overlay,&overlay_scratch,&overlay_scratch_cap,
+                                                 load_bar.visible?load_bar.progress:0.0,
+                                                 load_bar.visible?load_bar.opacity:0.0,
+                                                 &load_bar.had_bar_pixels);
 #else
             if(status==ASTER_OK)status=aster_sdl_present_regions(&host,areas,count);
 #endif
@@ -920,6 +1061,9 @@ int main(int argc,char **argv)
             if(timed){uint64_t input_delay=replay_delay(&dialogs,now);if(input_delay<delay)delay=input_delay;}
 #if ENABLE_CMD_CONSOLE
             if(console && delay>16000000)delay=16000000;
+#endif
+#ifndef ASTER_MEDITATION_ONLY
+            if((load_bar.visible || load_bar.had_bar_pixels) && delay>16000000)delay=16000000;
 #endif
 #if ASTER_INSPECTOR_ENABLE
             if((inspector || active_ins) && delay>16000000)delay=16000000;

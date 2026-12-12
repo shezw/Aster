@@ -60,11 +60,19 @@ static void write_net_event(AsterInspector *ins, InsJsonWriter *w, const void *u
     ins_write_net_record(w, (const AsterNetRecord *)user);
 }
 
-static void on_net_record_cb(void *ctx, const AsterNetRecord *rec)
+static void on_net_event_cb(void *ctx, AsterNetEventKind kind, const AsterNetRecord *rec)
 {
     AsterInspector *ins = ctx;
     if (!ins || !rec) return;
-    ins_send_event(ins, INS_SUB_NETWORK, "Network.requestFinished", write_net_event, rec);
+    const char *method = "Network.requestFinished";
+    if (kind == ASTER_NET_EVT_STARTED) method = "Network.requestStarted";
+    else if (kind == ASTER_NET_EVT_UPDATED) method = "Network.requestUpdated";
+    ins_send_event(ins, INS_SUB_NETWORK, method, write_net_event, rec);
+}
+
+static void on_net_record_cb(void *ctx, const AsterNetRecord *rec)
+{
+    on_net_event_cb(ctx, ASTER_NET_EVT_FINISHED, rec);
 }
 
 void ins_prof_attach(AsterInspector *ins)
@@ -75,6 +83,7 @@ void ins_prof_attach(AsterInspector *ins)
     ins->prof.net_ring = ins->net_ring_storage;
     ins->prof.net_cap = ASTER_NET_RING_SIZE;
     ins->prof.on_net_record = on_net_record_cb;
+    ins->prof.on_net_event = on_net_event_cb;
     ins->prof.on_net_ctx = ins;
     ins->prof_owner = ins->view->owner;
     ins->prof_owner->prof_recorder = &ins->prof;
