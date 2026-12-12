@@ -17,7 +17,7 @@ def main():
     assert manifest.startswith("ASTER_INSPECTOR_ENABLE=OFF\n"), "not an inspector-disabled manifest"
     for line in manifest.splitlines()[1:]:
         assert not re.search(
-            r"(^aster_inspector|/src/inspector/|inspector_posix[.]c)", line
+            r"(^aster_inspector|/src/inspector/|inspector_posix[.]c|inspector_ui_data[.]c)", line
         ), f"inspector source leaked when OFF: {line}"
 
     for binary in binaries:

@@ -220,6 +220,14 @@ static InsClient *find_client(AsterInspector *ins, uint32_t client_id)
     return NULL;
 }
 
+InsClient *ins_find_or_add_client(AsterInspector *ins, uint32_t client_id)
+{
+    InsClient *cl = find_client(ins, client_id);
+    if (cl) return cl;
+    aster_inspector_client_connected(ins, client_id);
+    return find_client(ins, client_id);
+}
+
 void aster_inspector_client_connected(AsterInspector *ins, uint32_t client_id)
 {
     if (!ins || find_client(ins, client_id)) return;
@@ -312,6 +320,7 @@ void aster_inspector_on_frame(AsterInspector *ins)
     if (pressure) {
         ins_send_event(ins, INS_SUB_MEMORY, "Memory.pressure", write_memory_pressure, NULL);
     }
+    ins_screencast_on_frame(ins);
 }
 
 bool aster_inspector_paused(const AsterInspector *ins)
@@ -561,7 +570,7 @@ AsterStatus aster_inspector_on_message(AsterInspector *ins, uint32_t client_id,
             ins_handle_layers(ins, method, params, &result_w, &err_code, &err_msg) ||
             ins_handle_memory(ins, method, params, &result_w, &err_code, &err_msg) ||
             ins_handle_profiler(ins, method, params, &result_w, &err_code, &err_msg) ||
-            ins_handle_page_runtime(ins, method, params, &result_w, &err_code, &err_msg);
+            ins_handle_page_runtime(ins, client_id, method, params, &result_w, &err_code, &err_msg);
         if (!handled) {
             err_code = -32601;
             err_msg = "method not found";

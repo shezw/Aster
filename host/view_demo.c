@@ -602,7 +602,9 @@ int main(int argc,char **argv)
         if(status==ASTER_OK){
             log_ctx.inspector=inspector;
             inspector_stdio=aster_inspector_posix_is_stdio(inspector);
-            fprintf(stderr,"inspector=%s\n",aster_inspector_posix_address(inspector));
+            const char *iaddr=aster_inspector_posix_address(inspector);
+            fprintf(stderr,"inspector=%s\n",iaddr);
+            if(!strncmp(iaddr,"tcp://",6))fprintf(stderr,"devtools=http://%s/\n",iaddr+6);
             fflush(stderr);
         }
     }

@@ -28,8 +28,20 @@ set_target_properties(aster_inspector PROPERTIES C_EXTENSIONS OFF)
 target_compile_options(aster_inspector PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
 if(TARGET aster_posix)
+  set(_aster_ins_ui_src "${aster_root}/src/inspector/ui/devtools.html")
+  set(_aster_ins_ui_c "${CMAKE_CURRENT_BINARY_DIR}/inspector_ui_data.c")
+  add_custom_command(
+    OUTPUT "${_aster_ins_ui_c}"
+    COMMAND "${CMAKE_COMMAND}"
+      "-DINPUT=${_aster_ins_ui_src}"
+      "-DOUTPUT=${_aster_ins_ui_c}"
+      -P "${CMAKE_CURRENT_SOURCE_DIR}/embed_inspector_ui.cmake"
+    DEPENDS "${_aster_ins_ui_src}" "${CMAKE_CURRENT_SOURCE_DIR}/embed_inspector_ui.cmake"
+    COMMENT "Embedding Aster Web DevTools UI"
+    VERBATIM)
   add_library(aster_inspector_posix STATIC
-    "${aster_root}/platform/posix/inspector_posix.c")
+    "${aster_root}/platform/posix/inspector_posix.c"
+    "${_aster_ins_ui_c}")
   target_include_directories(aster_inspector_posix
     PUBLIC "${aster_root}/platform/posix" "${aster_root}/include"
     PRIVATE "${aster_root}/src/core")

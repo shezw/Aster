@@ -26,7 +26,8 @@ enum {
     INS_SUB_PROFILER_FRAME = 1u << 0,
     INS_SUB_CONSOLE        = 1u << 1,
     INS_SUB_PAGE           = 1u << 2,
-    INS_SUB_MEMORY         = 1u << 3
+    INS_SUB_MEMORY         = 1u << 3,
+    INS_SUB_SCREENCAST     = 1u << 4
 };
 
 /* Host-heap growable byte buffer (never charged to inspected Aster instance). */
@@ -114,6 +115,10 @@ typedef struct {
     uint32_t subs;
     uint32_t frame_every_n;
     uint64_t frames_seen;
+    bool sc_only_dirty;
+    bool sc_force_next;
+    uint64_t sc_min_interval_ns;
+    uint64_t sc_last_sent_ns;
 } InsClient;
 
 struct AsterInspector {
@@ -134,10 +139,14 @@ struct AsterInspector {
     bool hotpath_primed;
     uint64_t last_alloc_failures;
     uint64_t frame_counter;
+    uint64_t last_sc_paint_gen;
+    uint64_t last_sc_doc_rev;
+    uint32_t last_sc_w, last_sc_h;
     InsJsonWriter out;
 };
 
 /* Shared helpers in inspector.c */
+InsClient *ins_find_or_add_client(AsterInspector *ins, uint32_t client_id);
 uint32_t ins_node_id(AsterInspector *ins, const AsterNode *node);
 AsterNode *ins_resolve_node(const AsterInspector *ins, uint32_t node_id);
 void ins_write_node_hint(InsJsonWriter *w, const AsterNode *node);
@@ -155,8 +164,10 @@ bool ins_handle_memory(AsterInspector *ins, const char *method, const InsJsonVal
                        InsJsonWriter *w, int *err_code, const char **err_msg);
 bool ins_handle_profiler(AsterInspector *ins, const char *method, const InsJsonVal *params,
                          InsJsonWriter *w, int *err_code, const char **err_msg);
-bool ins_handle_page_runtime(AsterInspector *ins, const char *method, const InsJsonVal *params,
-                             InsJsonWriter *w, int *err_code, const char **err_msg);
+bool ins_handle_page_runtime(AsterInspector *ins, uint32_t client_id, const char *method,
+                             const InsJsonVal *params, InsJsonWriter *w,
+                             int *err_code, const char **err_msg);
+void ins_screencast_on_frame(AsterInspector *ins);
 
 /* Shared snapshot writers for Inspector.aiSnapshot */
 void ins_write_memory_budget(AsterInspector *ins, InsJsonWriter *w);

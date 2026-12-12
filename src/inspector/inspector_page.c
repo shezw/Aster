@@ -182,6 +182,119 @@ static bool handle_page_capture(AsterInspector *ins, const InsJsonVal *params,
     return true;
 }
 
+void ins_screencast_on_frame(AsterInspector *ins)
+{
+    if (!ins || !ins->transport.send_message || !ins->target || !ins->target->pixels || !ins->view) return;
+    uint64_t now = ins->view->owner ? aster_now_ns(ins->view->owner) : 0u;
+    uint64_t pgen = ins->view->paint_generation;
+    uint64_t drev = ins->view->document ? ins->view->document->revision : 0u;
+    bool frame_painted = ins->view->render_reason && strcmp(ins->view->render_reason, "clean") != 0;
+    bool changed = frame_painted || (pgen != ins->last_sc_paint_gen) || (drev != ins->last_sc_doc_rev) ||
+                   (ins->target->width != ins->last_sc_w) || (ins->target->height != ins->last_sc_h);
+
+    bool any_due = false;
+    for (size_t i = 0; i < INS_MAX_CLIENTS; ++i) {
+        InsClient *cl = &ins->clients[i];
+        if (!cl->active || !(cl->subs & INS_SUB_SCREENCAST)) continue;
+        if (!cl->sc_force_next && cl->sc_only_dirty && !changed) continue;
+        if (!cl->sc_force_next && cl->sc_last_sent_ns && now >= cl->sc_last_sent_ns &&
+            (now - cl->sc_last_sent_ns) < cl->sc_min_interval_ns) continue;
+        any_due = true;
+        break;
+    }
+    if (!any_due) return;
+
+    (void)aster_view_sync_target_cpu(ins->view);
+    RawBuf png = {0};
+    if (aster_meditation_png(*ins->target, png_sink_write, &png) != ASTER_OK || png.oom || !png.len) {
+        free(png.data);
+        return;
+    }
+    size_t b64_len = ((png.len + 2u) / 3u) * 4u;
+    char *b64 = malloc(b64_len + 1u);
+    if (!b64) { free(png.data); return; }
+    aster_base64_encode(png.data, png.len, (uint8_t *)b64);
+    b64[b64_len] = '\0';
+
+    ins_jw_reset(&ins->out);
+    ins_jw_obj_begin(&ins->out);
+    ins_jw_key(&ins->out, "jsonrpc"); ins_jw_str(&ins->out, "2.0");
+    ins_jw_key(&ins->out, "method");  ins_jw_str(&ins->out, "Page.screencastFrame");
+    ins_jw_key(&ins->out, "params");
+    ins_jw_obj_begin(&ins->out);
+    ins_jw_key(&ins->out, "format"); ins_jw_str(&ins->out, "png");
+    ins_jw_key(&ins->out, "width"); ins_jw_u64(&ins->out, ins->target->width);
+    ins_jw_key(&ins->out, "height"); ins_jw_u64(&ins->out, ins->target->height);
+    ins_jw_key(&ins->out, "viewportWidth"); ins_jw_u64(&ins->out, ins->view->width);
+    ins_jw_key(&ins->out, "viewportHeight"); ins_jw_u64(&ins->out, ins->view->height);
+    ins_jw_key(&ins->out, "dpr"); ins_jw_f64(&ins->out, ins->view->pixel_ratio);
+    ins_jw_key(&ins->out, "timestampNs"); ins_jw_u64(&ins->out, now);
+    ins_jw_key(&ins->out, "frameSeq"); ins_jw_u64(&ins->out, ins->frame_counter);
+    ins_jw_key(&ins->out, "byteLength"); ins_jw_u64(&ins->out, png.len);
+    ins_jw_key(&ins->out, "dataBase64"); ins_jw_strn(&ins->out, b64, b64_len);
+    ins_jw_obj_end(&ins->out);
+    ins_jw_obj_end(&ins->out);
+
+    if (!ins->out.oom) {
+        for (size_t i = 0; i < INS_MAX_CLIENTS; ++i) {
+            InsClient *cl = &ins->clients[i];
+            if (!cl->active || !(cl->subs & INS_SUB_SCREENCAST)) continue;
+            if (!cl->sc_force_next && cl->sc_only_dirty && !changed) continue;
+            if (!cl->sc_force_next && cl->sc_last_sent_ns && now >= cl->sc_last_sent_ns &&
+                (now - cl->sc_last_sent_ns) < cl->sc_min_interval_ns) continue;
+            (void)ins->transport.send_message(ins->transport.context, cl->client_id,
+                                              ins->out.data, ins->out.len);
+            cl->sc_last_sent_ns = now;
+            cl->sc_force_next = false;
+        }
+        ins->last_sc_paint_gen = pgen;
+        ins->last_sc_doc_rev = drev;
+        ins->last_sc_w = ins->target->width;
+        ins->last_sc_h = ins->target->height;
+    }
+
+    free(b64);
+    free(png.data);
+}
+
+static bool handle_page_start_screencast(AsterInspector *ins, uint32_t client_id, const InsJsonVal *params,
+                                         InsJsonWriter *w, int *err_code, const char **err_msg)
+{
+    if (!ins->target || !ins->target->pixels) {
+        *err_code = -32005; *err_msg = "no Meditation/framebuffer target available"; return true;
+    }
+    InsClient *cl = ins_find_or_add_client(ins, client_id);
+    if (!cl) { *err_code = -32000; *err_msg = "client table full"; return true; }
+    int64_t max_fps = 10;
+    bool only_dirty = true;
+    (void)ins_jp_i64(ins_jp_get(params, "maxFps"), &max_fps);
+    (void)ins_jp_bool(ins_jp_get(params, "onlyWhenDirty"), &only_dirty);
+    if (max_fps < 1) max_fps = 1;
+    if (max_fps > 60) max_fps = 60;
+    cl->subs |= INS_SUB_SCREENCAST;
+    cl->sc_only_dirty = only_dirty;
+    cl->sc_min_interval_ns = UINT64_C(1000000000) / (uint64_t)max_fps;
+    cl->sc_force_next = true;
+    cl->sc_last_sent_ns = 0;
+
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "streaming"); ins_jw_bool(w, true);
+    ins_jw_key(w, "maxFps"); ins_jw_i64(w, max_fps);
+    ins_jw_key(w, "onlyWhenDirty"); ins_jw_bool(w, only_dirty);
+    ins_jw_obj_end(w);
+    return true;
+}
+
+static bool handle_page_stop_screencast(AsterInspector *ins, uint32_t client_id, InsJsonWriter *w)
+{
+    InsClient *cl = ins_find_or_add_client(ins, client_id);
+    if (cl) cl->subs &= ~INS_SUB_SCREENCAST;
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "streaming"); ins_jw_bool(w, false);
+    ins_jw_obj_end(w);
+    return true;
+}
+
 /* ---- Runtime.evaluate (reuses safe RT-only preview without invoking getters) ---- */
 
 typedef struct {
@@ -348,12 +461,15 @@ static bool handle_input_dispatch(AsterInspector *ins, const InsJsonVal *params,
     return true;
 }
 
-bool ins_handle_page_runtime(AsterInspector *ins, const char *method, const InsJsonVal *params,
-                             InsJsonWriter *w, int *err_code, const char **err_msg)
+bool ins_handle_page_runtime(AsterInspector *ins, uint32_t client_id, const char *method,
+                             const InsJsonVal *params, InsJsonWriter *w,
+                             int *err_code, const char **err_msg)
 {
     if (strcmp(method, "Page.getInfo") == 0) return handle_page_info(ins, w);
     if (strcmp(method, "Page.resize") == 0) return handle_page_resize(ins, params, w, err_code, err_msg);
     if (strcmp(method, "Page.capture") == 0) return handle_page_capture(ins, params, w, err_code, err_msg);
+    if (strcmp(method, "Page.startScreencast") == 0) return handle_page_start_screencast(ins, client_id, params, w, err_code, err_msg);
+    if (strcmp(method, "Page.stopScreencast") == 0) return handle_page_stop_screencast(ins, client_id, w);
     if (strcmp(method, "Runtime.evaluate") == 0) return handle_runtime_evaluate(ins, params, w, err_code, err_msg);
     if (strcmp(method, "Runtime.resume") == 0) {
         ins->paused = false;

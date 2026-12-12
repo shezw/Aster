@@ -20,6 +20,9 @@
 #include <sys/un.h>
 #include <unistd.h>
 
+extern const unsigned char aster_inspector_ui_html[];
+extern const size_t aster_inspector_ui_html_len;
+
 enum {
     POSIX_MAX_CLIENTS = 8,
     POSIX_MAX_RX = 300 * 1024,
@@ -280,6 +283,23 @@ static void handle_http_or_ws(AsterInspectorPosix *h, PosixClient *cl)
 
     const char *req = (const char *)cl->rx;
     size_t req_len = (size_t)(end - cl->rx);
+    char req_path[128] = "/";
+    {
+        const char *eol0 = memchr(req, '\n', req_len);
+        size_t l0 = eol0 ? (size_t)(eol0 - req) : req_len;
+        const char *sp1 = memchr(req, ' ', l0);
+        if (sp1 && (size_t)(sp1 - req) + 1u < l0) {
+            const char *pstart = sp1 + 1;
+            const char *sp2 = memchr(pstart, ' ', l0 - (size_t)(pstart - req));
+            size_t plen = sp2 ? (size_t)(sp2 - pstart) : (l0 - (size_t)(pstart - req));
+            const char *q = memchr(pstart, '?', plen);
+            if (q) plen = (size_t)(q - pstart);
+            if (plen > 0 && plen < sizeof(req_path)) {
+                memcpy(req_path, pstart, plen);
+                req_path[plen] = '\0';
+            }
+        }
+    }
     char ws_key[128] = {0};
     bool has_upgrade = false;
 
@@ -332,19 +352,40 @@ static void handle_http_or_ws(AsterInspectorPosix *h, PosixClient *cl)
         cl->proto = PROTO_WS;
         (void)tx_append(cl, resp, (size_t)rlen);
         (void)flush_tx(cl);
-    } else {
-        /* Plain HTTP discovery endpoint */
+    } else if (strcmp(req_path, "/json") == 0 || strcmp(req_path, "/json/version") == 0 ||
+               strcmp(req_path, "/json/list") == 0) {
+        /* JSON discovery endpoint */
         const char body[] =
             "{\"inspector\":\"aster\",\"protocolVersion\":\"1.0\","
-            "\"transports\":[\"ndjson\",\"websocket\"]}";
+            "\"transports\":[\"ndjson\",\"websocket\"],\"uiUrl\":\"/\"}";
         char resp[320];
         int rlen = snprintf(resp, sizeof(resp),
                             "HTTP/1.1 200 OK\r\n"
-                            "Content-Type: application/json\r\n"
+                            "Content-Type: application/json; charset=utf-8\r\n"
+                            "Cache-Control: no-store\r\n"
                             "Content-Length: %zu\r\n"
                             "Connection: close\r\n\r\n%s",
                             sizeof(body) - 1u, body);
         (void)tx_append(cl, resp, (size_t)rlen);
+        (void)flush_tx(cl);
+        cl->close_after_tx = true;
+    } else if (strcmp(req_path, "/") == 0 || strcmp(req_path, "/index.html") == 0) {
+        /* Embedded Chrome-DevTools-style Aster Web DevTools UI */
+        char hdr[256];
+        int hlen = snprintf(hdr, sizeof(hdr),
+                            "HTTP/1.1 200 OK\r\n"
+                            "Content-Type: text/html; charset=utf-8\r\n"
+                            "Cache-Control: no-store\r\n"
+                            "Content-Length: %zu\r\n"
+                            "Connection: close\r\n\r\n",
+                            aster_inspector_ui_html_len);
+        (void)tx_append(cl, hdr, (size_t)hlen);
+        (void)tx_append(cl, aster_inspector_ui_html, aster_inspector_ui_html_len);
+        (void)flush_tx(cl);
+        cl->close_after_tx = true;
+    } else {
+        const char resp[] = "HTTP/1.1 404 Not Found\r\nContent-Length: 9\r\nConnection: close\r\n\r\nNot Found";
+        (void)tx_append(cl, resp, sizeof(resp) - 1u);
         (void)flush_tx(cl);
         cl->close_after_tx = true;
     }

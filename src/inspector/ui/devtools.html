@@ -1,0 +1,1535 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aster DevTools — Remote Inspector</title>
+<style>
+:root {
+  --bg-0: #18191c;
+  --bg-1: #202124;
+  --bg-2: #282a2e;
+  --bg-3: #32353b;
+  --border: #3c4043;
+  --text-0: #e8eaed;
+  --text-1: #9aa0a6;
+  --text-2: #6f767e;
+  --accent: #8ab4f8;
+  --accent-bg: rgba(138, 180, 248, 0.14);
+  --green: #81c995;
+  --amber: #fdd663;
+  --red: #f28b82;
+  --purple: #c58af9;
+  --cyan: #78d9ec;
+  --tag: #5db0d7;
+  --attr: #9bbbdc;
+  --val: #f29766;
+  --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+  background: var(--bg-0); color: var(--text-0);
+  font-family: var(--sans); font-size: 12px; line-height: 1.4;
+}
+button, input, select {
+  font-family: inherit; font-size: 11px; color: var(--text-0);
+  background: var(--bg-2); border: 1px solid var(--border); border-radius: 4px;
+  padding: 3px 7px; outline: none;
+}
+button { cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+button:hover { background: var(--bg-3); }
+button.active { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+button.danger { border-color: rgba(242, 139, 130, 0.45); color: var(--red); }
+button.rec-on { background: rgba(242, 139, 130, 0.18); border-color: var(--red); color: var(--red); }
+input:focus, select:focus { border-color: var(--accent); }
+.mono { font-family: var(--mono); }
+
+/* Shell layout */
+.app { display: flex; flex-direction: column; width: 100%; height: 100%; }
+.topbar {
+  height: 36px; flex: 0 0 36px; display: flex; align-items: center; gap: 6px;
+  padding: 0 10px; background: var(--bg-1); border-bottom: 1px solid var(--border);
+  user-select: none;
+}
+.brand {
+  display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 12px;
+  letter-spacing: 0.2px; padding-right: 8px; border-right: 1px solid var(--border);
+  white-space: nowrap; flex-shrink: 0;
+}
+.brand-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--red); transition: background 0.2s; flex-shrink: 0; }
+.brand-dot.ok { background: var(--green); box-shadow: 0 0 6px rgba(129,201,149,0.6); }
+.tabs { display: flex; align-items: stretch; height: 100%; gap: 1px; margin-left: 2px; min-width: 0; }
+.tab {
+  background: transparent; border: none; border-bottom: 2px solid transparent;
+  border-radius: 0; padding: 0 8px; height: 100%; color: var(--text-1); font-weight: 500;
+}
+.tab:hover { color: var(--text-0); background: rgba(255,255,255,0.03); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); background: transparent; }
+.tab-badge {
+  font-size: 10px; padding: 0 5px; border-radius: 9px; background: var(--bg-3); color: var(--text-1);
+}
+.tab-badge.err { background: rgba(242,139,130,0.22); color: var(--red); }
+.spacer { flex: 1; }
+.pill {
+  font-family: var(--mono); font-size: 10.5px; color: var(--text-1);
+  background: var(--bg-2); border: 1px solid var(--border); border-radius: 4px;
+  padding: 2px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 230px; flex-shrink: 1;
+}
+
+.workspace { flex: 1; display: flex; min-height: 0; }
+
+/* Left Device Viewport */
+.device-pane {
+  width: 40%; min-width: 260px; max-width: 72%;
+  display: flex; flex-direction: column; background: #121316;
+  border-right: 1px solid var(--border);
+}
+.pane-bar {
+  height: 30px; flex: 0 0 30px; display: flex; align-items: center; gap: 6px;
+  padding: 0 8px; background: var(--bg-1); border-bottom: 1px solid var(--border);
+  font-size: 11px; color: var(--text-1);
+}
+.stage-wrap {
+  flex: 1; min-height: 0; overflow: auto; display: flex; align-items: center; justify-content: center;
+  padding: 14px; position: relative;
+  background-image:
+    linear-gradient(45deg, #191b1f 25%, transparent 25%),
+    linear-gradient(-45deg, #191b1f 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #191b1f 75%),
+    linear-gradient(-45deg, transparent 75%, #191b1f 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
+.device-frame {
+  position: relative; display: inline-block; line-height: 0;
+  border: 1px solid var(--border); box-shadow: 0 10px 30px rgba(0,0,0,0.55);
+  background: #000; outline: none;
+}
+.device-frame.pick-mode { cursor: crosshair; }
+.device-frame img {
+  display: block; max-width: 100%; max-height: calc(100vh - 130px);
+  width: auto; height: auto; image-rendering: auto; user-select: none;
+}
+.device-frame canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none;
+}
+.device-footer {
+  height: 26px; flex: 0 0 26px; display: flex; align-items: center; gap: 10px;
+  padding: 0 10px; background: var(--bg-1); border-top: 1px solid var(--border);
+  font-family: var(--mono); font-size: 10.5px; color: var(--text-1);
+}
+
+/* Draggable splitter */
+.splitter {
+  width: 4px; flex: 0 0 4px; cursor: col-resize; background: transparent;
+  margin-left: -2px; margin-right: -2px; z-index: 10;
+}
+.splitter:hover, .splitter.dragging { background: var(--accent); }
+
+/* Right DevTools Panels */
+.tools-pane { flex: 1; min-width: 340px; display: flex; flex-direction: column; min-height: 0; background: var(--bg-0); }
+.panel { display: none; flex: 1; min-height: 0; flex-direction: column; }
+.panel.active { display: flex; }
+
+/* Elements Panel */
+.el-split { flex: 1; display: flex; min-height: 0; }
+.dom-pane { flex: 1.15; min-width: 220px; display: flex; flex-direction: column; border-right: 1px solid var(--border); min-height: 0; }
+.dom-tree { flex: 1; overflow: auto; padding: 6px 4px; font-family: var(--mono); font-size: 11.5px; }
+.dom-row {
+  display: flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 3px;
+  cursor: pointer; white-space: nowrap;
+}
+.dom-row:hover { background: rgba(138, 180, 248, 0.08); }
+.dom-row.selected { background: rgba(138, 180, 248, 0.2); }
+.dom-row.match { outline: 1px solid var(--amber); }
+.twisty {
+  width: 12px; display: inline-block; text-align: center; color: var(--text-2);
+  font-size: 9px; flex-shrink: 0;
+}
+.t-tag { color: var(--tag); }
+.t-attr { color: var(--attr); }
+.t-val { color: var(--val); }
+.t-txt { color: var(--text-1); font-style: italic; }
+.hint-tag {
+  font-size: 9.5px; padding: 0 4px; border-radius: 3px;
+  background: rgba(197, 138, 249, 0.16); color: var(--purple); border: 1px solid rgba(197, 138, 249, 0.3);
+}
+
+.style-pane { flex: 0.95; min-width: 250px; display: flex; flex-direction: column; min-height: 0; overflow: auto; background: var(--bg-1); }
+.sec { border-bottom: 1px solid var(--border); padding: 8px 10px; }
+.sec-title {
+  font-size: 10.5px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px;
+  color: var(--text-1); margin-bottom: 6px; display: flex; align-items: center; justify-content: space-between;
+}
+
+/* Chrome Box Model Diagram */
+.box-model {
+  display: flex; justify-content: center; padding: 4px 0; font-family: var(--mono); font-size: 10px;
+}
+.bm-layer {
+  position: relative; border: 1px dashed rgba(255,255,255,0.22);
+  padding: 14px 22px; text-align: center;
+}
+.bm-lbl { position: absolute; top: 1px; left: 4px; font-size: 9px; opacity: 0.78; }
+.bm-t { position: absolute; top: 1px; left: 50%; transform: translateX(-50%); }
+.bm-b { position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%); }
+.bm-l { position: absolute; left: 4px; top: 50%; transform: translateY(-50%); }
+.bm-r { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); }
+.bm-margin { background: rgba(246, 178, 107, 0.20); color: #f6b26b; }
+.bm-border { background: rgba(255, 229, 153, 0.20); color: #ffe599; border-style: solid; }
+.bm-padding { background: rgba(147, 196, 125, 0.22); color: #93c47d; }
+.bm-content {
+  background: rgba(111, 168, 220, 0.28); color: #e8eaed; border: 1px solid rgba(111, 168, 220, 0.6);
+  padding: 5px 10px; min-width: 78px;
+}
+
+.hint-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.hint-field { display: flex; flex-direction: column; gap: 2px; }
+.hint-field label { font-family: var(--mono); font-size: 10px; color: var(--purple); }
+.inline-form { display: flex; gap: 4px; margin-top: 6px; }
+.inline-form input { flex: 1; min-width: 0; font-family: var(--mono); }
+.kv-list { font-family: var(--mono); font-size: 11px; max-height: 280px; overflow: auto; }
+.kv-row { display: flex; gap: 8px; padding: 2px 0; border-bottom: 1px solid rgba(255,255,255,0.03); }
+.kv-k { color: var(--attr); min-width: 120px; flex-shrink: 0; }
+.kv-v { color: var(--text-0); overflow-wrap: anywhere; }
+
+/* KPI Cards & Tables */
+.kpi-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+  gap: 8px; padding: 10px; border-bottom: 1px solid var(--border); background: var(--bg-1);
+}
+.kpi {
+  background: var(--bg-2); border: 1px solid var(--border); border-radius: 6px; padding: 7px 9px;
+}
+.kpi-lbl { font-size: 10px; color: var(--text-1); text-transform: uppercase; letter-spacing: 0.4px; }
+.kpi-val { font-family: var(--mono); font-size: 15px; font-weight: 600; margin-top: 2px; color: var(--text-0); }
+.kpi-sub { font-family: var(--mono); font-size: 10px; color: var(--text-2); margin-top: 1px; }
+
+.scroll-body { flex: 1; overflow: auto; padding: 10px; min-height: 0; }
+table.dt {
+  width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11px;
+}
+table.dt th {
+  text-align: left; font-weight: 600; color: var(--text-1); padding: 5px 7px;
+  border-bottom: 1px solid var(--border); background: var(--bg-1); position: sticky; top: 0;
+}
+table.dt td { padding: 4px 7px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+table.dt tr:hover td { background: rgba(138,180,248,0.07); cursor: pointer; }
+table.dt tr.selected td { background: rgba(138,180,248,0.18); }
+
+.badge {
+  display: inline-block; padding: 1px 5px; border-radius: 3px; font-size: 10px; font-weight: 600;
+}
+.b-green { background: rgba(129,201,149,0.18); color: var(--green); }
+.b-red { background: rgba(242,139,130,0.18); color: var(--red); }
+.b-cyan { background: rgba(120,217,236,0.18); color: var(--cyan); }
+.b-amber { background: rgba(253,214,99,0.18); color: var(--amber); }
+.b-purple { background: rgba(197,138,249,0.18); color: var(--purple); }
+.b-muted { background: var(--bg-3); color: var(--text-1); }
+
+/* Performance Timeline & Waterfall */
+.chart-box {
+  background: var(--bg-1); border-bottom: 1px solid var(--border); padding: 8px 10px;
+}
+#profCanvas { width: 100%; height: 140px; display: block; cursor: pointer; background: var(--bg-0); border: 1px solid var(--border); border-radius: 4px; }
+.legend { display: flex; gap: 12px; font-size: 10.5px; color: var(--text-1); margin-top: 5px; align-items: center; }
+.leg-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 4px; }
+.wf-row { display: grid; grid-template-columns: 150px 1fr 78px; align-items: center; gap: 8px; padding: 3px 0; font-family: var(--mono); font-size: 11px; }
+.wf-track { height: 10px; background: var(--bg-2); border-radius: 3px; overflow: hidden; }
+.wf-bar { height: 100%; border-radius: 3px; min-width: 2px; }
+.hint-banner {
+  background: rgba(253, 214, 99, 0.10); border: 1px solid rgba(253, 214, 99, 0.35);
+  color: var(--amber); border-radius: 5px; padding: 6px 9px; margin-bottom: 6px;
+  font-family: var(--mono); font-size: 11px;
+}
+
+/* Memory Bars */
+.mem-card {
+  background: var(--bg-1); border: 1px solid var(--border); border-radius: 6px;
+  padding: 10px 12px; margin-bottom: 10px;
+}
+.mem-card h4 { margin: 0 0 8px 0; font-size: 11.5px; color: var(--text-0); display: flex; justify-content: space-between; }
+.prog { height: 14px; background: var(--bg-2); border-radius: 4px; overflow: hidden; position: relative; border: 1px solid var(--border); }
+.prog-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--purple)); transition: width 0.2s; }
+.prog-fill.warn { background: linear-gradient(90deg, var(--amber), #f29766); }
+.prog-fill.crit { background: var(--red); }
+.prog-peak { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--amber); }
+
+/* Console */
+.console-log { flex: 1; overflow: auto; padding: 8px 10px; font-family: var(--mono); font-size: 11.5px; }
+.c-line { padding: 3px 6px; border-bottom: 1px solid rgba(255,255,255,0.04); white-space: pre-wrap; word-break: break-word; }
+.c-line.in { color: var(--accent); }
+.c-line.err { color: var(--red); background: rgba(242,139,130,0.08); }
+.c-line.out { color: var(--text-0); }
+.console-input-bar {
+  display: flex; align-items: center; gap: 6px; padding: 6px 10px;
+  background: var(--bg-1); border-top: 1px solid var(--border);
+}
+.console-input-bar input { flex: 1; font-family: var(--mono); font-size: 12px; padding: 5px 8px; }
+
+/* AI Diagnostics */
+pre.json-view {
+  margin: 0; padding: 10px; background: var(--bg-1); border: 1px solid var(--border);
+  border-radius: 6px; font-family: var(--mono); font-size: 11px; overflow: auto;
+  max-height: calc(100vh - 230px); color: #cbd5e1; white-space: pre-wrap; word-break: break-word;
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- Top Chrome-style DevTools Toolbar -->
+  <div class="topbar">
+    <div class="brand">
+      <span id="connDot" class="brand-dot"></span>
+      <span>Aster DevTools</span>
+    </div>
+    <button id="btnPick" title="Inspect element on live screen (Ctrl/Cmd+Shift+C)">&#9654; Pick</button>
+    <div class="tabs" id="tabBar">
+      <button class="tab active" data-tab="elements">Elements</button>
+      <button class="tab" data-tab="layers">Layers <span id="badgeLayers" class="tab-badge">0</span></button>
+      <button class="tab" data-tab="performance">Performance <span id="badgeFrames" class="tab-badge">0</span></button>
+      <button class="tab" data-tab="memory">Memory</button>
+      <button class="tab" data-tab="console">Console <span id="badgeConsole" class="tab-badge">0</span></button>
+      <button class="tab" data-tab="ai">AI Diagnostics</button>
+    </div>
+    <div class="spacer"></div>
+    <button id="btnResume" style="display:none" class="active">&#9654; Resume</button>
+    <select id="selViewport" title="Resize Meditation viewport">
+      <option value="">Viewport...</option>
+      <option value="320x240">320×240 (MCU)</option>
+      <option value="480x320">480×320 (Small)</option>
+      <option value="800x480">800×480 (HMI)</option>
+      <option value="1024x600">1024×600 (Panel)</option>
+      <option value="1280x720">1280×720 (720p)</option>
+    </select>
+    <button id="btnCapture" title="Download full PNG screenshot">PNG</button>
+    <span id="targetPill" class="pill">connecting...</span>
+  </div>
+
+  <div class="workspace">
+    <!-- Left: Live Meditation / Remote Device Screen -->
+    <div class="device-pane" id="devicePane">
+      <div class="pane-bar">
+        <strong style="color:var(--text-0)">Live Screen</strong>
+        <button id="btnOvBox" class="active" title="Show selected/hovered element box model">Box</button>
+        <button id="btnOvLayers" title="Overlay compositor layers on screen">Layers</button>
+        <button id="btnOvDamage" title="Overlay last frame present regions">Damage</button>
+        <div class="spacer"></div>
+        <button id="btnStream" class="active" title="Toggle live screencast push">Live</button>
+        <button id="btnSnapNow" title="Force single frame refresh">&#8635;</button>
+      </div>
+      <div class="stage-wrap">
+        <div class="device-frame" id="deviceFrame" tabindex="0">
+          <img id="screenImg" alt="Remote Aster Viewport">
+          <canvas id="overlayCanvas"></canvas>
+        </div>
+      </div>
+      <div class="device-footer">
+        <span id="coordReadout">x:- y:-</span>
+        <span id="screenInfo">0×0</span>
+        <span class="spacer"></span>
+        <span id="interactMode">Mode: Remote Input</span>
+      </div>
+    </div>
+
+    <div class="splitter" id="splitter"></div>
+
+    <!-- Right: DevTools Panels -->
+    <div class="tools-pane">
+      <!-- 1. Elements & Styles -->
+      <section class="panel active" id="panel-elements">
+        <div class="pane-bar">
+          <input id="domSearch" placeholder="Find by CSS selector (e.g. #card, button, .panel)..." style="flex:1;max-width:340px">
+          <button id="btnDomFind">Find</button>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input id="chkDomText" type="checkbox"> Text</label>
+          <div class="spacer"></div>
+          <button id="btnDomRefresh">&#8635; Refresh DOM</button>
+        </div>
+        <div class="el-split">
+          <div class="dom-pane">
+            <div class="dom-tree" id="domTree"></div>
+          </div>
+          <div class="style-pane">
+            <div class="sec">
+              <div class="sec-title"><span>Box Model</span><span id="selNodeLabel" class="mono" style="color:var(--accent);text-transform:none">none</span></div>
+              <div class="box-model" id="boxModelView"><span style="color:var(--text-2)">Select a node</span></div>
+            </div>
+            <div class="sec">
+              <div class="sec-title"><span>Aster Hints (--aster-*)</span><span style="font-size:10px;color:var(--text-2)">live</span></div>
+              <div class="hint-grid">
+                <div class="hint-field"><label>--aster-layer</label><select id="hLayer"><option value="auto">auto</option><option value="force">force</option><option value="none">none</option><option value="page">page</option></select></div>
+                <div class="hint-field"><label>--aster-item</label><select id="hItem"><option value="none">none</option><option value="card">card</option><option value="static">static</option></select></div>
+                <div class="hint-field"><label>--aster-isolation</label><select id="hIso"><option value="none">none</option><option value="layout">layout</option><option value="paint">paint</option><option value="strict">strict</option></select></div>
+                <div class="hint-field"><label>--aster-surface</label><select id="hSurf"><option value="auto">auto</option><option value="hw">hw</option><option value="cpu">cpu</option></select></div>
+              </div>
+            </div>
+            <div class="sec">
+              <div class="sec-title"><span>Live Inline Style</span></div>
+              <div id="inlineText" class="mono" style="font-size:11px;color:var(--val);word-break:break-all;margin-bottom:4px"></div>
+              <div class="inline-form">
+                <input id="inProp" placeholder="property">
+                <input id="inVal" placeholder="value">
+                <button id="btnSetStyle">Apply</button>
+              </div>
+              <div class="inline-form" style="margin-top:5px">
+                <input id="inAttrName" placeholder="attribute">
+                <input id="inAttrVal" placeholder="value (blank=del)">
+                <button id="btnSetAttr">Set</button>
+              </div>
+            </div>
+            <div class="sec" style="flex:1">
+              <div class="sec-title">
+                <span>Computed Styles</span>
+                <label style="display:flex;align-items:center;gap:4px;text-transform:none;font-weight:400;cursor:pointer">
+                  <input id="chkNonDefault" type="checkbox"> Non-default
+                </label>
+              </div>
+              <input id="styleFilter" placeholder="Filter properties..." style="width:100%;margin-bottom:6px">
+              <div class="kv-list" id="computedList"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Layers -->
+      <section class="panel" id="panel-layers">
+        <div class="pane-bar">
+          <button id="btnLayersRefresh">&#8635; Refresh</button>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input id="chkLayersAuto" type="checkbox"> Auto-sync on frame</label>
+          <div class="spacer"></div>
+          <span id="layerDamageReason" class="mono"></span>
+        </div>
+        <div class="kpi-grid" id="layerKpis"></div>
+        <div class="scroll-body">
+          <div class="sec-title"><span>Compositor Layers</span></div>
+          <table class="dt" id="layersTable">
+            <thead><tr><th>#</th><th>Kind</th><th>Owner</th><th>Screen Rect</th><th>Surface</th><th>RAM</th><th>Status</th><th>Policy</th></tr></thead>
+            <tbody></tbody>
+          </table>
+          <div class="sec-title" style="margin-top:14px"><span>Aster Item Texture Cache (--aster-item)</span><span id="asterCacheMeta" class="mono"></span></div>
+          <table class="dt" id="cacheTable">
+            <thead><tr><th>Owner</th><th>Kind</th><th>Surface</th><th>Box</th><th>RAM</th><th>State</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- 3. Performance (ASTER_ACC2D_PROF) -->
+      <section class="panel" id="panel-performance">
+        <div class="pane-bar">
+          <button id="btnProfToggle">&#9679; Record</button>
+          <button id="btnProfClear">Clear</button>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input id="chkHotpath" type="checkbox" checked> JS Hotpath</label>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input id="chkFollow" type="checkbox" checked> Follow latest</label>
+          <div class="spacer"></div>
+          <button id="btnProfRefresh">&#8635; Pull Ring</button>
+        </div>
+        <div class="kpi-grid" id="profKpis"></div>
+        <div class="chart-box">
+          <canvas id="profCanvas"></canvas>
+          <div class="legend">
+            <span><i class="leg-dot" style="background:#8ab4f8"></i>Update</span>
+            <span><i class="leg-dot" style="background:#c58af9"></i>Prepare/Paint</span>
+            <span><i class="leg-dot" style="background:#81c995"></i>Render/Gfx</span>
+            <span style="color:var(--amber)">— 16.67ms (60fps)</span>
+            <span style="color:var(--red)">— 33.3ms (30fps)</span>
+            <span class="spacer"></span>
+            <span id="profHintCount" class="mono">Click any bar to inspect</span>
+          </div>
+        </div>
+        <div class="scroll-body" id="profDetail"></div>
+      </section>
+
+      <!-- 4. Memory & VRAM Budget -->
+      <section class="panel" id="panel-memory">
+        <div class="pane-bar">
+          <button id="btnMemRefresh">&#8635; Refresh</button>
+          <button id="btnMemTrim">Trim / GC Now</button>
+          <span id="memTrimMsg" class="mono" style="color:var(--green)"></span>
+        </div>
+        <div class="scroll-body" id="memBody"></div>
+      </section>
+
+      <!-- 5. Console -->
+      <section class="panel" id="panel-console">
+        <div class="pane-bar">
+          <button id="btnConsoleClear">Clear</button>
+          <span class="mono" style="color:var(--text-2)">Safe RT-only preview (never invokes getters)</span>
+        </div>
+        <div class="console-log" id="consoleLog"></div>
+        <div class="console-input-bar">
+          <span class="mono" style="color:var(--accent);font-weight:700">&gt;</span>
+          <input id="consoleInput" placeholder="Evaluate JS in page realm (Enter to run, Up/Down history)...">
+          <button id="btnConsoleEval">Run</button>
+        </div>
+      </section>
+
+      <!-- 6. AI Diagnostics -->
+      <section class="panel" id="panel-ai">
+        <div class="pane-bar">
+          <button id="btnAiRefresh">&#8635; Capture AI Snapshot</button>
+          <button id="btnAiCopyPrompt" class="active">Copy AI Tuning Prompt</button>
+          <button id="btnAiDownload">Download JSON</button>
+          <span id="aiStatus" class="mono" style="color:var(--green)"></span>
+        </div>
+        <div class="scroll-body">
+          <div id="aiHints"></div>
+          <pre class="json-view" id="aiJson">Click "Capture AI Snapshot" to collect unified DOM/Layers/Budget/ASTER_ACC2D_PROF diagnostics.</pre>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const state = {
+    ws: null,
+    nextId: 1,
+    pending: new Map(),
+    hello: null,
+    activeTab: 'elements',
+    pickMode: false,
+    streaming: true,
+    ovBox: true,
+    ovLayers: false,
+    ovDamage: false,
+    viewport: { width: 800, height: 480, dpr: 1 },
+    domRoot: null,
+    collapsed: new Set(),
+    selectedNodeId: 0,
+    selectedBox: null,
+    hoverBox: null,
+    selectedStyle: null,
+    matchedIds: new Set(),
+    layersData: null,
+    selectedLayerIdx: -1,
+    profActive: false,
+    frames: [],
+    selectedFrameSeq: 0,
+    profSummary: null,
+    consoleCount: 0,
+    consoleErrors: 0,
+    cmdHistory: [],
+    cmdHistIdx: -1,
+    aiData: null,
+    lastHitAt: 0,
+  };
+
+  function fmtBytes(n) {
+    if (n == null || isNaN(n)) return '-';
+    if (n >= 1048576) return (n / 1048576).toFixed(2) + ' MiB';
+    if (n >= 1024) return (n / 1024).toFixed(1) + ' KiB';
+    return n + ' B';
+  }
+  function esc(s) {
+    return String(s == null ? '' : s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  /* ---- WebSocket JSON-RPC 2.0 Client ---- */
+  function connect() {
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const ws = new WebSocket(`${proto}//${location.host}/`);
+    state.ws = ws;
+    ws.onopen = async () => {
+      $('connDot').classList.add('ok');
+      try {
+        state.hello = await rpc('Inspector.hello');
+        updateTargetBadge();
+        await rpc('Inspector.subscribe', { events: ['Runtime.console', 'Page', 'Memory.pressure'] });
+        if (state.hello.profilerActive) {
+          state.profActive = true;
+          updateProfButton();
+          await rpc('Inspector.subscribe', { events: ['Profiler.frame'] });
+        }
+        if (state.hello.features && state.hello.features.capture) {
+          await rpc('Page.startScreencast', { maxFps: 12, onlyWhenDirty: true });
+        }
+        await Promise.all([refreshDom(), refreshLayers(), refreshMemory(), refreshProf()]);
+      } catch (e) {
+        appendConsole('err', 'Init error: ' + e.message);
+      }
+    };
+    ws.onclose = () => {
+      $('connDot').classList.remove('ok');
+      $('targetPill').textContent = 'disconnected — retrying...';
+      for (const [, p] of state.pending) p.reject(new Error('disconnected'));
+      state.pending.clear();
+      setTimeout(connect, 1000);
+    };
+    ws.onmessage = ev => {
+      let msg;
+      try { msg = JSON.parse(ev.data); } catch { return; }
+      if ('id' in msg && msg.id != null) {
+        const p = state.pending.get(msg.id);
+        if (p) {
+          state.pending.delete(msg.id);
+          if (msg.error) p.reject(new Error(msg.error.message || 'RPC error'));
+          else p.resolve(msg.result);
+        }
+        return;
+      }
+      handleEvent(msg.method, msg.params);
+    };
+  }
+
+  function rpc(method, params) {
+    return new Promise((resolve, reject) => {
+      if (!state.ws || state.ws.readyState !== 1) return reject(new Error('not connected'));
+      const id = state.nextId++;
+      state.pending.set(id, { resolve, reject });
+      const payload = { jsonrpc: '2.0', id, method };
+      if (params !== undefined) payload.params = params;
+      state.ws.send(JSON.stringify(payload));
+    });
+  }
+
+  function updateTargetBadge() {
+    if (!state.hello) return;
+    const h = state.hello;
+    const vp = h.viewport || { width: 0, height: 0, dpr: 1 };
+    state.viewport = vp;
+    $('targetPill').textContent = `${h.backend} · ${h.videoDriver} · ${vp.width}×${vp.height}@${vp.dpr}x`;
+    $('screenInfo').textContent = `${vp.width}×${vp.height} (${vp.pixelWidth}×${vp.pixelHeight}px)`;
+    $('btnResume').style.display = h.paused ? '' : 'none';
+  }
+
+  function handleEvent(method, params) {
+    if (method === 'Page.screencastFrame') {
+      $('screenImg').src = 'data:image/png;base64,' + params.dataBase64;
+      state.viewport = {
+        width: params.viewportWidth || params.width,
+        height: params.viewportHeight || params.height,
+        dpr: params.dpr || 1,
+        pixelWidth: params.width,
+        pixelHeight: params.height
+      };
+      $('screenInfo').textContent = `${state.viewport.width}×${state.viewport.height} · ${fmtBytes(params.byteLength)}`;
+      requestAnimationFrame(drawOverlay);
+    } else if (method === 'Profiler.frame') {
+      state.frames.push(params);
+      if (state.frames.length > 64) state.frames.shift();
+      $('badgeFrames').textContent = String(state.frames.length);
+      if ($('chkFollow').checked) state.selectedFrameSeq = params.frameSeq;
+      if (state.activeTab === 'performance') {
+        renderProfChart();
+        renderProfDetail();
+      }
+      if ($('chkLayersAuto').checked && state.activeTab === 'layers') refreshLayers();
+    } else if (method === 'Runtime.console') {
+      appendConsole(params.level === 'error' ? 'err' : 'out', params.text);
+    } else if (method === 'Page.navigated') {
+      appendConsole('out', '[navigated] ' + (params.url || ''));
+      refreshDom();
+      refreshLayers();
+    } else if (method === 'Memory.pressure') {
+      appendConsole('err', `[Memory.pressure] heap ${fmtBytes(params.heap.liveBytes)} / ${fmtBytes(params.heap.limitBytes)} (${params.heap.utilizationPct.toFixed(1)}%)`);
+      if (state.activeTab === 'memory') renderMemory(params);
+    }
+  }
+
+  /* ---- Live Viewport Overlay (Chrome Box Model + Layers + Damage) ---- */
+  function drawBoxHighlight(ctx, box, scaleX, scaleY, isHover) {
+    if (!box || !box.viewportRect) return;
+    const r = box.viewportRect;
+    if (!r.width && !r.height) return;
+    const m = box.margin || [0,0,0,0];
+    const b = box.border || [0,0,0,0];
+    const p = box.padding || [0,0,0,0];
+
+    const bx = r.x * scaleX, by = r.y * scaleY, bw = r.width * scaleX, bh = r.height * scaleY;
+    // Margin (orange)
+    ctx.fillStyle = isHover ? 'rgba(246,178,107,0.28)' : 'rgba(246,178,107,0.34)';
+    ctx.fillRect(bx - m[3]*scaleX, by - m[0]*scaleY, bw + (m[1]+m[3])*scaleX, bh + (m[0]+m[2])*scaleY);
+    // Border (amber)
+    ctx.fillStyle = 'rgba(255,229,153,0.38)';
+    ctx.fillRect(bx, by, bw, bh);
+    // Padding (green)
+    const px = bx + b[3]*scaleX, py = by + b[0]*scaleY;
+    const pw = Math.max(0, bw - (b[1]+b[3])*scaleX), ph = Math.max(0, bh - (b[0]+b[2])*scaleY);
+    ctx.fillStyle = 'rgba(147,196,125,0.38)';
+    ctx.fillRect(px, py, pw, ph);
+    // Content (blue)
+    const cx = px + p[3]*scaleX, cy = py + p[0]*scaleY;
+    const cw = Math.max(0, pw - (p[1]+p[3])*scaleX), ch = Math.max(0, ph - (p[0]+p[2])*scaleY);
+    ctx.fillStyle = 'rgba(111,168,220,0.44)';
+    ctx.fillRect(cx, cy, cw, ch);
+    ctx.strokeStyle = isHover ? '#8ab4f8' : '#c58af9';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(bx + 0.5, by + 0.5, Math.max(1, bw - 1), Math.max(1, bh - 1));
+
+    // Floating Chrome-style tooltip
+    const label = `${box.hint || '#node'}  ${Math.round(r.width)}×${Math.round(r.height)}`;
+    ctx.font = '11px ui-monospace, Menlo, monospace';
+    const tw = ctx.measureText(label).width + 10;
+    const th = 18;
+    const tx = Math.max(2, Math.min(ctx.canvas.width - tw - 2, bx));
+    const ty = by >= th + 4 ? by - th - 3 : Math.min(ctx.canvas.height - th - 2, by + bh + 3);
+    ctx.fillStyle = 'rgba(24,25,28,0.92)';
+    ctx.fillRect(tx, ty, tw, th);
+    ctx.strokeStyle = '#3c4043';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(tx + 0.5, ty + 0.5, tw - 1, th - 1);
+    ctx.fillStyle = '#e8eaed';
+    ctx.fillText(label, tx + 5, ty + 13);
+  }
+
+  function drawOverlay() {
+    const img = $('screenImg');
+    const cvs = $('overlayCanvas');
+    const w = img.clientWidth || 0;
+    const h = img.clientHeight || 0;
+    if (!w || !h) return;
+    if (cvs.width !== w || cvs.height !== h) { cvs.width = w; cvs.height = h; }
+    const ctx = cvs.getContext('2d');
+    ctx.clearRect(0, 0, w, h);
+
+    const vw = state.viewport.width || 1, vh = state.viewport.height || 1;
+    const pw = state.viewport.pixelWidth || vw, ph = state.viewport.pixelHeight || vh;
+    const cssSX = w / vw, cssSY = h / vh;
+    const pxSX = w / pw, pxSY = h / ph;
+
+    // 1. Compositor Layers overlay
+    if (state.ovLayers && state.layersData && state.layersData.layers) {
+      state.layersData.layers.forEach((L, idx) => {
+        const r = L.screenRect;
+        if (!r || !r.width || !r.height) return;
+        const x = r.x * pxSX, y = r.y * pxSY, rw = r.width * pxSX, rh = r.height * pxSY;
+        const color = L.isBase ? '#8ab4f8' : (L.hwBacked ? '#78d9ec' : (L.surfaceHit ? '#81c995' : '#f28b82'));
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = idx === state.selectedLayerIdx ? 2.5 : 1.5;
+        if (L.skipOccluded) ctx.setLineDash([4, 3]);
+        ctx.strokeRect(x + 0.5, y + 0.5, Math.max(1, rw - 1), Math.max(1, rh - 1));
+        ctx.fillStyle = idx === state.selectedLayerIdx ? 'rgba(138,180,248,0.16)' : 'rgba(0,0,0,0.03)';
+        ctx.fillRect(x, y, rw, rh);
+        const tag = `L${idx} ${L.kind}${L.surfaceHit ? ' HIT' : ''}${L.hwBacked ? ' HW' : ''}`;
+        ctx.font = '10px ui-monospace, Menlo, monospace';
+        const tw = ctx.measureText(tag).width + 6;
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, tw, 14);
+        ctx.fillStyle = '#111';
+        ctx.fillText(tag, x + 3, y + 10);
+        ctx.restore();
+      });
+    }
+
+    // 2. Present / Damage regions overlay
+    if (state.ovDamage && state.layersData && state.layersData.damage) {
+      ctx.save();
+      ctx.strokeStyle = '#c58af9';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 3]);
+      for (const r of (state.layersData.damage.presentRegions || [])) {
+        ctx.strokeRect(r.x * pxSX + 1, r.y * pxSY + 1, Math.max(1, r.width * pxSX - 2), Math.max(1, r.height * pxSY - 2));
+      }
+      ctx.restore();
+    }
+
+    // 3. Box model overlay
+    if (state.ovBox) {
+      if (state.selectedBox) drawBoxHighlight(ctx, state.selectedBox, cssSX, cssSY, false);
+      if (state.hoverBox && (!state.selectedBox || state.hoverBox.nodeId !== state.selectedBox.nodeId)) {
+        drawBoxHighlight(ctx, state.hoverBox, cssSX, cssSY, true);
+      }
+    }
+  }
+
+  /* ---- Viewport Mouse / Wheel / Keyboard Interaction ---- */
+  function clientToCss(ev) {
+    const rect = $('screenImg').getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const x = ((ev.clientX - rect.left) / rect.width) * (state.viewport.width || 1);
+    const y = ((ev.clientY - rect.top) / rect.height) * (state.viewport.height || 1);
+    return { x: Math.max(0, x), y: Math.max(0, y) };
+  }
+
+  $('deviceFrame').addEventListener('mousemove', async ev => {
+    const pt = clientToCss(ev);
+    if (!pt) return;
+    $('coordReadout').textContent = `x:${Math.round(pt.x)} y:${Math.round(pt.y)}`;
+    if (!state.pickMode) return;
+    const now = performance.now();
+    if (now - state.lastHitAt < 45) return;
+    state.lastHitAt = now;
+    try {
+      const hit = await rpc('DOM.hitTest', { x: pt.x, y: pt.y });
+      if (hit && hit.hits && hit.hits.length) {
+        const topId = hit.hits[0].nodeId;
+        if (!state.hoverBox || state.hoverBox.nodeId !== topId) {
+          state.hoverBox = await rpc('DOM.getBoxModel', { nodeId: topId });
+          drawOverlay();
+        }
+      }
+    } catch {}
+  });
+
+  $('deviceFrame').addEventListener('mouseleave', () => {
+    if (state.hoverBox) { state.hoverBox = null; drawOverlay(); }
+  });
+
+  $('deviceFrame').addEventListener('click', async ev => {
+    const pt = clientToCss(ev);
+    if (!pt) return;
+    if (state.pickMode) {
+      ev.preventDefault();
+      try {
+        const hit = await rpc('DOM.hitTest', { x: pt.x, y: pt.y });
+        if (hit && hit.hits && hit.hits.length) {
+          setPickMode(false);
+          switchTab('elements');
+          await selectNode(hit.hits[0].nodeId);
+        }
+      } catch {}
+    } else {
+      $('deviceFrame').focus();
+      try {
+        await rpc('Input.dispatch', { type: 'click', x: pt.x, y: pt.y });
+        setTimeout(() => { refreshDom(); refreshLayers(); }, 120);
+      } catch {}
+    }
+  });
+
+  $('deviceFrame').addEventListener('wheel', async ev => {
+    if (state.pickMode) return;
+    const pt = clientToCss(ev);
+    if (!pt) return;
+    ev.preventDefault();
+    try {
+      await rpc('Input.dispatch', { type: 'wheel', x: pt.x, y: pt.y, deltaX: ev.deltaX, deltaY: ev.deltaY });
+    } catch {}
+  }, { passive: false });
+
+  $('deviceFrame').addEventListener('keydown', async ev => {
+    if (state.pickMode) return;
+    if (ev.key.length === 1 && !ev.ctrlKey && !ev.metaKey && !ev.altKey) {
+      await rpc('Input.dispatch', { type: 'text', text: ev.key }).catch(() => {});
+    } else {
+      await rpc('Input.dispatch', { type: 'key', action: 'press', key: ev.key, code: ev.code }).catch(() => {});
+    }
+    ev.preventDefault();
+  });
+
+  function setPickMode(on) {
+    state.pickMode = on;
+    $('btnPick').classList.toggle('active', on);
+    $('deviceFrame').classList.toggle('pick-mode', on);
+    $('interactMode').textContent = on ? 'Mode: Pick Element (hover & click)' : 'Mode: Remote Input';
+    if (!on) { state.hoverBox = null; drawOverlay(); }
+  }
+  $('btnPick').onclick = () => setPickMode(!state.pickMode);
+  window.addEventListener('keydown', ev => {
+    if ((ev.metaKey || ev.ctrlKey) && ev.shiftKey && ev.key.toLowerCase() === 'c') {
+      ev.preventDefault();
+      setPickMode(!state.pickMode);
+    }
+  });
+
+  /* ---- DOM & Styles Panel ---- */
+  async function refreshDom() {
+    try {
+      const res = await rpc('DOM.getDocument', {
+        depth: 10, maxNodes: 1024, includeText: $('chkDomText').checked, includeBox: true, includeAsterHints: true
+      });
+      state.domRoot = res.root;
+      renderDomTree();
+      if (state.selectedNodeId) await selectNode(state.selectedNodeId, true);
+    } catch {}
+  }
+
+  function renderDomTree() {
+    const host = $('domTree');
+    host.innerHTML = '';
+    if (!state.domRoot) return;
+    const frag = document.createDocumentFragment();
+    function walk(node, depth) {
+      const hasKids = node.children && node.children.length > 0;
+      const isCol = state.collapsed.has(node.nodeId);
+      const row = document.createElement('div');
+      row.className = 'dom-row' +
+        (node.nodeId === state.selectedNodeId ? ' selected' : '') +
+        (state.matchedIds.has(node.nodeId) ? ' match' : '');
+      row.style.paddingLeft = (6 + depth * 14) + 'px';
+
+      const tw = document.createElement('span');
+      tw.className = 'twisty';
+      tw.textContent = hasKids ? (isCol ? '▶' : '▼') : '';
+      tw.onclick = e => {
+        e.stopPropagation();
+        if (!hasKids) return;
+        if (state.collapsed.has(node.nodeId)) state.collapsed.delete(node.nodeId);
+        else state.collapsed.add(node.nodeId);
+        renderDomTree();
+      };
+      row.appendChild(tw);
+
+      const content = document.createElement('span');
+      if (node.tag) {
+        let html = `<span class="t-tag">&lt;${esc(node.tag)}</span>`;
+        const attrs = node.attributes || {};
+        for (const [k, v] of Object.entries(attrs)) {
+          if (k === 'style' && v.length > 36) {
+            html += ` <span class="t-attr">${esc(k)}</span>=<span class="t-val">"${esc(v.slice(0, 36))}…"</span>`;
+          } else {
+            html += ` <span class="t-attr">${esc(k)}</span>=<span class="t-val">"${esc(v)}"</span>`;
+          }
+        }
+        html += `<span class="t-tag">&gt;</span>`;
+        if (node.asterHints) {
+          const h = node.asterHints;
+          const tags = [];
+          if (h.layer && h.layer !== 'auto') tags.push('layer:' + h.layer);
+          if (h.item && h.item !== 'none') tags.push('item:' + h.item);
+          if (h.isolation && h.isolation !== 'none') tags.push('iso:' + h.isolation);
+          if (tags.length) html += ` <span class="hint-tag">${esc(tags.join(' '))}</span>`;
+        }
+        content.innerHTML = html;
+      } else {
+        content.innerHTML = `<span class="t-txt">"${esc((node.text || '').trim())}"</span>`;
+      }
+      row.appendChild(content);
+      row.onclick = () => selectNode(node.nodeId);
+      row.onmouseenter = async () => {
+        if (!state.ovBox) return;
+        try {
+          state.hoverBox = await rpc('DOM.getBoxModel', { nodeId: node.nodeId });
+          drawOverlay();
+        } catch {}
+      };
+      row.onmouseleave = () => { state.hoverBox = null; drawOverlay(); };
+      frag.appendChild(row);
+      if (hasKids && !isCol) {
+        for (const ch of node.children) walk(ch, depth + 1);
+      }
+    }
+    walk(state.domRoot, 0);
+    host.appendChild(frag);
+  }
+
+  async function selectNode(nodeId, silent) {
+    state.selectedNodeId = nodeId;
+    if (!silent) renderDomTree();
+    try {
+      const [box, style] = await Promise.all([
+        rpc('DOM.getBoxModel', { nodeId }),
+        rpc('CSS.getComputedStyle', { nodeId, nonDefaultOnly: $('chkNonDefault').checked }).catch(() => null)
+      ]);
+      state.selectedBox = box;
+      state.selectedStyle = style;
+      $('selNodeLabel').textContent = `#${nodeId} ${box.hint || ''}`;
+      renderBoxModel(box);
+      renderStyles(style);
+      drawOverlay();
+    } catch {}
+  }
+
+  function renderBoxModel(b) {
+    if (!b || !b.laidOut) {
+      $('boxModelView').innerHTML = '<span style="color:var(--text-2)">Not laid out</span>';
+      return;
+    }
+    const fmt = v => (v == null || Math.abs(v) < 0.01) ? '-' : Math.round(v * 10) / 10;
+    const m = b.margin || [0,0,0,0], bd = b.border || [0,0,0,0], p = b.padding || [0,0,0,0];
+    const cw = Math.round((b.content ? b.content.width : 0) * 10) / 10;
+    const ch = Math.round((b.content ? b.content.height : 0) * 10) / 10;
+    $('boxModelView').innerHTML = `
+      <div class="bm-layer bm-margin"><span class="bm-lbl">margin</span>
+        <span class="bm-t">${fmt(m[0])}</span><span class="bm-r">${fmt(m[1])}</span><span class="bm-b">${fmt(m[2])}</span><span class="bm-l">${fmt(m[3])}</span>
+        <div class="bm-layer bm-border"><span class="bm-lbl">border</span>
+          <span class="bm-t">${fmt(bd[0])}</span><span class="bm-r">${fmt(bd[1])}</span><span class="bm-b">${fmt(bd[2])}</span><span class="bm-l">${fmt(bd[3])}</span>
+          <div class="bm-layer bm-padding"><span class="bm-lbl">padding</span>
+            <span class="bm-t">${fmt(p[0])}</span><span class="bm-r">${fmt(p[1])}</span><span class="bm-b">${fmt(p[2])}</span><span class="bm-l">${fmt(p[3])}</span>
+            <div class="bm-content">${cw} × ${ch}</div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function renderStyles(s) {
+    if (!s) {
+      $('inlineText').textContent = '';
+      $('computedList').innerHTML = '<span style="color:var(--text-2)">No computed style</span>';
+      return;
+    }
+    const h = s.asterHints || {};
+    $('hLayer').value = h.layer || 'auto';
+    $('hItem').value = h.item || 'none';
+    $('hIso').value = h.isolation || 'none';
+    $('hSurf').value = h.surface || 'auto';
+    $('inlineText').textContent = s.inlineStyle ? `style="${s.inlineStyle}"` : '(no inline style)';
+    filterComputedList();
+  }
+
+  function filterComputedList() {
+    const s = state.selectedStyle;
+    const host = $('computedList');
+    if (!s || !s.properties) { host.innerHTML = ''; return; }
+    const q = $('styleFilter').value.trim().toLowerCase();
+    let html = '';
+    for (const [k, v] of Object.entries(s.properties)) {
+      if (q && !k.toLowerCase().includes(q) && !String(v).toLowerCase().includes(q)) continue;
+      html += `<div class="kv-row"><span class="kv-k">${esc(k)}</span><span class="kv-v">${esc(v)}</span></div>`;
+    }
+    host.innerHTML = html || '<span style="color:var(--text-2)">No matching properties</span>';
+  }
+
+  async function applyInlineProp(prop, val) {
+    if (!state.selectedNodeId || !prop) return;
+    try {
+      await rpc('CSS.setInlineStyle', { nodeId: state.selectedNodeId, property: prop, value: val });
+      await Promise.all([selectNode(state.selectedNodeId, true), refreshDom(), refreshLayers()]);
+    } catch (e) { appendConsole('err', e.message); }
+  }
+
+  $('hLayer').onchange = e => applyInlineProp('--aster-layer', e.target.value);
+  $('hItem').onchange = e => applyInlineProp('--aster-item', e.target.value);
+  $('hIso').onchange = e => applyInlineProp('--aster-isolation', e.target.value);
+  $('hSurf').onchange = e => applyInlineProp('--aster-surface', e.target.value);
+  $('btnSetStyle').onclick = () => {
+    applyInlineProp($('inProp').value.trim(), $('inVal').value.trim());
+  };
+  $('btnSetAttr').onclick = async () => {
+    if (!state.selectedNodeId) return;
+    const name = $('inAttrName').value.trim();
+    if (!name) return;
+    const v = $('inAttrVal').value;
+    try {
+      await rpc('DOM.setAttribute', { nodeId: state.selectedNodeId, name, value: v === '' ? null : v });
+      await refreshDom();
+    } catch (e) { appendConsole('err', e.message); }
+  };
+  $('styleFilter').oninput = filterComputedList;
+  $('chkNonDefault').onchange = () => { if (state.selectedNodeId) selectNode(state.selectedNodeId, true); };
+  $('chkDomText').onchange = refreshDom;
+  $('btnDomRefresh').onclick = refreshDom;
+  $('btnDomFind').onclick = async () => {
+    const sel = $('domSearch').value.trim();
+    state.matchedIds.clear();
+    if (!sel) { renderDomTree(); return; }
+    try {
+      const res = await rpc('DOM.querySelectorAll', { selector: sel, limit: 64 });
+      for (const id of (res.nodeIds || [])) state.matchedIds.add(id);
+      renderDomTree();
+      if (res.nodeIds && res.nodeIds.length) await selectNode(res.nodeIds[0]);
+    } catch (e) { appendConsole('err', e.message); }
+  };
+  $('domSearch').addEventListener('keydown', e => { if (e.key === 'Enter') $('btnDomFind').click(); });
+
+  /* ---- Layers Panel ---- */
+  async function refreshLayers() {
+    try {
+      const d = await rpc('Layers.getTree');
+      state.layersData = d;
+      const t = d.telemetry || {};
+      const cs = d.compositorStats || {};
+      $('badgeLayers').textContent = String((d.layers || []).length);
+      const totalOps = (t.surfaceHits || 0) + (t.surfaceRenders || 0);
+      const hitPct = totalOps ? ((t.surfaceHits * 100) / totalOps).toFixed(0) + '%' : '-';
+      $('layerDamageReason').textContent = `build=${d.damage?.buildReason || '-'} · render=${d.damage?.renderReason || '-'}`;
+      $('layerKpis').innerHTML = `
+        <div class="kpi"><div class="kpi-lbl">Layers</div><div class="kpi-val">${t.layerCount || 0}</div><div class="kpi-sub">solid=${t.solidLayers||0} direct=${t.directLayers||0} scroll=${t.scrollWindowLayers||0}</div></div>
+        <div class="kpi"><div class="kpi-lbl">Surface Hit Rate</div><div class="kpi-val" style="color:var(--green)">${hitPct}</div><div class="kpi-sub">hit=${t.surfaceHits||0} ren=${t.surfaceRenders||0} snap=${t.fastBaseSnapshots||0}</div></div>
+        <div class="kpi"><div class="kpi-lbl">Layer RAM</div><div class="kpi-val">${fmtBytes(t.liveBytes||0)}</div><div class="kpi-sub">budget ${fmtBytes(t.budgetBytes||0)}</div></div>
+        <div class="kpi"><div class="kpi-lbl">Evictions</div><div class="kpi-val" style="color:${cs.evictions ? 'var(--amber)' : 'var(--text-0)'}">${cs.evictions || 0}</div><div class="kpi-sub">occluded=${t.occludedSkips||0} forced=${t.policyForced||0}</div></div>`;
+
+      const tb = $('layersTable').querySelector('tbody');
+      tb.innerHTML = '';
+      (d.layers || []).forEach((L, idx) => {
+        const tr = document.createElement('tr');
+        if (idx === state.selectedLayerIdx) tr.className = 'selected';
+        const r = L.screenRect || {x:0,y:0,width:0,height:0};
+        const badges = [];
+        if (L.isBase) badges.push('<span class="badge b-purple">BASE</span>');
+        if (L.surfaceHit) badges.push('<span class="badge b-green">HIT</span>');
+        else if (L.kind === 'content') badges.push('<span class="badge b-red">REN</span>');
+        if (L.hwBacked) badges.push('<span class="badge b-cyan">HW</span>');
+        if (L.skipOccluded) badges.push('<span class="badge b-amber">OCC</span>');
+        tr.innerHTML = `<td>${idx}</td><td>${esc(L.kind)}</td><td style="color:var(--accent)">${esc(L.ownerHint || (L.isBase ? '(BaseLayer)' : '-'))}</td>
+          <td>${r.x},${r.y} ${r.width}×${r.height}</td><td>${L.surfaceWidth}×${L.surfaceHeight}</td>
+          <td>${fmtBytes(L.bytes)}</td><td>${badges.join(' ') || '-'}</td><td>${esc(L.policy)}</td>`;
+        tr.onclick = () => {
+          state.selectedLayerIdx = idx;
+          state.ovLayers = true;
+          $('btnOvLayers').classList.add('active');
+          renderLayersSelection();
+          drawOverlay();
+          if (L.ownerNodeId) selectNode(L.ownerNodeId, true);
+        };
+        tb.appendChild(tr);
+      });
+      if (!(d.layers || []).length) {
+        tb.innerHTML = '<tr><td colspan="8" style="color:var(--text-2);text-align:center;padding:12px">Single-target fast path (no promoted compositor layers this frame)</td></tr>';
+      }
+
+      const ac = d.asterCache || { totalEntries: 0, liveBytes: 0, entries: [] };
+      $('asterCacheMeta').textContent = `${ac.totalEntries} entries · ${fmtBytes(ac.liveBytes)}`;
+      const ctb = $('cacheTable').querySelector('tbody');
+      ctb.innerHTML = '';
+      for (const e of (ac.entries || [])) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td style="color:var(--accent)">${esc(e.ownerHint || '-')}</td><td>${esc(e.kind)}</td>
+          <td>${esc(e.surfaceMode)} ${e.hwBacked ? '<span class="badge b-cyan">HW</span>' : ''}</td>
+          <td>${Math.round(e.box.width)}×${Math.round(e.box.height)}</td><td>${fmtBytes(e.bytes)}</td>
+          <td>${e.spliced ? 'spliced' : (e.directInScene ? 'direct' : 'warm')}</td>`;
+        tr.onclick = () => { if (e.ownerNodeId) { switchTab('elements'); selectNode(e.ownerNodeId); } };
+        ctb.appendChild(tr);
+      }
+      if (!(ac.entries || []).length) {
+        ctb.innerHTML = '<tr><td colspan="6" style="color:var(--text-2);text-align:center;padding:10px">No --aster-item: card/static entries cached</td></tr>';
+      }
+      drawOverlay();
+    } catch {}
+  }
+  function renderLayersSelection() {
+    $('layersTable').querySelectorAll('tbody tr').forEach((tr, i) => {
+      tr.classList.toggle('selected', i === state.selectedLayerIdx);
+    });
+  }
+  $('btnLayersRefresh').onclick = refreshLayers;
+
+  /* ---- Performance (ASTER_ACC2D_PROF) Panel ---- */
+  function updateProfButton() {
+    const b = $('btnProfToggle');
+    b.classList.toggle('rec-on', state.profActive);
+    b.textContent = state.profActive ? '■ Stop' : '● Record';
+  }
+
+  async function refreshProf() {
+    try {
+      const res = await rpc('Profiler.getFrames', { limit: 64 });
+      state.profActive = !!res.active;
+      state.frames = res.frames || [];
+      state.profSummary = res.summary || null;
+      $('badgeFrames').textContent = String(state.frames.length);
+      updateProfButton();
+      if (state.frames.length && (!state.selectedFrameSeq || $('chkFollow').checked)) {
+        state.selectedFrameSeq = state.frames[state.frames.length - 1].frameSeq;
+      }
+      renderProfKpis();
+      renderProfChart();
+      renderProfDetail();
+    } catch {}
+  }
+
+  function renderProfKpis() {
+    const f = state.frames;
+    if (!f.length) {
+      $('profKpis').innerHTML = '<div class="kpi"><div class="kpi-lbl">Status</div><div class="kpi-val" style="font-size:12px;color:var(--text-1)">Click ● Record to stream ASTER_ACC2D_PROF</div></div>';
+      return;
+    }
+    const totals = f.map(x => x.totalMs).sort((a, b) => a - b);
+    const avg = totals.reduce((a, b) => a + b, 0) / totals.length;
+    const p50 = totals[Math.floor(totals.length / 2)];
+    const p95 = totals[Math.min(totals.length - 1, Math.floor(totals.length * 0.95))];
+    const max = totals[totals.length - 1];
+    const rebs = f.filter(x => x.rebuild).length;
+    const dmgAll = f.filter(x => x.damage && x.damage.all).length;
+    $('profKpis').innerHTML = `
+      <div class="kpi"><div class="kpi-lbl">Avg Frame</div><div class="kpi-val" style="color:${avg > 16.67 ? 'var(--amber)' : 'var(--green)'}">${avg.toFixed(2)} ms</div><div class="kpi-sub">est ${avg > 0.01 ? (1000/avg).toFixed(0) : '∞'} fps</div></div>
+      <div class="kpi"><div class="kpi-lbl">P50 / P95</div><div class="kpi-val">${p50.toFixed(2)} / ${p95.toFixed(2)}</div><div class="kpi-sub">max ${max.toFixed(2)} ms</div></div>
+      <div class="kpi"><div class="kpi-lbl">Full Rebuilds</div><div class="kpi-val" style="color:${rebs*2 >= f.length ? 'var(--amber)' : 'var(--text-0)'}">${((rebs*100)/f.length).toFixed(0)}%</div><div class="kpi-sub">${rebs} / ${f.length} frames</div></div>
+      <div class="kpi"><div class="kpi-lbl">Full Damage</div><div class="kpi-val">${((dmgAll*100)/f.length).toFixed(0)}%</div><div class="kpi-sub">${dmgAll} / ${f.length} frames</div></div>`;
+  }
+
+  function renderProfChart() {
+    renderProfKpis();
+    const cvs = $('profCanvas');
+    const rect = cvs.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.max(200, Math.floor(rect.width * dpr));
+    const h = Math.max(100, Math.floor(rect.height * dpr));
+    if (cvs.width !== w || cvs.height !== h) { cvs.width = w; cvs.height = h; }
+    const ctx = cvs.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cw = rect.width, ch = rect.height;
+    ctx.clearRect(0, 0, cw, ch);
+    if (!state.frames.length) return;
+
+    const maxMs = Math.max(20, ...state.frames.map(f => f.totalMs)) * 1.12;
+    const yOf = ms => ch - 16 - ((ms / maxMs) * (ch - 26));
+
+    // Reference lines: 16.67ms & 33.33ms
+    for (const [ms, col] of [[16.67, 'rgba(253,214,99,0.55)'], [33.33, 'rgba(242,139,130,0.55)']]) {
+      if (ms < maxMs) {
+        const y = yOf(ms);
+        ctx.strokeStyle = col;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(cw, y); ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]);
+
+    const slots = 64;
+    const bw = Math.max(4, (cw - 12) / slots);
+    const offset = slots - state.frames.length;
+    state.frames.forEach((f, idx) => {
+      const x = 6 + (offset + idx) * bw;
+      const st = f.stagesMs || { update: 0, prepare: 0, render: 0 };
+      const uH = (st.update / maxMs) * (ch - 26);
+      const pH = (st.prepare / maxMs) * (ch - 26);
+      const rH = (st.render / maxMs) * (ch - 26);
+      const base = ch - 16;
+      const sel = f.frameSeq === state.selectedFrameSeq;
+      if (sel) {
+        ctx.fillStyle = 'rgba(255,255,255,0.10)';
+        ctx.fillRect(x - 1, 2, bw, ch - 18);
+      }
+      ctx.fillStyle = '#8ab4f8'; ctx.fillRect(x, base - uH, bw - 2, Math.max(1, uH));
+      ctx.fillStyle = '#c58af9'; ctx.fillRect(x, base - uH - pH, bw - 2, Math.max(0, pH));
+      ctx.fillStyle = '#81c995'; ctx.fillRect(x, base - uH - pH - rH, bw - 2, Math.max(0, rH));
+    });
+  }
+
+  $('profCanvas').onclick = ev => {
+    if (!state.frames.length) return;
+    const rect = $('profCanvas').getBoundingClientRect();
+    const x = ev.clientX - rect.left;
+    const slots = 64;
+    const bw = Math.max(4, (rect.width - 12) / slots);
+    const slot = Math.floor((x - 6) / bw);
+    const idx = slot - (slots - state.frames.length);
+    if (idx >= 0 && idx < state.frames.length) {
+      $('chkFollow').checked = false;
+      state.selectedFrameSeq = state.frames[idx].frameSeq;
+      renderProfChart();
+      renderProfDetail();
+    }
+  };
+
+  function wfRow(label, ms, total, color, extra) {
+    const pct = total > 0 ? Math.min(100, (ms / total) * 100) : 0;
+    return `<div class="wf-row">
+      <span style="color:var(--text-1)">${esc(label)}</span>
+      <div class="wf-track"><div class="wf-bar" style="width:${pct.toFixed(1)}%;background:${color}"></div></div>
+      <span style="text-align:right">${ms.toFixed(2)}ms${extra ? ' <span style="color:var(--text-2)">' + esc(extra) + '</span>' : ''}</span>
+    </div>`;
+  }
+
+  function renderProfDetail() {
+    const host = $('profDetail');
+    const fp = state.frames.find(x => x.frameSeq === state.selectedFrameSeq) || state.frames[state.frames.length - 1];
+    if (!fp) { host.innerHTML = ''; return; }
+    const tot = Math.max(0.01, fp.totalMs);
+    let html = '';
+    if (state.profSummary && state.profSummary.hints && state.profSummary.hints.length) {
+      for (const h of state.profSummary.hints) html += `<div class="hint-banner">⚡ ${esc(h)}</div>`;
+    }
+    const dm = fp.damage || {};
+    html += `<div class="mem-card">
+      <h4><span>Frame #${fp.frameSeq} — ${fp.totalMs.toFixed(2)} ms</span>
+      <span class="mono" style="color:var(--text-1)">rect=${dm.width}×${dm.height} all=${dm.all?1:0} reason=${esc(dm.damageReason)} build=${esc(dm.buildReason)}</span></h4>
+      ${wfRow('Update', fp.stagesMs.update, tot, '#8ab4f8')}
+      ${wfRow('Prepare / Paint', fp.stagesMs.prepare, tot, '#c58af9')}
+      ${wfRow('Render / Gfx', fp.stagesMs.render, tot, '#81c995')}
+    </div>`;
+
+    if (fp.rebuild) {
+      const r = fp.rebuild;
+      html += `<div class="mem-card"><h4><span>[PROF:rebuild] Full Layout Rebuild</span><span class="mono">diff=${r.canDiff?1:0}</span></h4>
+        ${wfRow('Style Flush', r.styleMs, tot, '#8ab4f8')}
+        ${wfRow('View Tree', r.treeMs, tot, '#78d9ec')}
+        ${wfRow('Layout', r.layoutMs, tot, '#fdd663')}
+        ${wfRow('Post / Order', r.postMs, tot, '#c58af9')}
+      </div>`;
+    }
+    if (fp.incPatch) {
+      const p = fp.incPatch;
+      html += `<div class="mem-card"><h4><span>[PROF:inc_patch] handled=${p.handled?1:0} bail=${p.bail}</span><span class="mono">ops=${p.ops} sub=${p.subtrees} bnd=${p.boundaries}</span></h4>
+        ${wfRow('Style', p.styleMs, tot, '#8ab4f8')}
+        ${wfRow('Reflow', p.reflowMs, tot, '#fdd663')}
+        ${wfRow('Repaint', p.repaintMs, tot, '#c58af9')}
+        ${wfRow('Order + Tr + Hit', p.orderMs + p.transformMs + p.hitMs, tot, '#78d9ec')}
+      </div>`;
+    }
+    const pt = fp.paint || {}, gx = fp.gfx || {}, lc = fp.layerComp || {}, a2 = fp.acc2dDelta || {};
+    html += `<div class="mem-card"><h4><span>[PROF:paint &amp; gfx &amp; layer_comp]</span><span class="mono">layers=${lc.layers||0} hits=${lc.surfaceHits||0} ren=${lc.surfaceRenders||0}</span></h4>
+      ${wfRow('Paint Box', pt.boxMs||0, tot, '#c58af9', `(${pt.boxCnt||0})`)}
+      ${wfRow('Paint Text', pt.textMs||0, tot, '#c58af9', `(${pt.textCnt||0})`)}
+      ${wfRow('Paint Image/SVG', (pt.imgMs||0)+(pt.svgMs||0), tot, '#c58af9', `(${(pt.imgCnt||0)+(pt.svgCnt||0)})`)}
+      ${wfRow('Layer Compositor', lc.compMs||0, tot, '#78d9ec', lc.handled ? 'handled' : 'single')}
+      ${wfRow('Gfx Path', gx.pathMs||0, tot, '#81c995', `(${gx.pathCnt||0})`)}
+      ${wfRow('Gfx Backdrop/Persp', (gx.backdropMs||0)+(gx.perspMs||0), tot, '#fdd663', `(${(gx.backdropCnt||0)+(gx.perspCnt||0)})`)}
+      ${wfRow('Gfx Img HW / CPU', (gx.imgHwMs||0)+(gx.imgCpuMs||0), tot, '#78d9ec', `hw:${gx.imgHwCnt||0} cpu:${gx.imgCpuCnt||0}`)}
+      ${wfRow('Gfx Sync CPU', gx.syncCpuMs||0, tot, '#f28b82', `(${gx.syncCpuCnt||0})`)}
+      <div class="mono" style="margin-top:6px;font-size:10.5px;color:var(--text-1)">
+        Acc2D Δ: fills=${a2.hwFills||0} blits=${a2.hwBlits||0} scaled=${a2.hwScaledBlits||0} blurs=${a2.hwBlurs||0} cpuFallback=${a2.cpuFallbacks||0} skip=${esc(a2.skipReason || '-')}
+      </div>
+    </div>`;
+
+    if (fp.hotpathDelta) {
+      const hp = fp.hotpathDelta;
+      html += `<div class="mem-card"><h4><span>JS Hotpath Δ</span></h4>
+        <div class="mono" style="font-size:11px;color:var(--text-1)">
+          domMutations=${hp.domMutations} · styleWrites=${hp.styleWrites} · geomReads=${hp.geomReads} · gc=${hp.gcMs.toFixed(2)}ms · events=${hp.eventMs.toFixed(2)}ms
+        </div></div>`;
+    }
+    host.innerHTML = html;
+  }
+
+  $('btnProfToggle').onclick = async () => {
+    try {
+      if (!state.profActive) {
+        await rpc('Profiler.enable', { hotpath: $('chkHotpath').checked });
+        await rpc('Inspector.subscribe', { events: ['Profiler.frame'] });
+        state.profActive = true;
+      } else {
+        await rpc('Profiler.disable');
+        await rpc('Inspector.unsubscribe', { events: ['Profiler.frame'] });
+        state.profActive = false;
+      }
+      updateProfButton();
+    } catch (e) { appendConsole('err', e.message); }
+  };
+  $('btnProfClear').onclick = async () => {
+    await rpc('Profiler.reset').catch(() => {});
+    state.frames = [];
+    state.selectedFrameSeq = 0;
+    $('badgeFrames').textContent = '0';
+    renderProfChart();
+    renderProfDetail();
+  };
+  $('btnProfRefresh').onclick = refreshProf;
+
+  /* ---- Memory Panel ---- */
+  async function refreshMemory() {
+    try { renderMemory(await rpc('Memory.getBudget')); } catch {}
+  }
+
+  function renderMemory(m) {
+    const h = m.heap, v = m.vram, c = m.compositor, s = m.script, e = m.external, cnt = m.counts;
+    const pct = h.unlimited ? 0 : Math.min(100, h.utilizationPct || 0);
+    const peakPct = (!h.unlimited && h.limitBytes) ? Math.min(100, (h.peakBytes * 100) / h.limitBytes) : 0;
+    const fillCls = pct >= 85 ? 'crit' : (pct >= 65 ? 'warn' : '');
+    const limText = h.unlimited ? 'unlimited' : fmtBytes(h.limitBytes);
+    const subMax = Math.max(1, c.liveBytes || 1, c.layerCompBytes || 0, c.asterCacheBytes || 0);
+
+    $('memBody').innerHTML = `
+      <div class="mem-card">
+        <h4><span>Instance Heap Budget</span><span class="mono">${fmtBytes(h.liveBytes)} / ${limText} (${pct.toFixed(1)}%)</span></h4>
+        <div class="prog"><div class="prog-fill ${fillCls}" style="width:${pct.toFixed(1)}%"></div>
+          ${peakPct > 0 ? `<div class="prog-peak" style="left:${peakPct.toFixed(1)}%" title="Peak ${fmtBytes(h.peakBytes)}"></div>` : ''}
+        </div>
+        <div class="kpi-grid" style="padding:8px 0 0 0;border:none;background:transparent">
+          <div class="kpi"><div class="kpi-lbl">Peak Heap</div><div class="kpi-val">${fmtBytes(h.peakBytes)}</div></div>
+          <div class="kpi"><div class="kpi-lbl">Headroom</div><div class="kpi-val" style="color:var(--green)">${h.unlimited ? '∞' : fmtBytes(h.headroomBytes)}</div></div>
+          <div class="kpi"><div class="kpi-lbl">Live Blocks</div><div class="kpi-val">${h.liveBlocks}</div><div class="kpi-sub">calls=${h.allocationCalls}</div></div>
+          <div class="kpi"><div class="kpi-lbl">Alloc Failures</div><div class="kpi-val" style="color:${h.allocationFailures ? 'var(--red)' : 'var(--green)'}">${h.allocationFailures}</div></div>
+        </div>
+      </div>
+
+      <div class="mem-card">
+        <h4><span>Acc2D / Hardware VRAM Surfaces</span><span class="mono">${v.acc2dActive ? esc(v.driverName || 'active') : 'software (no acc2d)'} · ${fmtBytes(v.liveBytes)}</span></h4>
+        <div class="kv-list">
+          <div class="kv-row"><span class="kv-k">Live / Peak</span><span class="kv-v">${fmtBytes(v.liveBytes)} / ${fmtBytes(v.peakBytes)} (${v.surfaceCount} live surfaces, ${v.totalAllocs} allocs)</span></div>
+          <div class="kv-row"><span class="kv-k">By Usage</span><span class="kv-v">target=${fmtBytes(v.byUsage.target)} · display=${fmtBytes(v.byUsage.displayTarget)} · layer=${fmtBytes(v.byUsage.layerCache)} · img=${fmtBytes(v.byUsage.image)} · mask=${fmtBytes(v.byUsage.mask)}</span></div>
+          <div class="kv-row"><span class="kv-k">HW Ops / Fallback</span><span class="kv-v">fills=${v.ops.hwFills} · blits=${v.ops.hwBlits} · scaled=${v.ops.hwScaledBlits} · blurs=${v.ops.hwBlurs} · cpuFallbacks=${v.ops.cpuFallbacks}</span></div>
+        </div>
+      </div>
+
+      <div class="mem-card">
+        <h4><span>Compositor &amp; Cache Sub-Budgets</span><span class="mono">live=${fmtBytes(c.liveBytes)} · peak=${fmtBytes(c.peakBytes)} · evictions=${c.evictions}</span></h4>
+        ${wfRow('Layer Compositor', (c.layerCompBytes||0)/1024, subMax/1024, '#8ab4f8', fmtBytes(c.layerCompBytes||0)).replace(/ms/g, 'K')}
+        ${wfRow('Aster Card Cache', (c.asterCacheBytes||0)/1024, subMax/1024, '#c58af9', fmtBytes(c.asterCacheBytes||0)).replace(/ms/g, 'K')}
+        ${wfRow('Tiles / Groups', ((c.tilesBytes||0)+(c.groupBytes||0))/1024, subMax/1024, '#81c995', fmtBytes((c.tilesBytes||0)+(c.groupBytes||0))).replace(/ms/g, 'K')}
+        ${wfRow('Paint / Motion', ((c.paintBytes||0)+(c.motionLayerBytes||0))/1024, subMax/1024, '#78d9ec', fmtBytes((c.paintBytes||0)+(c.motionLayerBytes||0))).replace(/ms/g, 'K')}
+        ${wfRow('Idle Images', (c.idleImageBytes||0)/1024, subMax/1024, '#fdd663', fmtBytes(c.idleImageBytes||0)).replace(/ms/g, 'K')}
+      </div>
+
+      <div class="mem-card">
+        <h4><span>QuickJS &amp; Tree Counts &amp; External Separation</span><span class="mono">outside 8 MiB app budget</span></h4>
+        <div class="kv-list">
+          ${s ? `<div class="kv-row"><span class="kv-k">QuickJS Heap</span><span class="kv-v">${fmtBytes(s.qjsMallocSize)} · objs=${s.qjsObjCount} (${fmtBytes(s.qjsObjSize)}) · strs=${s.qjsStrCount} · atoms=${s.qjsAtomCount} · wrappers=${s.wrappersLive}</span></div>` : ''}
+          <div class="kv-row"><span class="kv-k">Engine Counts</span><span class="kv-v">DOM=${cnt.domNodes} · View=${cnt.viewNodes} · PaintItems=${cnt.paintItems} · Fragments=${cnt.fragments}</span></div>
+          <div class="kv-row"><span class="kv-k">Display Framebuffer</span><span class="kv-v">${fmtBytes(e.displayTargetBytes)} (Meditation / external scanout)</span></div>
+          <div class="kv-row"><span class="kv-k">Inspector Overhead</span><span class="kv-v">${fmtBytes(e.inspectorOverheadBytes)} (isolated on host heap)</span></div>
+        </div>
+      </div>`;
+  }
+  $('btnMemRefresh').onclick = refreshMemory;
+  $('btnMemTrim').onclick = async () => {
+    try {
+      const r = await rpc('Memory.trim');
+      $('memTrimMsg').textContent = `Reclaimed ${fmtBytes(r.reclaimedBytes)}`;
+      await refreshMemory();
+    } catch (e) { appendConsole('err', e.message); }
+  };
+
+  /* ---- Console Panel ---- */
+  function appendConsole(kind, text, nodeId) {
+    const div = document.createElement('div');
+    div.className = 'c-line ' + kind;
+    div.textContent = text;
+    if (nodeId) {
+      const jump = document.createElement('button');
+      jump.textContent = `Inspect #${nodeId}`;
+      jump.style.marginLeft = '8px';
+      jump.onclick = () => { switchTab('elements'); selectNode(nodeId); };
+      div.appendChild(jump);
+    }
+    const log = $('consoleLog');
+    log.appendChild(div);
+    log.scrollTop = log.scrollHeight;
+    if (kind !== 'in') {
+      state.consoleCount++;
+      if (kind === 'err') state.consoleErrors++;
+      const b = $('badgeConsole');
+      b.textContent = String(state.consoleCount);
+      b.classList.toggle('err', state.consoleErrors > 0);
+    }
+  }
+
+  async function runConsole() {
+    const inp = $('consoleInput');
+    const expr = inp.value.trim();
+    if (!expr) return;
+    state.cmdHistory.push(expr);
+    state.cmdHistIdx = state.cmdHistory.length;
+    inp.value = '';
+    appendConsole('in', '> ' + expr);
+    try {
+      const r = await rpc('Runtime.evaluate', { expression: expr });
+      appendConsole(r.threw ? 'err' : 'out', (r.threw ? 'Uncaught ' : '← ') + r.value, r.nodeId);
+      setTimeout(() => { refreshDom(); refreshLayers(); }, 80);
+    } catch (e) { appendConsole('err', e.message); }
+  }
+  $('btnConsoleEval').onclick = runConsole;
+  $('btnConsoleClear').onclick = () => {
+    $('consoleLog').innerHTML = '';
+    state.consoleCount = 0; state.consoleErrors = 0;
+    $('badgeConsole').textContent = '0';
+    $('badgeConsole').classList.remove('err');
+  };
+  $('consoleInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); runConsole(); }
+    else if (e.key === 'ArrowUp' && state.cmdHistIdx > 0) {
+      e.preventDefault(); $('consoleInput').value = state.cmdHistory[--state.cmdHistIdx];
+    } else if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      if (state.cmdHistIdx + 1 < state.cmdHistory.length) $('consoleInput').value = state.cmdHistory[++state.cmdHistIdx];
+      else { state.cmdHistIdx = state.cmdHistory.length; $('consoleInput').value = ''; }
+    }
+  });
+
+  /* ---- AI Diagnostics Panel ---- */
+  async function refreshAi() {
+    try {
+      state.aiData = await rpc('Inspector.aiSnapshot', { frames: 16 });
+      const hints = (state.aiData.profiler && state.aiData.profiler.summary && state.aiData.profiler.summary.hints) || [];
+      $('aiHints').innerHTML = hints.length
+        ? hints.map(h => `<div class="hint-banner">⚡ ${esc(h)}</div>`).join('')
+        : '<div class="hint-banner" style="border-color:rgba(129,201,149,0.4);color:var(--green);background:rgba(129,201,149,0.08)">✓ No obvious frame/budget bottlenecks detected in current window.</div>';
+      $('aiJson').textContent = JSON.stringify(state.aiData, null, 2);
+      $('aiStatus').textContent = `Updated (${new Date().toLocaleTimeString()})`;
+    } catch (e) { $('aiStatus').textContent = e.message; }
+  }
+  $('btnAiRefresh').onclick = refreshAi;
+  $('btnAiCopyPrompt').onclick = async () => {
+    if (!state.aiData) await refreshAi();
+    const prompt = "Analyze this Aster runtime diagnostic snapshot (DOM/Layers/Heap+VRAM/ASTER_ACC2D_PROF) and suggest concrete CSS/layout/--aster-* optimizations:\n\n```json\n" +
+      JSON.stringify(state.aiData) + "\n```";
+    try {
+      await navigator.clipboard.writeText(prompt);
+      $('aiStatus').textContent = 'Copied AI tuning prompt to clipboard!';
+    } catch {
+      $('aiStatus').textContent = 'Clipboard unavailable — use Download JSON';
+    }
+  };
+  $('btnAiDownload').onclick = async () => {
+    if (!state.aiData) await refreshAi();
+    const blob = new Blob([JSON.stringify(state.aiData, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'aster-ai-snapshot.json';
+    a.click();
+  };
+
+  /* ---- Tabs, Overlays, Topbar Controls & Splitter ---- */
+  function switchTab(name) {
+    state.activeTab = name;
+    $('tabBar').querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+    document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + name));
+    if (name === 'layers') refreshLayers();
+    else if (name === 'memory') refreshMemory();
+    else if (name === 'performance') refreshProf();
+    else if (name === 'ai' && !state.aiData) refreshAi();
+  }
+  $('tabBar').querySelectorAll('.tab').forEach(b => b.onclick = () => switchTab(b.dataset.tab));
+
+  $('btnOvBox').onclick = () => { state.ovBox = !state.ovBox; $('btnOvBox').classList.toggle('active', state.ovBox); drawOverlay(); };
+  $('btnOvLayers').onclick = () => {
+    state.ovLayers = !state.ovLayers; $('btnOvLayers').classList.toggle('active', state.ovLayers);
+    if (state.ovLayers) refreshLayers(); else drawOverlay();
+  };
+  $('btnOvDamage').onclick = () => {
+    state.ovDamage = !state.ovDamage; $('btnOvDamage').classList.toggle('active', state.ovDamage);
+    if (state.ovDamage) refreshLayers(); else drawOverlay();
+  };
+  $('btnStream').onclick = async () => {
+    state.streaming = !state.streaming;
+    $('btnStream').classList.toggle('active', state.streaming);
+    if (state.streaming) await rpc('Page.startScreencast', { maxFps: 12, onlyWhenDirty: true }).catch(() => {});
+    else await rpc('Page.stopScreencast').catch(() => {});
+  };
+  $('btnSnapNow').onclick = async () => {
+    try {
+      const cap = await rpc('Page.capture', { flush: true });
+      $('screenImg').src = 'data:image/png;base64,' + cap.dataBase64;
+      requestAnimationFrame(drawOverlay);
+    } catch {}
+  };
+  $('btnCapture').onclick = async () => {
+    try {
+      const cap = await rpc('Page.capture', { flush: true });
+      const a = document.createElement('a');
+      a.href = 'data:image/png;base64,' + cap.dataBase64;
+      a.download = `aster-${cap.width}x${cap.height}.png`;
+      a.click();
+    } catch {}
+  };
+  $('btnResume').onclick = async () => {
+    await rpc('Runtime.resume').catch(() => {});
+    $('btnResume').style.display = 'none';
+    setTimeout(() => { refreshDom(); refreshLayers(); }, 100);
+  };
+  $('selViewport').onchange = async e => {
+    const v = e.target.value;
+    if (!v) return;
+    const [w, h] = v.split('x').map(Number);
+    try {
+      const res = await rpc('Page.resize', { width: w, height: h });
+      state.viewport = res;
+      if (state.hello) state.hello.viewport = res;
+      updateTargetBadge();
+      $('btnSnapNow').click();
+      setTimeout(() => { refreshDom(); refreshLayers(); }, 100);
+    } catch (err) { appendConsole('err', err.message); }
+    e.target.value = '';
+  };
+
+  /* Draggable vertical splitter */
+  let dragSplit = false;
+  $('splitter').onmousedown = () => { dragSplit = true; $('splitter').classList.add('dragging'); };
+  window.addEventListener('mousemove', e => {
+    if (!dragSplit) return;
+    const pct = Math.max(22, Math.min(72, (e.clientX / window.innerWidth) * 100));
+    $('devicePane').style.width = pct + '%';
+    drawOverlay();
+    if (state.activeTab === 'performance') renderProfChart();
+  });
+  window.addEventListener('mouseup', () => {
+    if (dragSplit) { dragSplit = false; $('splitter').classList.remove('dragging'); }
+  });
+  window.addEventListener('resize', () => { drawOverlay(); if (state.activeTab === 'performance') renderProfChart(); });
+  $('screenImg').onload = drawOverlay;
+
+  connect();
+})();
+</script>
+</body>
+</html>

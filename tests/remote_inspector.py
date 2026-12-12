@@ -83,9 +83,20 @@ def wait_endpoint(proc):
 
 
 def test_ws_handshake_and_rpc(host, port):
-    # 1. Plain HTTP discovery GET
+    # 1. Built-in Web DevTools HTML UI at GET /
     with socket.create_connection((host, port), timeout=5) as s:
         s.sendall(b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        resp = b""
+        while True:
+            chunk = s.recv(8192)
+            if not chunk:
+                break
+            resp += chunk
+    assert b"200 OK" in resp and b"text/html" in resp and b"Aster DevTools" in resp, resp[:400]
+
+    # 2. JSON discovery at GET /json
+    with socket.create_connection((host, port), timeout=5) as s:
+        s.sendall(b"GET /json HTTP/1.1\r\nHost: localhost\r\n\r\n")
         resp = b""
         while True:
             chunk = s.recv(4096)
@@ -246,12 +257,19 @@ def main():
             assert style["asterHints"]["layer"] == "force"
             assert style["asterHints"]["item"] == "card"
 
-            # Live style edit + Meditation PNG capture verification
+            # Live style & DOM attribute/text edit + Screencast + PNG capture verification
+            sess.call("Page.startScreencast", {"maxFps": 20, "onlyWhenDirty": True})
+            sess.call("DOM.setAttribute", {"nodeId": card_id, "name": "data-tuned", "value": "yes"})
+            sess.call("DOM.setText", {"nodeId": card_id, "text": "Tuned"})
             sess.call("CSS.setInlineStyle", {"nodeId": card_id, "property": "background-color", "value": "#de5b28"})
+            time.sleep(0.12)
             cap = sess.call("Page.capture", {"region": {"x": 30, "y": 30, "width": 16, "height": 16}})
             cw, ch, px = decode_png_rgba(base64.b64decode(cap["dataBase64"]))
             assert (cw, ch) == (16, 16)
             assert px[:4] == bytes([0xde, 0x5b, 0x28, 0xff]), f"unexpected pixel {list(px[:4])}"
+            sc_events = [e for e in sess.events if e.get("method") == "Page.screencastFrame"]
+            assert len(sc_events) >= 1 and sc_events[-1]["params"]["width"] == 200, sc_events
+            sess.call("Page.stopScreencast")
 
             # Input dispatch click -> JS handler increments globalThis.clicks
             sess.call("Input.dispatch", {"type": "click", "x": 50, "y": 115})

@@ -519,6 +519,78 @@ static bool handle_css_set_inline(AsterInspector *ins, const InsJsonVal *params,
     return true;
 }
 
+static bool handle_dom_set_attribute(AsterInspector *ins, const InsJsonVal *params,
+                                     InsJsonWriter *w, int *err_code, const char **err_msg)
+{
+    int64_t nid = 0;
+    const char *name = NULL, *val = NULL;
+    size_t nlen = 0, vlen = 0;
+    if (!ins_jp_i64(ins_jp_get(params, "nodeId"), &nid) || nid <= 0 ||
+        !ins_jp_str(ins_jp_get(params, "name"), &name, &nlen) || !nlen) {
+        *err_code = -32602; *err_msg = "nodeId and name required"; return true;
+    }
+    AsterNode *node = ins_resolve_node(ins, (uint32_t)nid);
+    if (!node || aster_node_type(node) != ASTER_NODE_ELEMENT) {
+        *err_code = -32004; *err_msg = "element nodeId not found"; return true;
+    }
+    const InsJsonVal *vv = ins_jp_get(params, "value");
+    AsterStatus st;
+    if (!vv || vv->kind == INS_JV_NULL) {
+        st = aster_node_remove_attribute(node, name);
+    } else if (ins_jp_str(vv, &val, &vlen)) {
+        st = aster_node_set_attribute(node, name, val, vlen);
+    } else {
+        *err_code = -32602; *err_msg = "value must be string or null"; return true;
+    }
+    if (st != ASTER_OK) { *err_code = -32000; *err_msg = aster_status_string(st); return true; }
+    (void)aster_view_update(ins->view);
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "nodeId"); ins_jw_u64(w, (uint64_t)nid);
+    ins_jw_key(w, "updated"); ins_jw_bool(w, true);
+    ins_jw_obj_end(w);
+    return true;
+}
+
+static bool handle_dom_set_text(AsterInspector *ins, const InsJsonVal *params,
+                                InsJsonWriter *w, int *err_code, const char **err_msg)
+{
+    int64_t nid = 0;
+    const char *txt = NULL;
+    size_t tlen = 0;
+    if (!ins_jp_i64(ins_jp_get(params, "nodeId"), &nid) || nid <= 0 ||
+        !ins_jp_str(ins_jp_get(params, "text"), &txt, &tlen)) {
+        *err_code = -32602; *err_msg = "nodeId and text required"; return true;
+    }
+    AsterNode *node = ins_resolve_node(ins, (uint32_t)nid);
+    if (!node) { *err_code = -32004; *err_msg = "nodeId not found"; return true; }
+    AsterNodeType nt = aster_node_type(node);
+    AsterStatus st = ASTER_INVALID;
+    if (nt == ASTER_NODE_TEXT || nt == ASTER_NODE_COMMENT) {
+        st = aster_node_set_data(node, txt, tlen);
+    } else if (nt == ASTER_NODE_ELEMENT) {
+        /* Convenience: replace single/first text child or create one. */
+        AsterNode *ch = aster_node_first_child(node);
+        if (ch && aster_node_type(ch) == ASTER_NODE_TEXT && !aster_node_next_sibling(ch)) {
+            st = aster_node_set_data(ch, txt, tlen);
+        } else {
+            while ((ch = aster_node_first_child(node)) != NULL) (void)aster_node_remove(ch);
+            AsterNode *tn = NULL;
+            st = aster_node_create(ins->view->document, ASTER_NODE_TEXT, ASTER_NS_NONE, NULL, txt, tlen, &tn);
+            if (st == ASTER_OK && tn) {
+                st = aster_node_insert(node, tn, NULL);
+                aster_node_release(tn);
+            }
+        }
+    }
+    if (st != ASTER_OK) { *err_code = -32000; *err_msg = aster_status_string(st); return true; }
+    (void)aster_view_update(ins->view);
+    ins_jw_obj_begin(w);
+    ins_jw_key(w, "nodeId"); ins_jw_u64(w, (uint64_t)nid);
+    ins_jw_key(w, "updated"); ins_jw_bool(w, true);
+    ins_jw_obj_end(w);
+    return true;
+}
+
 bool ins_handle_dom_css(AsterInspector *ins, const char *method, const InsJsonVal *params,
                         InsJsonWriter *w, int *err_code, const char **err_msg)
 {
@@ -527,6 +599,8 @@ bool ins_handle_dom_css(AsterInspector *ins, const char *method, const InsJsonVa
     if (strcmp(method, "DOM.querySelectorAll") == 0) return handle_dom_query(ins, true, params, w, err_code, err_msg);
     if (strcmp(method, "DOM.getBoxModel") == 0) return handle_dom_box_model(ins, params, w, err_code, err_msg);
     if (strcmp(method, "DOM.hitTest") == 0) return handle_dom_hit_test(ins, params, w, err_code, err_msg);
+    if (strcmp(method, "DOM.setAttribute") == 0) return handle_dom_set_attribute(ins, params, w, err_code, err_msg);
+    if (strcmp(method, "DOM.setText") == 0) return handle_dom_set_text(ins, params, w, err_code, err_msg);
     if (strcmp(method, "CSS.getComputedStyle") == 0) return handle_css_get_computed(ins, params, w, err_code, err_msg);
     if (strcmp(method, "CSS.setInlineStyle") == 0) return handle_css_set_inline(ins, params, w, err_code, err_msg);
     return false;
