@@ -30,6 +30,10 @@ static AsterStatus post(AsterSDL *h, AsterInput *e)
         if (s==ASTER_OK && fwrite(bytes,size,1,h->record)!=1) s=ASTER_IO;
         free(bytes); if (s!=ASTER_OK) return s;
     }
+    if (!h->record && (e->type == ASTER_POINTER_MOVE || e->type == ASTER_WHEEL)) {
+        AsterStatus s = aster_input_post_coalesced(h->owner, e);
+        return s == ASTER_LIMIT ? ASTER_OK : s;
+    }
     return aster_input_post(h->owner,e);
 }
 static size_t utf8_offset(const char *text, int characters)
@@ -356,7 +360,8 @@ static AsterSDL *route_host(AsterSDL **hosts, size_t count, const SDL_Event *e)
 AsterStatus aster_sdl_poll_multi(AsterSDL **hosts, size_t count, bool *activity,
                                  AsterSDLPreEventFilter filter, void *filter_ctx)
 {
-    SDL_Event e,pending;bool has_motion=false; AsterSDL *motion_host=NULL; *activity=false;
+    SDL_Event e,pending,pending_wheel;bool has_motion=false,has_wheel=false;
+    AsterSDL *motion_host=NULL,*wheel_host=NULL; *activity=false;
     while (SDL_PollEvent(&e)) {
         *activity=true;
         if (filter && filter(filter_ctx,&e)) {
@@ -383,7 +388,19 @@ AsterStatus aster_sdl_poll_multi(AsterSDL **hosts, size_t count, bool *activity,
             pending=e;pending.motion.xrel=(Sint32)(dx>INT_MAX?INT_MAX:dx<INT_MIN?INT_MIN:dx);
             pending.motion.yrel=(Sint32)(dy>INT_MAX?INT_MAX:dy<INT_MIN?INT_MIN:dy);continue;
         }
+        if (e.type==SDL_MOUSEWHEEL && has_wheel && wheel_host==target && !target->record &&
+            e.wheel.windowID==pending_wheel.wheel.windowID &&
+            e.wheel.direction==pending_wheel.wheel.direction) {
+            pending_wheel.wheel.preciseX+=e.wheel.preciseX;
+            pending_wheel.wheel.preciseY+=e.wheel.preciseY;
+            pending_wheel.wheel.x+=e.wheel.x;
+            pending_wheel.wheel.y+=e.wheel.y;
+            pending_wheel.wheel.timestamp=e.wheel.timestamp;
+            continue;
+        }
         AsterStatus s=has_motion?aster_sdl_event(motion_host,&pending):ASTER_OK;has_motion=false;motion_host=NULL;
+        if (s==ASTER_OK && has_wheel) { s=aster_sdl_event(wheel_host,&pending_wheel); }
+        has_wheel=false;wheel_host=NULL;
         if (s!=ASTER_OK) {
 #if SDL_VERSION_ATLEAST(2,0,22)
             if (e.type==SDL_TEXTEDITING_EXT) SDL_free(e.editExt.text);
@@ -391,6 +408,7 @@ AsterStatus aster_sdl_poll_multi(AsterSDL **hosts, size_t count, bool *activity,
             return s;
         }
         if (e.type==SDL_MOUSEMOTION) { pending=e; has_motion=true; motion_host=target; continue; }
+        if (e.type==SDL_MOUSEWHEEL && !target->record) { pending_wheel=e; has_wheel=true; wheel_host=target; continue; }
         s=aster_sdl_event(target,&e);
 #if SDL_VERSION_ATLEAST(2,0,22)
         if (e.type==SDL_TEXTEDITING_EXT) SDL_free(e.editExt.text);
@@ -398,6 +416,7 @@ AsterStatus aster_sdl_poll_multi(AsterSDL **hosts, size_t count, bool *activity,
         if (s!=ASTER_OK) return s;
     }
     if (has_motion) { AsterStatus s=aster_sdl_event(motion_host,&pending); if (s!=ASTER_OK) return s; }
+    if (has_wheel) { AsterStatus s=aster_sdl_event(wheel_host,&pending_wheel); if (s!=ASTER_OK) return s; }
     for (size_t i=0;i<count;++i) {
         if (hosts[i] && hosts[i]->window && hosts[i]->resized) {
             hosts[i]->resized=false;

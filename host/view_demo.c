@@ -712,6 +712,17 @@ int main(int argc,char **argv)
     }
 #endif
     if (status==ASTER_OK)status=url_entry?host_page_load(&page,&host,headless,&(AsterResourceLoadOptions){.url=entry}):aster_document_load(page.document,entry,NULL);
+#if ASTER_INSPECTOR_ENABLE
+    if ((status==ASTER_NOMEM || status==ASTER_LIMIT) && !headless && !frames && !run_ns && !replay_path && active_ins) {
+        char init_msg[256];
+        snprintf(init_msg,sizeof(init_msg),
+            "[%s] Initial load exceeded resource/memory limit (%s). Kept alive for inspection; pass --budget-mib unlimited for large sites.",
+            status==ASTER_NOMEM?"OOM":"LIMIT",aster_status_string(status));
+        aster_inspector_on_console(active_ins,true,init_msg,strlen(init_msg));
+        fprintf(stderr,"%s\n",init_msg);
+        status=ASTER_OK;
+    }
+#endif
 #if ASTER_INSPECTOR_ENABLE && !defined(ASTER_MEDITATION_ONLY)
     if (status==ASTER_OK && open_devtools_at_start && active_ins) {
         AsterStatus dts=host_devtools_open(&devtools_win,&host,dialogs.page->view,active_ins,backend,app);
@@ -847,17 +858,24 @@ int main(int argc,char **argv)
         AsterPixelRect region={0};
         if (status==ASTER_OK) status=aster_view_render_changes(view,target,host.exposed,&region);
 #if ASTER_INSPECTOR_ENABLE
-        if (status==ASTER_NOMEM && !headless && !frames && !run_ns && !replay_path && active_ins) {
+        if ((status==ASTER_NOMEM || status==ASTER_LIMIT) && !headless && !frames && !run_ns && !replay_path && active_ins) {
+            bool is_oom = (status==ASTER_NOMEM);
             if (dialogs.page->script) aster_script_collect(dialogs.page->script);
             if (dialogs.page->document) aster_document_collect(dialogs.page->document);
             uint64_t now_oom=aster_now_ns(a);
             if (!last_oom_warn_ns || now_oom-last_oom_warn_ns>=UINT64_C(1500000000)) {
                 last_oom_warn_ns=now_oom;
                 AsterMemoryStats ms=aster_memory_stats(dialogs.page->owner);
-                char oom_msg[256];
-                snprintf(oom_msg,sizeof(oom_msg),
-                    "[OOM] Heap limit reached (live=%.2f MiB / limit=%.2f MiB, peak=%.2f MiB). Kept alive for inspection; pass --budget-mib 16 or --budget-mib unlimited for large sites.",
-                    (double)ms.live_bytes/1048576.0,(double)ms.limit_bytes/1048576.0,(double)ms.peak_bytes/1048576.0);
+                char oom_msg[280];
+                if (is_oom) {
+                    snprintf(oom_msg,sizeof(oom_msg),
+                        "[OOM] Heap limit reached (live=%.2f MiB / limit=%.2f MiB, peak=%.2f MiB). Kept alive for inspection; pass --budget-mib 16 or --budget-mib unlimited for large sites.",
+                        (double)ms.live_bytes/1048576.0,(double)ms.limit_bytes/1048576.0,(double)ms.peak_bytes/1048576.0);
+                } else {
+                    snprintf(oom_msg,sizeof(oom_msg),
+                        "[LIMIT] Resource or engine limit reached (live=%.2f MiB, peak=%.2f MiB). Kept alive for inspection; pass --budget-mib unlimited for large sites.",
+                        (double)ms.live_bytes/1048576.0,(double)ms.peak_bytes/1048576.0);
+                }
                 aster_inspector_on_console(active_ins,true,oom_msg,strlen(oom_msg));
                 fprintf(stderr,"%s\n",oom_msg);
             }

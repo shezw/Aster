@@ -1354,6 +1354,7 @@ bool css_document_container_update(CssDocumentStyle *d,AsterNode *node,double wi
     float w=(float)width,h=(float)height;
     if(s->container_valid && s->container_width==w && s->container_height==h)return false;
     s->container_width=w;s->container_height=h;s->container_valid=1;
+    ++d->reuse_epoch;
     return true;
 }
 static AsterStatus apply_one(CssSheet *sheet,void *context)
@@ -1461,8 +1462,17 @@ static AsterStatus apply_user_agent(ApplySheet *request)
     if(!present && !dom_name_in(n,"bdi input"))return status;
     return css_sheet_visit(d->html_direction,&d->environment,apply_one,request);
 }
+static bool source_shadowed_by_later(const CssSource *s)
+{
+    if(!s || !s->sheet || s->layers || s->sheet->has_layers || s->sheet->import_count)return false;
+    for(const CssSource *later=s->next;later;later=later->next){
+        if(later->sheet==s->sheet && !later->layers && !later->sheet->has_layers)return true;
+    }
+    return false;
+}
 static AsterStatus apply_source(CssSource *source,ApplySheet *request)
 {
+    if(source_shadowed_by_later(source))return ASTER_OK;
     request->layers=source->layers;
     return css_sheet_visit(source->sheet,&request->d->environment,apply_one,request);
 }
@@ -1881,7 +1891,15 @@ static AsterStatus compute_node(CssDocumentStyle *d,NodeStyle *data,NodeStyle *p
         data->computed->variables=old->variables;
     }
     if(status==ASTER_OK)d->inherited_motion_bits|=data->computed->animation_inherited;
-    if(status==ASTER_OK && css_sparse_value(data->computed,CSS_CONTAINER_TYPE)->keyword!=0)d->has_containers=true;
+    if(status==ASTER_OK){
+        const CssComputedValue *new_ct=css_sparse_value(data->computed,CSS_CONTAINER_TYPE);
+        if(new_ct->keyword!=0)d->has_containers=true;
+        if(old && d->has_containers){
+            if(!css_computed_value_equal(css_sparse_value(old,CSS_CONTAINER_TYPE),new_ct) ||
+               !css_computed_value_equal(css_sparse_value(old,CSS_CONTAINER_NAME),css_sparse_value(data->computed,CSS_CONTAINER_NAME)))
+                ++d->reuse_epoch;
+        }
+    }
     if(status==ASTER_OK && (data->pseudo==CSS_PSEUDO_BEFORE || data->pseudo==CSS_PSEUDO_AFTER || data->pseudo==CSS_PSEUDO_BACKDROP) && css_computed_keyword(data->computed,CSS_CONTENT,"normal"))
         css_computed_mutable_values(data->computed)[CSS_CONTENT].keyword=1; /* content: none */
     data->style_parent=parent;
@@ -2788,7 +2806,7 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
      * scopes. Keep generation and d->ordered intact instead of walking the
      * entire document tree and all document nodes. */
     bool scoped_only=status==ASTER_OK && scope_count>0 && !has_tree_scopes && !input_changes && !actual_pass &&
-        !d->defaults_dirty && !d->has_containers && !d->web_effects && !d->has_window_candidates &&
+        !d->defaults_dirty && !d->web_effects && !d->has_window_candidates &&
         !structural && d->generation>0 && d->selectors.scope;
     uint64_t sp_t0=sprof_env?aster_now_ns(d->owner):0;
     unsigned sp_reason=0;
@@ -2805,6 +2823,7 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
         NodeStyle *sd=sc && sc->type==ASTER_NODE_ELEMENT ? (NodeStyle *)sc->style_data : NULL;
         CssMotionMask size_motion=(1u<<CSS_MOTION_WIDTH_SLOT)|(1u<<CSS_MOTION_HEIGHT_SLOT);
         if(!sd || !sd->computed || sd->generation!=d->generation || sc->parent==root ||
+           (d->has_containers && css_sparse_value(sd->computed,CSS_CONTAINER_TYPE)->keyword!=0) ||
            (sd->computed->animation_active & size_motion) ||
            (sd->motion && sd->motion->animations) || css_document_animations_specified(sd->computed) ||
            dom_shadow_root(sc) || dom_tree_root(sc,false)!=root){scoped_only=false;break;}
@@ -2835,6 +2854,7 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
         env.root_line_height=root_style->computed->used_line_height;
         d->reuse_root_version=root_style->computed_version;
         uint64_t previous=d->generation;
+        uint64_t scoped_epoch=d->reuse_epoch;
         uint64_t flush_serial=d->computed_serial;
         bool fallback_full=false;
         unsigned sp_vis=0,sp_fast=0,sp_res=0,sp_reu=0;
@@ -2883,7 +2903,7 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
                         if(need_pseudos)status=compute_pseudos(d,data,&env,previous,0,false,&actual_pass);
                         if(data->pseudos!=prev_pseudos){fallback_full=true;break;}
                         if(status==ASTER_OK && data->motion){env.element=n;status=css_document_motion_actual(d,data,&env);}
-                        if(actual_pass || d->has_containers){fallback_full=true;break;}
+                        if(actual_pass || d->reuse_epoch!=scoped_epoch){fallback_full=true;break;}
                         if((exact_scopes || self_only_scope) && !child_noninh)break;
                         continue;
                     }
@@ -2940,7 +2960,7 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
                     for(NodeStyle *p=data->pseudos;p && status==ASTER_OK;p=p->pseudo_next)
                         if(p->motion || (p->computed && p->computed->motion)){env.element=p->node;status=css_document_motion_actual(d,p,&env);}
                 }
-                if(actual_pass || d->has_containers){fallback_full=true;break;}
+                if(actual_pass || d->reuse_epoch!=scoped_epoch){fallback_full=true;break;}
                 if((exact_scopes || self_only_scope) && n==scope && data->inherited_version==old_inherited && data->rendered==old_rendered){
                     bool child_noninh=false;
                     for(AsterNode *ch=n->first;ch;ch=ch->next){
@@ -3011,6 +3031,7 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
             if (n->parent==root) d->selectors.scope=n;
             AsterNode *inherited=dom_flat_parent(n);
             NodeStyle *parent=inherited?inherited->style_data:NULL;
+            if(d->has_containers && !pass && data->style_parent && data->style_parent!=parent)++d->reuse_epoch;
             bool eligible=reuse_allowed && (!dom_is(n,"img") || dom_image_dimensions(n)==n) && !dom_shadow_root(n) && !animation_only && !has_web_effect_target(d,n) && css_reuse_eligible(data);
             CssReuseScan scan={0};bool reused=false,vis_pe_fast=false,vis_pe_changed=false,vars_fast=false;
             bool cached=eligible && css_reuse_probe(d,data,parent,&scan);

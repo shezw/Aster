@@ -4,7 +4,7 @@
 #include "selector_internal.h"
 #include <string.h>
 
-enum { MAX_ROWS=128, ROW_BYTES=16384, MIN_INDEX_RULES=32, MAX_INDEX_RULES=8192,
+enum { MAX_ROWS=128, ROW_BYTES=16384, DESKTOP_ROW_BYTES=262144, MIN_INDEX_RULES=32, MAX_INDEX_RULES=32767,
        GENERAL_BUCKET=64, ALWAYS_CANDIDATE=0x8000 };
 
 typedef struct {
@@ -78,12 +78,14 @@ static struct CssCandidateCache *create_cache(CssSheet *sheet)
 {
     size_t blocks=1+(sheet->rule_count-1)/64;
     size_t per_row=sizeof(CandidateRow)+blocks*sizeof(uint64_t);
+    size_t limit_bytes=aster_memory_stats(sheet->owner).limit_bytes;
+    size_t row_budget=limit_bytes>16u*1024*1024 ? (size_t)DESKTOP_ROW_BYTES : (size_t)ROW_BYTES;
     size_t slots=MAX_ROWS;
-    while(slots && per_row>(ROW_BYTES-sizeof(struct CssCandidateCache))/slots)slots/=2;
+    while(slots && per_row>(row_budget-sizeof(struct CssCandidateCache))/slots)slots/=2;
     size_t extra=sheet->rule_count>=MIN_INDEX_RULES && sheet->rule_count<=MAX_INDEX_RULES
         ? sizeof(RuleIndex)+sheet->rule_count*sizeof(uint16_t):0;
     /* Keep the existing per-sheet ceiling on the two embedded budget tiers. */
-    if(extra && aster_memory_stats(sheet->owner).limit_bytes<=16u*1024*1024){
+    if(extra && limit_bytes<=16u*1024*1024){
         if(sizeof(struct CssCandidateCache)+per_row+extra>ROW_BYTES)extra=0;
         else while(slots && sizeof(struct CssCandidateCache)+slots*per_row+extra>ROW_BYTES)slots/=2;
     }

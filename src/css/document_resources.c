@@ -185,14 +185,35 @@ static AsterStatus parse_sheet_cached(CssDocumentStyle *d,const char *text,size_
         return ASTER_OK;
     return css_sheet_parse(a,text,length,out);
 }
+static CssSheet *find_existing_sheet(CssDocumentStyle *d,const HtmlBuffer *url,const unsigned char *bytes,size_t length)
+{
+    if(!d || !d->document || !url || !url->length)return NULL;
+    const char *u=html_string(url);
+    for(AsterNode *n=d->document->nodes;n;n=n->all_next){
+        NodeStyle *st=n->style_data;
+        CssSheet *s=st?st->source.sheet:NULL;
+        if(!s || s->import_count)continue;
+        if(s->base.length!=url->length || memcmp(html_string(&s->base),u,url->length)!=0)continue;
+        if(s->syntax.input.length!=length)continue;
+        if(length && memcmp(html_string(&s->syntax.input),bytes,length)!=0)continue;
+        return s;
+    }
+    return NULL;
+}
 static void parsed(CssSheetFile *f,const unsigned char *bytes,size_t length,AsterStatus status)
 {
     CssSheetRequest *r=f->request;CssSheet *sheet=NULL;Aster *a=r->styles->owner;
     if(status==ASTER_OK && f->parent && cycle(f->parent,html_string(&f->url))){f->done=true;--r->pending;return;}
     if(status==ASTER_OK){
         if(length>=3 && !memcmp(bytes,"\xef\xbb\xbf",3)){bytes+=3;length-=3;}
-        status=parse_sheet_cached(r->styles,(const char *)bytes,length,&sheet);
-        if(status==ASTER_OK && !html_buffer_append(a,&sheet->base,html_string(&f->url),f->url.length))status=ASTER_NOMEM;
+        CssSheet *shared=find_existing_sheet(r->styles,&f->url,bytes,length);
+        if(shared){
+            css_sheet_retain(shared);
+            sheet=shared;
+        }else{
+            status=parse_sheet_cached(r->styles,(const char *)bytes,length,&sheet);
+            if(status==ASTER_OK && !html_buffer_append(a,&sheet->base,html_string(&f->url),f->url.length))status=ASTER_NOMEM;
+        }
     }
     if(!f->parent){
         NodeStyle *entry=r->node->style_data;

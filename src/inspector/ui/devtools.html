@@ -899,6 +899,7 @@ pre.json-view {
     fileEditedText: '',
     fileImgZoom: 0,
     currentUrl: '',
+    netRenderTimer: 0,
   };
 
   function fmtBytes(n) {
@@ -1030,18 +1031,26 @@ pre.json-view {
       state.currentUrl = u;
       if ($('netUrlInput')) $('netUrlInput').value = u;
       state.selectedNodeId = 0;
+      state.collapsed.clear();
+      state.domStale = true;
       appendConsole('out', '[navigated] ' + u);
       refreshPageInfo();
-      refreshDom();
-      refreshStyleSheets();
-      refreshLayers();
-      refreshNetwork();
-      refreshFiles();
+      if (state.activeTab === 'elements') { state.domStale = false; refreshDom(); if (state.styleSubTab === 'sheets') refreshStyleSheets(); }
+      else if (state.activeTab === 'layers') refreshLayers();
+      else if (state.activeTab === 'network') refreshNetwork();
+      else if (state.activeTab === 'files') refreshFiles();
+      else if (state.activeTab === 'memory') refreshMemory();
+      else if (state.activeTab === 'performance') refreshProf();
     } else if (method === 'Network.requestFinished') {
       state.netEntries.push(params);
       if (state.netEntries.length > 256) state.netEntries.shift();
       $('badgeNet').textContent = String(state.netEntries.length);
-      if (state.activeTab === 'network') renderNetwork();
+      if (state.activeTab === 'network' && !state.netRenderTimer) {
+        state.netRenderTimer = setTimeout(() => {
+          state.netRenderTimer = 0;
+          if (state.activeTab === 'network') renderNetwork();
+        }, 150);
+      }
     } else if (method === 'Overlay.pickModeChanged') {
       state.pickMode = !!params.enabled;
       $('btnPick').classList.toggle('active', state.pickMode);
@@ -1466,12 +1475,32 @@ pre.json-view {
     return bodyNode.nodeId || 0;
   }
 
+  function countDomNodes(node) {
+    if (!node) return 0;
+    let c = 1;
+    const kids = node.children;
+    if (kids) for (let i = 0; i < kids.length; i++) c += countDomNodes(kids[i]);
+    return c;
+  }
+
+  function autoCollapseLargeTree(node, depth) {
+    if (!node || !node.children || !node.children.length) return;
+    if (depth >= 3) {
+      state.collapsed.add(node.nodeId);
+      return;
+    }
+    for (let i = 0; i < node.children.length; i++) autoCollapseLargeTree(node.children[i], depth + 1);
+  }
+
   async function refreshDom() {
     try {
       const res = await rpc('DOM.getDocument', {
         depth: 10, maxNodes: 1024, includeText: $('chkDomText').checked, includeBox: true, includeAsterHints: true
       });
       state.domRoot = res.root;
+      if (state.domRoot && state.collapsed.size === 0 && countDomNodes(state.domRoot) > 120) {
+        autoCollapseLargeTree(state.domRoot, 0);
+      }
       let autoPicked = false;
       if (!state.selectedNodeId && state.domRoot) {
         state.selectedNodeId = findInitialNode(state.domRoot);
