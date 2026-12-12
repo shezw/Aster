@@ -6,6 +6,7 @@
 #include "devtools_window.h"
 #include "meditation.h"
 #include "posix.h"
+#include "system_fonts.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -204,7 +205,9 @@ AsterStatus host_devtools_open(HostDevToolsWindow **out, AsterSDL *app_sdl,
             }
         }
         vc.fonts = found_cnt ? found : NULL;
-        vc.font_count = found_cnt; /* 0 automatically uses built-in 8.9 KiB Noto Sans ASCII */
+        vc.font_count = found_cnt;
+        vc.register_host_fonts = host_register_system_fonts;
+        vc.host_fonts_context = NULL;
         st = aster_view_create(dev->document, &vc, &dev->view);
     }
     if (st == ASTER_OK) {

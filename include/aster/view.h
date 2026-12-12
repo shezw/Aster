@@ -18,6 +18,12 @@ typedef struct {
     AsterFontStyle style;
 } AsterViewFont;
 typedef struct {
+    const char *family;
+    bool generic;
+    double weight,angle; /* Zero weight selects 400. */
+    AsterFontStyle style;
+} AsterViewFontBinding;
+typedef struct {
     AsterBackend backend;
     uint32_t width,height;
     size_t glyph_cache_bytes;
@@ -41,6 +47,11 @@ typedef struct {
     AsterFontCacheTier font_cache_tier;
     /* Clear root canvas to transparent (0,0,0,0) instead of opaque white for overlay views. */
     bool transparent_background;
+    /* Optional host-supplied font registrar invoked during aster_view_create
+     * (after config->fonts and before built-in fallback). Host decides whether
+     * to attach OS system fonts, flash/ROM fonts, or leave NULL. */
+    AsterStatus (*register_host_fonts)(void *context,AsterView *view);
+    void *host_fonts_context;
 } AsterViewConfig;
 typedef struct {
     size_t live_bytes,peak_bytes;
@@ -86,6 +97,13 @@ AsterStatus aster_view_config_font_cache_tier(AsterViewConfig *,const char *tier
  * must outlive every member sharing its presentation domain. */
 AsterStatus aster_view_share_presentation(Aster *member,AsterView *source);
 AsterStatus aster_view_create(AsterDocument *,const AsterViewConfig *,AsterView **);
+/* Register a host-supplied font stream on a view (typically from
+ * AsterViewConfig.register_host_fonts) and bind it to one or more CSS families.
+ * Unconditionally takes ownership of stream->close (called on error or teardown). */
+AsterStatus aster_view_add_font_stream(AsterView *view,const AsterFontStream *stream,
+                                       const AsterFontOptions *options,
+                                       const AsterViewFontBinding *bindings,
+                                       size_t binding_count);
 /* Optional native shortcut action. Called after an uncancelled host keydown
  * and outside IME composition, before built-in editing/scrolling. Set handled
  * to consume the key's default action. Use NULL to detach. */

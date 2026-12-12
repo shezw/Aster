@@ -319,7 +319,10 @@ AsterStatus aster_view_create(AsterDocument *document,const AsterViewConfig *con
         if (status==ASTER_OK) status=view_fonts_bind(v->fonts,ids[i],(AsterStringView){family,strlen(family)},
             font->family ? font->generic : true,font->weight ? font->weight : 400,(ViewFontStyle)font->style,font->angle);
     }
-    if (status==ASTER_OK && config->font_count==0) {
+    if (status==ASTER_OK && config->register_host_fonts) {
+        status=config->register_host_fonts(config->host_fonts_context,v);
+    }
+    if (status==ASTER_OK && aster_text_font_count(v->text)==0) {
         uint32_t fb_id=0;
         status=aster_text_add_builtin_font(v->text,&fb_id);
         static const char *const generics[]={"sans-serif","serif","monospace"};
@@ -343,6 +346,49 @@ AsterStatus aster_view_create(AsterDocument *document,const AsterViewConfig *con
     else aster_view_destroy(v);
     --a->callback_depth; if (a->closed) aster_close(a);
     return status;
+}
+AsterStatus aster_view_add_font_stream(AsterView *v,const AsterFontStream *stream,
+                                       const AsterFontOptions *options,
+                                       const AsterViewFontBinding *bindings,
+                                       size_t binding_count)
+{
+    if (!stream) return ASTER_INVALID;
+    if (!v || !v->text || !v->fonts || (binding_count && !bindings)) {
+        if (stream->close) stream->close(stream->context);
+        return ASTER_INVALID;
+    }
+    if (v->owner->closed) {
+        if (stream->close) stream->close(stream->context);
+        return ASTER_CLOSED;
+    }
+    for (size_t i=0;i<binding_count;++i) {
+        if (bindings[i].style<ASTER_FONT_NORMAL || bindings[i].style>ASTER_FONT_OBLIQUE) {
+            if (stream->close) stream->close(stream->context);
+            return ASTER_INVALID;
+        }
+    }
+    uint32_t font_id=UINT32_MAX;
+    AsterStatus status=aster_text_add_font_stream(v->text,stream,options,&font_id);
+    if (status!=ASTER_OK) {
+        if (stream->close) stream->close(stream->context);
+        return status;
+    }
+    if (!binding_count) {
+        status=view_fonts_bind(v->fonts,font_id,(AsterStringView){"sans-serif",10},true,400,VIEW_FONT_NORMAL,0);
+    } else {
+        for (size_t i=0;i<binding_count && status==ASTER_OK;++i) {
+            const char *fam=bindings[i].family && bindings[i].family[0] ? bindings[i].family : "sans-serif";
+            bool gen=bindings[i].family && bindings[i].family[0] ? bindings[i].generic : true;
+            status=view_fonts_bind(v->fonts,font_id,(AsterStringView){fam,strlen(fam)},gen,
+                bindings[i].weight ? bindings[i].weight : 400,(ViewFontStyle)bindings[i].style,bindings[i].angle);
+        }
+    }
+    if (status!=ASTER_OK) {
+        (void)aster_text_remove_font(v->text,font_id);
+        return status;
+    }
+    v->dirty=true;
+    return ASTER_OK;
 }
 AsterStatus aster_view_destroy(AsterView *v)
 {

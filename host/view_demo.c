@@ -12,6 +12,7 @@
 #endif
 #endif
 #include "posix.h"
+#include "system_fonts.h"
 #ifdef ASTER_DESKTOP_STORAGE
 #include "storage.h"
 #endif
@@ -410,6 +411,7 @@ int main(int argc,char **argv)
     bool mock_emb=false;
 #endif
     const char *app=NULL,*entry=NULL,*dump=NULL,*record=NULL,*replay_path=NULL; unsigned frames=0; uint64_t run_ns=0; bool headless=false,meditation=false,escape_quit=false;
+    int system_fonts_opt=-1; /* -1=auto (desktop interactive), 0=off, 1=on */
     AsterFormFactor form_factor=ASTER_FORM_DESKTOP;
     AsterBackend backend=aster_backend_compiled(ASTER_CAIRO)?ASTER_CAIRO:ASTER_THORVG;
 #if ENABLE_CMD_CONSOLE
@@ -476,6 +478,8 @@ int main(int argc,char **argv)
         else if (!strcmp(argv[i],"--meditation")) meditation=true;
         else if (!strcmp(argv[i],"--headless")) headless=true;
         else if (!strcmp(argv[i],"--escape-quit")) escape_quit=true;
+        else if (!strcmp(argv[i],"--system-fonts")) system_fonts_opt=1;
+        else if (!strcmp(argv[i],"--no-system-fonts")) system_fonts_opt=0;
         else if (!strcmp(argv[i],"--frames") && i+1<argc) frames=(unsigned)strtoul(argv[++i],NULL,10);
         else if (!strcmp(argv[i],"--run-ms") && i+1<argc) {
             const char *value=argv[++i];char *end;
@@ -623,6 +627,12 @@ int main(int argc,char **argv)
         }
     }
     vc.backend=backend;vc.fonts=active_font_count?active_fonts:NULL;vc.font_count=active_font_count;
+    bool use_system_fonts=(system_fonts_opt==1) ||
+        (system_fonts_opt<0 && !headless && !dump && !frame_trace && !replay_path);
+    if (use_system_fonts) {
+        vc.register_host_fonts=host_register_system_fonts;
+        vc.host_fonts_context=NULL;
+    }
     AsterDrawTarget target={.width=vc.width,.height=vc.height,.stride_pixels=vc.width};
     DialogHost dialogs={.owner=a,.sdl=&host,.target=&target,.headless=headless,.timed=timed,
         .click_targets=click_targets,.click_count=click_count,.checkpoint_dir=checkpoint_dir,.box_selector=trace_boxes};
