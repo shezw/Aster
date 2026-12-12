@@ -99,11 +99,15 @@ AsterStatus posix_connect_poll(PosixConnection *c)
     AsterStatus st=posix_connect_next(c);
     return st==ASTER_OK && c->phase!=POSIX_READY?ASTER_BUSY:st;
 }
+static bool is_loopback_host(const char *host)
+{
+    return host && (!strcmp(host,"localhost") || !strcmp(host,"127.0.0.1") || !strcmp(host,"::1"));
+}
 static AsterStatus started(void *context,Aster *a,const char *host,uint16_t port,void **out)
 {
     *out=NULL;PosixConnection *c=aster_allocate(a,sizeof(*c));if(!c)return ASTER_NOMEM;
     *c=(PosixConnection){.owner=a,.network=context,.fd=-1,.port=port};AsterStatus st;
-    if(c->network->proxy_host){
+    if(c->network->proxy_host && !(c->network->proxy_bypass_loopback && is_loopback_host(host))){
         st=posix_tunnel_start(c,host,port);
         if(st!=ASTER_OK){aster_free(a,c);return st;}
         host=c->network->proxy_host;c->port=c->network->proxy_port;
@@ -192,6 +196,7 @@ AsterStatus aster_posix_network_install(Aster *a,const AsterNetLimits *limits,co
         system_resolver(&n->resolver);
 #endif
     }
+    n->proxy_bypass_loopback=options && options->proxy_bypass_loopback;
     AsterStatus configured=posix_proxy_configure(n,options?options->connect_proxy:NULL);
     if(configured!=ASTER_OK){destroyed(n);return configured;}
     AsterNetTransport transport={n,started,polled,received,sent,closed,destroyed};AsterStatus st=aster_network_configure(a,&transport,limits);

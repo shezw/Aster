@@ -15,7 +15,7 @@ AsterStatus host_page_install(HostPageSetup *setup,Aster *owner)
 {
     AsterStatus status=ASTER_OK;
 #if defined(ASTER_NETWORK_HOST)
-    status=host_network_install(owner,setup->network,setup->ca,setup->connect_proxy,15000,&setup->config);
+    status=host_network_install_ex(owner,setup->network,setup->ca,setup->connect_proxy,setup->proxy_bypass_loopback,15000,&setup->config);
 #endif
 #if defined(ASTER_EMB_DEMO)
     if(status==ASTER_OK && setup->mock_emb)status=aster_emb_mock_install(owner,1000000);

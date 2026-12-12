@@ -20,6 +20,7 @@ typedef struct {
     Aster *owner;
     PosixDnsEntry *cache;
     char *proxy_host;uint16_t proxy_port;
+    bool proxy_bypass_loopback;
     struct sqlite3 *file_cache;
     PosixAddress resolver;
     uint16_t resolver_port;

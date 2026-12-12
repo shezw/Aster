@@ -5,6 +5,19 @@
 #include "net.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
+static inline const char *host_default_env_proxy(void)
+{
+    const char *np = getenv("NO_PROXY");
+    if (!np || !np[0]) np = getenv("no_proxy");
+    if (np && strcmp(np, "*") == 0) return NULL;
+    static const char *const vars[] = { "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy" };
+    for (size_t i = 0; i < sizeof(vars) / sizeof(vars[0]); ++i) {
+        const char *v = getenv(vars[i]);
+        if (v && strncmp(v, "http://", 7) == 0 && v[7] != '\0') return v;
+    }
+    return NULL;
+}
 static const char *host_default_ca_path(void)
 {
     static const char *const candidates[] = {
@@ -25,7 +38,7 @@ static const char *host_default_ca_path(void)
     return NULL;
 }
 /* Development-host setup only. Firmware supplies AsterNetTransport directly. */
-static AsterStatus host_network_install(Aster *a,bool enabled,const char *ca_path,const char *proxy,uint64_t timeout_ms,const AsterConfig *config)
+static AsterStatus host_network_install_ex(Aster *a,bool enabled,const char *ca_path,const char *proxy,bool proxy_bypass_loopback,uint64_t timeout_ms,const AsterConfig *config)
 {
     if(!enabled)return ASTER_OK;
     AsterNetLimits limits;aster_net_limits_init(&limits);limits.timeout_ns=timeout_ms*UINT64_C(1000000);
@@ -34,7 +47,7 @@ static AsterStatus host_network_install(Aster *a,bool enabled,const char *ca_pat
         limits.header_count=128;
         limits.header_bytes=64u*1024u;
     }
-    AsterPosixNetOptions options={.connect_proxy=proxy};
+    AsterPosixNetOptions options={.connect_proxy=proxy,.proxy_bypass_loopback=proxy_bypass_loopback};
     AsterStatus status=aster_posix_network_install(a,&limits,&options);
     if(status==ASTER_OK && config->memory_limit==SIZE_MAX && aster_http_compiled())
         status=aster_http_set_idle_timeout(a,UINT64_C(15000000000));
@@ -54,5 +67,9 @@ static AsterStatus host_network_install(Aster *a,bool enabled,const char *ca_pat
     if(status==ASTER_OK){AsterTlsConfig tls={ca,length,ASTER_TLS_CA_PEM};status=aster_tls_configure(a,&tls);}
     aster_free(a,ca);fclose(file);
     return auto_ca?ASTER_OK:status;
+}
+static inline AsterStatus host_network_install(Aster *a,bool enabled,const char *ca_path,const char *proxy,uint64_t timeout_ms,const AsterConfig *config)
+{
+    return host_network_install_ex(a,enabled,ca_path,proxy,false,timeout_ms,config);
 }
 #endif

@@ -700,6 +700,22 @@ int main(int argc,char **argv)
 #endif
     HostPageSetup setup={.budget_owner=a,.display=&host,.config=config,.app=app,.network=network};
 #if defined(ASTER_NETWORK_HOST)
+    if (!connect_proxy && !headless && !frames && !run_ns && !replay_path) {
+        const char *np = getenv("NO_PROXY");
+        if (!np || !np[0]) np = getenv("no_proxy");
+        if (!np || strcmp(np, "*") != 0) {
+            static const char *const pvars[] = { "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy" };
+            for (size_t pi = 0; pi < sizeof(pvars) / sizeof(pvars[0]); ++pi) {
+                const char *pv = getenv(pvars[pi]);
+                if (pv && strncmp(pv, "http://", 7) == 0 && pv[7] != '\0') {
+                    connect_proxy = pv;
+                    setup.proxy_bypass_loopback = true;
+                    fprintf(stderr, "proxy=%s (from %s, loopback direct)\n", connect_proxy, pvars[pi]);
+                    break;
+                }
+            }
+        }
+    }
     setup.ca=ca_path;setup.connect_proxy=connect_proxy;
 #endif
 #if defined(ASTER_EMB_DEMO)

@@ -8,6 +8,7 @@
  * Explicit timeout/attempt limits also bound the macOS system lookup. */
 typedef struct {const char *dns_server;uint16_t dns_port;uint64_t dns_timeout_ns;unsigned dns_attempts;
     const char *connect_proxy; /* Optional HTTP CONNECT endpoint for this instance. */
+    bool proxy_bypass_loopback; /* Skip connect_proxy for localhost / 127.0.0.1 / ::1. */
 } AsterPosixNetOptions;
 AsterStatus aster_posix_network_install(Aster *,const AsterNetLimits *,const AsterPosixNetOptions *);
 /* Bytes currently charged to the instance for reusable positive DNS answers,
