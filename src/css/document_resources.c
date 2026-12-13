@@ -29,7 +29,9 @@ struct CssLinkedSheet {
     uint64_t seen;
     bool matching;
 };
-enum { CSS_IMPORT_DEPTH=32,CSS_IMPORT_FILES=256,CSS_DOWNLOADS=2 };
+enum { CSS_IMPORT_DEPTH=32,CSS_IMPORT_FILES=256,CSS_DOWNLOADS=2,CSS_DOWNLOADS_DESKTOP=16 };
+static size_t css_download_limit(const Aster *a)
+{return a && aster_memory_stats(a).limit_bytes>16u*1024u*1024u?CSS_DOWNLOADS_DESKTOP:CSS_DOWNLOADS;}
 static void drive(CssSheetRequest *);
 static void report(Aster *a,AsterStatus status)
 {if(a->task_error==ASTER_OK && status!=ASTER_OK && status!=ASTER_INVALID && status!=ASTER_CLOSED)a->task_error=status;}
@@ -43,7 +45,7 @@ static void schedule_admission(CssDocumentStyle *d)
 {
     if(!d->sheet_wait_head){
         aster_deferred_cancel(d->owner,&d->sheet_admission);
-    }else if(d->active_sheet_downloads<CSS_DOWNLOADS && !d->sheet_admission.queued_in && !d->owner->closed){
+    }else if(d->active_sheet_downloads<css_download_limit(d->owner) && !d->sheet_admission.queued_in && !d->owner->closed){
         report(d->owner,aster_defer(d->owner,&d->sheet_admission,admit_sheets,d));
     }
 }
@@ -185,14 +187,35 @@ static AsterStatus parse_sheet_cached(CssDocumentStyle *d,const char *text,size_
         return ASTER_OK;
     return css_sheet_parse(a,text,length,out);
 }
+static CssSheet *find_existing_sheet(CssDocumentStyle *d,const HtmlBuffer *url,const unsigned char *bytes,size_t length)
+{
+    if(!d || !d->document || !url || !url->length)return NULL;
+    const char *u=html_string(url);
+    for(AsterNode *n=d->document->nodes;n;n=n->all_next){
+        NodeStyle *st=n->style_data;
+        CssSheet *s=st?st->source.sheet:NULL;
+        if(!s || s->import_count)continue;
+        if(s->base.length!=url->length || memcmp(html_string(&s->base),u,url->length)!=0)continue;
+        if(s->syntax.input.length!=length)continue;
+        if(length && memcmp(html_string(&s->syntax.input),bytes,length)!=0)continue;
+        return s;
+    }
+    return NULL;
+}
 static void parsed(CssSheetFile *f,const unsigned char *bytes,size_t length,AsterStatus status)
 {
     CssSheetRequest *r=f->request;CssSheet *sheet=NULL;Aster *a=r->styles->owner;
     if(status==ASTER_OK && f->parent && cycle(f->parent,html_string(&f->url))){f->done=true;--r->pending;return;}
     if(status==ASTER_OK){
         if(length>=3 && !memcmp(bytes,"\xef\xbb\xbf",3)){bytes+=3;length-=3;}
-        status=parse_sheet_cached(r->styles,(const char *)bytes,length,&sheet);
-        if(status==ASTER_OK && !html_buffer_append(a,&sheet->base,html_string(&f->url),f->url.length))status=ASTER_NOMEM;
+        CssSheet *shared=find_existing_sheet(r->styles,&f->url,bytes,length);
+        if(shared){
+            css_sheet_retain(shared);
+            sheet=shared;
+        }else{
+            status=parse_sheet_cached(r->styles,(const char *)bytes,length,&sheet);
+            if(status==ASTER_OK && !html_buffer_append(a,&sheet->base,html_string(&f->url),f->url.length))status=ASTER_NOMEM;
+        }
     }
     if(!f->parent){
         NodeStyle *entry=r->node->style_data;
@@ -248,7 +271,7 @@ static AsterStatus start_sheet(CssSheetFile *f)
 static void admit_sheets(Aster *a,void *opaque)
 {
     CssDocumentStyle *d=opaque;
-    while(!a->closed && d->sheet_wait_head && d->active_sheet_downloads<CSS_DOWNLOADS){
+    while(!a->closed && d->sheet_wait_head && d->active_sheet_downloads<css_download_limit(a)){
         CssSheetFile *f=d->sheet_wait_head;
         CssSheetRequest *r=f->request;
         if(!current_request(r))continue; /* May unlink and free the waiting tree. */
@@ -264,7 +287,7 @@ static void drive(CssSheetRequest *r)
     for(CssSheetFile *f=r->first;f;f=f->next){
         if(f->done || f->download || f->waiting)continue;const char *url=html_string(&f->url);
         if(remote(url)){
-            if(r->styles->sheet_wait_head || r->styles->active_sheet_downloads>=CSS_DOWNLOADS){
+            if(r->styles->sheet_wait_head || r->styles->active_sheet_downloads>=css_download_limit(a)){
                 wait_for_slot(f);
             }else{
                 AsterStatus status=start_sheet(f);

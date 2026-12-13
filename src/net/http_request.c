@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-17
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "net_internal.h"
+#include "prof_internal.h"
 #include <stdio.h>
 static bool case_equal(const char *a,const char *b)
 {
@@ -23,6 +24,10 @@ static bool append(HttpRequest *r,const char *text)
 AsterStatus http_build(HttpRequest *r,const AsterHttpRequest *request,const char *method)
 {
     NetSystem *s=r->system;
+#if ASTER_INSPECTOR_ENABLE
+    r->prof_start_ns=aster_now_ns(s->owner);
+    aster_prof_copy_str(r->prof_method,sizeof(r->prof_method),method);
+#endif
     if(!token(method) || (request->body_length && !request->body) ||
        (request->header_count && !request->headers) || ((!strcmp(method,"GET") || r->head_only) && request->body_length))return ASTER_INVALID;
     if(request->body_length>s->limits.request_bytes || request->header_count>s->limits.header_count)return ASTER_LIMIT;

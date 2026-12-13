@@ -169,6 +169,152 @@ AsterStatus css_translate_serialize(Aster *a,const CssTransformList *list,HtmlBu
     }
     css_transform_release(materialized);return status;
 }
+static AsterStatus rotate_args(Aster *owner,const CssSyntax *s,CssRange r,const CssNumericContext *ctx,Operation *op_out,Argument *out)
+{
+    CssRange parts[4];unsigned count=0;
+    r=trim(s,r);
+    for(uint32_t i=r.begin;i<r.end;){
+        uint32_t end=skip(s,i,r.end);
+        if(end>r.end || count==4)return ASTER_INVALID;
+        parts[count++]=(CssRange){i,end};
+        uint32_t next=css_space(s,end,r.end);
+        if(next==end && end<r.end)return ASTER_INVALID;
+        i=next;
+    }
+    if(count==1){
+        AsterStatus st=argument(owner,s,parts[0],CSS_ANGLE_VALUE,false,false,ctx,out);
+        if(st!=ASTER_OK)return st;
+        if(op_out)*op_out=ROTATE;
+        return ASTER_OK;
+    }
+    if(count==2){
+        unsigned axis_i=0,angle_i=1;
+        if(!(word(s,parts[0],"x") || word(s,parts[0],"y") || word(s,parts[0],"z"))){
+            axis_i=1;angle_i=0;
+            if(!(word(s,parts[1],"x") || word(s,parts[1],"y") || word(s,parts[1],"z")))return ASTER_INVALID;
+        }
+        AsterStatus st=argument(owner,s,parts[angle_i],CSS_ANGLE_VALUE,false,false,ctx,out);
+        if(st!=ASTER_OK)return st;
+        if(op_out){
+            if(word(s,parts[axis_i],"x"))*op_out=ROTATE_X;
+            else if(word(s,parts[axis_i],"y"))*op_out=ROTATE_Y;
+            else *op_out=ROTATE;
+        }
+        return ASTER_OK;
+    }
+    if(count==4){
+        unsigned num_base=0;
+        Argument ang={0},vec[3]={{0}};
+        if(argument(owner,s,parts[3],CSS_ANGLE_VALUE,false,false,ctx,&ang)!=ASTER_OK){
+            num_base=1;
+            AsterStatus st=argument(owner,s,parts[0],CSS_ANGLE_VALUE,false,false,ctx,&ang);
+            if(st!=ASTER_OK)return st;
+        }
+        for(unsigned k=0;k<3;++k){
+            AsterStatus st=argument(owner,s,parts[num_base+k],CSS_NUMBER_VALUE,false,false,ctx,&vec[k]);
+            if(st!=ASTER_OK)return st;
+        }
+        Operation op=ROTATE;
+        double deg=ang.data.number;
+        if(vec[0].data.number!=0 && vec[1].data.number==0 && vec[2].data.number==0){
+            op=ROTATE_X;if(vec[0].data.number<0)deg=-deg;
+        }else if(vec[1].data.number!=0 && vec[0].data.number==0 && vec[2].data.number==0){
+            op=ROTATE_Y;if(vec[1].data.number<0)deg=-deg;
+        }else if(vec[2].data.number<0){
+            deg=-deg;
+        }
+        if(out){*out=ang;out->data.number=deg;}
+        if(op_out)*op_out=op;
+        return ASTER_OK;
+    }
+    return ASTER_INVALID;
+}
+bool css_rotate_valid(const CssSyntax *s,CssRange r)
+{
+    CssNumericContext env={.font_size=16,.root_font_size=16,.viewport_width=800,.viewport_height=480,.percent_basis=1};
+    return rotate_args(NULL,s,r,&env,NULL,NULL)==ASTER_OK;
+}
+AsterStatus css_rotate_compute(Aster *a,const CssSyntax *s,CssRange r,const CssNumericContext *ctx,CssTransformList **out)
+{
+    *out=NULL;Operation op=ROTATE;Argument arg={0};
+    AsterStatus status=rotate_args(NULL,s,r,ctx,&op,&arg);
+    if(status!=ASTER_OK)return status;
+    CssTransformList *list=NULL;
+    status=allocate_list(a,1,1,&list);
+    if(status!=ASTER_OK)return status;
+    list_functions(list)[0]=(Function){0,(uint8_t)op,1};
+    arguments(list)[0]=arg;
+    *out=list;return ASTER_OK;
+}
+AsterStatus css_rotate_serialize(Aster *a,const CssTransformList *list,HtmlBuffer *out)
+{
+    CssTransformList *materialized=NULL;
+    AsterStatus status=css_transform_snapshot(a,list,0,0,&materialized);
+    if(status!=ASTER_OK)return status;
+    if(!materialized)return html_buffer_append(a,out,"none",4)?ASTER_OK:ASTER_NOMEM;
+    const Function *f=list_functions(materialized);
+    const Argument *args=arguments(materialized);
+    if(f->kind==ROTATE_X && !html_buffer_append(a,out,"x ",2))status=ASTER_NOMEM;
+    else if(f->kind==ROTATE_Y && !html_buffer_append(a,out,"y ",2))status=ASTER_NOMEM;
+    if(status==ASTER_OK)status=css_serialize_number(a,args[0].data.number==0?0:args[0].data.number,out);
+    if(status==ASTER_OK && !html_buffer_append(a,out,"deg",3))status=ASTER_NOMEM;
+    css_transform_release(materialized);return status;
+}
+static AsterStatus scale_args(Aster *owner,const CssSyntax *s,CssRange r,const CssNumericContext *ctx,Argument *out,unsigned *count)
+{
+    *count=0;r=trim(s,r);
+    for(uint32_t i=r.begin;i<r.end;){
+        uint32_t end=skip(s,i,r.end);
+        if(end>r.end || *count==3)return ASTER_INVALID;
+        Argument tmp={0};
+        AsterStatus st=argument(owner,s,(CssRange){i,end},CSS_NUMBER_OR_PERCENTAGE_VALUE,true,false,ctx,&tmp);
+        if(st!=ASTER_OK)return st;
+        if(out && *count<2)out[*count]=tmp;
+        ++*count;
+        uint32_t next=css_space(s,end,r.end);
+        if(next==end && end<r.end)return ASTER_INVALID;
+        i=next;
+    }
+    return *count?ASTER_OK:ASTER_INVALID;
+}
+bool css_scale_valid(const CssSyntax *s,CssRange r)
+{
+    CssNumericContext env={.font_size=16,.root_font_size=16,.viewport_width=800,.viewport_height=480,.percent_basis=1};
+    unsigned count;
+    return scale_args(NULL,s,r,&env,NULL,&count)==ASTER_OK;
+}
+AsterStatus css_scale_compute(Aster *a,const CssSyntax *s,CssRange r,const CssNumericContext *ctx,CssTransformList **out)
+{
+    unsigned count=0;*out=NULL;
+    AsterStatus status=scale_args(NULL,s,r,ctx,NULL,&count);
+    if(status!=ASTER_OK)return status;
+    uint32_t stored=count>2?2:count;
+    CssTransformList *list=NULL;
+    status=allocate_list(a,1,stored,&list);
+    if(status!=ASTER_OK)return status;
+    list_functions(list)[0]=(Function){0,SCALE,(uint8_t)stored};
+    status=scale_args(a,s,r,ctx,arguments(list),&count);
+    if(status!=ASTER_OK){css_transform_release(list);return status;}
+    *out=list;return ASTER_OK;
+}
+AsterStatus css_scale_serialize(Aster *a,const CssTransformList *list,HtmlBuffer *out)
+{
+    CssTransformList *materialized=NULL;
+    AsterStatus status=css_transform_snapshot(a,list,0,0,&materialized);
+    if(status!=ASTER_OK)return status;
+    if(!materialized)return html_buffer_append(a,out,"none",4)?ASTER_OK:ASTER_NOMEM;
+    const Argument *args=arguments(materialized);
+    double sx=args[0].data.number==0?0:args[0].data.number;
+    status=css_serialize_number(a,sx,out);
+    if(status==ASTER_OK && list_functions(materialized)[0].count>1){
+        double sy=args[1].data.number==0?0:args[1].data.number;
+        if(sy!=sx){
+            if(!html_buffer_append(a,out," ",1))status=ASTER_NOMEM;
+            else status=css_serialize_number(a,sy,out);
+        }
+    }
+    css_transform_release(materialized);return status;
+}
 bool css_transform_valid(const CssSyntax *s,CssRange r,bool is_origin)
 {
     CssNumericContext context={.font_size=16,.root_font_size=16,.ex=8,.ch=8,.cap=12,.ic=16,.line_height=19.2,.root_line_height=19.2,.viewport_width=800,.viewport_height=480,.percent_basis=1};

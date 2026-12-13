@@ -47,7 +47,7 @@ static uint64_t parent_input_version(const NodeStyle *n,const NodeStyle *parent)
 bool css_reuse_probe(CssDocumentStyle *d,NodeStyle *n,NodeStyle *parent,CssReuseScan *scan)
 {
     CssStyleReuse *c=n->reuse;
-    if(d->has_containers || !css_reuse_eligible(n) || !n->computed || !c || !c->valid ||
+    if((d->has_containers && n->style_parent!=parent) || !css_reuse_eligible(n) || !n->computed || !c || !c->valid ||
        c->environment!=d->reuse_epoch || c->attributes!=n->node->attribute_revision ||
        c->computed_version!=n->computed_version || c->root_version!=d->reuse_root_version ||
        c->parent_version!=parent_input_version(n,parent))return false;
@@ -56,7 +56,7 @@ bool css_reuse_probe(CssDocumentStyle *d,NodeStyle *n,NodeStyle *parent,CssReuse
 bool css_reuse_probe_vis_pe(CssDocumentStyle *d,NodeStyle *n,NodeStyle *parent,CssReuseScan *scan)
 {
     CssStyleReuse *c=n->reuse;
-    if(d->has_containers || !parent || !parent->inherited_vis_pe_only || !css_reuse_eligible(n) || !n->computed || !c || !c->valid ||
+    if((d->has_containers && n->style_parent!=parent) || !parent || !parent->inherited_vis_pe_only || !css_reuse_eligible(n) || !n->computed || !c || !c->valid ||
        n->computed->inherits_noninherited ||
        c->environment!=d->reuse_epoch || c->attributes!=n->node->attribute_revision ||
        c->computed_version!=n->computed_version || c->root_version!=d->reuse_root_version ||
@@ -66,7 +66,7 @@ bool css_reuse_probe_vis_pe(CssDocumentStyle *d,NodeStyle *n,NodeStyle *parent,C
 bool css_reuse_probe_vars(CssDocumentStyle *d,NodeStyle *n,NodeStyle *parent,CssReuseScan *scan)
 {
     CssStyleReuse *c=n->reuse;
-    if(d->has_containers || !parent || !parent->inherited_vars_only || !css_reuse_eligible(n) || !n->computed || !c || !c->valid ||
+    if((d->has_containers && n->style_parent!=parent) || !parent || !parent->inherited_vars_only || !css_reuse_eligible(n) || !n->computed || !c || !c->valid ||
        n->computed->inherits_noninherited || n->computed->uses_variables ||
        c->environment!=d->reuse_epoch || c->attributes!=n->node->attribute_revision ||
        c->computed_version!=n->computed_version || c->root_version!=d->reuse_root_version ||
@@ -80,7 +80,7 @@ bool css_reuse_probe_vars(CssDocumentStyle *d,NodeStyle *n,NodeStyle *parent,Css
 bool css_reuse_inline_valid(const CssDocumentStyle *d,const NodeStyle *n,const NodeStyle *parent)
 {
     const CssStyleReuse *c=n?n->reuse:NULL;
-    if(!c || !c->valid || d->has_containers || !css_reuse_eligible(n) || !n->computed)return false;
+    if(!c || !c->valid || (d->has_containers && n->style_parent!=parent) || !css_reuse_eligible(n) || !n->computed)return false;
     return c->environment==d->reuse_epoch && c->computed_version==n->computed_version &&
         c->root_version==d->reuse_root_version && c->parent_version==parent_input_version(n,parent);
 }

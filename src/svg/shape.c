@@ -151,6 +151,8 @@ SvgMatrix svg_style_matrix(const CssComputed *s,SvgViewport vp,SvgBounds b)
     double w=fill?b.width:vp.width,h=fill?b.height:vp.height,origin[3];
     css_transform_origin(s->values[CSS_TRANSFORM_ORIGIN].data.transform,w,h,origin);
     CssAffine t=css_transform_matrix(s->values[CSS_TRANSFORM].data.transform,w,h);
+    t=css_affine_multiply(css_transform_matrix(s->values[CSS_SCALE].data.transform,w,h),t);
+    t=css_affine_multiply(css_transform_matrix(s->values[CSS_ROTATE].data.transform,w,h),t);
     t=css_affine_multiply(css_transform_matrix(s->values[CSS_TRANSLATE].data.transform,w,h),t);
     double x=origin[0]+(fill?b.x:0),y=origin[1]+(fill?b.y:0);t.e+=x-t.a*x-t.c*y;t.f+=y-t.b*x-t.d*y;
     return (SvgMatrix){t.a,t.b,t.c,t.d,t.e,t.f};

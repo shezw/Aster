@@ -1,11 +1,13 @@
 /* Aster | A S T E R | 2026-11-21
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "view_internal.h"
+#include "prof_internal.h"
 #include "aster/acc2d.h"
 #include "../graphics/acc2d_internal.h"
 #include "ui.h"
 #include "shadow.h"
 #include "../css/shadow.h"
+#include "../css/document_style.h"
 #include "filter_layer.h"
 #include "../text/visibility.h"
 #include <math.h>
@@ -531,6 +533,12 @@ static unsigned cluster_regions(const ViewRegions *in,AsterPixelRect out[VIEW_DA
     }
     return n;
 }
+bool aster_view_render_blocked(AsterView *v)
+{
+    if(!v || !v->document || (v->owner && v->owner->closed))return false;
+    (void)css_document_resources_update(v->document);
+    return css_document_resources_pending(v->document,true);
+}
 AsterStatus aster_view_render_changes(AsterView *v,AsterDrawTarget t,bool lost,AsterPixelRect *out)
 {
     if(!out)return ASTER_INVALID;
@@ -550,13 +558,38 @@ AsterStatus aster_view_render_changes(AsterView *v,AsterDrawTarget t,bool lost,A
     AsterStatus status=ASTER_OK;
     static int prof_env = -1;
     if (prof_env < 0) prof_env = getenv("ASTER_ACC2D_PROF") != NULL ? 1 : 0;
-    bool prof = prof_env != 0;
+    bool prof_stderr = prof_env != 0;
+    bool prof = prof_stderr;
+#if ASTER_INSPECTOR_ENABLE
+    AsterProfRecorder *prof_rec = ASTER_PROF_REC(v->owner);
+    bool prof_record = prof_rec && prof_rec->active;
+    if (prof_record) {
+        prof = true;
+        if (prof_rec->stderr_mirror) prof_stderr = true;
+        memset(&prof_rec->current, 0, sizeof(prof_rec->current));
+        prof_rec->in_frame = true;
+        Aster2DStats a2 = aster_view_acc2d_stats(v);
+        prof_rec->base_hw_fills = a2.hw_fills;
+        prof_rec->base_hw_blits = a2.hw_blits;
+        prof_rec->base_hw_scaled_blits = a2.hw_scaled_blits;
+        prof_rec->base_hw_blurs = a2.hw_blurs;
+        prof_rec->base_hw_mask_fills = a2.hw_mask_fills;
+        prof_rec->base_cpu_fallbacks = a2.cpu_fallbacks;
+        prof_rec->base_sync_hw = a2.sync_for_hw_calls;
+        prof_rec->base_sync_cpu = a2.sync_for_cpu_calls;
+    }
+#endif
     uint64_t t0 = prof ? aster_now_ns(v->owner) : 0;
     if(!v->frame_ready || v->dirty || v->document->revision!=v->revision || css_document_style_needs_update(v->styles))
         status=aster_view_update(v);
     uint64_t t1 = prof ? aster_now_ns(v->owner) : 0;
     v->frame_ready=false;
-    if(status!=ASTER_OK){view_damage_reason(v,"retry");return status;}
+    if(status!=ASTER_OK){
+#if ASTER_INSPECTOR_ENABLE
+        if (prof_record) prof_rec->in_frame = false;
+#endif
+        view_damage_reason(v,"retry");return status;
+    }
     if(v->ui)view_ui_tick(v);
     AsterPixelRect ui_partial_clip={0};
     bool ui_partial=false;
@@ -611,11 +644,54 @@ AsterStatus aster_view_render_changes(AsterView *v,AsterDrawTarget t,bool lost,A
         }
     }
     uint64_t t3 = prof ? aster_now_ns(v->owner) : 0;
-    if (prof && region.width) {
+    if (prof_stderr && region.width) {
         fprintf(stderr, "[PROF:view] rect=%ux%u all=%d reason=%s nreg=%u clusters=%u | update=%.2fms prepare=%.2fms render=%.2fms\n",
                 (unsigned)region.width, (unsigned)region.height, (int)was_all, was_reason, reg_cnt, nc,
                 (t1-t0)/1e6, (t2-t1)/1e6, (t3-t2)/1e6);
     }
+#if ASTER_INSPECTOR_ENABLE
+    if (prof_record) {
+        prof_rec->in_frame = false;
+        if (status == ASTER_OK && (region.width || prof_rec->current.rebuilt || prof_rec->current.inc_attempted)) {
+            AsterFrameProf *fp = &prof_rec->current;
+            fp->frame_seq = ++prof_rec->next_seq;
+            fp->timestamp_ns = t3;
+            fp->total_ns = t3 >= t0 ? (t3 - t0) : 0;
+            fp->rect = region;
+            fp->region_count = reg_cnt;
+            fp->cluster_count = nc;
+            fp->damage_all = was_all;
+            fp->ui_partial = ui_partial;
+            aster_prof_copy_str(fp->damage_reason, sizeof(fp->damage_reason), was_reason);
+            aster_prof_copy_str(fp->build_reason, sizeof(fp->build_reason), v->build_reason);
+            aster_prof_copy_str(fp->render_reason, sizeof(fp->render_reason),
+                                v->damage_all ? v->damage_reason : region.width ? "region" :
+                                v->awaiting_present.width ? "present-retry" : "clean");
+            fp->update_ns = t1 >= t0 ? (t1 - t0) : 0;
+            fp->prepare_ns = t2 >= t1 ? (t2 - t1) : 0;
+            fp->render_ns = t3 >= t2 ? (t3 - t2) : 0;
+            Aster2DStats a2 = aster_view_acc2d_stats(v);
+            fp->acc2d_hw_fills = a2.hw_fills - prof_rec->base_hw_fills;
+            fp->acc2d_hw_blits = a2.hw_blits - prof_rec->base_hw_blits;
+            fp->acc2d_hw_scaled_blits = a2.hw_scaled_blits - prof_rec->base_hw_scaled_blits;
+            fp->acc2d_hw_blurs = a2.hw_blurs - prof_rec->base_hw_blurs;
+            fp->acc2d_hw_mask_fills = a2.hw_mask_fills - prof_rec->base_hw_mask_fills;
+            fp->acc2d_cpu_fallbacks = a2.cpu_fallbacks - prof_rec->base_cpu_fallbacks;
+            fp->acc2d_sync_hw = a2.sync_for_hw_calls - prof_rec->base_sync_hw;
+            fp->acc2d_sync_cpu = a2.sync_for_cpu_calls - prof_rec->base_sync_cpu;
+            fp->heap_live_bytes = aster_memory_stats(v->owner).live_bytes;
+            fp->hw_surface_live_bytes = a2.hw_surface_live_bytes;
+            if (!fp->layer_live_bytes) fp->layer_live_bytes = view_layer_comp_bytes(&v->compositor);
+            if (!fp->cache_live_bytes) fp->cache_live_bytes = v->compositor.aster_bytes;
+            prof_rec->frames[prof_rec->head] = *fp;
+            prof_rec->head = (prof_rec->head + 1u) % ASTER_PROF_RING_SIZE;
+            if (prof_rec->count < ASTER_PROF_RING_SIZE) ++prof_rec->count;
+            if (prof_rec->on_frame_committed) {
+                prof_rec->on_frame_committed(prof_rec->on_frame_ctx, fp);
+            }
+        }
+    }
+#endif
     if(status==ASTER_OK){
         v->render_reason=v->damage_all?v->damage_reason:region.width?"region":v->awaiting_present.width?"present-retry":"clean";
         v->damage_reason=NULL;

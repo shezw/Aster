@@ -255,3 +255,30 @@ JSValue script_storage_access(JSContext *ctx,JSValueConst self,int argc,JSValueC
     }
     JS_FreeCString(ctx,key);return result;
 }
+#if ASTER_INSPECTOR_ENABLE
+void script_storage_inspect(Aster *owner,void (*visitor)(void *,const ScriptStorageAreaInfo *),void *ctx)
+{
+    if(!owner || !visitor)return;
+    Aster *shared=owner->storage_parent?owner->storage_parent:owner;
+    for(StorageArea *a=owner->storage_areas;a;a=a->next){
+        if(!a->session && shared!=owner)continue;
+        ScriptStorageAreaInfo info={
+            .origin=a->origin,.origin_len=a->origin_len,
+            .count=a->count,.bytes=a->bytes,.quota=AREA_QUOTA,
+            .session=a->session,.mounted=a->mounted
+        };
+        visitor(ctx,&info);
+    }
+    if(shared!=owner){
+        for(StorageArea *a=shared->storage_areas;a;a=a->next){
+            if(a->session)continue;
+            ScriptStorageAreaInfo info={
+                .origin=a->origin,.origin_len=a->origin_len,
+                .count=a->count,.bytes=a->bytes,.quota=AREA_QUOTA,
+                .session=false,.mounted=a->mounted
+            };
+            visitor(ctx,&info);
+        }
+    }
+}
+#endif

@@ -53,6 +53,15 @@ struct HttpRequest {
     uint32_t validating_checksum;
     bool sent_cookie,invalidates_cache;
     int64_t cache_request_time;
+#if ASTER_INSPECTOR_ENABLE
+    uint64_t prof_start_ns;
+    uint64_t prof_net_id;
+    uint64_t prof_last_update_ns;
+    size_t prof_last_bytes;
+    uint32_t prof_last_code;
+    uint8_t prof_last_phase;
+    char prof_method[12];
+#endif
 };
 AsterStatus http_connect(HttpRequest *,bool allow_reuse);
 void http_disconnect(HttpRequest *);

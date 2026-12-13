@@ -400,6 +400,18 @@ AsterStatus css_value_convert(Aster *a,CssProperty p,const CssSyntax *s,CssRange
         if(status==ASTER_OK)*out=(CssComputedValue){.kind=CSS_COMPUTED_TRANSFORM,.data.transform=list};
         return status;
     }
+    case CSS_GRAMMAR_ROTATE: {
+        CssTransformList *list=NULL;
+        AsterStatus status=css_rotate_compute(a,s,r,context,&list);
+        if(status==ASTER_OK)*out=(CssComputedValue){.kind=CSS_COMPUTED_TRANSFORM,.data.transform=list};
+        return status;
+    }
+    case CSS_GRAMMAR_SCALE: {
+        CssTransformList *list=NULL;
+        AsterStatus status=css_scale_compute(a,s,r,context,&list);
+        if(status==ASTER_OK)*out=(CssComputedValue){.kind=CSS_COMPUTED_TRANSFORM,.data.transform=list};
+        return status;
+    }
     case CSS_GRAMMAR_TRANSFORM: case CSS_GRAMMAR_ORIGIN: {
         CssTransformList *list;AsterStatus status=css_transform_compute(a,s,r,info->grammar==CSS_GRAMMAR_ORIGIN,context,&list);
         if(status==ASTER_OK)*out=(CssComputedValue){.kind=CSS_COMPUTED_TRANSFORM,.data.transform=list};return status;
@@ -557,6 +569,8 @@ void css_assignment_classify_static(Aster *owner,const CssSyntax *s,CssAssignmen
     case CSS_GRAMMAR_TEXT_SHADOW:
     case CSS_GRAMMAR_TRANSFORM:
     case CSS_GRAMMAR_TRANSLATE:
+    case CSS_GRAMMAR_ROTATE:
+    case CSS_GRAMMAR_SCALE:
     case CSS_GRAMMAR_FILTER: {
         CssRange tr=trim(s,a->value);
         if(tr.end==tr.begin+1 && s->tokens[tr.begin].kind==CSS_IDENT &&

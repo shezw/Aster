@@ -2,6 +2,7 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "layer_compositor.h"
 #include "view_internal.h"
+#include "prof_internal.h"
 #include "scrollbar.h"
 #include "background_paint.h"
 #include "filter_layer.h"
@@ -70,7 +71,35 @@ struct ViewLayerCompState {
     uint64_t scroll_outside_hash[LAYER_COMP_MAX_SCROLL_TRACK];
     unsigned scroll_outside_count;
     ViewLayerCompTelemetry telemetry;
+#if ASTER_INSPECTOR_ENABLE
+    ViewLayerSnap last_layers[LAYER_COMP_MAX_LAYERS];
+    uint32_t last_layer_count;
+#endif
 };
+
+#if ASTER_INSPECTOR_ENABLE
+static void lcomp_record_prof(Aster *owner, const ViewLayerCompTelemetry *tel, uint64_t dt_ns, bool restore_base)
+{
+    AsterFrameProf *fp = ASTER_PROF_CUR(owner);
+    if (!fp) return;
+    fp->layer_comp_handled = true;
+    fp->layer_comp_restore_base = restore_base;
+    fp->layer_comp_ns += dt_ns;
+    fp->layer_count = tel->layer_count;
+    fp->layer_solid = tel->solid_layers;
+    fp->layer_direct = tel->direct_layers;
+    fp->layer_scroll_window = tel->scroll_window_layers;
+    fp->layer_scroll_hits = tel->scroll_window_hits;
+    fp->layer_scroll_strips = tel->scroll_window_strips;
+    fp->layer_surface_hits = tel->surface_hits;
+    fp->layer_surface_renders = tel->surface_renders;
+    fp->layer_fast_base_snaps = tel->fast_base_snapshots;
+    fp->layer_occluded_skips = tel->occluded_skips;
+    fp->layer_policy_forced = tel->policy_forced_layers;
+    fp->layer_policy_blocked = tel->policy_blocked_layers;
+    fp->layer_live_bytes = tel->live_bytes;
+}
+#endif
 
 static int lcomp_prof_enabled(void)
 {
@@ -1530,7 +1559,8 @@ static AsterStatus try_render_scroll_window(AsterView *v, ViewLayerCompState *st
     sw_hash = fnv_mix(sw_hash, &best_bg, sizeof(best_bg));
     if (!sw_hash) sw_hash = 1u;
 
-    uint64_t t0 = lcomp_prof_enabled() ? aster_now_ns(v->owner) : 0;
+    bool lprof_rec = ASTER_PROF_CUR(v->owner) != NULL;
+    uint64_t t0 = (lcomp_prof_enabled() || lprof_rec) ? aster_now_ns(v->owner) : 0;
 
     bool prev_locked = c->locked;
     c->locked = true;
@@ -1679,13 +1709,39 @@ static AsterStatus try_render_scroll_window(AsterView *v, ViewLayerCompState *st
                 ++st->scroll_outside_count;
             }
         }
-        if (lcomp_prof_enabled()) {
-            const char *mode = did_hit ? "hit" : (did_strip ? "strip" : (did_full ? "full" : "none"));
-            fprintf(stderr, "  [PROF:scroll_win] mode=%s vp=%ux%u d=(%d,%d) dt=%.2fms live=%.2fMB\n",
-                    mode, (unsigned)best_vp.width, (unsigned)best_vp.height, (int)dx, (int)dy,
-                    (aster_now_ns(v->owner) - t0) / 1e6,
-                    st->surf_bytes / (1024.0 * 1024.0));
+        if (lcomp_prof_enabled() || lprof_rec) {
+            uint64_t dt = aster_now_ns(v->owner) - t0;
+            if (lcomp_prof_enabled()) {
+                const char *mode = did_hit ? "hit" : (did_strip ? "strip" : (did_full ? "full" : "none"));
+                fprintf(stderr, "  [PROF:scroll_win] mode=%s vp=%ux%u d=(%d,%d) dt=%.2fms live=%.2fMB\n",
+                        mode, (unsigned)best_vp.width, (unsigned)best_vp.height, (int)dx, (int)dy,
+                        dt / 1e6, st->surf_bytes / (1024.0 * 1024.0));
+            }
+#if ASTER_INSPECTOR_ENABLE
+            if (lprof_rec) lcomp_record_prof(v->owner, tel, dt, false);
+#endif
         }
+#if ASTER_INSPECTOR_ENABLE
+        st->last_layer_count = 1;
+        st->last_layers[0] = (ViewLayerSnap){
+            .kind = VIEW_LAYER_SCROLL_WINDOW,
+            .owner = sn->node,
+            .screen_rect = best_vp,
+            .origin_x = (int32_t)best_vp.x,
+            .origin_y = (int32_t)best_vp.y,
+            .surf_w = best_vp.width,
+            .surf_h = best_vp.height,
+            .bytes = st->surf_bytes,
+            .opacity = 255u,
+            .policy = sn->style ? sn->style->aster.layer : 0,
+            .opaque = true,
+            .skip_occluded = false,
+            .is_base = false,
+            .surface_hit = did_hit,
+            .hw_backed = false,
+            .content_hash = best_outside
+        };
+#endif
         *handled = true;
     }
     return status;
@@ -1843,7 +1899,8 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
             base->content_hash == base_hash &&
             base->width == tw && base->height == th && base->pixel_ratio == v->pixel_ratio &&
             (uint64_t)req.width * req.height >= (uint64_t)tw * th / 4u) {
-            uint64_t t0 = lcomp_prof_enabled() ? aster_now_ns(v->owner) : 0;
+            bool lprof_rb_rec = ASTER_PROF_CUR(v->owner) != NULL;
+            uint64_t t0 = (lcomp_prof_enabled() || lprof_rb_rec) ? aster_now_ns(v->owner) : 0;
             AsterStatus status = composite_image_layer(g, base->image, req, req, true, 255u);
             if (status == ASTER_OK && g->domain && g->domain->acc2d_active)
                 status = aster_acc2d_finish_batch(g->domain);
@@ -1860,11 +1917,38 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
                 st->last_pixel_ratio = v->pixel_ratio;
                 st->last_frame_single_base = true;
                 record_scroll_outside_hashes(v, st, tw, th);
-                if (lcomp_prof_enabled()) {
-                    fprintf(stderr, "  [PROF:layer_comp] restore_base rect=%ux%u dt=%.2fms live=%.2fMB\n",
-                            (unsigned)req.width, (unsigned)req.height, (aster_now_ns(v->owner) - t0) / 1e6,
-                            st->surf_bytes / (1024.0 * 1024.0));
+                if (lcomp_prof_enabled() || lprof_rb_rec) {
+                    uint64_t dt = aster_now_ns(v->owner) - t0;
+                    if (lcomp_prof_enabled()) {
+                        fprintf(stderr, "  [PROF:layer_comp] restore_base rect=%ux%u dt=%.2fms live=%.2fMB\n",
+                                (unsigned)req.width, (unsigned)req.height, dt / 1e6,
+                                st->surf_bytes / (1024.0 * 1024.0));
+                    }
+#if ASTER_INSPECTOR_ENABLE
+                    if (lprof_rb_rec) lcomp_record_prof(v->owner, &tel, dt, true);
+#endif
                 }
+#if ASTER_INSPECTOR_ENABLE
+                st->last_layer_count = 1;
+                st->last_layers[0] = (ViewLayerSnap){
+                    .kind = VIEW_LAYER_CONTENT,
+                    .owner = NULL,
+                    .screen_rect = { 0, 0, tw, th },
+                    .origin_x = base->origin_x,
+                    .origin_y = base->origin_y,
+                    .surf_w = base->width,
+                    .surf_h = base->height,
+                    .bytes = base->bytes,
+                    .opacity = 255u,
+                    .policy = 0,
+                    .opaque = base->opaque,
+                    .skip_occluded = false,
+                    .is_base = true,
+                    .surface_hit = true,
+                    .hw_backed = base->image && base->image->hw_surface != NULL,
+                    .content_hash = base->content_hash
+                };
+#endif
                 *handled = true;
                 return ASTER_OK;
             }
@@ -1890,15 +1974,22 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
         record_scroll_outside_hashes(v, st, tw, th);
         tel.live_bytes = st->surf_bytes;
         st->telemetry = tel;
+#if ASTER_INSPECTOR_ENABLE
+        st->last_layer_count = 0;
+#endif
         return ASTER_OK;
     }
 
     if (!base_hash) return ASTER_OK;
 
-    uint64_t t0 = lcomp_prof_enabled() ? aster_now_ns(v->owner) : 0;
+    bool lprof_ml_rec = ASTER_PROF_CUR(v->owner) != NULL;
+    uint64_t t0 = (lcomp_prof_enabled() || lprof_ml_rec) ? aster_now_ns(v->owner) : 0;
 
     /* 2) Build ordered ViewLayerList: Layer 0 = Base UI, followed by promoted layers. */
     ViewCompLayer layers[LAYER_COMP_MAX_LAYERS];
+#if ASTER_INSPECTOR_ENABLE
+    bool layer_hits[LAYER_COMP_MAX_LAYERS] = {0};
+#endif
     unsigned layer_cnt = 0;
 
     layers[layer_cnt++] = (ViewCompLayer){
@@ -2129,6 +2220,9 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
             L->opaque = s->opaque;
             ++tel.surface_hits;
             ++c->stats.group_reuses;
+#if ASTER_INSPECTOR_ENABLE
+            layer_hits[i] = true;
+#endif
             continue;
         }
         if (L->is_base && st->last_frame_single_base &&
@@ -2142,6 +2236,9 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
             L->opaque = true;
             ++tel.fast_base_snapshots;
             ++c->stats.group_reuses;
+#if ASTER_INSPECTOR_ENABLE
+            layer_hits[i] = true;
+#endif
             continue;
         }
         status = rasterize_layer_surface(v, L, L->is_base ? promoted_draw : NULL,
@@ -2200,13 +2297,47 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
         st->last_target_w = tw;
         st->last_target_h = th;
         st->last_pixel_ratio = v->pixel_ratio;
-        if (lcomp_prof_enabled()) {
-            fprintf(stderr, "  [PROF:layer_comp] rect=%ux%u layers=%u solid=%u direct=%u hit=%u ren=%u snap=%u occ=%u f=%u b=%u dt=%.2fms live=%.2fMB\n",
-                    (unsigned)req.width, (unsigned)req.height, (unsigned)tel.layer_count, (unsigned)tel.solid_layers, (unsigned)tel.direct_layers,
-                    (unsigned)tel.surface_hits, (unsigned)tel.surface_renders, (unsigned)tel.fast_base_snapshots, (unsigned)tel.occluded_skips,
-                    (unsigned)tel.policy_forced_layers, (unsigned)tel.policy_blocked_layers,
-                    (aster_now_ns(v->owner) - t0) / 1e6, st->surf_bytes / (1024.0 * 1024.0));
+        if (lcomp_prof_enabled() || lprof_ml_rec) {
+            uint64_t dt = aster_now_ns(v->owner) - t0;
+            if (lcomp_prof_enabled()) {
+                fprintf(stderr, "  [PROF:layer_comp] rect=%ux%u layers=%u solid=%u direct=%u hit=%u ren=%u snap=%u occ=%u f=%u b=%u dt=%.2fms live=%.2fMB\n",
+                        (unsigned)req.width, (unsigned)req.height, (unsigned)tel.layer_count, (unsigned)tel.solid_layers, (unsigned)tel.direct_layers,
+                        (unsigned)tel.surface_hits, (unsigned)tel.surface_renders, (unsigned)tel.fast_base_snapshots, (unsigned)tel.occluded_skips,
+                        (unsigned)tel.policy_forced_layers, (unsigned)tel.policy_blocked_layers,
+                        dt / 1e6, st->surf_bytes / (1024.0 * 1024.0));
+            }
+#if ASTER_INSPECTOR_ENABLE
+            if (lprof_ml_rec) lcomp_record_prof(v->owner, &tel, dt, false);
+#endif
         }
+#if ASTER_INSPECTOR_ENABLE
+        st->last_layer_count = layer_cnt <= LAYER_COMP_MAX_LAYERS ? layer_cnt : LAYER_COMP_MAX_LAYERS;
+        for (unsigned i = 0; i < st->last_layer_count; ++i) {
+            const ViewCompLayer *L = &layers[i];
+            const ViewNode *vn = (L->view_index < v->count) ? &v->nodes[L->view_index] : NULL;
+            uint8_t pol = (vn && vn->style) ? vn->style->aster.layer : 0;
+            bool hw_backed = (L->surface && L->surface->image && L->surface->image->hw_surface != NULL) ||
+                             (L->direct_image && L->direct_image->hw_surface != NULL);
+            st->last_layers[i] = (ViewLayerSnap){
+                .kind = L->kind,
+                .owner = L->owner,
+                .screen_rect = L->screen_rect,
+                .origin_x = L->surface ? L->surface->origin_x : L->origin_x,
+                .origin_y = L->surface ? L->surface->origin_y : L->origin_y,
+                .surf_w = L->surface ? L->surface->width : L->surf_w,
+                .surf_h = L->surface ? L->surface->height : L->surf_h,
+                .bytes = L->surface ? L->surface->bytes : 0,
+                .opacity = L->opacity,
+                .policy = pol,
+                .opaque = L->opaque,
+                .skip_occluded = L->skip_occluded,
+                .is_base = L->is_base,
+                .surface_hit = layer_hits[i],
+                .hw_backed = hw_backed,
+                .content_hash = L->content_hash
+            };
+        }
+#endif
         *handled = true;
     }
     return status;
@@ -2252,3 +2383,22 @@ ViewLayerCompTelemetry view_layer_comp_telemetry(const AsterView *v)
     if (!v || !v->compositor.layer_comp) return (ViewLayerCompTelemetry){0};
     return v->compositor.layer_comp->telemetry;
 }
+
+#if ASTER_INSPECTOR_ENABLE
+size_t view_layer_comp_snapshot(const AsterView *v, ViewLayerSnap *out, size_t capacity)
+{
+    if (!v || !v->compositor.layer_comp) return 0;
+    const ViewLayerCompState *st = v->compositor.layer_comp;
+    size_t n = st->last_layer_count;
+    if (out && capacity) {
+        size_t copy = n < capacity ? n : capacity;
+        memcpy(out, st->last_layers, copy * sizeof(*out));
+    }
+    return n;
+}
+
+size_t view_layer_comp_budget(const ViewCompositor *c)
+{
+    return c ? layer_budget_bytes(c) : 0;
+}
+#endif

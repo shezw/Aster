@@ -151,6 +151,8 @@ static AsterStatus longhand(const CssComputed *s,CssProperty p,CssResolvedValue 
         return css_value_serialize(s,p,css_computed_value(s,p),out);
     const CssComputedValue *transform=&s->values[p];
     if(transform->kind==CSS_COMPUTED_TRANSFORM && p==CSS_TRANSLATE)return css_translate_serialize(s->owner,transform->data.transform,out);
+    if(transform->kind==CSS_COMPUTED_TRANSFORM && p==CSS_ROTATE)return css_rotate_serialize(s->owner,transform->data.transform,out);
+    if(transform->kind==CSS_COMPUTED_TRANSFORM && p==CSS_SCALE)return css_scale_serialize(s->owner,transform->data.transform,out);
     if(transform->kind==CSS_COMPUTED_TRANSFORM){double width=0,height=0;
         bool reference=resolve && resolve(context,(CssProperty)CSS_RESOLVED_REFERENCE_WIDTH,&width) && resolve(context,(CssProperty)CSS_RESOLVED_REFERENCE_HEIGHT,&height);
         return css_transform_serialize(s->owner,transform->data.transform,p==CSS_TRANSFORM_ORIGIN,reference,width,height,out);

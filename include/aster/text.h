@@ -81,10 +81,26 @@ typedef struct {
     const AsterFontRange *ranges; /* Copied; zero ranges means all Unicode. */
     size_t range_count; /* At most 256 ranges, normalized on registration. */
 } AsterFontOptions;
+/* Host-supplied external font stream (OS system fonts, ROM/flash XIP, or mmap).
+ * Kernel stays OS-agnostic and streams pages through AsterText's shared LRU
+ * cache without copying the font file into the instance heap budget.
+ * Ownership: on ASTER_OK, AsterText owns the stream and invokes close(context)
+ * when the font is removed or AsterText is destroyed; on error, close is NOT
+ * called and the caller retains ownership. */
+typedef struct {
+    void *context;
+    uint64_t size;
+    uint32_t face_index; /* 0 for TTF/OTF; face index inside TTC/OTC collections. */
+    AsterStatus (*read)(void *context,uint64_t offset,void *buffer,size_t count,size_t *got);
+    void (*close)(void *context); /* Optional. */
+} AsterFontStream;
 /* NULL options preserve the ordinary implicit-fallback behavior. Memory input
  * is copied into the instance budget; caller bytes are borrowed for this call. */
 AsterStatus aster_text_add_font_source(AsterText *,const char *path,const AsterFontOptions *,uint32_t *font_id);
 AsterStatus aster_text_add_font_memory(AsterText *,const void *,size_t,const AsterFontOptions *,uint32_t *font_id);
+AsterStatus aster_text_add_font_stream(AsterText *,const AsterFontStream *,const AsterFontOptions *,uint32_t *font_id);
+/* Register the built-in minimal ASCII fallback font (Noto Sans Regular subset, <10 KiB). */
+AsterStatus aster_text_add_builtin_font(AsterText *,uint32_t *font_id);
 /* BUSY while a live layout references this face. Removes its glyph cache too.
  * IDs carry a generation: a removed ID never aliases a later font in this text
  * context. At most 32 faces may be simultaneously registered. */

@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-16
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "resource_internal.h"
+#include "prof_internal.h"
 #include "miniz.h"
 #include <stdlib.h>
 
@@ -26,6 +27,23 @@ struct AsterResource {
 const char *aster_mounted_path(Aster *a) { return a->app ? a->app->root : NULL; }
 
 bool resource_mounted_archive(const Aster *a) { return a->app && a->app->archive; }
+
+#if ASTER_INSPECTOR_ENABLE
+AsterStatus resource_list_archive(const Aster *a, AsterArchiveEntryVisitor visitor, void *ctx)
+{
+    if (!a || !a->app || !a->app->archive || !visitor) return ASTER_INVALID;
+    mz_zip_archive *zip = &a->app->zip;
+    mz_uint count = mz_zip_reader_get_num_files(zip);
+    if (count > 1024u) count = 1024u;
+    for (mz_uint i = 0; i < count; ++i) {
+        mz_zip_archive_file_stat st;
+        if (!mz_zip_reader_file_stat(zip, i, &st)) continue;
+        bool is_dir = mz_zip_reader_is_file_a_directory(zip, i) != 0;
+        visitor(ctx, st.m_filename, (uint64_t)st.m_uncomp_size, is_dir);
+    }
+    return ASTER_OK;
+}
+#endif
 
 static AsterStatus read_exact(Aster *a, void *file, uint64_t offset,
                               void *buffer, size_t count)
@@ -289,9 +307,34 @@ AsterStatus aster_resource_read_all(Aster *a, const char *path, size_t limit,
     if (!data || !size) return ASTER_INVALID;
     *data = NULL;
     *size = 0;
+#if ASTER_INSPECTOR_ENABLE
+    uint64_t prof_t0 = (a && ASTER_PROF_REC(a) && !ASTER_PROF_REC(a)->suppress_net) ? aster_now_ns(a) : 0u;
+#endif
     AsterResource *r = NULL;
     AsterStatus s = aster_resource_open(a, path, &r);
-    if (s != ASTER_OK) return s;
+    if (s != ASTER_OK) {
+#if ASTER_INSPECTOR_ENABLE
+        if (prof_t0 && path && ASTER_PROF_REC(a) && !ASTER_PROF_REC(a)->suppress_net) {
+            size_t plen = strlen(path);
+            bool cache_probe = (s == ASTER_NOT_FOUND) &&
+                ((plen >= 4 && (memcmp(path + plen - 4, ".jsb", 4) == 0 || memcmp(path + plen - 4, ".pbt", 4) == 0)) ||
+                 (plen >= 5 && (memcmp(path + plen - 5, ".cssb", 5) == 0 || memcmp(path + plen - 5, ".astc", 5) == 0)));
+            if (!cache_probe) {
+                AsterNetRecord nrec = {0};
+                nrec.start_ns = prof_t0;
+                nrec.end_ns = aster_now_ns(a);
+                nrec.http_status = (s == ASTER_NOT_FOUND) ? 404u : 0u;
+                nrec.status = s;
+                nrec.remote = false;
+                aster_prof_copy_str(nrec.method, sizeof(nrec.method), "GET");
+                aster_prof_copy_str(nrec.kind, sizeof(nrec.kind), aster_prof_infer_kind(path, NULL));
+                aster_prof_copy_str(nrec.url, sizeof(nrec.url), path);
+                aster_prof_record_net_rec(ASTER_PROF_REC(a), &nrec);
+            }
+        }
+#endif
+        return s;
+    }
     if (r->size > limit || r->size >= SIZE_MAX) s = ASTER_LIMIT;
     unsigned char *p = s == ASTER_OK ? aster_allocate(a, (size_t)r->size + 1) : NULL;
     if (s == ASTER_OK && !p) s = ASTER_NOMEM;
@@ -304,6 +347,22 @@ AsterStatus aster_resource_read_all(Aster *a, const char *path, size_t limit,
     }
     if (s != ASTER_OK) aster_free(a, p);
     aster_resource_close(r);
+#if ASTER_INSPECTOR_ENABLE
+    if (prof_t0 && path && ASTER_PROF_REC(a) && !ASTER_PROF_REC(a)->suppress_net) {
+        AsterNetRecord nrec = {0};
+        nrec.start_ns = prof_t0;
+        nrec.end_ns = aster_now_ns(a);
+        nrec.bytes = s == ASTER_OK ? *size : 0u;
+        nrec.encoded_bytes = nrec.bytes;
+        nrec.http_status = s == ASTER_OK ? 200u : 0u;
+        nrec.status = s;
+        nrec.remote = false;
+        aster_prof_copy_str(nrec.method, sizeof(nrec.method), "GET");
+        aster_prof_copy_str(nrec.kind, sizeof(nrec.kind), aster_prof_infer_kind(path, NULL));
+        aster_prof_copy_str(nrec.url, sizeof(nrec.url), path);
+        aster_prof_record_net_rec(ASTER_PROF_REC(a), &nrec);
+    }
+#endif
     return s;
 }
 void aster_resources_shutdown(Aster *a)

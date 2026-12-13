@@ -49,9 +49,10 @@ static AsterStatus post_input(Aster *a, const AsterInput *e, bool coalesce)
 {
     if (!a || !valid(e)) return ASTER_INVALID;
     if (a->closed) return ASTER_CLOSED;
-    if (coalesce && e->type == ASTER_POINTER_MOVE && !e->text_length && a->input_tail) {
+    if (coalesce && !e->text_length && a->input_tail) {
         AsterInput *prev = &a->input_tail->input;
-        if (prev->type == ASTER_POINTER_MOVE &&
+        if (e->type == ASTER_POINTER_MOVE &&
+            prev->type == ASTER_POINTER_MOVE &&
             prev->pointer_id == e->pointer_id &&
             prev->pointer_type == e->pointer_type &&
             prev->buttons == e->buttons &&
@@ -62,6 +63,18 @@ static AsterStatus post_input(Aster *a, const AsterInput *e, bool coalesce)
             prev->delta_x += e->delta_x;
             prev->delta_y += e->delta_y;
             prev->pressure = e->pressure;
+            prev->timestamp_ns = e->timestamp_ns ? e->timestamp_ns : aster_now_ns(a);
+            aster_wake(a);
+            return ASTER_OK;
+        }
+        if (e->type == ASTER_WHEEL &&
+            prev->type == ASTER_WHEEL &&
+            prev->pointer_id == e->pointer_id &&
+            prev->pointer_type == e->pointer_type &&
+            prev->modifiers == e->modifiers &&
+            prev->x == e->x && prev->y == e->y) {
+            prev->delta_x += e->delta_x;
+            prev->delta_y += e->delta_y;
             prev->timestamp_ns = e->timestamp_ns ? e->timestamp_ns : aster_now_ns(a);
             aster_wake(a);
             return ASTER_OK;

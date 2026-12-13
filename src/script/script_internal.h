@@ -413,4 +413,16 @@ static inline ScriptNode *script_binding2(JSContext *ctx, JSValueConst val)
     ScriptNode *b = JS_GetOpaque(val, s->node_class);
     return b ? b : JS_GetOpaque2(ctx, val, s->exotic_node_class);
 }
+#if ASTER_INSPECTOR_ENABLE
+typedef struct {
+    const char *origin;
+    size_t origin_len;
+    size_t count;
+    size_t bytes;
+    size_t quota;
+    bool session;
+    bool mounted;
+} ScriptStorageAreaInfo;
+void script_storage_inspect(Aster *owner, void (*visitor)(void *, const ScriptStorageAreaInfo *), void *ctx);
+#endif
 #endif

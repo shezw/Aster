@@ -2,6 +2,7 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "../resource/resource_internal.h"
 #include "dom_internal.h"
+#include "prof_internal.h"
 #include "navigation_source.h"
 #include "../resource/data_url.h"
 typedef struct DomDocumentLoad {
@@ -249,6 +250,23 @@ AsterStatus aster_document_load(AsterDocument *d,const char *path,const AsterHTM
         ResourceTiming sample={.start=start,.fetch_start=start,.decoded=(size_t)aster_resource_size(load->file)};
         d->script_navigation_timing(d->script,d->address,&sample,0);
     }
+#if ASTER_INSPECTOR_ENABLE
+    if(ASTER_PROF_REC(d->owner)){
+        AsterNetRecord nrec={0};
+        nrec.start_ns=start;
+        nrec.end_ns=aster_now_ns(d->owner);
+        nrec.bytes=(status==ASTER_OK && load->file)?(size_t)aster_resource_size(load->file):0u;
+        nrec.encoded_bytes=nrec.bytes;
+        nrec.http_status=status==ASTER_OK?200u:0u;
+        nrec.status=status;
+        nrec.remote=false;
+        aster_prof_copy_str(nrec.method,sizeof(nrec.method),"GET");
+        aster_prof_copy_str(nrec.kind,sizeof(nrec.kind),"document");
+        aster_prof_copy_str(nrec.content_type,sizeof(nrec.content_type),"text/html");
+        aster_prof_copy_str(nrec.url,sizeof(nrec.url),d->address?d->address:path);
+        aster_prof_record_net_rec(ASTER_PROF_REC(d->owner),&nrec);
+    }
+#endif
     if(status==ASTER_OK)status=parser(load);
     ++d->owner->callback_depth;
     status=status==ASTER_OK?file(load):finish(load,status);

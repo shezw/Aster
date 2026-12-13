@@ -101,6 +101,8 @@ static bool suppression_change(const CssComputed *old,const CssComputed *next)
     for(unsigned p=CSS_WIDTH;p<=CSS_PADDING_LEFT;++p)
         if(!css_computed_value_equal(&old->values[p],&next->values[p]))return true;
     if(!css_computed_value_equal(&old->values[CSS_TRANSLATE],&next->values[CSS_TRANSLATE]))return true;
+    if(!css_computed_value_equal(&old->values[CSS_ROTATE],&next->values[CSS_ROTATE]))return true;
+    if(!css_computed_value_equal(&old->values[CSS_SCALE],&next->values[CSS_SCALE]))return true;
     const CssComputedValue *a=&old->values[CSS_TRANSFORM],*b=&next->values[CSS_TRANSFORM];
     if(css_computed_value_equal(a,b))return false;
     bool equal=false;

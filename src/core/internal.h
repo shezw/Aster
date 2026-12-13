@@ -152,6 +152,10 @@ struct Aster {
     /* Platform-owned locks (opaque handles stored in Aster; lock storage lives
      * in platform-selected memory such as internal shared SRAM / OS heap). */
     AsterLock alloc_lock, vendor_lock;
+    uint32_t load_active, load_started, load_completed;
+#if ASTER_INSPECTOR_ENABLE
+    struct AsterProfRecorder *prof_recorder;
+#endif
 };
 enum { ASTER_FRAME_EVENTS, ASTER_FRAME_CALLBACKS, ASTER_FRAME_LAYOUT, ASTER_FRAME_RESIZE };
 /* Render operations share a frozen snapshot; performance.now/timers use the

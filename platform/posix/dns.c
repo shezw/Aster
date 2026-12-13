@@ -8,6 +8,7 @@ enum {DNS_UDP_SEND,DNS_UDP_READ,DNS_TCP_CONNECT,DNS_TCP_SEND,DNS_TCP_LENGTH,DNS_
 struct DnsRequest {
     unsigned char query[274],packet[4096];char question[254];
     size_t query_length,sent,received,expected;
+    size_t resolver_index,resolvers_tried;
     uint64_t deadline,issued,expires;uint16_t id,type;unsigned phase,attempts,hops;bool tcp;
 };
 static uint16_t read16(const unsigned char *p){return (uint16_t)((p[0]<<8)|p[1]);}
@@ -31,13 +32,38 @@ static uint64_t retry_deadline(uint64_t now,uint64_t interval)
 static AsterStatus launch(PosixConnection *c,bool tcp)
 {
     DnsRequest *d=c->dns;PosixNetwork *n=c->network;d->tcp=tcp;d->sent=d->received=d->expected=0;
+    if(!n->resolver_count || d->resolver_index>=n->resolver_count)return ASTER_NOT_FOUND;
     d->issued=aster_now_ns(c->owner);d->deadline=retry_deadline(d->issued,n->timeout);
-    AsterStatus st=posix_socket_connect(c,&n->resolver,n->resolver_port,tcp?SOCK_STREAM:SOCK_DGRAM);
+    AsterStatus st=posix_socket_connect(c,&n->resolvers[d->resolver_index],n->resolver_port,tcp?SOCK_STREAM:SOCK_DGRAM);
     if(st!=ASTER_OK && st!=ASTER_BUSY)return st;
     d->phase=tcp?(st==ASTER_OK?DNS_TCP_SEND:DNS_TCP_CONNECT):DNS_UDP_SEND;c->phase=POSIX_DNS;return ASTER_OK;
 }
+static AsterStatus failover_resolver(PosixConnection *c)
+{
+    DnsRequest *d=c->dns;PosixNetwork *n=c->network;
+    while(d->resolvers_tried+1u<n->resolver_count){
+        ++d->resolvers_tried;
+        d->resolver_index=(d->resolver_index+1u)%n->resolver_count;
+        d->attempts=1;
+        AsterStatus st=question(c);
+        if(st!=ASTER_OK)return st;
+        st=launch(c,false);
+        if(st==ASTER_OK)return ASTER_OK;
+    }
+    return ASTER_NOT_FOUND;
+}
 static AsterStatus restart(PosixConnection *c)
-{c->dns->attempts=1;AsterStatus st=question(c);return st==ASTER_OK?launch(c,false):st;}
+{
+    c->dns->attempts=1;
+    c->dns->resolver_index=c->network->preferred_resolver<c->network->resolver_count?c->network->preferred_resolver:0u;
+    c->dns->resolvers_tried=0u;
+    AsterStatus st=question(c);
+    if(st!=ASTER_OK)return st;
+    st=launch(c,false);
+    if(st==ASTER_OK)return ASTER_OK;
+    AsterStatus fb=failover_resolver(c);
+    return fb==ASTER_OK?ASTER_OK:st;
+}
 static AsterStatus resolve_family(PosixConnection *c,unsigned type)
 {
     c->query_type=type;
@@ -54,7 +80,7 @@ static AsterStatus resolve_family(PosixConnection *c,unsigned type)
 }
 AsterStatus posix_dns_start(PosixConnection *c,const char *host)
 {
-    if(!c->network->resolver.family)return ASTER_NOT_FOUND;
+    if(!c->network->resolver_count)return ASTER_NOT_FOUND;
     size_t length=strlen(host);
     if(length && host[length-1]=='.')--length;
     if(!length || length>=sizeof(((DnsRequest *)0)->question))return ASTER_INVALID;
@@ -125,7 +151,10 @@ static AsterStatus answer(PosixConnection *c,size_t size)
     cursor+=4;
     if(p[2]&2){if(d->tcp)return ASTER_CORRUPT;AsterStatus st=launch(c,true);return st==ASTER_OK?ASTER_BUSY:st;}
     if((p[3]&15)==3)return ASTER_NOT_FOUND;
-    if(p[3]&15)return ASTER_IO;
+    if(p[3]&15){
+        AsterStatus fb=failover_resolver(c);
+        return fb==ASTER_OK?ASTER_BUSY:ASTER_IO;
+    }
     unsigned count=read16(p+6);if(count>128)return ASTER_LIMIT;
     size_t starts[128];char owner[254],canonical[254];strcpy(canonical,d->question);
     for(unsigned i=0;i<count;++i){unsigned type,cls;size_t data,length;starts[i]=cursor;
@@ -151,7 +180,10 @@ static AsterStatus answer(PosixConnection *c,size_t size)
         include_ttl(d,p+data-6,d->issued);
         if(c->count<8){PosixAddress *address=&c->addresses[c->count++];address->family=type==1?AF_INET:AF_INET6;memcpy(address->bytes,p+data,length);}
     }
-    if(c->count){posix_dns_remember(c,d->expires);AsterStatus st=posix_connect_next(c);if(st==ASTER_OK)return st;st=posix_dns_fallback(c);return st==ASTER_OK?ASTER_BUSY:st;}
+    if(c->count){
+        c->network->preferred_resolver=d->resolver_index;
+        posix_dns_remember(c,d->expires);AsterStatus st=posix_connect_next(c);if(st==ASTER_OK)return st;st=posix_dns_fallback(c);return st==ASTER_OK?ASTER_BUSY:st;
+    }
     if(changed){strcpy(d->question,canonical);AsterStatus st=restart(c);return st==ASTER_OK?ASTER_BUSY:st;}
     AsterStatus st=posix_dns_fallback(c);return st==ASTER_OK?ASTER_BUSY:st;
 }
@@ -171,9 +203,16 @@ AsterStatus posix_dns_poll(PosixConnection *c)
     }
     uint64_t now=aster_now_ns(c->owner);
     if(now>=d->deadline){
-        if(d->attempts>=c->network->attempts)return ASTER_TIMEOUT;
+        if(d->attempts>=c->network->attempts){
+            AsterStatus fb=failover_resolver(c);
+            return fb==ASTER_OK?ASTER_BUSY:ASTER_TIMEOUT;
+        }
         ++d->attempts;
         if(!d->tcp){
+            if(c->network->resolver_count>1u){
+                AsterStatus fb=failover_resolver(c);
+                if(fb==ASTER_OK)return ASTER_BUSY;
+            }
             /* Retransmit the outstanding question on its original socket.
              * Either copy may be answered until this transaction expires. */
             d->deadline=retry_deadline(now,c->network->timeout);

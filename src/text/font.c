@@ -117,12 +117,28 @@ static FontStreamPage *stream_page_find(AsterText *t,uint32_t font_id,uint64_t p
     }
     return NULL;
 }
+static AsterStatus font_backend_read(AsterFont *f,uint64_t offset,void *buffer,size_t count,size_t *got)
+{
+    if(f->host_stream.read){
+        *got=0;
+        return f->host_stream.read(f->host_stream.context,offset,buffer,count,got);
+    }
+    AsterStatus status=aster_resource_seek(f->resource,offset);
+    if(status!=ASTER_OK)return status;
+    if(!count){*got=0;return ASTER_OK;}
+    return aster_resource_read(f->resource,buffer,count,got);
+}
 static unsigned long font_read_direct(AsterFont *f,unsigned long offset,unsigned char *buffer,unsigned long count)
 {
-    AsterStatus status=aster_resource_seek(f->resource,offset);
-    if(status!=ASTER_OK){f->io_status=status;return count?0:1;}
-    if(!count)return 0;
-    size_t got=0;status=aster_resource_read(f->resource,buffer,(size_t)count,&got);
+    if(!count){
+        if(!f->host_stream.read){
+            AsterStatus st=aster_resource_seek(f->resource,offset);
+            if(st!=ASTER_OK){f->io_status=st;return 1;}
+        }
+        return 0;
+    }
+    size_t got=0;
+    AsterStatus status=font_backend_read(f,(uint64_t)offset,buffer,(size_t)count,&got);
     if(status!=ASTER_OK && status!=ASTER_EOF){f->io_status=status;return 0;}
     return (unsigned long)got;
 }
@@ -161,9 +177,8 @@ static unsigned long font_read(FT_Stream stream,unsigned long offset,unsigned ch
             /* Reuse the LRU tail slot in-place: zero heap allocations during font I/O. */
             p=t->stream_last;
             stream_page_unlink_bucket(t,p);
-            AsterStatus st=aster_resource_seek(f->resource,page_off);
             size_t got=0;
-            if(st==ASTER_OK)st=aster_resource_read(f->resource,p->data,page_want,&got);
+            AsterStatus st=font_backend_read(f,page_off,p->data,page_want,&got);
             if((st!=ASTER_OK && st!=ASTER_EOF) || !got){
                 if(st!=ASTER_OK && st!=ASTER_EOF)f->io_status=st;
                 return (unsigned long)copied;
@@ -193,7 +208,9 @@ void aster_font_dispose(AsterText *t,AsterFont *f)
     if(f->face)FT_Done_Face(f->face);
     astf_unload(t->owner,&f->astf);
     text_stream_cache_remove_font(t,id);
-    aster_resource_close(f->resource);aster_free(t->owner,f->memory);aster_free(t->owner,f->ranges);
+    aster_resource_close(f->resource);
+    if(f->host_stream.close)f->host_stream.close(f->host_stream.context);
+    aster_free(t->owner,f->memory);aster_free(t->owner,f->ranges);
     for(size_t i=0;i<256;++i)if(t->cmap_cache[i].valid && t->cmap_cache[i].font_id==id)t->cmap_cache[i].valid=0;
     memset(f,0,sizeof(*f));f->id=id;f->text=t;
 }
@@ -281,17 +298,30 @@ AsterStatus aster_font_rebuild(AsterText *t,AsterFont *f)
     f->shaping_invalid=false;return ASTER_OK;
 }
 #endif
-static AsterStatus add(AsterText *t,const char *path,const void *bytes,size_t length,const AsterFontOptions *config,uint32_t *id)
+static AsterStatus add(AsterText *t,const char *path,const void *bytes,size_t length,
+                       const AsterFontStream *host_stream,const AsterFontOptions *config,uint32_t *id)
 {
     if(id)*id=UINT32_MAX;
-    if(!t || (path && !*path) || (!path && (!bytes || !length)))return ASTER_INVALID;
+    if(!t)return ASTER_INVALID;
+    if(host_stream){
+        if(!host_stream->read || !host_stream->size || host_stream->size>ULONG_MAX)return ASTER_INVALID;
+    }else if((path && !*path) || (!path && (!bytes || !length))){
+        return ASTER_INVALID;
+    }
     if(t->owner->closed)return ASTER_CLOSED;
     if(length>ULONG_MAX)return ASTER_LIMIT;
     AsterFont *f=NULL;
     for(size_t i=0;i<ASTER_MAX_FONTS;++i)if(!t->fonts[i].face && t->fonts[i].id!=UINT32_MAX){f=&t->fonts[i];break;}
     if(!f)return ASTER_LIMIT;
     f->size=-1;AsterStatus status=options(t,f,config);uint64_t size=length;
-    if(status==ASTER_OK && path){
+    FT_Long face_index=0;
+    if(status==ASTER_OK && host_stream){
+        f->host_stream=*host_stream;
+        f->host_stream.close=NULL; /* Transfer close ownership only after registration succeeds. */
+        f->file_size=host_stream->size;
+        size=host_stream->size;
+        face_index=(FT_Long)host_stream->face_index;
+    }else if(status==ASTER_OK && path){
         status=aster_resource_open(t->owner,path,&f->resource);
         if(status==ASTER_OK){size=aster_resource_size(f->resource);
             if(size>ULONG_MAX || !size)status=ASTER_CORRUPT;
@@ -305,14 +335,17 @@ static AsterStatus add(AsterText *t,const char *path,const void *bytes,size_t le
     if(status==ASTER_OK){
         f->stream=(FT_StreamRec){.size=(unsigned long)size,.descriptor={.pointer=f},.read=font_read};
         FT_Open_Args args={.flags=FT_OPEN_STREAM,.stream=&f->stream};
-        FT_Error error=FT_Open_Face(t->library,&args,0,&f->face);
+        FT_Error error=FT_Open_Face(t->library,&args,face_index,&f->face);
         if(!error)error=FT_Select_Charmap(f->face,FT_ENCODING_UNICODE);
 #if !MCU_OPTIMIZE
         if(!error)status=aster_font_rebuild(t,f);
 #endif
         if(error || status!=ASTER_OK || t->scope.failed)
             status=t->scope.failed || status==ASTER_NOMEM?ASTER_NOMEM:f->io_status!=ASTER_OK?f->io_status:ASTER_CORRUPT;
-        else {text_layout_cache_clear(t);++t->font_count;if(id)*id=f->id;}
+        else {
+            if(host_stream)f->host_stream.close=host_stream->close;
+            text_layout_cache_clear(t);++t->font_count;if(id)*id=f->id;
+        }
     }
     if(status!=ASTER_OK)aster_font_dispose(t,f);
     aster_vendor_leave(previous);
@@ -330,11 +363,13 @@ static AsterStatus add(AsterText *t,const char *path,const void *bytes,size_t le
     return status;
 }
 AsterStatus aster_text_add_font(AsterText *t,const char *path,uint32_t *id)
-{return add(t,path,NULL,0,NULL,id);}
+{return add(t,path,NULL,0,NULL,NULL,id);}
 AsterStatus aster_text_add_font_source(AsterText *t,const char *path,const AsterFontOptions *config,uint32_t *id)
-{return add(t,path,NULL,0,config,id);}
+{return add(t,path,NULL,0,NULL,config,id);}
 AsterStatus aster_text_add_font_memory(AsterText *t,const void *bytes,size_t length,const AsterFontOptions *config,uint32_t *id)
-{return add(t,NULL,bytes,length,config,id);}
+{return add(t,NULL,bytes,length,NULL,config,id);}
+AsterStatus aster_text_add_font_stream(AsterText *t,const AsterFontStream *stream,const AsterFontOptions *config,uint32_t *id)
+{return add(t,NULL,NULL,0,stream,config,id);}
 bool aster_text_font_present(const AsterText *t,uint32_t id)
 {return t && t->fonts[id&31u].face && t->fonts[id&31u].id==id;}
 AsterStatus aster_text_font_at(const AsterText *t,size_t index,uint32_t *id)

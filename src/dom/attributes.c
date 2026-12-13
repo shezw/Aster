@@ -17,7 +17,8 @@ static AsterStringView next_token(AsterStringView value,size_t *at)
 
 bool dom_contains_token(AsterStringView value,AsterStringView token,bool fold)
 {
-    if (!token.length) return false;
+    if (!token.length || token.length>value.length) return false;
+    if (!fold && token.length==value.length) return !memcmp(value.data,token.data,token.length);
     for (size_t at=0;at<value.length;) {
         AsterStringView word=next_token(value,&at);
         if (word.length!=token.length) continue;

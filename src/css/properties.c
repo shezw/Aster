@@ -331,6 +331,8 @@ static bool valid(CssProperty id,const CssSyntax *s,CssRange r)
     case CSS_GRAMMAR_CONTENT:return css_content_valid(s,r);
     case CSS_GRAMMAR_MOTION: return css_motion_valid(id,s,r);
     case CSS_GRAMMAR_TRANSLATE:return css_translate_valid(s,r);
+    case CSS_GRAMMAR_ROTATE:return css_rotate_valid(s,r);
+    case CSS_GRAMMAR_SCALE:return css_scale_valid(s,r);
     case CSS_GRAMMAR_TRANSFORM: case CSS_GRAMMAR_ORIGIN:return css_transform_valid(s,r,p->grammar==CSS_GRAMMAR_ORIGIN);
     case CSS_GRAMMAR_KEYWORD: return false;
     case CSS_GRAMMAR_COLOR: { CssColor c; return css_color(s,r,&c); }

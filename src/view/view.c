@@ -1,4 +1,5 @@
 #include "document_selection.h"
+#include "prof_internal.h"
 #include "aster/acc2d.h"
 /* Aster | A S T E R | 2026-11-16
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
@@ -280,8 +281,8 @@ static bool backing_size(uint32_t width,uint32_t height,double ratio,uint32_t *p
 AsterStatus aster_view_create(AsterDocument *document,const AsterViewConfig *config,AsterView **out)
 {
     if (out) *out=NULL;
-    if (!document || !config || !out || !config->width || !config->height || !config->font_count ||
-        !config->fonts || config->font_count>32) return ASTER_INVALID;
+    if (!document || !config || !out || !config->width || !config->height ||
+        (config->font_count && !config->fonts) || config->font_count>32) return ASTER_INVALID;
     Aster *a=document->owner; if (a->closed) return ASTER_CLOSED;
     double ratio=config->device_pixel_ratio;
     if (ratio==0) ratio=a->config.platform.device_pixel_ratio;
@@ -320,6 +321,18 @@ AsterStatus aster_view_create(AsterDocument *document,const AsterViewConfig *con
         if (status==ASTER_OK) status=view_fonts_bind(v->fonts,ids[i],(AsterStringView){family,strlen(family)},
             font->family ? font->generic : true,font->weight ? font->weight : 400,(ViewFontStyle)font->style,font->angle);
     }
+    if (status==ASTER_OK && config->register_host_fonts) {
+        status=config->register_host_fonts(config->host_fonts_context,v);
+    }
+    if (status==ASTER_OK && aster_text_font_count(v->text)==0) {
+        uint32_t fb_id=0;
+        status=aster_text_add_builtin_font(v->text,&fb_id);
+        static const char *const generics[]={"sans-serif","serif","monospace"};
+        for (size_t g=0;g<3 && status==ASTER_OK;++g) {
+            status=view_fonts_bind(v->fonts,fb_id,(AsterStringView){generics[g],strlen(generics[g])},
+                true,400,VIEW_FONT_NORMAL,0);
+        }
+    }
     if (status==ASTER_OK) status=aster_graphics_create(a,config->backend,&v->graphics);
 #if SVG_ENABLE && XML_ENABLE
     if(status==ASTER_OK)svg_canvas_install(v->graphics);
@@ -335,6 +348,49 @@ AsterStatus aster_view_create(AsterDocument *document,const AsterViewConfig *con
     else aster_view_destroy(v);
     --a->callback_depth; if (a->closed) aster_close(a);
     return status;
+}
+AsterStatus aster_view_add_font_stream(AsterView *v,const AsterFontStream *stream,
+                                       const AsterFontOptions *options,
+                                       const AsterViewFontBinding *bindings,
+                                       size_t binding_count)
+{
+    if (!stream) return ASTER_INVALID;
+    if (!v || !v->text || !v->fonts || (binding_count && !bindings)) {
+        if (stream->close) stream->close(stream->context);
+        return ASTER_INVALID;
+    }
+    if (v->owner->closed) {
+        if (stream->close) stream->close(stream->context);
+        return ASTER_CLOSED;
+    }
+    for (size_t i=0;i<binding_count;++i) {
+        if (bindings[i].style<ASTER_FONT_NORMAL || bindings[i].style>ASTER_FONT_OBLIQUE) {
+            if (stream->close) stream->close(stream->context);
+            return ASTER_INVALID;
+        }
+    }
+    uint32_t font_id=UINT32_MAX;
+    AsterStatus status=aster_text_add_font_stream(v->text,stream,options,&font_id);
+    if (status!=ASTER_OK) {
+        if (stream->close) stream->close(stream->context);
+        return status;
+    }
+    if (!binding_count) {
+        status=view_fonts_bind(v->fonts,font_id,(AsterStringView){"sans-serif",10},true,400,VIEW_FONT_NORMAL,0);
+    } else {
+        for (size_t i=0;i<binding_count && status==ASTER_OK;++i) {
+            const char *fam=bindings[i].family && bindings[i].family[0] ? bindings[i].family : "sans-serif";
+            bool gen=bindings[i].family && bindings[i].family[0] ? bindings[i].generic : true;
+            status=view_fonts_bind(v->fonts,font_id,(AsterStringView){fam,strlen(fam)},gen,
+                bindings[i].weight ? bindings[i].weight : 400,(ViewFontStyle)bindings[i].style,bindings[i].angle);
+        }
+    }
+    if (status!=ASTER_OK) {
+        (void)aster_text_remove_font(v->text,font_id);
+        return status;
+    }
+    v->dirty=true;
+    return ASTER_OK;
 }
 AsterStatus aster_view_destroy(AsterView *v)
 {
@@ -858,15 +914,31 @@ AsterStatus aster_view_update(AsterView *v)
         (v->changed_first && (v->attribute_change || v->motion_size_count)))) {
         static int aprof_env=-1;
         if(aprof_env<0)aprof_env=getenv("ASTER_ACC2D_PROF")!=NULL?1:0;
-        uint64_t at0=aprof_env?aster_now_ns(v->owner):0;
+        bool aprof_rec=ASTER_PROF_CUR(v->owner)!=NULL;
+        bool aprof_any=(aprof_env!=0) || aprof_rec;
+        uint64_t at0=aprof_any?aster_now_ns(v->owner):0;
         status=view_apply_tree_ops(v,now,&handled);
         if(status!=ASTER_OK) { view_tree_clear(v); goto done; }
+        uint64_t at_dt=aprof_any?(aster_now_ns(v->owner)-at0):0;
         if(aprof_env) {
             fprintf(stderr,"  [PROF:inc_patch] handled=%d ops=%u sub=%u bnd=%u txt=%d ms=%u dt=%.2fms\n",
                     (int)handled,v->tree_op_count,v->dirty_subtree_count,v->dirty_boundary_count,
                     (int)(v->changed_first!=0),v->motion_size_count,
-                    (aster_now_ns(v->owner)-at0)/1e6);
+                    at_dt/1e6);
         }
+#if ASTER_INSPECTOR_ENABLE
+        if(aprof_rec) {
+            AsterFrameProf *fp=ASTER_PROF_CUR(v->owner);
+            fp->inc_attempted=true;
+            fp->inc_handled=handled;
+            fp->inc_ops=v->tree_op_count;
+            fp->inc_subtrees=v->dirty_subtree_count;
+            fp->inc_boundaries=v->dirty_boundary_count;
+            fp->inc_text_changed=(v->changed_first!=0);
+            fp->inc_motion_sizes=v->motion_size_count;
+            fp->inc_total_ns+=at_dt;
+        }
+#endif
         if(handled) {
             if(!view_window_refresh(v,0))goto done;
             v->window_pending=true;
@@ -1054,7 +1126,8 @@ AsterStatus aster_view_update(AsterView *v)
         v->covered_revision!=v->document->revision?"structure":"style-geometry";
     static int uprof_env=-1;
     if(uprof_env<0)uprof_env=getenv("ASTER_ACC2D_PROF")!=NULL?1:0;
-    bool uprof=uprof_env!=0;
+    bool uprof_rec=ASTER_PROF_CUR(v->owner)!=NULL;
+    bool uprof=(uprof_env!=0) || uprof_rec;
     uint64_t ut0=uprof?aster_now_ns(v->owner):0, ut_style=0, ut_tree=0, ut_layout=0, ut_post=0;
     ViewDiffSnap *diff_snaps=NULL; size_t diff_count=0, diff_mask=0; uint32_t *diff_ht=NULL;
     uint64_t diff_fonts=view_web_fonts_revision(v->web_fonts);
@@ -1125,11 +1198,27 @@ AsterStatus aster_view_update(AsterView *v)
         diff_snap_free(v->owner,diff_snaps,diff_count,diff_ht);
     }
     if (uprof && status==ASTER_OK) {
-        fprintf(stderr,"  [PROF:rebuild] reason=%s diff=%d dmg_all=%d drsn=%s nreg=%u img=%d cov=%llu/%llu | style=%.2fms tree=%.2fms layout=%.2fms post=%.2fms total=%.2fms\n",
-                v->build_reason?v->build_reason:"?", (int)can_diff, (int)v->damage_all,
-                v->damage_reason?v->damage_reason:"-", v->pending_regions.count, (int)v->image_layout_dirty,
-                (unsigned long long)v->covered_revision, (unsigned long long)v->document->revision,
-                ut_style/1e6, ut_tree/1e6, ut_layout/1e6, ut_post/1e6, (aster_now_ns(v->owner)-ut0)/1e6);
+        uint64_t ut_total=aster_now_ns(v->owner)-ut0;
+        if (uprof_env) {
+            fprintf(stderr,"  [PROF:rebuild] reason=%s diff=%d dmg_all=%d drsn=%s nreg=%u img=%d cov=%llu/%llu | style=%.2fms tree=%.2fms layout=%.2fms post=%.2fms total=%.2fms\n",
+                    v->build_reason?v->build_reason:"?", (int)can_diff, (int)v->damage_all,
+                    v->damage_reason?v->damage_reason:"-", v->pending_regions.count, (int)v->image_layout_dirty,
+                    (unsigned long long)v->covered_revision, (unsigned long long)v->document->revision,
+                    ut_style/1e6, ut_tree/1e6, ut_layout/1e6, ut_post/1e6, ut_total/1e6);
+        }
+#if ASTER_INSPECTOR_ENABLE
+        if (uprof_rec) {
+            AsterFrameProf *fp=ASTER_PROF_CUR(v->owner);
+            fp->rebuilt=true;
+            fp->rebuild_can_diff=can_diff;
+            fp->rebuild_img_dirty=v->image_layout_dirty;
+            fp->rebuild_style_ns+=ut_style;
+            fp->rebuild_tree_ns+=ut_tree;
+            fp->rebuild_layout_ns+=ut_layout;
+            fp->rebuild_post_ns+=ut_post;
+            fp->rebuild_total_ns+=ut_total;
+        }
+#endif
     }
     if (status==ASTER_OK) { v->revision=v->document->revision;v->layout_environment=css_document_environment_revision(v->styles);v->layout_geometry=css_document_geometry_revision(v->styles);v->layout_existing_geometry=v->styles->existing_geometry_revision;v->layout_non_topo_geometry=v->styles->non_topo_geometry_revision;v->layout_width=v->width;v->layout_height=v->height; v->dirty=false; }
     else view_tree_clear(v);

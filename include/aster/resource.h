@@ -41,6 +41,12 @@ AsterStatus aster_resource_load(Aster *,const AsterResourceLoadOptions *,AsterRe
 bool aster_resource_load_cancel(AsterResourceLoad *);
 /* Stop underlying I/O and suppress callbacks. Safe from within the callback. */
 void aster_resource_load_release(AsterResourceLoad *);
+typedef struct {
+    uint32_t active;
+    uint32_t started;
+    uint32_t completed;
+} AsterResourceLoadStats;
+AsterResourceLoadStats aster_resource_load_stats(const Aster *instance);
 #ifdef __cplusplus
 }
 #endif

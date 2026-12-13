@@ -33,6 +33,7 @@ typedef struct FontStreamPage {
 typedef struct {
     AsterText *text;
     AsterResource *resource;
+    AsterFontStream host_stream;
     unsigned char *memory;
     size_t memory_size;
     uint64_t file_size;

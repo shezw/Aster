@@ -387,6 +387,163 @@
         }
         return bindCompare(new Collator(locales,options))(left,right);
     }}).localeCompare);
+    const segmenterSlots = new WeakMap(), segmentsSlots = new WeakMap(), segIterSlots = new WeakMap();
+    const isExtChar = cp =>
+        (cp >= 0x0300 && cp <= 0x036f) || (cp >= 0x1ab0 && cp <= 0x1aff) ||
+        (cp >= 0x1dc0 && cp <= 0x1dff) || (cp >= 0x20d0 && cp <= 0x20ff) ||
+        (cp >= 0xfe00 && cp <= 0xfe0f) || (cp >= 0xfe20 && cp <= 0xfe2f) ||
+        (cp >= 0x1f3fb && cp <= 0x1f3ff) || (cp >= 0xe0100 && cp <= 0xe01ef) ||
+        cp === 0x200c || cp === 0x20e3;
+    const isRI = cp => cp >= 0x1f1e6 && cp <= 0x1f1ff;
+    const isWordChar = ch => /[\p{L}\p{N}_]/u.test(ch);
+    const isSentEnd = ch => ch === '.' || ch === '!' || ch === '?' || ch === '\u3002' || ch === '\uff01' || ch === '\uff1f' || ch === '\u2026';
+    function nextGraphemeEnd(str, start) {
+        const len = str.length;
+        if (start >= len) return len;
+        if (str.charCodeAt(start) === 0x0d && start + 1 < len && str.charCodeAt(start + 1) === 0x0a) return start + 2;
+        let i = start;
+        let cp = str.codePointAt(i);
+        i += cp > 0xffff ? 2 : 1;
+        if (isRI(cp) && i < len) {
+            const cp2 = str.codePointAt(i);
+            if (isRI(cp2)) i += cp2 > 0xffff ? 2 : 1;
+        }
+        while (i < len) {
+            const next = str.codePointAt(i);
+            if (next === 0x200d) {
+                i += 1;
+                if (i < len) {
+                    const after = str.codePointAt(i);
+                    i += after > 0xffff ? 2 : 1;
+                }
+                continue;
+            }
+            if (isExtChar(next)) {
+                i += next > 0xffff ? 2 : 1;
+                continue;
+            }
+            break;
+        }
+        return i;
+    }
+    function nextSegment(str, granularity, start) {
+        const len = str.length;
+        if (start >= len) return null;
+        if (granularity === 'grapheme') {
+            const end = nextGraphemeEnd(str, start);
+            return { segment: str.slice(start, end), index: start, input: str, end };
+        }
+        if (granularity === 'word') {
+            const gEnd = nextGraphemeEnd(str, start);
+            const first = str.slice(start, gEnd);
+            if (isWordChar(first)) {
+                let end = gEnd;
+                while (end < len) {
+                    const nEnd = nextGraphemeEnd(str, end);
+                    const ch = str.slice(end, nEnd);
+                    if (isWordChar(ch)) { end = nEnd; continue; }
+                    if ((ch === "'" || ch === '\u2019') && nEnd < len) {
+                        const aEnd = nextGraphemeEnd(str, nEnd);
+                        if (isWordChar(str.slice(nEnd, aEnd))) { end = aEnd; continue; }
+                    }
+                    break;
+                }
+                return { segment: str.slice(start, end), index: start, input: str, isWordLike: true, end };
+            }
+            if (/^\s$/u.test(first)) {
+                let end = gEnd;
+                while (end < len) {
+                    const nEnd = nextGraphemeEnd(str, end);
+                    if (/^\s$/u.test(str.slice(end, nEnd))) end = nEnd;
+                    else break;
+                }
+                return { segment: str.slice(start, end), index: start, input: str, isWordLike: false, end };
+            }
+            return { segment: first, index: start, input: str, isWordLike: false, end: gEnd };
+        }
+        let end = start;
+        while (end < len) {
+            const nEnd = nextGraphemeEnd(str, end);
+            const ch = str.slice(end, nEnd);
+            end = nEnd;
+            if (isSentEnd(ch)) {
+                while (end < len && /["')\]\u201d\u2019\u300d\u300f]/.test(str[end])) ++end;
+                while (end < len && (str[end] === ' ' || str[end] === '\t')) ++end;
+                break;
+            }
+            if (ch === '\n' || ch === '\r\n') break;
+        }
+        return { segment: str.slice(start, end), index: start, input: str, end };
+    }
+    const segIterProto = create(Object.getPrototypeOf(Object.getPrototypeOf([][Symbol.iterator]())));
+    property(segIterProto, 'next', ({next() {
+        const st = segIterSlots.get(this);
+        if (!st) throw new TypeError('Invalid SegmentIterator receiver');
+        if (st.pos >= st.input.length) return { value: undefined, done: true };
+        const seg = nextSegment(st.input, st.granularity, st.pos);
+        if (!seg) return { value: undefined, done: true };
+        st.pos = seg.end;
+        const out = st.granularity === 'word'
+            ? { segment: seg.segment, index: seg.index, input: seg.input, isWordLike: seg.isWordLike }
+            : { segment: seg.segment, index: seg.index, input: seg.input };
+        return { value: out, done: false };
+    }}).next);
+    tag(segIterProto, 'Segmenter String Iterator');
+    const segmentsProto = {};
+    property(segmentsProto, 'containing', ({containing(index) {
+        const st = segmentsSlots.get(this);
+        if (!st) throw new TypeError('Invalid Segments receiver');
+        const n = index === undefined ? 0 : +index;
+        const idx = Number.isNaN(n) ? 0 : (n === 0 || !Number.isFinite(n) ? n : (n < 0 ? -floor(-n) : floor(n)));
+        if (idx < 0 || idx >= st.input.length) return undefined;
+        let pos = 0;
+        while (pos < st.input.length) {
+            const seg = nextSegment(st.input, st.granularity, pos);
+            if (!seg) return undefined;
+            if (idx >= seg.index && idx < seg.end) {
+                return st.granularity === 'word'
+                    ? { segment: seg.segment, index: seg.index, input: seg.input, isWordLike: seg.isWordLike }
+                    : { segment: seg.segment, index: seg.index, input: seg.input };
+            }
+            pos = seg.end;
+        }
+        return undefined;
+    }}).containing);
+    define(segmentsProto, Symbol.iterator, { value() {
+        const st = segmentsSlots.get(this);
+        if (!st) throw new TypeError('Invalid Segments receiver');
+        const iter = create(segIterProto);
+        segIterSlots.set(iter, { input: st.input, granularity: st.granularity, pos: 0 });
+        return iter;
+    }, writable: true, configurable: true });
+    function Segmenter(locales, options) {
+        if (!new.target) throw new TypeError('Intl.Segmenter requires new');
+        const list = localeList(locales);
+        if (options === null) throw new TypeError('Invalid options');
+        const o = options === undefined ? create(null) : Object(options);
+        option(o, 'localeMatcher', matcher, 'best fit');
+        const granularity = option(o, 'granularity', ['grapheme', 'word', 'sentence'], 'grapheme');
+        const resolved = choose(list, 0);
+        segmenterSlots.set(this, { locale: resolved.id, granularity });
+    }
+    const segProto = Segmenter.prototype;
+    property(segProto, 'segment', ({segment(input) {
+        const st = segmenterSlots.get(this);
+        if (!st) throw new TypeError('Invalid Intl.Segmenter receiver');
+        const segs = create(segmentsProto);
+        segmentsSlots.set(segs, { input: `${input}`, granularity: st.granularity });
+        return segs;
+    }}).segment);
+    property(segProto, 'resolvedOptions', ({resolvedOptions() {
+        const st = segmenterSlots.get(this);
+        if (!st) throw new TypeError('Invalid Intl.Segmenter receiver');
+        return { locale: st.locale, granularity: st.granularity };
+    }}).resolvedOptions);
+    property(Segmenter, 'supportedLocalesOf', ({supportedLocalesOf(locales) {
+        return supported(locales, arguments[1], 0);
+    }}).supportedLocalesOf);
+    tag(segProto, 'Intl.Segmenter');
+    property(intl, 'Segmenter', Segmenter);
     property(intl,'Locale',registerLocale());
     property(intl,'getCanonicalLocales',({getCanonicalLocales(locales){return localeList(locales);}}).getCanonicalLocales);
     const NF=intl.NumberFormat;

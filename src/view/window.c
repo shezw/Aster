@@ -15,7 +15,8 @@ bool view_window_candidate(void *opaque,AsterNode *node,const CssComputed *s,con
         s->values[CSS_WIDTH].kind==CSS_COMPUTED_NUMBER && css_computed_keyword(parent,CSS_POSITION,"absolute") &&
         css_computed_keyword(s,CSS_DISPLAY,"flow-root") &&
         css_computed_keyword(s,CSS_OVERFLOW_X,"clip") && css_computed_keyword(s,CSS_OVERFLOW_Y,"clip") &&
-        (!css_computed_keyword(s,CSS_TRANSFORM,"none") || !css_computed_keyword(s,CSS_TRANSLATE,"none"));
+        (!css_computed_keyword(s,CSS_TRANSFORM,"none") || !css_computed_keyword(s,CSS_TRANSLATE,"none") ||
+         !css_computed_keyword(s,CSS_ROTATE,"none") || !css_computed_keyword(s,CSS_SCALE,"none"));
     if((!automatic && !transparent) || node->ns!=ASTER_NS_HTML ||
        (automatic && !css_computed_keyword(s,CSS_DISPLAY,"block")) ||
        s->values[CSS_WIDTH].kind>CSS_COMPUTED_PERCENT || s->values[CSS_HEIGHT].kind!=CSS_COMPUTED_NUMBER ||

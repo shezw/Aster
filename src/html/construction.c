@@ -199,7 +199,15 @@ void tree_character(AsterHTMLParser *p,uint32_t c)
         dom_insert(place.parent,before,place.before);
     }
     if (!html_buffer_cp(p->document->owner,&before->data,c)) p->status=ASTER_NOMEM;
-    else { dom_edit_children(before->parent); dom_changed(before->document); }
+    else {
+        dom_edit_children(before->parent);
+        if (!p->context) {
+            bool style_p = before->parent && ((before->parent->dom_flags & DOM_TAG_STYLE_LINK) ||
+                (before->parent->ns==ASTER_NS_SVG && before->parent->name.length==5 && !strcmp(html_string(&before->parent->name),"style")));
+            if (style_p) dom_changed(before->document);
+            else dom_changed_dom(before->document);
+        }
+    }
 }
 void tree_comment(AsterHTMLParser *p,const HtmlToken *t,AsterNode *override)
 {

@@ -49,7 +49,8 @@ void dom_rehome(AsterDocument *destination,AsterNode *n)
     if(n->binding&&!destination->binding_owner){destination->binding_owner=old->binding_owner;destination->control_selection=old->control_selection;}
     if(n->controls_pending)destination->controls_pending=true;
     dom_binding_changed(n);
-    dom_changed(destination);
+    if(dom_tree_root(n,true)==destination->root)dom_changed(destination);
+    else ++destination->owner->document_revision;
 }
 static AsterStatus adopt(AsterDocument *target,AsterNode *root,bool contents_only)
 {

@@ -19,12 +19,25 @@ typedef struct {
     uint64_t desc_features; /* OR of subject required_features for descendant/sibling targets. */
     uint8_t  flags;
 } CssInvEntry;
+enum { CSS_INV_MAX_HAS_RULES = 256 };
+typedef struct {
+    uint64_t subj_feat;
+    uint64_t inner_feat;
+    uint32_t subj_key;  /* Exact 32-bit lowercase hash of best subject ID/class/attr/tag (0 if none). */
+    bool lateral;
+    bool has_empty;
+} CssHasEntry;
 typedef struct CssInvalidationSet {
     CssInvEntry *entries;
     size_t capacity,count;
     CssInvEntry states[CSS_INV_STATE_SLOTS];
+    CssHasEntry *has_entries;
+    uint16_t has_entry_count,has_entry_capacity;
+    bool has_entries_overflow;
+    bool has_rel_empty;
     bool has_class_attr_selector;
     bool has_style_attr_selector;
+    bool has_rel_style_attr;
     bool has_has_selector;
     bool has_tree_structural_selector;
     bool borrowed;

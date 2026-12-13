@@ -54,4 +54,26 @@ void view_layer_comp_trim(ViewCompositor *c);
 size_t view_layer_comp_bytes(const ViewCompositor *c);
 ViewLayerCompTelemetry view_layer_comp_telemetry(const AsterView *v);
 
+#if ASTER_INSPECTOR_ENABLE
+typedef struct {
+    ViewLayerKind kind;
+    const AsterNode *owner;
+    AsterPixelRect screen_rect;
+    int32_t origin_x, origin_y;
+    uint32_t surf_w, surf_h;
+    size_t bytes;
+    uint8_t opacity;
+    uint8_t policy; /* CssAsterLayerPolicy */
+    bool opaque;
+    bool skip_occluded;
+    bool is_base;
+    bool surface_hit;
+    bool hw_backed;
+    uint64_t content_hash;
+} ViewLayerSnap;
+
+size_t view_layer_comp_snapshot(const AsterView *v, ViewLayerSnap *out, size_t capacity);
+size_t view_layer_comp_budget(const ViewCompositor *c);
+#endif
+
 #endif

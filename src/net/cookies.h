@@ -22,4 +22,16 @@ bool net_registrable_suffix(const char *host,const char *candidate);
 bool net_url_trustworthy(const char *url);
 bool cookie_urls_same_site(const char *,const char *);
 bool cookie_urls_same_origin(const char *,const char *);
+#if ASTER_INSPECTOR_ENABLE
+typedef struct {
+    const char *name,*value,*domain,*path;
+    size_t name_len,value_len,domain_len,path_len;
+    uint64_t expiry;
+    const char *same_site;
+    bool host_only,secure,http_only;
+} NetCookieInfo;
+void net_cookie_inspect(Aster *,void (*visitor)(void *,const NetCookieInfo *),void *ctx);
+bool net_cookie_delete_one(Aster *,const char *name,const char *domain,const char *path);
+uint32_t net_cookie_clear_all(Aster *,const char *domain_filter);
+#endif
 #endif

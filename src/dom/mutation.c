@@ -30,7 +30,7 @@ static bool subtree_needs_full_dom_change(AsterNode *root)
 static bool tree_scope_parent_ok(const AsterDocument *d,AsterNode *parent,bool *connected)
 {
     *connected=false;
-    if (!parent || d->shadow_count || d->fragment.length || parent->type!=ASTER_NODE_ELEMENT || parent->ns!=ASTER_NS_HTML) return false;
+    if (!parent || d->fragment.length || parent->type!=ASTER_NODE_ELEMENT || parent->ns!=ASTER_NS_HTML) return false;
     AsterNode *n=parent;
     for (;n;n=n->parent) {
         if (n->type==ASTER_NODE_DOCUMENT) { *connected=(n==d->root); return *connected; }
@@ -39,11 +39,15 @@ static bool tree_scope_parent_ok(const AsterDocument *d,AsterNode *parent,bool *
     }
     return true;
 }
+static bool node_is_style_owner(const AsterNode *n)
+{
+    return n && ((n->dom_flags & DOM_TAG_STYLE_LINK) ||
+        (n->ns==ASTER_NS_SVG && n->name.length==5 && !strcmp(html_string(&n->name),"style")));
+}
 static void text_changed_impl(AsterDocument *d,AsterNode *parent,AsterNode *child,bool data_only)
 {
-    if(parent && parent->style_data && d->style_sheet_change &&
-       ((parent->dom_flags & DOM_TAG_STYLE_LINK) || (parent->ns==ASTER_NS_SVG && parent->name.length==5)) &&
-       !strcmp(html_string(&parent->name),"style"))
+    bool style_parent=node_is_style_owner(parent);
+    if(style_parent && parent->style_data && d->style_sheet_change && !strcmp(html_string(&parent->name),"style"))
         d->style_sheet_change(d->style,parent,NULL);
     bool connected=false;
     bool inserted=child && child->parent==parent;
@@ -55,29 +59,40 @@ static void text_changed_impl(AsterDocument *d,AsterNode *parent,AsterNode *chil
             if (d->style_tree_changed) d->style_tree_changed(d->style,parent,child,inserted,connected);
             return;
         }
-        if (parent && dom_tree_root(parent,false)!=d->root) {
+        if (parent && dom_tree_root(parent,true)!=d->root) {
             ++d->revision;
             ++d->owner->document_revision;
             if (d->view_tree_change) d->view_tree_change(d->view,parent,child,inserted,false);
             if (d->style_tree_changed) d->style_tree_changed(d->style,parent,child,inserted,false);
             return;
         }
-        dom_changed(d);
+        if (style_parent || !child || (child->subtree_flags & DOM_SUBTREE_SPECIAL_TREE))
+            dom_changed(d);
+        else
+            dom_changed_dom(d);
         return;
     }
     for (AsterNode *n=parent;n;n=n->parent) {
         if (n->ns==ASTER_NS_SVG || dom_shadow_root(n) || dom_dir_state(n)==DOM_DIR_AUTO ||
             ((n->dom_flags & DOM_TAG_SPECIAL_TEXT) && !(n->dom_flags & DOM_TAG_FORM) && !dom_is(n,"fieldset"))) {
-            if (parent && dom_tree_root(parent,false)!=d->root) {
+            if (parent && dom_tree_root(parent,true)!=d->root) {
                 ++d->revision;
                 ++d->owner->document_revision;
                 if (d->view_tree_change) d->view_tree_change(d->view,parent,child,inserted,false);
                 if (d->style_tree_changed) d->style_tree_changed(d->style,parent,child,inserted,false);
                 return;
             }
-            dom_changed(d);
+            if (style_parent) dom_changed(d);
+            else dom_changed_dom(d);
             return;
         }
+    }
+    if (parent && dom_tree_root(parent,true)!=d->root) {
+        ++d->revision;
+        ++d->owner->document_revision;
+        if (d->view_tree_change) d->view_tree_change(d->view,parent,child,inserted,false);
+        if (d->style_tree_changed) d->style_tree_changed(d->style,parent,child,inserted,false);
+        return;
     }
     content_changed(d,parent,false);
     /* An in-place non-empty -> non-empty text data edit cannot alter :empty or
@@ -122,7 +137,8 @@ void dom_attribute_changed_old(AsterNode *n,const char *name,const AsterStringVi
          strncmp(name,"data-",5) && strncmp(name,"aria-",5) && strcmp(name,"class") &&
          strcmp(name,"style") && strcmp(name,"tabindex") && strcmp(name,"role") &&
          strcmp(name,"title") && strcmp(name,"draggable"))) {
-        dom_changed(n->document);
+        if (node_is_style_owner(n)) dom_changed(n->document);
+        else dom_changed_dom(n->document);
         return;
     }
     content_changed(n->document,n,true);

@@ -14,6 +14,10 @@ void aster_pbt_unmap(Aster *a, PbtMappedFile *f);
 /* Match a serialized, lowercase host (no port), including a final DNS root dot. */
 bool resource_loopback_host(const char *host,size_t length);
 bool resource_mounted_archive(const Aster *);
+#if ASTER_INSPECTOR_ENABLE
+typedef void (*AsterArchiveEntryVisitor)(void *ctx, const char *rel_path, uint64_t size, bool is_dir);
+AsterStatus resource_list_archive(const Aster *, AsterArchiveEntryVisitor visitor, void *ctx);
+#endif
 AsterStatus resource_local_path(Aster *,const char *url,char **path);
 /* Remote document dependencies wait for transport capacity under the instance
  * budget. Local loading and the public native handle limit keep their bounds. */

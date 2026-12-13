@@ -15,7 +15,9 @@ AsterStatus host_page_install(HostPageSetup *setup,Aster *owner)
 {
     AsterStatus status=ASTER_OK;
 #if defined(ASTER_NETWORK_HOST)
-    status=host_network_install(owner,setup->network,setup->ca,setup->connect_proxy,15000,&setup->config);
+    uint64_t timeout_ms=(setup->config.memory_limit==SIZE_MAX)?30000u:15000u;
+    status=host_network_install_ex(owner,setup->network,setup->ca,setup->connect_proxy,setup->proxy_bypass_loopback,
+                                   (AsterPosixDnsProfile)setup->dns_profile,timeout_ms,&setup->config);
 #endif
 #if defined(ASTER_EMB_DEMO)
     if(status==ASTER_OK && setup->mock_emb)status=aster_emb_mock_install(owner,1000000);
@@ -244,13 +246,17 @@ static AsterStatus wait_entry(HostPage *page,HostDisplay *host,bool headless,con
         if(supersedable && (page->url || page->closing))return ASTER_CANCELLED;
         uint64_t delay=UINT64_MAX;
         AsterStatus status=ASTER_OK;
+        if(page->setup && page->setup->wait_tick){
+            page->setup->wait_tick(page->setup->wait_tick_ctx,true);
+        }else{
 #ifndef ASTER_MEDITATION_ONLY
-        if(!headless){bool activity;status=aster_sdl_poll(host,&activity);}
+            if(!headless){bool activity;status=aster_sdl_poll(host,&activity);}
 #endif
+        }
         if(status==ASTER_OK)status=aster_pump_for(page->owner,256,headless?UINT64_MAX:HOST_TASK_BATCH_NS,&delay);
         if(status!=ASTER_OK)return status;
         if(!*ready && !host->quit){
-            if(delay>10000000)delay=10000000;
+            if(delay>16000000)delay=16000000;
             if(delay)host_sleep_ns(delay);
         }
     }
@@ -301,6 +307,8 @@ static AsterStatus replace_document(HostPage *page,AsterDrawTarget target,const 
         page->document=next;next=NULL;page->discarding=false;
         display_config(page,target);
         status=host_page_create(page);
+        if(status==ASTER_OK && page->setup && page->setup->on_page_rebound)
+            page->setup->on_page_rebound(page->setup->wait_tick_ctx,page);
     }
     if(next)aster_document_destroy(next);
     return status;

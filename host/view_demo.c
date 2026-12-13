@@ -5,11 +5,19 @@
 #if ENABLE_CMD_CONSOLE
 #include "console.h"
 #endif
+#if ASTER_INSPECTOR_ENABLE
+#include "inspector_posix.h"
+#ifndef ASTER_MEDITATION_ONLY
+#include "devtools_window.h"
+#endif
+#endif
 #include "posix.h"
+#include "system_fonts.h"
 #ifdef ASTER_DESKTOP_STORAGE
 #include "storage.h"
 #endif
 #include "meditation.h"
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/resource.h>
@@ -101,8 +109,269 @@ static void wait_briefly(bool headless,uint64_t delay)
     if(delay)host_sleep_ns(delay>10000000?10000000:delay);
 
 }
+typedef struct {
+    size_t *errors;
+#if ASTER_INSPECTOR_ENABLE
+    AsterInspector *inspector;
+#endif
+} HostLogCtx;
 static void log_message(void *opaque,bool error,const char *message,size_t length)
-{ size_t *errors=opaque; if (error) ++*errors; fprintf(stderr,"%s%.*s\n",error ? "JS: " : "",(int)length,message); }
+{
+    HostLogCtx *ctx=opaque;
+    if (error) ++*ctx->errors;
+    fprintf(stderr,"%s%.*s\n",error ? "JS: " : "",(int)length,message);
+#if ASTER_INSPECTOR_ENABLE
+    if (ctx->inspector)
+        aster_inspector_on_console(ctx->inspector,error,message,length);
+#endif
+}
+#if ASTER_INSPECTOR_ENABLE
+typedef struct {
+    HostDisplay *host;
+    AsterDrawTarget *target;
+    HostPage **page;
+    bool headless;
+    bool resized;
+} HostInspectorResizeCtx;
+static AsterStatus inspector_resize_target(void *opaque,uint32_t width,uint32_t height,double dpr)
+{
+    HostInspectorResizeCtx *rc=opaque;
+    if (!rc || !rc->page || !*rc->page || !(*rc->page)->view || !width || !height || dpr<=0.0)
+        return ASTER_INVALID;
+    AsterStatus st=ASTER_OK;
+    if (rc->headless) {
+        uint32_t pw=(uint32_t)((double)width*dpr+0.5);
+        uint32_t ph=(uint32_t)((double)height*dpr+0.5);
+        if (!pw) pw=1;
+        if (!ph) ph=1;
+        if (rc->target) st=aster_meditation_resize(rc->target,pw,ph);
+        if (st==ASTER_OK) st=aster_view_set_display((*rc->page)->view,width,height,dpr);
+    } else {
+#ifndef ASTER_MEDITATION_ONLY
+        if (rc->host) {
+            st=aster_sdl_resize_window(rc->host,width,height);
+            if (st==ASTER_OK && rc->target) *rc->target=aster_sdl_target(rc->host);
+            if (st==ASTER_OK) st=aster_view_set_display((*rc->page)->view,rc->host->logical_width,rc->host->logical_height,rc->host->device_pixel_ratio);
+        }
+#else
+        st=ASTER_UNSUPPORTED;
+#endif
+    }
+    if (st==ASTER_OK) { rc->host->exposed=true; rc->resized=true; }
+    return st;
+}
+#ifndef ASTER_MEDITATION_ONLY
+typedef struct {
+    HostDisplay *app_sdl;
+    AsterInspector *ins;
+    bool toggle_devtools;
+    bool reload_app;
+} DesktopPreFilterCtx;
+static bool desktop_pre_event_filter(void *opaque, const SDL_Event *e)
+{
+    DesktopPreFilterCtx *fc=opaque;
+    if (!fc || !e) return false;
+    if (e->type==SDL_KEYDOWN && !e->key.repeat) {
+        SDL_Scancode sc=e->key.keysym.scancode;
+        Uint16 mod=e->key.keysym.mod;
+        bool is_f12=(sc==SDL_SCANCODE_F12);
+        bool is_mac_dt=(sc==SDL_SCANCODE_I && (mod&KMOD_GUI) && (mod&KMOD_ALT));
+        bool is_lin_dt=(sc==SDL_SCANCODE_I && (mod&KMOD_CTRL) && (mod&KMOD_SHIFT));
+        if (is_f12 || is_mac_dt || is_lin_dt) {
+            fc->toggle_devtools=true;
+            return true;
+        }
+        bool is_f5=(sc==SDL_SCANCODE_F5);
+        bool is_app_win=(fc->app_sdl && fc->app_sdl->window && e->key.windowID==SDL_GetWindowID(fc->app_sdl->window));
+        bool is_cmd_r=(sc==SDL_SCANCODE_R && ((mod&KMOD_GUI) || (mod&KMOD_CTRL)));
+        if (is_f5 || (is_app_win && is_cmd_r)) {
+            fc->reload_app=true;
+            return true;
+        }
+        if (sc==SDL_SCANCODE_ESCAPE && fc->ins && aster_inspector_pick_mode(fc->ins)) {
+            aster_inspector_set_pick_mode(fc->ins,false);
+            return true;
+        }
+    }
+    if (fc->ins && aster_inspector_pick_mode(fc->ins) && fc->app_sdl && fc->app_sdl->window) {
+        Uint32 app_wid=SDL_GetWindowID(fc->app_sdl->window);
+        if (e->type==SDL_MOUSEMOTION && e->motion.windowID==app_wid) {
+            (void)aster_inspector_pick_hover(fc->ins,(double)e->motion.x,(double)e->motion.y);
+            return true;
+        }
+        if (e->type==SDL_MOUSEBUTTONDOWN && e->button.windowID==app_wid) {
+            (void)aster_inspector_pick_click(fc->ins,(double)e->button.x,(double)e->button.y);
+            return true;
+        }
+        if (e->type==SDL_MOUSEBUTTONUP && e->button.windowID==app_wid) {
+            return true;
+        }
+    }
+    return false;
+}
+#endif
+#endif
+#ifndef ASTER_MEDITATION_ONLY
+typedef struct {
+    bool visible;
+    bool was_active;
+    bool had_bar_pixels;
+    double progress;
+    double opacity;
+    uint64_t last_ns;
+    uint64_t start_ns;
+} HostLoadBar;
+
+static void host_load_bar_update(HostLoadBar *b, Aster *owner, bool navigating)
+{
+    if (!b || !owner) return;
+    uint64_t now = aster_now_ns(owner);
+    double dt = (b->last_ns && now > b->last_ns) ? (double)(now - b->last_ns) / 1e9 : 0.016;
+    if (dt > 0.1) dt = 0.1;
+    b->last_ns = now;
+    AsterResourceLoadStats st = aster_resource_load_stats(owner);
+    bool active = navigating || st.active > 0u;
+    if (active) {
+        if (!b->was_active) {
+            b->visible = true;
+            b->opacity = 1.0;
+            if (b->progress < 0.08 || b->progress >= 0.98) b->progress = 0.08;
+            b->start_ns = now;
+        }
+        double elapsed = (now >= b->start_ns) ? (double)(now - b->start_ns) / 1e9 : 0.0;
+        double target = 0.12;
+        if (navigating) {
+            target = 0.12 + 0.28 * (1.0 - exp(-elapsed * 0.65));
+        } else {
+            double frac = st.started ? (double)st.completed / (double)st.started : 0.0;
+            double trickle = 0.16 * (1.0 - exp(-elapsed * 0.35));
+            target = 0.28 + 0.62 * frac + trickle * (1.0 - frac);
+            if (target > 0.94) target = 0.94;
+        }
+        if (target > b->progress) {
+            double alpha = 1.0 - exp(-dt * 9.0);
+            b->progress += (target - b->progress) * alpha;
+        }
+        b->opacity = 1.0;
+    } else if (b->visible) {
+        double alpha = 1.0 - exp(-dt * 16.0);
+        b->progress += (1.0 - b->progress) * alpha;
+        if (b->progress >= 0.985) {
+            b->progress = 1.0;
+            b->opacity -= dt * 4.5;
+            if (b->opacity <= 0.01) {
+                b->visible = false;
+                b->opacity = 0.0;
+                b->progress = 0.0;
+            }
+        }
+    }
+    b->was_active = active;
+}
+
+typedef struct {
+    HostDisplay *host;
+    HostPage **page;
+    AsterDrawTarget *target;
+    HostLoadBar *bar;
+    uint64_t last_present_ns;
+    bool pending_first_paint;
+    uint64_t nav_commit_ns;
+#if ASTER_INSPECTOR_ENABLE
+    AsterInspectorPosix *inspector;
+    AsterInspector *active_ins;
+    HostDevToolsWindow **devtools_win;
+    bool *app_had_overlay;
+    uint32_t **overlay_scratch;
+    size_t *overlay_scratch_cap;
+#endif
+} DesktopWaitTickCtx;
+
+static const uint64_t DESKTOP_FIRST_PAINT_TIMEOUT_NS = UINT64_C(2500000000);
+
+static bool desktop_suppress_paint(DesktopWaitTickCtx *c, AsterView *view, bool parsing_entry)
+{
+    if (!c || !c->pending_first_paint || !view) return false;
+    Aster *owner = (c->page && *c->page) ? (*c->page)->owner : NULL;
+    uint64_t now = owner ? aster_now_ns(owner) : 0;
+    bool timed_out = c->nav_commit_ns && now > c->nav_commit_ns &&
+                     (now - c->nav_commit_ns) >= DESKTOP_FIRST_PAINT_TIMEOUT_NS;
+    bool blocked = aster_view_render_blocked(view);
+    if (!timed_out && (parsing_entry || blocked)) return true;
+    c->pending_first_paint = false;
+    if (c->host) c->host->exposed = true;
+    return false;
+}
+
+static void desktop_on_page_rebound(void *opaque, HostPage *page)
+{
+    DesktopWaitTickCtx *c = opaque;
+    if (!c || !page) return;
+    c->pending_first_paint = true;
+    c->nav_commit_ns = page->owner ? aster_now_ns(page->owner) : 0;
+#if ASTER_INSPECTOR_ENABLE
+    if (c->active_ins && page->view) {
+        if (c->target && c->host) *c->target = aster_sdl_target(c->host);
+        aster_inspector_rebind(c->active_ins, page->view, page->script, c->target);
+    }
+#endif
+}
+
+static void desktop_wait_tick(void *opaque, bool navigating)
+{
+    DesktopWaitTickCtx *c = opaque;
+    if (!c || !c->host || !c->page || !*c->page) return;
+    bool activity = false;
+#if ASTER_INSPECTOR_ENABLE
+    HostDevToolsWindow *dw = c->devtools_win ? *c->devtools_win : NULL;
+    AsterSDL *sdl_list[2] = { c->host, dw ? host_devtools_sdl(dw) : NULL };
+    size_t sdl_cnt = dw ? 2u : 1u;
+    (void)aster_sdl_poll_multi(sdl_list, sdl_cnt, &activity, NULL, NULL);
+    if (c->inspector) {
+        (void)aster_inspector_posix_poll(c->inspector, 0, &c->host->quit);
+    }
+    if (dw && c->active_ins) {
+        uint64_t dummy_delay = UINT64_MAX;
+        (void)host_devtools_tick(dw, c->active_ins, &dummy_delay);
+        if (aster_inspector_quit_requested(c->active_ins)) c->host->quit = true;
+    }
+#else
+    (void)aster_sdl_poll(c->host, &activity);
+#endif
+    if (c->host->quit) return;
+    Aster *owner = (*c->page)->owner;
+    uint64_t now = aster_now_ns(owner);
+    if (c->last_present_ns && now > c->last_present_ns && (now - c->last_present_ns) < UINT64_C(16000000)) return;
+    c->last_present_ns = now;
+    host_load_bar_update(c->bar, owner, navigating);
+    AsterView *view = (*c->page)->view;
+    AsterDrawTarget cur_target = aster_sdl_target(c->host);
+    if (c->target) *c->target = cur_target;
+    const AsterPixelRect *areas = NULL;
+    size_t count = 0u;
+    bool suppress = desktop_suppress_paint(c, view, navigating && !(*c->page)->entry_done);
+    if (view && !suppress) {
+        (void)aster_view_set_display(view, c->host->logical_width, c->host->logical_height, c->host->device_pixel_ratio);
+        AsterPixelRect reg = {0};
+        if (aster_view_render_changes(view, cur_target, c->host->exposed, &reg) == ASTER_OK) {
+            c->host->exposed = false;
+            count = aster_view_present_regions(view, &areas);
+        }
+    }
+#if ASTER_INSPECTOR_ENABLE
+    if (count || c->bar->visible || c->bar->had_bar_pixels) {
+        (void)host_devtools_present_app(c->host, c->active_ins, areas, count,
+                                        c->app_had_overlay, c->overlay_scratch, c->overlay_scratch_cap,
+                                        c->bar->visible ? c->bar->progress : 0.0,
+                                        c->bar->visible ? c->bar->opacity : 0.0,
+                                        &c->bar->had_bar_pixels);
+    }
+#else
+    if (count) (void)aster_sdl_present_regions(c->host, areas, count);
+#endif
+    if (view && !suppress) aster_view_presented(view);
+}
+#endif
 static void input(Aster *a,const AsterInput *event,void *context)
 { (void)a; HostDisplay *host=context; if (event->type==ASTER_KEY_DOWN && !strcmp(event->key,"Escape")) host->quit=true; }
 typedef struct {
@@ -318,6 +587,7 @@ int main(int argc,char **argv)
 #endif
 #if defined(ASTER_NETWORK_HOST)
     const char *connect_proxy=NULL,*ca_path=NULL,*network_cache=NULL;
+    int dns_profile=0; /* 0=compile-time default, 1=system, 2=global, 3=apac */
 #endif
     bool network=true,remote_local=true,trace_navigation=false,trace_images=false,timed=false;
     char **click_targets=NULL;size_t click_count=0;
@@ -329,12 +599,19 @@ int main(int argc,char **argv)
     bool mock_emb=false;
 #endif
     const char *app=NULL,*entry=NULL,*dump=NULL,*record=NULL,*replay_path=NULL; unsigned frames=0; uint64_t run_ns=0; bool headless=false,meditation=false,escape_quit=false,spatial_nav=false;
+    int system_fonts_opt=-1; /* -1=auto (desktop interactive), 0=off, 1=on */
     AsterFormFactor form_factor=ASTER_FORM_DESKTOP;
     AsterBackend backend=aster_backend_compiled(ASTER_CAIRO)?ASTER_CAIRO:ASTER_THORVG;
 #if ENABLE_CMD_CONSOLE
     bool console_requested=false;
 #else
     const bool console_requested=false;
+#endif
+#if ASTER_INSPECTOR_ENABLE
+    const char *inspector_endpoint=NULL;
+    bool inspector_pause=false;
+    bool devtools_requested=false;
+    bool no_devtools=false;
 #endif
     for (int i=1;i<argc;++i) {
         if (!strcmp(argv[i],"--app") && i+1<argc) app=argv[++i];
@@ -362,6 +639,13 @@ int main(int argc,char **argv)
         else if (!strcmp(argv[i],"--cache-dir") && i+1<argc)network_cache=argv[++i];
         else if (!strcmp(argv[i],"--connect-proxy") && i+1<argc)connect_proxy=argv[++i];
         else if (!strcmp(argv[i],"--ca") && i+1<argc)ca_path=argv[++i];
+        else if (!strcmp(argv[i],"--dns-profile") && i+1<argc) {
+            const char *dp=argv[++i];
+            if (!strcmp(dp,"system")) dns_profile=1;
+            else if (!strcmp(dp,"global")) dns_profile=2;
+            else if (!strcmp(dp,"apac")) dns_profile=3;
+            else return 2;
+        }
 #endif
 #if defined(ASTER_EMB_DEMO)
         else if (!strcmp(argv[i],"--mock-emb"))mock_emb=true;
@@ -380,10 +664,18 @@ int main(int argc,char **argv)
 #if ENABLE_CMD_CONSOLE
         else if (!strcmp(argv[i],"--console")) {console_requested=true;meditation=true;}
 #endif
+#if ASTER_INSPECTOR_ENABLE
+        else if (!strcmp(argv[i],"--inspector") && i+1<argc) {inspector_endpoint=argv[++i];}
+        else if (!strcmp(argv[i],"--inspector-pause")) {inspector_pause=true;}
+        else if (!strcmp(argv[i],"--devtools")) {devtools_requested=true;}
+        else if (!strcmp(argv[i],"--no-devtools")) {no_devtools=true;}
+#endif
         else if (!strcmp(argv[i],"--meditation")) meditation=true;
         else if (!strcmp(argv[i],"--headless")) headless=true;
         else if (!strcmp(argv[i],"--escape-quit")) escape_quit=true;
         else if (!strcmp(argv[i],"--spatial-nav")) spatial_nav=true;
+        else if (!strcmp(argv[i],"--system-fonts")) system_fonts_opt=1;
+        else if (!strcmp(argv[i],"--no-system-fonts")) system_fonts_opt=0;
         else if (!strcmp(argv[i],"--frames") && i+1<argc) frames=(unsigned)strtoul(argv[++i],NULL,10);
         else if (!strcmp(argv[i],"--run-ms") && i+1<argc) {
             const char *value=argv[++i];char *end;
@@ -421,18 +713,27 @@ int main(int argc,char **argv)
     meditation=true;
 #endif
     headless=headless || meditation;
-    if ((!app && !console_requested) || ((checkpoint_dir || click_targets) && !timed) || (headless && !frames && !run_ns && !console_requested) || (frames && run_ns)) { fputs("usage: aster "
+#if ASTER_INSPECTOR_ENABLE
+    bool inspector_requested=inspector_endpoint!=NULL;
+    if(inspector_pause && !inspector_requested)return 2;
+#else
+    const bool inspector_requested=false;
+#endif
+    if ((!app && !console_requested) || ((checkpoint_dir || click_targets) && !timed) || (headless && !frames && !run_ns && !console_requested && !inspector_requested) || (frames && run_ns)) { fputs("usage: aster "
 #if ENABLE_CMD_CONSOLE
         "[--console] [--app directory|app.astp] "
 #else
         "--app directory|app.astp "
+#endif
+#if ASTER_INSPECTOR_ENABLE
+        "[--devtools] [--no-devtools] [--inspector tcp://host:port|unix://path|stdio] [--inspector-pause] "
 #endif
         "[--meditation] [--entry path|URL] --backend cairo|thorvg [--viewport WxH] [--frames N | --run-ms N] [--replay-checkpoints directory] [--replay-click-targets selector ...] "
 #ifdef ASTER_DESKTOP_STORAGE
         "[--storage-profile file | --private-storage] "
 #endif
 #if defined(ASTER_NETWORK_HOST)
-        "[--cache-dir directory] [--connect-proxy http://host:port] "
+        "[--cache-dir directory] [--connect-proxy http://host:port] [--dns-profile system|global|apac] "
 #endif
         "[--budget-mib 8|16|unlimited] [--reserved bytes] [--headless] [--mock-emb] [--escape-quit] [--trace-navigation] [--trace-boxes selector] [--trace-fragment decoded-name] [--ca roots.pem] [--language BCP47-tag] [--deny-remote-local] [--dump output.argb] [--record events.ainp] [--replay events.ainp | --timed-replay events.ainp] [--frame-trace output.trace [--frame-trace-region X,Y,W,H]]\n",stderr); return 2; }
     bool url_entry=entry && strstr(entry,"://");
@@ -485,13 +786,30 @@ int main(int argc,char **argv)
 #endif
     HostPageSetup setup={.budget_owner=a,.display=&host,.config=config,.app=app,.network=network};
 #if defined(ASTER_NETWORK_HOST)
-    setup.ca=ca_path;setup.connect_proxy=connect_proxy;
+    if (!connect_proxy && !headless && !frames && !run_ns && !replay_path) {
+        const char *np = getenv("NO_PROXY");
+        if (!np || !np[0]) np = getenv("no_proxy");
+        if (!np || strcmp(np, "*") != 0) {
+            static const char *const pvars[] = { "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy" };
+            for (size_t pi = 0; pi < sizeof(pvars) / sizeof(pvars[0]); ++pi) {
+                const char *pv = getenv(pvars[pi]);
+                if (pv && strncmp(pv, "http://", 7) == 0 && pv[7] != '\0') {
+                    connect_proxy = pv;
+                    setup.proxy_bypass_loopback = true;
+                    fprintf(stderr, "proxy=%s (from %s, loopback direct)\n", connect_proxy, pvars[pi]);
+                    break;
+                }
+            }
+        }
+    }
+    setup.ca=ca_path;setup.connect_proxy=connect_proxy;setup.dns_profile=dns_profile;
 #endif
 #if defined(ASTER_EMB_DEMO)
     setup.mock_emb=mock_emb;
 #endif
     if (status==ASTER_OK) status=host_page_install(&setup,a);
-    AsterScriptConfig js={.context=&errors,.log=log_message};
+    HostLogCtx log_ctx={.errors=&errors};
+    AsterScriptConfig js={.context=&log_ctx,.log=log_message};
     if(memory_limit==SIZE_MAX){
         /* Finite desktop turns can include a complete framework hydration checkpoint. */
         js.stack_limit=1024*1024;
@@ -510,9 +828,26 @@ int main(int argc,char **argv)
 #if defined(ASTER_SANITIZED_HOST)
     js.stack_limit=4*1024*1024; /* Instrumentation increases native stack use. */
 #endif
-    const AsterViewFont fonts[]={{.path="NotoSans-Regular.ttf",.family="Test"},{.path="NotoNaskhArabic-Regular.ttf",.family="Arabic"},{.path="NotoSansCJKsc-Regular.otf",.family="CJK"}};
-    vc.backend=backend;vc.fonts=fonts;vc.font_count=3;
+    const AsterViewFont default_fonts[]={{.path="NotoSans-Regular.ttf",.family="Test"},{.path="NotoNaskhArabic-Regular.ttf",.family="Arabic"},{.path="NotoSansCJKsc-Regular.otf",.family="CJK"}};
+    AsterViewFont active_fonts[3];
+    size_t active_font_count=0;
+    if (status==ASTER_OK) {
+        for (size_t fi=0;fi<3;++fi) {
+            AsterResource *probe=NULL;
+            if (aster_resource_open(a,default_fonts[fi].path,&probe)==ASTER_OK) {
+                aster_resource_close(probe);
+                active_fonts[active_font_count++]=default_fonts[fi];
+            }
+        }
+    }
+    vc.backend=backend;vc.fonts=active_font_count?active_fonts:NULL;vc.font_count=active_font_count;
     if (spatial_nav) vc.navigation_mode=ASTER_NAV_SPATIAL;
+    bool use_system_fonts=(system_fonts_opt==1) ||
+        (system_fonts_opt<0 && !headless && !dump && !frame_trace && !replay_path);
+    if (use_system_fonts) {
+        vc.register_host_fonts=host_register_system_fonts;
+        vc.host_fonts_context=NULL;
+    }
     AsterDrawTarget target={.width=vc.width,.height=vc.height,.stride_pixels=vc.width};
     DialogHost dialogs={.owner=a,.sdl=&host,.target=&target,.headless=headless,.timed=timed,
         .click_targets=click_targets,.click_count=click_count,.checkpoint_dir=checkpoint_dir,.box_selector=trace_boxes};
@@ -537,7 +872,107 @@ int main(int argc,char **argv)
         if(!dialogs.trace)status=ASTER_IO;
         else dialogs.start_ns=aster_now_ns(a);
     }
+#if ASTER_INSPECTOR_ENABLE
+    AsterInspectorPosix *inspector=NULL;
+    AsterInspector *local_ins=NULL;
+    AsterInspector *active_ins=NULL;
+    HostInspectorResizeCtx inspector_resize_ctx={.host=&host,.target=&target,.page=&dialogs.page,.headless=headless};
+    bool inspector_stdio=false;
+#ifndef ASTER_MEDITATION_ONLY
+    HostDevToolsWindow *devtools_win=NULL;
+    bool app_had_overlay=false;
+    bool prev_pick_mode=false;
+    SDL_Cursor *pick_cursor=NULL;
+    uint32_t *overlay_scratch=NULL;
+    size_t overlay_scratch_cap=0;
+    bool open_devtools_at_start=!headless && !no_devtools && (devtools_requested || inspector_endpoint!=NULL);
+#else
+    (void)no_devtools;
+#endif
+#endif
+#ifndef ASTER_MEDITATION_ONLY
+    HostLoadBar load_bar={0};
+    DesktopWaitTickCtx wait_tick_ctx={0};
+#endif
+#if ASTER_INSPECTOR_ENABLE
+    if(status==ASTER_OK && (inspector_endpoint || devtools_requested)){
+        const char *vdrv=meditation?"meditation":"headless";
+#ifndef ASTER_MEDITATION_ONLY
+        if(!headless)vdrv=SDL_GetCurrentVideoDriver()?SDL_GetCurrentVideoDriver():"sdl";
+#endif
+        AsterInspectorConfig icfg={
+            .view=dialogs.page->view,
+            .script=dialogs.page->script,
+            .target=&target,
+            .video_driver=vdrv,
+            .transport={
+                .context=&inspector_resize_ctx,
+                .resize_target=inspector_resize_target,
+                .list_files=aster_inspector_posix_list_files
+            },
+            .start_paused=inspector_pause
+        };
+        if(inspector_endpoint){
+            status=aster_inspector_posix_open(inspector_endpoint,&icfg,&inspector);
+            if(status==ASTER_OK){
+                active_ins=aster_inspector_posix_core(inspector);
+                log_ctx.inspector=active_ins;
+                inspector_stdio=aster_inspector_posix_is_stdio(inspector);
+                const char *iaddr=aster_inspector_posix_address(inspector);
+                fprintf(stderr,"inspector=%s\n",iaddr);
+                if(!strncmp(iaddr,"tcp://",6))fprintf(stderr,"devtools=http://%s/\n",iaddr+6);
+                fflush(stderr);
+            }
+        } else if(!headless) {
+            status=aster_inspector_create(&icfg,&local_ins);
+            if(status==ASTER_OK){
+                active_ins=local_ins;
+                log_ctx.inspector=active_ins;
+            }
+        }
+    }
+#endif
+#if ASTER_INSPECTOR_ENABLE && !defined(ASTER_MEDITATION_ONLY)
+    if (status==ASTER_OK && open_devtools_at_start && active_ins) {
+        AsterStatus dts=host_devtools_open(&devtools_win,&host,dialogs.page->view,active_ins,backend,app);
+        if (dts!=ASTER_OK) fprintf(stderr,"warning: local DevTools window unavailable (%s)\n",aster_status_string(dts));
+    }
+#endif
+#ifndef ASTER_MEDITATION_ONLY
+    if (!headless && !frames && !replay_path) {
+        wait_tick_ctx.host=&host;
+        wait_tick_ctx.page=&dialogs.page;
+        wait_tick_ctx.target=&target;
+        wait_tick_ctx.bar=&load_bar;
+        if (url_entry) {
+            wait_tick_ctx.pending_first_paint=true;
+            wait_tick_ctx.nav_commit_ns=aster_now_ns(a);
+        }
+#if ASTER_INSPECTOR_ENABLE
+        wait_tick_ctx.inspector=inspector;
+        wait_tick_ctx.active_ins=active_ins;
+        wait_tick_ctx.devtools_win=&devtools_win;
+        wait_tick_ctx.app_had_overlay=&app_had_overlay;
+        wait_tick_ctx.overlay_scratch=&overlay_scratch;
+        wait_tick_ctx.overlay_scratch_cap=&overlay_scratch_cap;
+#endif
+        setup.wait_tick=desktop_wait_tick;
+        setup.on_page_rebound=desktop_on_page_rebound;
+        setup.wait_tick_ctx=&wait_tick_ctx;
+    }
+#endif
     if (status==ASTER_OK)status=url_entry?host_page_load(&page,&host,headless,&(AsterResourceLoadOptions){.url=entry}):aster_document_load(page.document,entry,NULL);
+#if ASTER_INSPECTOR_ENABLE
+    if ((status==ASTER_NOMEM || status==ASTER_LIMIT) && !headless && !frames && !run_ns && !replay_path && active_ins) {
+        char init_msg[256];
+        snprintf(init_msg,sizeof(init_msg),
+            "[%s] Initial load exceeded resource/memory limit (%s). Kept alive for inspection; pass --budget-mib unlimited for large sites.",
+            status==ASTER_NOMEM?"OOM":"LIMIT",aster_status_string(status));
+        aster_inspector_on_console(active_ins,true,init_msg,strlen(init_msg));
+        fprintf(stderr,"%s\n",init_msg);
+        status=ASTER_OK;
+    }
+#endif
     while (status==ASTER_OK && !host.quit && dialogs.input && !timed) {
         AsterStatus read=replay_one(&dialogs);
         if (read==ASTER_EOF) break;
@@ -553,13 +988,91 @@ int main(int argc,char **argv)
 #endif
     unsigned shown=0;
     uint64_t started=status==ASTER_OK?aster_now_ns(a):0;
+#if ASTER_INSPECTOR_ENABLE
+    uint64_t last_oom_warn_ns=0;
+#endif
     while (status==ASTER_OK && !host.quit && (!frames || shown<frames)) {
 #ifndef ASTER_MEDITATION_ONLY
-        if (!headless) { bool activity; status=aster_sdl_poll(&host,&activity); target=aster_sdl_target(&host); }
+        if (!headless) {
+            bool activity=false;
+#if ASTER_INSPECTOR_ENABLE
+            DesktopPreFilterCtx pfc={.app_sdl=&host,.ins=active_ins,.toggle_devtools=false,.reload_app=false};
+            AsterSDL *sdl_list[2]={&host, devtools_win ? host_devtools_sdl(devtools_win) : NULL};
+            size_t sdl_cnt=devtools_win ? 2u : 1u;
+            status=aster_sdl_poll_multi(sdl_list,sdl_cnt,&activity,desktop_pre_event_filter,&pfc);
+            if (status==ASTER_OK && pfc.reload_app && dialogs.page && dialogs.page->document) {
+                (void)aster_document_history_go(dialogs.page->document,0);
+            }
+            if (status==ASTER_OK && pfc.toggle_devtools) {
+                if (devtools_win) {
+                    host_devtools_close(devtools_win,active_ins);
+                    devtools_win=NULL;
+                } else {
+                    if (!active_ins) {
+                        const char *vdrv=SDL_GetCurrentVideoDriver()?SDL_GetCurrentVideoDriver():"sdl";
+                        AsterInspectorConfig icfg={
+                            .view=dialogs.page->view,
+                            .script=dialogs.page->script,
+                            .target=&target,
+                            .video_driver=vdrv,
+                            .transport={
+                                .context=&inspector_resize_ctx,
+                                .resize_target=inspector_resize_target,
+                                .list_files=aster_inspector_posix_list_files
+                            }
+                        };
+                        if (aster_inspector_create(&icfg,&local_ins)==ASTER_OK) {
+                            active_ins=local_ins;
+                            log_ctx.inspector=active_ins;
+                        }
+                    }
+                    if (active_ins) {
+                        (void)host_devtools_open(&devtools_win,&host,dialogs.page->view,active_ins,backend,app);
+                    }
+                }
+            }
+            if (devtools_win && host_devtools_wants_close(devtools_win)) {
+                host_devtools_close(devtools_win,active_ins);
+                devtools_win=NULL;
+            }
+            /* Poll global mouse during Pick Mode so macOS unfocused app window still tracks hover live! */
+            bool now_pick = active_ins && aster_inspector_pick_mode(active_ins);
+            if (now_pick != prev_pick_mode) {
+                prev_pick_mode = now_pick;
+                if (now_pick) {
+                    if (!pick_cursor) pick_cursor = SDL_CreateSystemCursor(SDL_SYSTEM_CURSOR_CROSSHAIR);
+                    if (pick_cursor) SDL_SetCursor(pick_cursor);
+                } else {
+                    SDL_SetCursor(SDL_GetDefaultCursor());
+                }
+            }
+            if (now_pick && host.window) {
+                int gx=0, gy=0, wx=0, wy=0;
+                SDL_GetGlobalMouseState(&gx,&gy);
+                SDL_GetWindowPosition(host.window,&wx,&wy);
+                int mx=gx-wx, my=gy-wy;
+                if (mx>=0 && my>=0 && mx<(int)host.logical_width && my<(int)host.logical_height) {
+                    (void)aster_inspector_pick_hover(active_ins,(double)mx,(double)my);
+                }
+            }
+#else
+            status=aster_sdl_poll(&host,&activity);
+#endif
+            target=aster_sdl_target(&host);
+        }
         if(status==ASTER_OK && !headless)status=aster_view_set_display(dialogs.page->view,host.logical_width,host.logical_height,host.device_pixel_ratio);
 #endif
         uint64_t delay=UINT64_MAX;
         if(status==ASTER_OK && timed && shown)status=post_timed_record(&dialogs);
+#if ASTER_INSPECTOR_ENABLE
+        if(status==ASTER_OK && inspector){
+            status=aster_inspector_posix_poll(inspector,0,&host.quit);
+            if(status==ASTER_OK && !host.quit && aster_inspector_paused(aster_inspector_posix_core(inspector))){
+                status=aster_inspector_posix_poll(inspector,10,&host.quit);
+                continue;
+            }
+        }
+#endif
 #if ENABLE_CMD_CONSOLE
         /* Piped commands inspect the committed page in submission order. */
         if(status==ASTER_OK && console && shown && !host.quit &&
@@ -571,24 +1084,89 @@ int main(int argc,char **argv)
             uint64_t batch=headless && !timed?UINT64_MAX:HOST_TASK_BATCH_NS;
             status=aster_pump_for(dialogs.page->owner,256,batch,&delay);
         }
-        if(status==ASTER_OK && host_page_has_work(dialogs.page)){status=host_page_dispatch(&dialogs.page,&host,headless,target,false);delay=0;}
+        if(status==ASTER_OK && host_page_has_work(dialogs.page)){
+            status=host_page_dispatch(&dialogs.page,&host,headless,target,false);
+            delay=0;
+#if ASTER_INSPECTOR_ENABLE
+            if(status==ASTER_OK && active_ins)
+                aster_inspector_rebind(active_ins,dialogs.page->view,dialogs.page->script,&target);
+#endif
+        }
         AsterView *view=dialogs.page->view;
         uint64_t after_pump=aster_now_ns(a);
+#if ASTER_INSPECTOR_ENABLE
+        if (status==ASTER_OK && headless && !inspector_resize_ctx.resized) status=aster_view_resize(view,target.width,target.height);
+#else
         if (status==ASTER_OK && headless) status=aster_view_resize(view,target.width,target.height);
+#endif
         AsterPixelRect region={0};
-        if (status==ASTER_OK) status=aster_view_render_changes(view,target,host.exposed,&region);
-        host.exposed=false;
+        bool suppress_paint=false;
 #ifndef ASTER_MEDITATION_ONLY
-        if(status==ASTER_OK&&!headless){
-            AsterImeState ime={0};
-            if(aster_view_ime_state(view,&ime)==ASTER_OK)aster_sdl_ime_update(&host,&ime);
-            const AsterPixelRect *areas=NULL;
-            size_t count=aster_view_present_regions(view,&areas);
-            if(status==ASTER_OK)status=aster_sdl_present_regions(&host,areas,count);
+        if (status==ASTER_OK && !headless && !frames && !replay_path) {
+            suppress_paint=desktop_suppress_paint(&wait_tick_ctx,view,false);
         }
 #endif
-        if(status==ASTER_OK && dialogs.trace && (region.width || !shown))status=trace_frame(&dialogs,target);
-        if(status==ASTER_OK)aster_view_presented(view);
+        if (status==ASTER_OK && !suppress_paint) status=aster_view_render_changes(view,target,host.exposed,&region);
+#if ASTER_INSPECTOR_ENABLE
+        if ((status==ASTER_NOMEM || status==ASTER_LIMIT) && !headless && !frames && !run_ns && !replay_path && active_ins) {
+            bool is_oom = (status==ASTER_NOMEM);
+            if (dialogs.page->script) aster_script_collect(dialogs.page->script);
+            if (dialogs.page->document) aster_document_collect(dialogs.page->document);
+            uint64_t now_oom=aster_now_ns(a);
+            if (!last_oom_warn_ns || now_oom-last_oom_warn_ns>=UINT64_C(1500000000)) {
+                last_oom_warn_ns=now_oom;
+                AsterMemoryStats ms=aster_memory_stats(dialogs.page->owner);
+                char oom_msg[280];
+                if (is_oom) {
+                    snprintf(oom_msg,sizeof(oom_msg),
+                        "[OOM] Heap limit reached (live=%.2f MiB / limit=%.2f MiB, peak=%.2f MiB). Kept alive for inspection; pass --budget-mib 16 or --budget-mib unlimited for large sites.",
+                        (double)ms.live_bytes/1048576.0,(double)ms.limit_bytes/1048576.0,(double)ms.peak_bytes/1048576.0);
+                } else {
+                    snprintf(oom_msg,sizeof(oom_msg),
+                        "[LIMIT] Resource or engine limit reached (live=%.2f MiB, peak=%.2f MiB). Kept alive for inspection; pass --budget-mib unlimited for large sites.",
+                        (double)ms.live_bytes/1048576.0,(double)ms.peak_bytes/1048576.0);
+                }
+                aster_inspector_on_console(active_ins,true,oom_msg,strlen(oom_msg));
+                fprintf(stderr,"%s\n",oom_msg);
+            }
+            status=ASTER_OK;
+        }
+#endif
+        if (!suppress_paint) host.exposed=false;
+#ifndef ASTER_MEDITATION_ONLY
+        if(status==ASTER_OK&&!headless){
+            if (!frames && !replay_path) {
+                host_load_bar_update(&load_bar,dialogs.page->owner,dialogs.page->incoming_url!=NULL || suppress_paint);
+            }
+            const AsterPixelRect *areas=NULL;
+            size_t count=0u;
+            if (!suppress_paint) {
+                AsterImeState ime={0};
+                if(aster_view_ime_state(view,&ime)==ASTER_OK)aster_sdl_ime_update(&host,&ime);
+                count=aster_view_present_regions(view,&areas);
+            }
+#if ASTER_INSPECTOR_ENABLE
+            if(status==ASTER_OK && (!suppress_paint || load_bar.visible || load_bar.had_bar_pixels))
+                status=host_devtools_present_app(&host,active_ins,areas,count,&app_had_overlay,&overlay_scratch,&overlay_scratch_cap,
+                                                 load_bar.visible?load_bar.progress:0.0,
+                                                 load_bar.visible?load_bar.opacity:0.0,
+                                                 &load_bar.had_bar_pixels);
+#else
+            if(status==ASTER_OK && count)status=aster_sdl_present_regions(&host,areas,count);
+#endif
+        }
+#endif
+        if(status==ASTER_OK && !suppress_paint && dialogs.trace && (region.width || !shown))status=trace_frame(&dialogs,target);
+        if(status==ASTER_OK && !suppress_paint)aster_view_presented(view);
+#if ASTER_INSPECTOR_ENABLE
+        if(status==ASTER_OK && active_ins)aster_inspector_on_frame(active_ins);
+#ifndef ASTER_MEDITATION_ONLY
+        if(status==ASTER_OK && devtools_win && active_ins) {
+            (void)host_devtools_tick(devtools_win,active_ins,&delay);
+            if (aster_inspector_quit_requested(active_ins)) host.quit=true;
+        }
+#endif
+#endif
 #if ENABLE_CMD_CONSOLE
         if(status==ASTER_OK && console)host_console_capture_frame(console,target);
 #endif
@@ -601,20 +1179,48 @@ int main(int argc,char **argv)
 #if ENABLE_CMD_CONSOLE
             if(console && delay>16000000)delay=16000000;
 #endif
+#ifndef ASTER_MEDITATION_ONLY
+            if(suppress_paint && delay>2000000)delay=2000000;
+            if((load_bar.visible || load_bar.had_bar_pixels) && delay>16000000)delay=16000000;
+#endif
+#if ASTER_INSPECTOR_ENABLE
+            if((inspector || active_ins) && delay>16000000)delay=16000000;
+#endif
             if (run_ns) {
                 uint64_t elapsed=now-started;
                 if (elapsed>=run_ns) break;
                 if (delay>run_ns-elapsed) delay=run_ns-elapsed;
+#if ASTER_INSPECTOR_ENABLE
+                if(headless && inspector) status=aster_inspector_posix_poll(inspector,(int)(delay/1000000),&host.quit);
+                else
+#endif
                 wait_briefly(headless,delay);
             }
 #ifndef ASTER_MEDITATION_ONLY
+#if ASTER_INSPECTOR_ENABLE
+            else if (!headless) wait_window(delay,frames!=0 || inspector!=NULL || devtools_win!=NULL);
+#else
             else if (!headless) wait_window(delay,frames!=0);
+#endif
+#endif
+#if ASTER_INSPECTOR_ENABLE
+            else if(inspector) status=aster_inspector_posix_poll(inspector,delay? (int)(delay/1000000+(delay%1000000!=0)) : 0,&host.quit);
 #endif
 #if ENABLE_CMD_CONSOLE
             else if(console)wait_briefly(true,delay);
 #endif
         }
     }
+#if ASTER_INSPECTOR_ENABLE
+    log_ctx.inspector=NULL;
+#ifndef ASTER_MEDITATION_ONLY
+    if (devtools_win) { host_devtools_close(devtools_win,active_ins); devtools_win=NULL; }
+    if (pick_cursor) { SDL_FreeCursor(pick_cursor); pick_cursor=NULL; }
+    free(overlay_scratch); overlay_scratch=NULL;
+#endif
+    aster_inspector_posix_close(inspector);
+    aster_inspector_destroy(local_ins);
+#endif
 #if ENABLE_CMD_CONSOLE
     host_console_close(console);
 #endif
@@ -643,7 +1249,11 @@ int main(int argc,char **argv)
 #ifndef ASTER_MEDITATION_ONLY
     if(!headless)driver=SDL_GetCurrentVideoDriver()?SDL_GetCurrentVideoDriver():"unavailable";
 #endif
-    printf("status=%s exceptions=%zu backend=%d video=%s frames=%u heap_peak=%zu heap_live=%zu closed_live=%zu external_target=%zu rss_peak=%zu instance_bytes=%zu closed_blocks=%zu reserved=%zu\n",
+    FILE *summary_out=stdout;
+#if ASTER_INSPECTOR_ENABLE
+    if(inspector_stdio)summary_out=stderr;
+#endif
+    fprintf(summary_out,"status=%s exceptions=%zu backend=%d video=%s frames=%u heap_peak=%zu heap_live=%zu closed_live=%zu external_target=%zu rss_peak=%zu instance_bytes=%zu closed_blocks=%zu reserved=%zu\n",
         aster_status_string(status),errors,backend,driver,shown,
         stats.peak_bytes,stats.live_bytes,closed.live_bytes,(size_t)target.width*target.height*4,rss,instance_bytes,closed.live_blocks,stats.reserved_bytes);
     if (dialogs.input) fclose(dialogs.input);free(dialogs.packet);
