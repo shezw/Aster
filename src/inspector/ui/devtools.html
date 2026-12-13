@@ -90,8 +90,8 @@ button.rec-on { background: rgba(207, 34, 46, 0.16); border-color: var(--red); c
 /* Shell layout */
 .app { display: flex; flex-direction: column; width: 100%; height: 100%; }
 .topbar {
-  height: 36px; flex: 0 0 36px; display: flex; align-items: center; gap: 6px;
-  padding: 0 10px; background: var(--bg-1); border-bottom: 1px solid var(--border);
+  height: 36px; flex: 0 0 36px; display: flex; align-items: center; gap: 4px;
+  padding: 0 8px; background: var(--bg-1); border-bottom: 1px solid var(--border);
   user-select: none;
 }
 .brand {
@@ -117,13 +117,20 @@ button.rec-on { background: rgba(207, 34, 46, 0.16); border-color: var(--red); c
 .pill {
   font-family: var(--mono); font-size: 10.5px; color: var(--text-1);
   background: var(--bg-2); border: 1px solid var(--border); border-radius: 4px;
-  padding: 2px 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; flex-shrink: 1;
+  padding: 2px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 175px; flex-shrink: 1;
 }
 body.local-window .device-pane,
-body.local-window .splitter,
+body.local-window #splitter,
 body.local-window #btnCapture { display: none !important; }
 body.local-window .local-ov-bar { display: inline-flex !important; }
+body.resizing-col, body.resizing-col * { cursor: col-resize !important; user-select: none !important; }
+body.resizing-row, body.resizing-row * { cursor: row-resize !important; user-select: none !important; }
 .local-ov-bar { display: none; align-items: center; gap: 4px; flex-shrink: 0; }
+.ico { width: 14px; height: 14px; flex: 0 0 14px; display: inline-block; vertical-align: middle; }
+.ico-sm { width: 12px; height: 12px; flex: 0 0 12px; display: inline-block; vertical-align: middle; }
+.ico-btn { padding: 3px 5px !important; }
+.tabs { overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
 
 .workspace { flex: 1; display: flex; min-height: 0; }
 
@@ -178,22 +185,34 @@ body.local-window .local-ov-bar { display: inline-flex !important; }
 }
 .html-drawer.open { display: flex; }
 .split-h { flex: 1; display: flex; min-height: 0; }
+.split-v { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .files-list {
-  width: 34%; min-width: 220px; max-width: 50%; border-right: 1px solid var(--border);
-  overflow: auto; padding: 6px; background: var(--bg-1);
+  width: 280px; min-width: 170px; max-width: 65%; border-right: 1px solid var(--border);
+  display: flex; flex-direction: column; min-height: 0; background: var(--bg-1); flex-shrink: 0;
 }
+.files-tree-scroll { flex: 1; min-height: 0; overflow: auto; padding: 4px 4px 8px 4px; }
 .files-preview {
-  flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; background: var(--bg-0);
+  flex: 1; min-width: 180px; display: flex; flex-direction: column; min-height: 0; background: var(--bg-0);
 }
 .file-row {
   display: flex; align-items: center; justify-content: space-between; gap: 6px;
-  padding: 3px 6px; border-radius: 4px; cursor: pointer; font-family: var(--mono); font-size: 11px;
+  padding: 2.5px 6px; border-radius: 4px; cursor: pointer; font-family: var(--mono); font-size: 11px;
 }
 .file-row:hover { background: var(--row-hover); }
 .file-row.selected { background: var(--row-sel); color: var(--accent); font-weight: 600; }
-.file-row.dir { color: var(--text-0); font-weight: 500; }
+.file-row.dir { color: var(--text-0); font-weight: 500; font-family: var(--sans); }
+.file-row.origin { color: var(--text-0); font-weight: 600; font-family: var(--sans); }
 .file-left { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; }
 .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ic-html { color: #e34c26; }
+.ic-css  { color: var(--accent); }
+.ic-js   { color: var(--amber); }
+.ic-json { color: var(--green); }
+.ic-svg  { color: var(--purple); }
+.ic-img  { color: var(--cyan); }
+.ic-dir  { color: var(--amber); }
+.ic-org  { color: var(--accent); }
+.ic-muted { color: var(--text-1); }
 .ftype {
   font-size: 9px; font-weight: 700; padding: 0 4px; border-radius: 3px; flex-shrink: 0;
   text-transform: uppercase; letter-spacing: 0.2px;
@@ -258,12 +277,64 @@ body.local-window .local-ov-bar { display: inline-flex !important; }
   font-family: var(--mono); font-size: 10.5px; color: var(--text-1);
 }
 
-/* Draggable splitter */
-.splitter {
-  width: 4px; flex: 0 0 4px; cursor: col-resize; background: transparent;
-  margin-left: -2px; margin-right: -2px; z-index: 10;
+/* Draggable splitters (col & row) */
+.splitter, .split-col {
+  width: 5px; flex: 0 0 5px; cursor: col-resize; background: transparent;
+  margin-left: -2px; margin-right: -3px; z-index: 12; position: relative;
 }
-.splitter:hover, .splitter.dragging { background: var(--accent); }
+.split-row {
+  height: 5px; flex: 0 0 5px; cursor: row-resize; background: transparent;
+  margin-top: -2px; margin-bottom: -3px; z-index: 12; position: relative;
+}
+.splitter::after, .split-col::after {
+  content: ""; position: absolute; top: 0; bottom: 0; left: 2px; width: 1px; background: transparent;
+}
+.split-row::after {
+  content: ""; position: absolute; left: 0; right: 0; top: 2px; height: 1px; background: transparent;
+}
+.splitter:hover::after, .splitter.dragging::after,
+.split-col:hover::after, .split-col.dragging::after { width: 2px; left: 1.5px; background: var(--accent); }
+.split-row:hover::after, .split-row.dragging::after { height: 2px; top: 1.5px; background: var(--accent); }
+
+/* Application Panel */
+.app-sidebar {
+  width: 225px; min-width: 165px; max-width: 50%; flex-shrink: 0;
+  background: var(--bg-1); border-right: 1px solid var(--border);
+  overflow: auto; padding: 6px 4px; user-select: none;
+}
+.app-group-hdr {
+  display: flex; align-items: center; gap: 5px; padding: 5px 6px 3px 6px;
+  font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px;
+  color: var(--text-1); cursor: pointer; border-radius: 4px;
+}
+.app-group-hdr:hover { color: var(--text-0); background: var(--row-hover); }
+.app-nav-item {
+  display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 18px;
+  border-radius: 4px; cursor: pointer; font-size: 11.5px; color: var(--text-0);
+}
+.app-nav-item:hover { background: var(--row-hover); }
+.app-nav-item.active { background: var(--row-sel); color: var(--accent); font-weight: 600; }
+.app-nav-sub {
+  margin-left: auto; font-family: var(--mono); font-size: 10px; color: var(--text-2);
+  overflow: hidden; text-overflow: ellipsis; max-width: 86px; white-space: nowrap;
+}
+.app-main {
+  flex: 1; min-width: 200px; display: flex; flex-direction: column; min-height: 0; background: var(--bg-0);
+}
+.app-form-bar {
+  display: flex; align-items: center; gap: 5px; padding: 5px 8px;
+  background: var(--bg-1); border-bottom: 1px solid var(--border); flex-wrap: wrap;
+}
+.app-form-bar input { font-family: var(--mono); font-size: 11px; }
+.storage-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin-bottom: 10px;
+}
+.svc-card {
+  background: var(--bg-1); border: 1px solid var(--border); border-radius: 5px;
+  padding: 8px 10px; display: flex; flex-direction: column; gap: 3px;
+}
+.svc-head { display: flex; align-items: center; justify-content: space-between; font-weight: 600; font-size: 11.5px; }
+.svc-meta { font-family: var(--mono); font-size: 10.5px; color: var(--text-1); }
 
 /* Right DevTools Panels */
 .tools-pane { flex: 1; min-width: 340px; display: flex; flex-direction: column; min-height: 0; background: var(--bg-0); }
@@ -272,7 +343,7 @@ body.local-window .local-ov-bar { display: inline-flex !important; }
 
 /* Elements Panel */
 .el-split { flex: 1; display: flex; min-height: 0; }
-.dom-pane { flex: 1.15; min-width: 220px; display: flex; flex-direction: column; border-right: 1px solid var(--border); min-height: 0; }
+.dom-pane { width: 52%; min-width: 180px; max-width: 80%; flex-shrink: 0; display: flex; flex-direction: column; border-right: 1px solid var(--border); min-height: 0; }
 .dom-tree { flex: 1; overflow: auto; padding: 6px 4px; font-family: var(--mono); font-size: 11.5px; }
 .dom-row {
   display: flex; align-items: center; gap: 4px; padding: 2px 6px; border-radius: 3px;
@@ -294,7 +365,7 @@ body.local-window .local-ov-bar { display: inline-flex !important; }
   background: rgba(197, 138, 249, 0.16); color: var(--purple); border: 1px solid rgba(197, 138, 249, 0.3);
 }
 
-.style-pane { flex: 1.05; min-width: 280px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg-0); }
+.style-pane { flex: 1; min-width: 200px; display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--bg-0); }
 .subtab-bar {
   height: 28px; flex: 0 0 28px; display: flex; align-items: stretch; gap: 2px;
   padding: 0 8px; background: var(--bg-1); border-bottom: 1px solid var(--border);
@@ -445,8 +516,9 @@ table.dt tr.selected td { background: var(--row-sel); }
 /* Performance Timeline & Waterfall */
 .chart-box {
   background: var(--bg-1); border-bottom: 1px solid var(--border); padding: 6px 8px;
+  height: 152px; min-height: 92px; max-height: 55%; flex: 0 0 auto; display: flex; flex-direction: column;
 }
-#profCanvas { width: 100%; height: 116px; display: block; cursor: pointer; background: var(--bg-0); border: 1px solid var(--border); border-radius: 4px; }
+#profCanvas { width: 100%; flex: 1; min-height: 60px; display: block; cursor: pointer; background: var(--bg-0); border: 1px solid var(--border); border-radius: 4px; }
 .legend { display: flex; gap: 12px; font-size: 10.5px; color: var(--text-1); margin-top: 5px; align-items: center; }
 .leg-dot { width: 8px; height: 8px; border-radius: 2px; display: inline-block; margin-right: 4px; }
 .wf-row { display: grid; grid-template-columns: 150px 1fr 78px; align-items: center; gap: 8px; padding: 3px 0; font-family: var(--mono); font-size: 11px; }
@@ -505,25 +577,26 @@ pre.json-view {
       <span id="connDot" class="brand-dot"></span>
       <span>Aster</span>
     </div>
-    <button id="btnPick" title="Inspect element (Ctrl/Cmd+Shift+C)">Pick</button>
-    <button id="btnReload" title="Reload page (F5 / Cmd+R)">Reload</button>
+    <button id="btnPick" class="ico-btn" title="Select an element in the page to inspect it (Ctrl/Cmd+Shift+C)"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 9.5V3.5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v4"/><path d="M8.5 8.5l5 2-2.2 1-1 2.2-1.8-5.2z"/></svg></button>
+    <button id="btnReload" class="ico-btn" title="Reload page (F5 / Cmd+R)"><svg class="ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.3-3.4"/><path d="M13 2.5v3h-3"/></svg></button>
     <span class="local-ov-bar" id="localOvBar">
-      <button id="btnLocBox" class="active" title="Highlight element box on Aster window">Box</button>
-      <button id="btnLocLayers" title="Overlay compositor layers on Aster window">Layers</button>
-      <button id="btnLocDamage" title="Overlay damage regions on Aster window">Dmg</button>
+      <button id="btnLocBox" class="active" title="Highlight element box on Aster window"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="2" y="2" width="12" height="12" rx="1.5" stroke-dasharray="2.5 1.5"/><rect x="5" y="5" width="6" height="6" rx="0.5"/></svg>Box</button>
+      <button id="btnLocLayers" title="Overlay compositor layers on Aster window"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M8 2L14 5.5L8 9L2 5.5Z"/><path d="M2 8.5L8 12L14 8.5"/><path d="M2 11.2L8 14.5L14 11.2"/></svg>Layers</button>
+      <button id="btnLocDamage" title="Overlay damage regions on Aster window"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 1.5L3.5 9h4.5L7 14.5L12.5 7H8z"/></svg>Dmg</button>
     </span>
     <div class="tabs" id="tabBar">
-      <button class="tab active" data-tab="elements">Elements</button>
-      <button class="tab" data-tab="layers">Layers <span id="badgeLayers" class="tab-badge">0</span></button>
-      <button class="tab" data-tab="network">Network <span id="badgeNet" class="tab-badge">0</span></button>
-      <button class="tab" data-tab="files">Files <span id="badgeFiles" class="tab-badge">0</span></button>
-      <button class="tab" data-tab="performance">Perf <span id="badgeFrames" class="tab-badge">0</span></button>
-      <button class="tab" data-tab="memory">Memory</button>
-      <button class="tab" data-tab="console">Console <span id="badgeConsole" class="tab-badge">0</span></button>
-      <button class="tab" data-tab="ai">AI</button>
+      <button class="tab active" data-tab="elements"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5M9 3L7 13"/></svg>Elements</button>
+      <button class="tab" data-tab="console"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5L6.5 8L3 11.5M8 11.5h5"/></svg>Console <span id="badgeConsole" class="tab-badge">0</span></button>
+      <button class="tab" data-tab="sources"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3H6l1.5 1.5h5A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z"/></svg>Sources <span id="badgeSources" class="tab-badge">0</span></button>
+      <button class="tab" data-tab="network"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5v-9M2.5 6L5 3.5L7.5 6M11 3.5v9M8.5 10L11 12.5L13.5 10"/></svg>Network <span id="badgeNet" class="tab-badge">0</span></button>
+      <button class="tab" data-tab="application"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="8" cy="4" rx="5.5" ry="2"/><path d="M2.5 4v4c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2V4"/><path d="M2.5 8v4c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2V8"/></svg>Application</button>
+      <button class="tab" data-tab="layers"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M8 2L14 5.5L8 9L2 5.5Z"/><path d="M2 8.5L8 12L14 8.5"/><path d="M2 11.2L8 14.5L14 11.2"/></svg>Layers <span id="badgeLayers" class="tab-badge">0</span></button>
+      <button class="tab" data-tab="performance"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M1.5 9h2.8l1.8-5 2.4 8 1.8-4.5 1.4 1.5h2.8"/></svg>Perf <span id="badgeFrames" class="tab-badge">0</span></button>
+      <button class="tab" data-tab="memory"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="8" height="8" rx="1"/><path d="M6 1.5V4M10 1.5V4M6 12v2.5M10 12v2.5M1.5 6H4M1.5 10H4M12 6h2.5M12 10h2.5"/></svg>Memory</button>
+      <button class="tab" data-tab="ai"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8L9.6 6.4L14.2 8L9.6 9.6L8 14.2L6.4 9.6L1.8 8L6.4 6.4Z"/></svg>AI</button>
     </div>
     <div class="spacer"></div>
-    <button id="btnResume" style="display:none" class="active">Resume</button>
+    <button id="btnResume" style="display:none" class="active"><svg class="ico-sm" viewBox="0 0 16 16" fill="currentColor"><path d="M4 3l9 5-9 5z"/></svg>Resume</button>
     <select id="selViewport" title="Resize viewport" style="width:92px">
       <option value="">Size...</option>
       <option value="320x240">320x240 (MCU)</option>
@@ -532,7 +605,7 @@ pre.json-view {
       <option value="1024x600">1024x600 (Panel)</option>
       <option value="1280x720">1280x720 (720p)</option>
     </select>
-    <button id="btnCapture" title="Download full PNG screenshot">PNG</button>
+    <button id="btnCapture" title="Download full PNG screenshot"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="12" height="9" rx="1.5"/><path d="M5.5 4l1-1.5h3l1 1.5"/><circle cx="8" cy="8.5" r="2.2"/></svg>PNG</button>
     <span id="targetPill" class="pill">connecting...</span>
   </div>
 
@@ -572,15 +645,15 @@ pre.json-view {
       <section class="panel active" id="panel-elements">
         <div class="pane-bar">
           <input id="domSearch" placeholder="Find CSS selector..." style="flex:1;max-width:240px">
-          <button id="btnDomFind">Find</button>
+          <button id="btnDomFind"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="7" cy="7" r="4.2"/><path d="M10.2 10.2L14 14"/></svg>Find</button>
           <label style="display:flex;align-items:center;gap:3px;cursor:pointer"><input id="chkDomText" type="checkbox"> Text</label>
-          <button id="btnEditHtml" title="Live edit selected node HTML (outerHTML / innerHTML)">Edit HTML</button>
-          <button id="btnDelNode" class="danger" title="Remove selected node from DOM">Delete</button>
+          <button id="btnEditHtml" title="Live edit selected node HTML (outerHTML / innerHTML)"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2.5l2.5 2.5L5.5 13H3v-2.5z"/></svg>Edit HTML</button>
+          <button id="btnDelNode" class="danger" title="Remove selected node from DOM"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.7 9h5.6l.7-9"/></svg>Delete</button>
           <div class="spacer"></div>
-          <button id="btnDomRefresh">Refresh</button>
+          <button id="btnDomRefresh"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.3-3.4"/><path d="M13 2.5v3h-3"/></svg>Refresh</button>
         </div>
         <div class="el-split">
-          <div class="dom-pane">
+          <div class="dom-pane" id="domPane">
             <div class="html-drawer" id="htmlDrawer">
               <div style="display:flex;align-items:center;gap:6px">
                 <strong id="htmlDrawerTitle" class="mono" style="color:var(--accent);white-space:nowrap;flex-shrink:0">Edit HTML</strong>
@@ -596,6 +669,7 @@ pre.json-view {
             </div>
             <div class="dom-tree" id="domTree"></div>
           </div>
+          <div class="split-col" id="elSplitter"></div>
           <div class="style-pane">
             <div class="subtab-bar" id="styleSubTabs">
               <button class="subtab active" data-sub="styles">Styles</button>
@@ -669,37 +743,42 @@ pre.json-view {
       <!-- 2. Layers -->
       <section class="panel" id="panel-layers">
         <div class="pane-bar">
-          <button id="btnLayersRefresh">Refresh</button>
+          <button id="btnLayersRefresh"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.3-3.4"/><path d="M13 2.5v3h-3"/></svg>Refresh</button>
           <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input id="chkLayersAuto" type="checkbox"> Auto-sync on frame</label>
           <div class="spacer"></div>
           <span id="layerDamageReason" class="mono"></span>
         </div>
         <div class="kpi-grid" id="layerKpis"></div>
-        <div class="scroll-body">
-          <div class="sec-title"><span>Compositor Layers</span></div>
-          <table class="dt" id="layersTable">
-            <thead><tr><th>#</th><th>Kind</th><th>Owner</th><th>Screen Rect</th><th>Surface</th><th>RAM</th><th>Status</th><th>Policy</th></tr></thead>
-            <tbody></tbody>
-          </table>
-          <div class="sec-title" style="margin-top:14px"><span>Aster Item Texture Cache (--aster-item)</span><span id="asterCacheMeta" class="mono"></span></div>
-          <table class="dt" id="cacheTable">
-            <thead><tr><th>Owner</th><th>Kind</th><th>Surface</th><th>Box</th><th>RAM</th><th>State</th></tr></thead>
-            <tbody></tbody>
-          </table>
+        <div class="split-v">
+          <div id="layersTopPane" style="height:56%;min-height:90px;overflow:auto;padding:8px 10px;border-bottom:1px solid var(--border);flex-shrink:0">
+            <div class="sec-title"><span>Compositor Layers</span></div>
+            <table class="dt" id="layersTable">
+              <thead><tr><th>#</th><th>Kind</th><th>Owner</th><th>Screen Rect</th><th>Surface</th><th>RAM</th><th>Status</th><th>Policy</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="split-row" id="layersSplitter"></div>
+          <div id="layersBotPane" style="flex:1;min-height:80px;overflow:auto;padding:8px 10px">
+            <div class="sec-title"><span>Aster Item Texture Cache (--aster-item)</span><span id="asterCacheMeta" class="mono"></span></div>
+            <table class="dt" id="cacheTable">
+              <thead><tr><th>Owner</th><th>Kind</th><th>Surface</th><th>Box</th><th>RAM</th><th>State</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
         </div>
       </section>
 
       <!-- 2b. Network -->
       <section class="panel" id="panel-network">
         <div class="net-nav-bar">
-          <button id="btnNetReload" title="Reload current page and capture requests">Reload</button>
+          <button id="btnNetReload" title="Reload current page and capture requests"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.3-3.4"/><path d="M13 2.5v3h-3"/></svg>Reload</button>
           <input id="netUrlInput" placeholder="Navigate or fetch URL (https://..., index.html, app.css)..." style="flex:1;min-width:140px;font-family:var(--mono)">
           <button id="btnNetGo" class="active" title="Navigate page to URL (Page.navigate)">Go</button>
           <button id="btnNetFetch" title="Run fetch(url) in page realm to test Network">Fetch</button>
         </div>
         <div class="pane-bar">
-          <button id="btnNetRefresh">Sync</button>
-          <button id="btnNetClear">Clear</button>
+          <button id="btnNetRefresh"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.3-3.4"/><path d="M13 2.5v3h-3"/></svg>Sync</button>
+          <button id="btnNetClear"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5.5"/><path d="M4.2 4.2l7.6 7.6"/></svg>Clear</button>
           <label style="display:flex;align-items:center;gap:3px;cursor:pointer;white-space:nowrap"><input id="chkNetPreserve" type="checkbox" checked> Preserve</label>
           <input id="netFilter" placeholder="Filter URL..." style="width:130px;min-width:70px;flex:0 1 130px">
           <select id="netKindFilter">
@@ -715,39 +794,47 @@ pre.json-view {
           <span id="netPolicyPill" class="pill" style="max-width:260px">policy...</span>
         </div>
         <div class="kpi-grid" id="netKpis"></div>
-        <div class="scroll-body" style="padding:0">
-          <table class="dt" id="netTable">
-            <thead><tr><th>#</th><th>Name / URL</th><th>Method</th><th>Status</th><th>Kind</th><th>Src</th><th>Size</th><th>Time</th></tr></thead>
-            <tbody></tbody>
-          </table>
+        <div class="split-v">
+          <div class="scroll-body" id="netListWrap" style="padding:0">
+            <table class="dt" id="netTable">
+              <thead><tr><th>#</th><th>Name / URL</th><th>Method</th><th>Status</th><th>Kind</th><th>Src</th><th>Size</th><th>Time</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div class="split-row" id="netSplitter" style="display:none"></div>
+          <div class="net-detail" id="netDetail"></div>
         </div>
-        <div class="net-detail" id="netDetail"></div>
       </section>
 
-      <!-- 2c. Files & Resources -->
-      <section class="panel" id="panel-files">
+      <!-- 2c. Sources (Chrome-style Page Tree + Filesystem + Assets) -->
+      <section class="panel" id="panel-sources">
         <div class="pane-bar">
-          <button id="btnFilesRefresh">Refresh</button>
-          <button id="btnFilesModeAll" class="active">All</button>
-          <button id="btnFilesModeTree">Files</button>
-          <button id="btnFilesModeAssets">Assets</button>
-          <input id="filesFilter" placeholder="Filter path or asset..." style="width:160px;flex:0 1 160px">
+          <button id="btnSourcesRefresh"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.3-3.4"/><path d="M13 2.5v3h-3"/></svg>Refresh</button>
+          <input id="sourcesFilter" placeholder="Filter page tree, path, URL..." style="width:190px;flex:0 1 190px">
           <div class="spacer"></div>
           <span id="mountPill" class="pill" style="max-width:300px">mount...</span>
         </div>
-        <div class="kpi-grid" id="filesKpis"></div>
+        <div class="kpi-grid" id="sourcesKpis"></div>
         <div class="split-h">
-          <div class="files-list" id="filesList"></div>
+          <div class="files-list" id="sourcesSidebar">
+            <div class="subtab-bar" id="sourcesSubTabs" style="padding:0 4px">
+              <button class="subtab active" data-srcmode="page">Page</button>
+              <button class="subtab" data-srcmode="filesystem">Filesystem</button>
+              <button class="subtab" data-srcmode="assets">Assets</button>
+            </div>
+            <div class="files-tree-scroll" id="sourcesTree"></div>
+          </div>
+          <div class="split-col" id="sourcesSplitter"></div>
           <div class="files-preview">
             <div class="pane-bar" id="filePreviewBar">
-              <span id="filePreviewTitle" class="mono" style="color:var(--text-0);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Select a file or asset</span>
+              <span id="filePreviewTitle" class="mono" style="color:var(--text-0);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Select a source file or page resource</span>
               <div class="spacer"></div>
               <span id="fileActionStatus" class="mono" style="color:var(--green);font-size:10.5px"></span>
               <button id="btnFileViewMode" style="display:none" class="active">View</button>
-              <button id="btnFileEditMode" style="display:none">Edit</button>
+              <button id="btnFileEditMode" style="display:none"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2.5l2.5 2.5L5.5 13H3v-2.5z"/></svg>Edit</button>
               <button id="btnFileApplyLive" style="display:none" class="active">Apply Live</button>
               <button id="btnFileImgZoom" style="display:none">Zoom: Fit</button>
-              <button id="btnFileCopyPath" style="display:none">Copy</button>
+              <button id="btnFileCopyPath" style="display:none"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="5" y="5" width="8.5" height="8.5" rx="1"/><path d="M3 11V3h8"/></svg>Copy</button>
             </div>
             <div class="file-find-bar" id="fileFindBar">
               <input id="fileFindInput" placeholder="Find in file..." style="width:190px;font-family:var(--mono)">
@@ -756,8 +843,25 @@ pre.json-view {
               <span id="fileMetaInfo" class="mono" style="color:var(--text-2)"></span>
             </div>
             <div id="filePreviewBody" style="flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column">
-              <div style="padding:18px;color:var(--text-2)">Choose any file in the workspace tree or DOM asset on the left to inspect or live-edit its contents.</div>
+              <div style="padding:18px;color:var(--text-2)">Choose any resource from the Page tree, Filesystem, or DOM Assets on the left to inspect or live-edit its contents.</div>
             </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2d. Application (Chrome-style Application, Storage & Background Services) -->
+      <section class="panel" id="panel-application">
+        <div class="pane-bar">
+          <button id="btnAppRefresh"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.3-3.4"/><path d="M13 2.5v3h-3"/></svg>Refresh</button>
+          <input id="appFilter" placeholder="Filter keys, cookies, timers..." style="width:180px;flex:0 1 180px">
+          <div class="spacer"></div>
+          <span id="appOriginPill" class="pill" style="max-width:300px">origin...</span>
+        </div>
+        <div class="split-h">
+          <div class="app-sidebar" id="appSidebar"></div>
+          <div class="split-col" id="appSplitter"></div>
+          <div class="app-main" id="appMain">
+            <div style="padding:18px;color:var(--text-2)">Loading Application, Storage, and Background services...</div>
           </div>
         </div>
       </section>
@@ -765,34 +869,37 @@ pre.json-view {
       <!-- 3. Performance (ASTER_ACC2D_PROF) -->
       <section class="panel" id="panel-performance">
         <div class="pane-bar">
-          <button id="btnProfToggle">Record</button>
-          <button id="btnProfClear">Clear</button>
+          <button id="btnProfToggle"><svg class="ico-sm" viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="4.5"/></svg>Record</button>
+          <button id="btnProfClear"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5.5"/><path d="M4.2 4.2l7.6 7.6"/></svg>Clear</button>
           <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input id="chkHotpath" type="checkbox" checked> JS Hotpath</label>
           <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input id="chkFollow" type="checkbox" checked> Follow latest</label>
           <div class="spacer"></div>
-          <button id="btnProfRefresh">Pull Ring</button>
+          <button id="btnProfRefresh"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.3-3.4"/><path d="M13 2.5v3h-3"/></svg>Pull Ring</button>
         </div>
         <div class="kpi-grid" id="profKpis"></div>
-        <div class="chart-box">
-          <canvas id="profCanvas"></canvas>
-          <div class="legend">
-            <span><i class="leg-dot" style="background:#8ab4f8"></i>Update</span>
-            <span><i class="leg-dot" style="background:#c58af9"></i>Prepare/Paint</span>
-            <span><i class="leg-dot" style="background:#81c995"></i>Render/Gfx</span>
-            <span style="color:var(--amber)">- 16.67ms (60fps)</span>
-            <span style="color:var(--red)">- 33.3ms (30fps)</span>
-            <span class="spacer"></span>
-            <span id="profHintCount" class="mono">Click any bar to inspect</span>
+        <div class="split-v">
+          <div class="chart-box" id="profChartBox">
+            <canvas id="profCanvas"></canvas>
+            <div class="legend">
+              <span><i class="leg-dot" style="background:#8ab4f8"></i>Update</span>
+              <span><i class="leg-dot" style="background:#c58af9"></i>Prepare/Paint</span>
+              <span><i class="leg-dot" style="background:#81c995"></i>Render/Gfx</span>
+              <span style="color:var(--amber)">- 16.67ms (60fps)</span>
+              <span style="color:var(--red)">- 33.3ms (30fps)</span>
+              <span class="spacer"></span>
+              <span id="profHintCount" class="mono">Click any bar to inspect</span>
+            </div>
           </div>
+          <div class="split-row" id="profSplitter"></div>
+          <div class="scroll-body" id="profDetail"></div>
         </div>
-        <div class="scroll-body" id="profDetail"></div>
       </section>
 
       <!-- 4. Memory & VRAM Budget -->
       <section class="panel" id="panel-memory">
         <div class="pane-bar">
-          <button id="btnMemRefresh">Refresh</button>
-          <button id="btnMemTrim">Trim / GC Now</button>
+          <button id="btnMemRefresh"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.3-3.4"/><path d="M13 2.5v3h-3"/></svg>Refresh</button>
+          <button id="btnMemTrim"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.7 9h5.6l.7-9"/></svg>Trim / GC Now</button>
           <span id="memTrimMsg" class="mono" style="color:var(--green)"></span>
         </div>
         <div class="kpi-grid" id="memKpis"></div>
@@ -802,7 +909,7 @@ pre.json-view {
       <!-- 5. Console -->
       <section class="panel" id="panel-console">
         <div class="pane-bar">
-          <button id="btnConsoleClear">Clear</button>
+          <button id="btnConsoleClear"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="5.5"/><path d="M4.2 4.2l7.6 7.6"/></svg>Clear</button>
           <button id="btnCFAll" class="active">All</button>
           <button id="btnCFLog">Log</button>
           <button id="btnCFErr">Err</button>
@@ -816,16 +923,16 @@ pre.json-view {
         <div class="console-input-bar">
           <span class="mono" style="color:var(--accent);font-weight:700">&gt;</span>
           <input id="consoleInput" placeholder="JS expression ($0=selected, $_=last, Enter=run, Up/Down=history, clear)...">
-          <button id="btnConsoleEval">Run</button>
+          <button id="btnConsoleEval"><svg class="ico-sm" viewBox="0 0 16 16" fill="currentColor"><path d="M4 3l9 5-9 5z"/></svg>Run</button>
         </div>
       </section>
 
       <!-- 6. AI Diagnostics -->
       <section class="panel" id="panel-ai">
         <div class="pane-bar">
-          <button id="btnAiRefresh">Capture AI Snapshot</button>
-          <button id="btnAiCopyPrompt" class="active">Copy AI Tuning Prompt</button>
-          <button id="btnAiDownload">Download JSON</button>
+          <button id="btnAiRefresh"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.8L9.6 6.4L14.2 8L9.6 9.6L8 14.2L6.4 9.6L1.8 8L6.4 6.4Z"/></svg>Capture AI Snapshot</button>
+          <button id="btnAiCopyPrompt" class="active"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="5" y="5" width="8.5" height="8.5" rx="1"/><path d="M3 11V3h8"/></svg>Copy AI Tuning Prompt</button>
+          <button id="btnAiDownload"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M5 7.5L8 10.5L11 7.5M2.5 13h11"/></svg>Download JSON</button>
           <span id="aiStatus" class="mono" style="color:var(--green)"></span>
         </div>
         <div class="scroll-body">
@@ -891,16 +998,58 @@ pre.json-view {
     netPolicy: null,
     selectedNetId: 0,
     filesData: null,
-    filesSidebarMode: 'all',
+    sourcesMode: 'page',
     collapsedDirs: new Set(),
     selectedFilePath: '',
+    selectedSourceKey: '',
     lastFileRes: null,
     fileEditMode: false,
     fileEditedText: '',
     fileImgZoom: 0,
     currentUrl: '',
+    pageTitle: '',
     netRenderTimer: 0,
+    appSection: 'manifest',
+    appCollapsedGroups: new Set(),
+    appOverview: null,
+    appCookies: [],
+    appLocalItems: [],
+    appSessionItems: [],
+    appIdbList: [],
+    appManifestData: null,
   };
+
+  /* ---- Crisp Inline SVG Icons (Aster + Chrome/Safari compatible) ---- */
+  const ICON_PATHS = {
+    chevR: '<path d="M6 4l4 4-4 4"/>',
+    chevD: '<path d="M4 6l4 4 4-4"/>',
+    frame: '<rect x="2" y="2.5" width="12" height="11" rx="1.5"/><path d="M2 5.5h12"/>',
+    globe: '<circle cx="8" cy="8" r="5.8"/><path d="M2.4 8h11.2M8 2.2c1.7 1.7 2.5 3.6 2.5 5.8S9.7 12.1 8 13.8M8 2.2C6.3 3.9 5.5 5.8 5.5 8s.8 4.1 2.5 5.8"/>',
+    folder: '<path d="M2 4.5A1.5 1.5 0 0 1 3.5 3H6l1.5 1.5h5A1.5 1.5 0 0 1 14 6v6a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12z"/>',
+    folderOpen: '<path d="M2 4.5A1.5 1.5 0 0 1 3.5 3H6l1.5 1.5h5A1.5 1.5 0 0 1 14 6v1H3.5L2 12.5z"/><path d="M2 12.5L3.6 7H14l-1.5 5.5A1 1 0 0 1 11.5 13.5h-8.5a1 1 0 0 1-1-1z"/>',
+    file: '<path d="M4 2h5.5L13 5.5V14H4z"/><path d="M9.5 2v3.5H13"/>',
+    html: '<path d="M5.5 4.5L2 8l3.5 3.5M10.5 4.5L14 8l-3.5 3.5"/>',
+    css: '<path d="M5 3L4 13M12 3l-1 10M2.5 6h11M2 10h11"/>',
+    js: '<path d="M5.5 3.5C4.2 3.5 4 4.2 4 5.2v1.3c0 .8-.5 1.5-1.3 1.5.8 0 1.3.7 1.3 1.5v1.3c0 1 .2 1.7 1.5 1.7M10.5 3.5c1.3 0 1.5.7 1.5 1.7v1.3c0 .8.5 1.5 1.3 1.5-.8 0-1.3.7-1.3 1.5v1.3c0 1-.2 1.7-1.5 1.7"/>',
+    json: '<path d="M5 3.5c-1 0-1.5.5-1.5 1.5v2c0 .6-.4 1-1 1 .6 0 1 .4 1 1v2c0 1 .5 1.5 1.5 1.5M11 3.5c1 0 1.5.5 1.5 1.5v2c0 .6.4 1 1 1-.6 0-1 .4-1 1v2c0 1-.5 1.5-1.5 1.5"/><circle cx="8" cy="8" r="1" fill="currentColor"/>',
+    img: '<rect x="2" y="3" width="12" height="10" rx="1.5"/><circle cx="5.8" cy="6.2" r="1.2"/><path d="M2.5 11.5l3-3 2.3 2.2 2.2-2.4 3.5 3.2"/>',
+    font: '<path d="M4 13L8 3l4 10M5.3 9.8h5.4"/>',
+    manifest: '<rect x="3" y="2" width="10" height="12" rx="1.5"/><path d="M5.5 5.5h5M5.5 8.5h5M5.5 11.5h3"/>',
+    storage: '<ellipse cx="8" cy="4" rx="5.5" ry="2"/><path d="M2.5 4v4c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2V4"/><path d="M2.5 8v4c0 1.1 2.5 2 5.5 2s5.5-.9 5.5-2V8"/>',
+    kv: '<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6.5h12M6.5 6.5V13"/>',
+    cookie: '<circle cx="8" cy="8" r="5.8"/><circle cx="6" cy="6.5" r=".8" fill="currentColor"/><circle cx="9.8" cy="6.2" r=".8" fill="currentColor"/><circle cx="6.5" cy="10" r=".8" fill="currentColor"/><circle cx="10.2" cy="9.8" r=".8" fill="currentColor"/>',
+    cache: '<path d="M2.5 5.5h11v7.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/><path d="M1.8 3h12.4v2.5H1.8zM6.2 8.5h3.6"/>',
+    timer: '<circle cx="8" cy="9" r="5"/><path d="M8 6.3V9l2 1.2M6 2h4"/>',
+    net: '<path d="M5 12.5v-9M2.5 6L5 3.5L7.5 6M11 3.5v9M8.5 10L11 12.5L13.5 10"/>',
+    cpu: '<rect x="4" y="4" width="8" height="8" rx="1"/><path d="M6 1.5V4M10 1.5V4M6 12v2.5M10 12v2.5M1.5 6H4M1.5 10H4M12 6h2.5M12 10h2.5"/>',
+    trash: '<path d="M3 4.5h10M6 4.5V3h4v1.5M4.5 4.5l.7 9h5.6l.7-9"/>',
+    plus: '<path d="M8 3v10M3 8h10"/>',
+    refresh: '<path d="M13 8a5 5 0 1 1-1.3-3.4"/><path d="M13 2.5v3h-3"/>',
+  };
+  function iconSvg(name, extraCls) {
+    const p = ICON_PATHS[name] || ICON_PATHS.file;
+    return `<svg class="ico-sm ${extraCls || ''}" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+  }
 
   function fmtBytes(n) {
     if (n == null || isNaN(n)) return '-';
@@ -944,7 +1093,7 @@ pre.json-view {
       } else if (state.hello.features && state.hello.features.capture) {
         await rpc('Page.startScreencast', { maxFps: 15, onlyWhenDirty: true });
       }
-      await Promise.all([refreshPageInfo(), refreshDom(), refreshStyleSheets(), refreshLayers(), refreshNetwork(), refreshFiles(), refreshMemory(), refreshProf()]);
+      await Promise.all([refreshPageInfo(), refreshDom(), refreshStyleSheets(), refreshLayers(), refreshNetwork(), refreshSources(), refreshMemory(), refreshProf()]);
     } catch (e) {
       appendConsole('err', 'Init error: ' + e.message);
     }
@@ -1038,11 +1187,13 @@ pre.json-view {
       if (state.activeTab === 'elements') { state.domStale = false; refreshDom(); if (state.styleSubTab === 'sheets') refreshStyleSheets(); }
       else if (state.activeTab === 'layers') refreshLayers();
       else if (state.activeTab === 'network') refreshNetwork();
-      else if (state.activeTab === 'files') refreshFiles();
+      else if (state.activeTab === 'sources') refreshSources();
+      else if (state.activeTab === 'application') refreshApplication();
       else if (state.activeTab === 'memory') refreshMemory();
       else if (state.activeTab === 'performance') refreshProf();
     } else if (method === 'Network.requestStarted' || method === 'Network.requestUpdated' || method === 'Network.requestFinished') {
       upsertNetEntry(params);
+      if (state.activeTab === 'sources' && method === 'Network.requestFinished') renderSourcesTree();
       if (state.activeTab === 'network') {
         if (method === 'Network.requestStarted' && !state.netRenderTimer) {
           renderNetwork();
@@ -1400,9 +1551,12 @@ pre.json-view {
   async function refreshPageInfo() {
     try {
       const info = await rpc('Page.getInfo');
-      if (info && info.url) {
-        state.currentUrl = info.url;
-        if (document.activeElement !== $('netUrlInput')) $('netUrlInput').value = info.url;
+      if (info) {
+        if (info.url) {
+          state.currentUrl = info.url;
+          if (document.activeElement !== $('netUrlInput')) $('netUrlInput').value = info.url;
+        }
+        state.pageTitle = info.title || '';
       }
     } catch {}
   }
@@ -1415,6 +1569,7 @@ pre.json-view {
         state.selectedNetId = 0;
         $('badgeNet').textContent = '0';
         $('netDetail').classList.remove('open');
+        if ($('netSplitter')) $('netSplitter').style.display = 'none';
         renderNetwork();
       }
       await rpc('Page.reload', { clearNetwork });
@@ -1431,6 +1586,7 @@ pre.json-view {
         state.selectedNetId = 0;
         $('badgeNet').textContent = '0';
         $('netDetail').classList.remove('open');
+        if ($('netSplitter')) $('netSplitter').style.display = 'none';
         renderNetwork();
       }
       await rpc('Page.navigate', { url, clearNetwork });
@@ -2214,8 +2370,10 @@ pre.json-view {
 
   function renderNetDetail(r) {
     const d = $('netDetail');
-    if (!r) { d.classList.remove('open'); return; }
+    const sp = $('netSplitter');
+    if (!r) { d.classList.remove('open'); if (sp) sp.style.display = 'none'; return; }
     d.classList.add('open');
+    if (sp) sp.style.display = '';
     const tm = r.timings || {};
     const tot = Math.max(0.01, r.durationMs || 0.01);
     const localPath = (!r.remote && r.url)
@@ -2225,7 +2383,7 @@ pre.json-view {
       <div class="sec-title">
         <span>Request #${r.id} Details</span>
         <div style="display:flex;gap:4px">
-          ${localPath ? `<button id="btnNetOpenFile" style="padding:1px 6px">Open in Files</button>` : ''}
+          ${localPath ? `<button id="btnNetOpenFile" style="padding:1px 6px">Open in Sources</button>` : ''}
           <button id="btnNetReplay" style="padding:1px 6px">Replay Fetch</button>
           <button id="btnNetCloseDetail" style="padding:1px 6px">x</button>
         </div>
@@ -2240,11 +2398,11 @@ pre.json-view {
       ${wfRow('TTFB / Wait', tm.ttfbMs || 0, tot, '#fdd663')}
       ${wfRow('Download', tm.downloadMs || 0, tot, '#81c995')}`;
     const btnClose = $('btnNetCloseDetail');
-    if (btnClose) btnClose.onclick = () => d.classList.remove('open');
+    if (btnClose) btnClose.onclick = () => { d.classList.remove('open'); if (sp) sp.style.display = 'none'; };
     const btnReplay = $('btnNetReplay');
     if (btnReplay) btnReplay.onclick = () => runFetchTest(r.url);
     const btnOpen = $('btnNetOpenFile');
-    if (btnOpen && localPath) btnOpen.onclick = () => { switchTab('files'); openFilePreview(localPath); };
+    if (btnOpen && localPath) btnOpen.onclick = () => { switchTab('sources'); openFilePreview(localPath); };
   }
 
   $('btnNetReload').onclick = reloadPage;
@@ -2263,37 +2421,188 @@ pre.json-view {
   $('netFilter').oninput = renderNetwork;
   $('netKindFilter').onchange = renderNetwork;
 
-  /* ---- Files & Resources Panel (Hierarchical Tree + Line-Numbered Viewer + Live Editor) ---- */
+  /* ---- Sources Panel (Chrome-style Page Tree + Filesystem + Assets + Live Editor) ---- */
   function fileTypeBadge(path, mime) {
-    const ext = (String(path || '').split('.').pop() || '').toLowerCase();
-    if (ext === 'html' || ext === 'htm' || mime === 'text/html') return { label: 'HTML', cls: 'ft-html' };
-    if (ext === 'css' || mime === 'text/css') return { label: 'CSS', cls: 'ft-css' };
-    if (ext === 'js' || ext === 'mjs' || (mime && mime.includes('javascript'))) return { label: 'JS', cls: 'ft-js' };
-    if (ext === 'json' || mime === 'application/json') return { label: 'JSON', cls: 'ft-json' };
-    if (ext === 'svg' || mime === 'image/svg+xml') return { label: 'SVG', cls: 'ft-svg' };
-    if (['png','jpg','jpeg','webp','gif'].includes(ext) || (mime && mime.startsWith('image/'))) return { label: 'IMG', cls: 'ft-img' };
-    if (['ttf','otf','woff','woff2'].includes(ext) || (mime && mime.startsWith('font/'))) return { label: 'FONT', cls: 'ft-bin' };
-    if (['txt','md','xml','csv'].includes(ext) || (mime && mime.startsWith('text/'))) return { label: 'TXT', cls: 'ft-bin' };
-    return { label: (ext && ext.length <= 4 ? ext.toUpperCase() : 'BIN'), cls: 'ft-bin' };
+    const clean = String(path || '').split(/[?#]/)[0];
+    const ext = (clean.includes('.') ? clean.split('.').pop() : '').toLowerCase();
+    if (ext === 'html' || ext === 'htm' || mime === 'text/html') return { label: 'HTML', cls: 'ft-html', icon: 'html', icCls: 'ic-html' };
+    if (ext === 'css' || mime === 'text/css') return { label: 'CSS', cls: 'ft-css', icon: 'css', icCls: 'ic-css' };
+    if (ext === 'js' || ext === 'mjs' || (mime && mime.includes('javascript'))) return { label: 'JS', cls: 'ft-js', icon: 'js', icCls: 'ic-js' };
+    if (ext === 'json' || mime === 'application/json') return { label: 'JSON', cls: 'ft-json', icon: 'json', icCls: 'ic-json' };
+    if (ext === 'svg' || mime === 'image/svg+xml') return { label: 'SVG', cls: 'ft-svg', icon: 'img', icCls: 'ic-svg' };
+    if (['png','jpg','jpeg','webp','gif','ico'].includes(ext) || (mime && mime.startsWith('image/'))) return { label: 'IMG', cls: 'ft-img', icon: 'img', icCls: 'ic-img' };
+    if (['ttf','otf','woff','woff2'].includes(ext) || (mime && mime.startsWith('font/'))) return { label: 'FONT', cls: 'ft-bin', icon: 'font', icCls: 'ic-muted' };
+    if (['txt','md','xml','csv'].includes(ext) || (mime && mime.startsWith('text/'))) return { label: 'TXT', cls: 'ft-bin', icon: 'file', icCls: 'ic-muted' };
+    return { label: (ext && ext.length <= 4 ? ext.toUpperCase() : 'RES'), cls: 'ft-bin', icon: 'file', icCls: 'ic-muted' };
   }
 
-  async function refreshFiles() {
+  function parseOriginAndPath(rawUrl, fallbackOrigin) {
+    const s = String(rawUrl || '').trim();
+    if (!s) return null;
+    try {
+      const base = (fallbackOrigin && fallbackOrigin.includes('://')) ? fallbackOrigin : 'file:///';
+      const u = new URL(s, base);
+      const origin = (u.protocol === 'http:' || u.protocol === 'https:') ? u.origin : (u.protocol + '//');
+      let p = u.pathname || '/';
+      if (p.endsWith('/')) p += 'index.html';
+      p = p.replace(/^\/+/, '') || 'index.html';
+      return { origin, path: p, fullUrl: u.href };
+    } catch {
+      const clean = s.replace(/^\.?\//, '').split(/[?#]/)[0];
+      return clean ? { origin: fallbackOrigin || 'file://', path: clean, fullUrl: s } : null;
+    }
+  }
+
+  function buildPageTreeData() {
+    const d = state.filesData || { files: [], assets: [] };
+    const pageUrl = state.currentUrl || 'file:///index.html';
+    const mainParsed = parseOriginAndPath(pageUrl, 'file://');
+    const mainOrigin = mainParsed ? mainParsed.origin : 'file://';
+    const origins = new Map();
+    const ensureOrigin = (org) => {
+      if (!origins.has(org)) origins.set(org, { origin: org, dirs: new Map(), files: [], seen: new Map() });
+      return origins.get(org);
+    };
+    const insertIntoOrigin = (org, relPath, item) => {
+      const o = ensureOrigin(org);
+      const normPath = String(relPath || 'index.html').replace(/^\/+/, '') || 'index.html';
+      const pathKey = org + '/' + normPath;
+      const existing = o.seen.get(pathKey);
+      if (existing) {
+        if (!existing.size && item.size) existing.size = item.size;
+        if (!existing.netRecord && item.netRecord) existing.netRecord = item.netRecord;
+        if (!existing.nodeId && item.nodeId) existing.nodeId = item.nodeId;
+        if (!existing.mime && item.mime) existing.mime = item.mime;
+        return;
+      }
+      const dedupeKey = item.key || pathKey;
+      const parts = normPath.split('/').filter(Boolean);
+      let cur = o;
+      let acc = org;
+      for (let i = 0; i < parts.length; ++i) {
+        const part = parts[i];
+        acc += '/' + part;
+        if (i < parts.length - 1) {
+          if (!cur.dirs.has(part)) cur.dirs.set(part, { name: part, path: acc, dirs: new Map(), files: [] });
+          cur = cur.dirs.get(part);
+        } else {
+          const entry = { ...item, name: part, key: dedupeKey };
+          o.seen.set(pathKey, entry);
+          cur.files.push(entry);
+        }
+      }
+    };
+
+    // 1. Always place the active main document at the top of the primary origin
+    const mainDocPath = mainParsed ? mainParsed.path : 'index.html';
+    const localFiles = (d.files || []).filter(f => !f.isDir);
+    const isLocalPage = pageUrl.startsWith('file:') || !pageUrl.includes('://');
+    const matchedLocalDoc = isLocalPage ? localFiles.find(f => f.path === mainDocPath || f.path.endsWith('/' + mainDocPath)) : null;
+    insertIntoOrigin(mainOrigin, mainDocPath, {
+      key: matchedLocalDoc ? ('local:' + matchedLocalDoc.path) : ('doc:' + pageUrl),
+      sourceType: matchedLocalDoc ? 'local' : 'document',
+      localPath: matchedLocalDoc ? matchedLocalDoc.path : '',
+      url: pageUrl,
+      mime: 'text/html',
+      size: matchedLocalDoc ? matchedLocalDoc.size : 0,
+      isMainDoc: true,
+    });
+
+    // 2. Include mounted workspace files under local origin if on local app
+    if (isLocalPage) {
+      for (const f of localFiles) {
+        insertIntoOrigin(mainOrigin, f.path, {
+          key: 'local:' + f.path,
+          sourceType: 'local',
+          localPath: f.path,
+          url: 'file:///' + f.path,
+          mime: f.mime || '',
+          size: f.size || 0,
+        });
+      }
+    }
+
+    // 3. Include captured network resources grouped by real origin & path
+    for (const r of (state.netEntries || [])) {
+      if (!r.url) continue;
+      const parsed = parseOriginAndPath(r.url, pageUrl);
+      if (!parsed) continue;
+      const localMatch = (!r.remote) ? localFiles.find(f => f.path === parsed.path) : null;
+      insertIntoOrigin(parsed.origin, parsed.path, {
+        key: localMatch ? ('local:' + localMatch.path) : ('net:' + parsed.fullUrl),
+        sourceType: localMatch ? 'local' : 'remote',
+        localPath: localMatch ? localMatch.path : '',
+        url: parsed.fullUrl,
+        mime: r.contentType || '',
+        kind: r.kind || '',
+        size: r.bytes || 0,
+        netRecord: r,
+      });
+    }
+
+    // 4. Include DOM assets (<link>, <script>, <img>, inline <style>/<script>)
+    let inlineStyleIdx = 0, inlineScriptIdx = 0;
+    for (const a of (d.assets || [])) {
+      if (!a.url) continue;
+      if (a.url.startsWith('<inline')) {
+        const isStyle = a.tag === 'style' || a.kind === 'inline-style';
+        const idx = isStyle ? ++inlineStyleIdx : ++inlineScriptIdx;
+        const fname = isStyle ? `(inline)/style-${idx}.css` : `(inline)/script-${idx}.js`;
+        insertIntoOrigin(mainOrigin, fname, {
+          key: 'inline:' + (a.nodeId || fname),
+          sourceType: isStyle ? 'inline-style' : 'inline-script',
+          nodeId: a.nodeId || 0,
+          url: a.url,
+          mime: isStyle ? 'text/css' : 'application/javascript',
+          size: a.bytes || 0,
+        });
+        continue;
+      }
+      const parsed = parseOriginAndPath(a.url, pageUrl);
+      if (!parsed) continue;
+      const localMatch = (!a.url.includes('://') || a.url.startsWith('file:')) ? localFiles.find(f => f.path === parsed.path) : null;
+      const mime = a.kind === 'stylesheet' ? 'text/css' : (a.kind === 'script' ? 'application/javascript' : (a.kind === 'image' ? 'image/png' : ''));
+      insertIntoOrigin(parsed.origin, parsed.path, {
+        key: localMatch ? ('local:' + localMatch.path) : ('net:' + parsed.fullUrl),
+        sourceType: localMatch ? 'local' : 'remote',
+        localPath: localMatch ? localMatch.path : '',
+        url: parsed.fullUrl,
+        nodeId: a.nodeId || 0,
+        mime,
+        kind: a.kind || '',
+        size: a.bytes || 0,
+      });
+    }
+
+    // Order primary origin first, then alphabetical
+    const ordered = Array.from(origins.values()).sort((a, b) => {
+      if (a.origin === mainOrigin) return -1;
+      if (b.origin === mainOrigin) return 1;
+      return a.origin.localeCompare(b.origin);
+    });
+    return { mainOrigin, pageUrl, origins: ordered };
+  }
+
+  async function refreshSources() {
     try {
       const res = await rpc('Resources.listFiles');
       state.filesData = res;
       const nonDirs = (res.files || []).filter(f => !f.isDir);
       const acnt = (res.assets || []).length;
+      const pageTree = buildPageTreeData();
+      let pageResCnt = 0;
+      for (const o of pageTree.origins) pageResCnt += countTreeFiles(o);
       const totalFileBytes = nonDirs.reduce((a, f) => a + (f.size || 0), 0);
       const brokenImgs = (res.assets || []).filter(a => a.broken).length;
-      $('badgeFiles').textContent = String(nonDirs.length || acnt);
+      $('badgeSources').textContent = String(pageResCnt || nonDirs.length || acnt);
       $('mountPill').textContent = `${res.isArchive ? '[.astp] ' : '[dir] '}${res.mountedPath || '(unmounted)'}`;
-      $('filesKpis').innerHTML = `
-        <div class="kpi"><span class="kpi-lbl">Files</span><span class="kpi-val">${nonDirs.length}</span></div>
-        <div class="kpi"><span class="kpi-lbl">Total</span><span class="kpi-val">${fmtBytes(totalFileBytes)}</span></div>
-        <div class="kpi"><span class="kpi-lbl">Assets</span><span class="kpi-val">${acnt}</span>${brokenImgs ? `<span class="kpi-sub" style="color:var(--red)">err:${brokenImgs}</span>` : ''}</div>
-        <div class="kpi"><span class="kpi-lbl">Source</span><span class="kpi-val">${res.isArchive ? 'archive' : 'dir'}</span></div>`;
-      renderFilesList();
-      if (!state.selectedFilePath && nonDirs.length) {
+      $('sourcesKpis').innerHTML = `
+        <div class="kpi"><span class="kpi-lbl">Origins</span><span class="kpi-val">${pageTree.origins.length}</span></div>
+        <div class="kpi"><span class="kpi-lbl">Page Res</span><span class="kpi-val">${pageResCnt}</span></div>
+        <div class="kpi"><span class="kpi-lbl">Files</span><span class="kpi-val">${nonDirs.length}</span><span class="kpi-sub">${fmtBytes(totalFileBytes)}</span></div>
+        <div class="kpi"><span class="kpi-lbl">Assets</span><span class="kpi-val">${acnt}</span>${brokenImgs ? `<span class="kpi-sub" style="color:var(--red)">err:${brokenImgs}</span>` : ''}</div>`;
+      renderSourcesTree();
+      if (!state.selectedSourceKey && nonDirs.length) {
         const preferred = nonDirs.find(f => /(^|\/)index\.html?$/i.test(f.path)) || nonDirs[0];
         if (preferred) openFilePreview(preferred.path);
       }
@@ -2329,98 +2638,288 @@ pre.json-view {
     return n;
   }
 
-  function renderFilesList() {
-    const host = $('filesList');
-    host.innerHTML = '';
-    const d = state.filesData;
-    if (!d) return;
-    const q = $('filesFilter').value.trim().toLowerCase();
-    const mode = state.filesSidebarMode;
-
-    if (mode === 'all' || mode === 'tree') {
-      const allFiles = (d.files || []).filter(f => !f.isDir && (!q || (f.path || '').toLowerCase().includes(q)));
-      const hdr1 = document.createElement('div');
-      hdr1.className = 'file-sec-hdr';
-      hdr1.innerHTML = `<span>Workspace Files</span><span>${allFiles.length}</span>`;
-      host.appendChild(hdr1);
-      if (!allFiles.length) {
-        const empty = document.createElement('div');
-        empty.style.cssText = 'padding:6px 8px;color:var(--text-2);font-size:11px';
-        empty.textContent = 'No mounted files match filter';
-        host.appendChild(empty);
-      } else {
-        const tree = buildFileTree(allFiles);
-        const renderDir = (node, depth) => {
-          const dirs = Array.from(node.dirs.values()).sort((a, b) => a.name.localeCompare(b.name));
-          const files = node.files.slice().sort((a, b) => a.name.localeCompare(b.name));
-          for (const dir of dirs) {
-            const collapsed = !q && state.collapsedDirs.has(dir.path);
-            const row = document.createElement('div');
-            row.className = 'file-row dir';
-            row.style.paddingLeft = (6 + depth * 12) + 'px';
-            row.innerHTML = `<span class="file-left"><span class="twisty">${collapsed ? '+' : '-'}</span><span class="ftype ft-bin">DIR</span><span class="file-name">${esc(dir.name)}</span></span>
-              <span style="color:var(--text-2);flex-shrink:0;font-size:10px">${countTreeFiles(dir)}</span>`;
-            row.onclick = () => {
-              if (state.collapsedDirs.has(dir.path)) state.collapsedDirs.delete(dir.path);
-              else state.collapsedDirs.add(dir.path);
-              renderFilesList();
-            };
-            host.appendChild(row);
-            if (!collapsed) renderDir(dir, depth + 1);
-          }
-          for (const f of files) {
-            const b = fileTypeBadge(f.path, f.mime);
-            const row = document.createElement('div');
-            row.className = 'file-row' + (f.path === state.selectedFilePath ? ' selected' : '');
-            row.style.paddingLeft = (6 + depth * 12) + 'px';
-            row.title = f.path;
-            row.innerHTML = `<span class="file-left"><span class="ftype ${b.cls}">${esc(b.label)}</span><span class="file-name">${esc(f.name)}</span></span>
-              <span style="color:var(--text-2);flex-shrink:0;font-size:10px">${fmtBytes(f.size)}</span>`;
-            row.onclick = () => openFilePreview(f.path);
-            host.appendChild(row);
-          }
-        };
-        renderDir(tree, 0);
+  function filterTreeNode(node, q) {
+    if (!q) return node;
+    const out = { ...node, dirs: new Map(), files: [] };
+    for (const f of node.files) {
+      if ((f.name || '').toLowerCase().includes(q) || (f.url || '').toLowerCase().includes(q) || (f.path || '').toLowerCase().includes(q)) {
+        out.files.push(f);
       }
     }
+    for (const [k, d] of node.dirs.entries()) {
+      const sub = filterTreeNode(d, q);
+      if (countTreeFiles(sub) > 0) out.dirs.set(k, sub);
+    }
+    return out;
+  }
 
-    if (mode === 'all' || mode === 'assets') {
+  function renderSourcesTree() {
+    const host = $('sourcesTree');
+    host.innerHTML = '';
+    const d = state.filesData;
+    const q = $('sourcesFilter').value.trim().toLowerCase();
+    const mode = state.sourcesMode;
+
+    if (mode === 'page') {
+      const pt = buildPageTreeData();
+      const topKey = '__top_frame__';
+      const topCollapsed = !q && state.collapsedDirs.has(topKey);
+      const topRow = document.createElement('div');
+      topRow.className = 'file-row origin';
+      topRow.style.paddingLeft = '4px';
+      const topLabel = state.pageTitle ? `top (${state.pageTitle})` : 'top';
+      topRow.title = pt.pageUrl;
+      topRow.innerHTML = `<span class="file-left">${iconSvg(topCollapsed ? 'chevR' : 'chevD', 'ic-muted')}${iconSvg('frame', 'ic-org')}<span class="file-name">${esc(topLabel)}</span></span>
+        <span style="color:var(--text-2);font-size:10px;flex-shrink:0">${pt.origins.length} org</span>`;
+      topRow.onclick = () => {
+        if (state.collapsedDirs.has(topKey)) state.collapsedDirs.delete(topKey);
+        else state.collapsedDirs.add(topKey);
+        renderSourcesTree();
+      };
+      host.appendChild(topRow);
+      if (topCollapsed) return;
+
+      const renderBranch = (node, depth) => {
+        const dirs = Array.from(node.dirs.values()).sort((a, b) => a.name.localeCompare(b.name));
+        const files = node.files.slice().sort((a, b) => {
+          if (a.isMainDoc && !b.isMainDoc) return -1;
+          if (!a.isMainDoc && b.isMainDoc) return 1;
+          return a.name.localeCompare(b.name);
+        });
+        for (const dir of dirs) {
+          const dk = 'page:' + dir.path;
+          const collapsed = !q && state.collapsedDirs.has(dk);
+          const row = document.createElement('div');
+          row.className = 'file-row dir';
+          row.style.paddingLeft = (6 + depth * 13) + 'px';
+          row.innerHTML = `<span class="file-left">${iconSvg(collapsed ? 'chevR' : 'chevD', 'ic-muted')}${iconSvg(collapsed ? 'folder' : 'folderOpen', 'ic-dir')}<span class="file-name">${esc(dir.name)}</span></span>
+            <span style="color:var(--text-2);flex-shrink:0;font-size:10px">${countTreeFiles(dir)}</span>`;
+          row.onclick = () => {
+            if (state.collapsedDirs.has(dk)) state.collapsedDirs.delete(dk);
+            else state.collapsedDirs.add(dk);
+            renderSourcesTree();
+          };
+          host.appendChild(row);
+          if (!collapsed) renderBranch(dir, depth + 1);
+        }
+        for (const f of files) {
+          const b = fileTypeBadge(f.name || f.url, f.mime);
+          const row = document.createElement('div');
+          row.className = 'file-row' + (f.key === state.selectedSourceKey ? ' selected' : '');
+          row.style.paddingLeft = (18 + depth * 13) + 'px';
+          row.title = f.url || f.localPath || f.name;
+          row.innerHTML = `<span class="file-left">${iconSvg(b.icon, b.icCls)}<span class="file-name">${esc(f.name)}</span></span>
+            <span style="color:var(--text-2);flex-shrink:0;font-size:10px">${f.size ? fmtBytes(f.size) : ''}</span>`;
+          row.onclick = () => openSourceItem(f);
+          host.appendChild(row);
+        }
+      };
+
+      for (const orig of pt.origins) {
+        const filtered = filterTreeNode(orig, q);
+        const cnt = countTreeFiles(filtered);
+        if (q && !cnt) continue;
+        const ok = 'origin:' + orig.origin;
+        const collapsed = !q && state.collapsedDirs.has(ok);
+        const row = document.createElement('div');
+        row.className = 'file-row origin';
+        row.style.paddingLeft = '16px';
+        row.title = orig.origin;
+        row.innerHTML = `<span class="file-left">${iconSvg(collapsed ? 'chevR' : 'chevD', 'ic-muted')}${iconSvg('globe', 'ic-org')}<span class="file-name">${esc(orig.origin)}</span></span>
+          <span style="color:var(--text-2);flex-shrink:0;font-size:10px">${cnt}</span>`;
+        row.onclick = () => {
+          if (state.collapsedDirs.has(ok)) state.collapsedDirs.delete(ok);
+          else state.collapsedDirs.add(ok);
+          renderSourcesTree();
+        };
+        host.appendChild(row);
+        if (!collapsed) renderBranch(filtered, 2);
+      }
+      return;
+    }
+
+    if (!d) return;
+    if (mode === 'filesystem') {
+      const allFiles = (d.files || []).filter(f => !f.isDir && (!q || (f.path || '').toLowerCase().includes(q)));
+      if (!allFiles.length) {
+        host.innerHTML = '<div style="padding:10px;color:var(--text-2);font-size:11px">No mounted workspace files match filter</div>';
+        return;
+      }
+      const tree = buildFileTree(allFiles);
+      const renderDir = (node, depth) => {
+        const dirs = Array.from(node.dirs.values()).sort((a, b) => a.name.localeCompare(b.name));
+        const files = node.files.slice().sort((a, b) => a.name.localeCompare(b.name));
+        for (const dir of dirs) {
+          const dk = 'fs:' + dir.path;
+          const collapsed = !q && state.collapsedDirs.has(dk);
+          const row = document.createElement('div');
+          row.className = 'file-row dir';
+          row.style.paddingLeft = (6 + depth * 13) + 'px';
+          row.innerHTML = `<span class="file-left">${iconSvg(collapsed ? 'chevR' : 'chevD', 'ic-muted')}${iconSvg(collapsed ? 'folder' : 'folderOpen', 'ic-dir')}<span class="file-name">${esc(dir.name)}</span></span>
+            <span style="color:var(--text-2);flex-shrink:0;font-size:10px">${countTreeFiles(dir)}</span>`;
+          row.onclick = () => {
+            if (state.collapsedDirs.has(dk)) state.collapsedDirs.delete(dk);
+            else state.collapsedDirs.add(dk);
+            renderSourcesTree();
+          };
+          host.appendChild(row);
+          if (!collapsed) renderDir(dir, depth + 1);
+        }
+        for (const f of files) {
+          const b = fileTypeBadge(f.path, f.mime);
+          const fk = 'local:' + f.path;
+          const row = document.createElement('div');
+          row.className = 'file-row' + (fk === state.selectedSourceKey ? ' selected' : '');
+          row.style.paddingLeft = (18 + depth * 13) + 'px';
+          row.title = f.path;
+          row.innerHTML = `<span class="file-left">${iconSvg(b.icon, b.icCls)}<span class="file-name">${esc(f.name)}</span></span>
+            <span style="color:var(--text-2);flex-shrink:0;font-size:10px">${fmtBytes(f.size)}</span>`;
+          row.onclick = () => openFilePreview(f.path);
+          host.appendChild(row);
+        }
+      };
+      renderDir(tree, 0);
+      return;
+    }
+
+    if (mode === 'assets') {
       const assets = (d.assets || []).filter(a => !q || (a.url || '').toLowerCase().includes(q) || (a.kind || '').toLowerCase().includes(q) || (a.tag || '').toLowerCase().includes(q));
-      const hdr2 = document.createElement('div');
-      hdr2.className = 'file-sec-hdr';
-      hdr2.innerHTML = `<span>Loaded DOM Assets</span><span>${assets.length}</span>`;
-      host.appendChild(hdr2);
       if (!assets.length) {
-        const empty = document.createElement('div');
-        empty.style.cssText = 'padding:6px 8px;color:var(--text-2);font-size:11px';
-        empty.textContent = 'No DOM assets match filter';
-        host.appendChild(empty);
+        host.innerHTML = '<div style="padding:10px;color:var(--text-2);font-size:11px">No DOM assets match filter</div>';
+        return;
       }
       for (const a of assets) {
+        const b = fileTypeBadge(a.url, a.kind === 'stylesheet' ? 'text/css' : (a.kind === 'script' ? 'application/javascript' : (a.kind === 'image' ? 'image/png' : '')));
         const row = document.createElement('div');
         row.className = 'file-row';
         const extra = a.kind === 'image' ? `${a.width}x${a.height}${a.broken ? ' ERR' : ''}` : (a.bytes != null ? fmtBytes(a.bytes) : a.kind);
-        const tagCls = a.tag === 'link' || a.tag === 'style' ? 'ft-css' : (a.tag === 'script' ? 'ft-js' : (a.tag === 'img' ? 'ft-img' : 'ft-bin'));
-        row.innerHTML = `<span class="file-left"><span class="ftype ${tagCls}">${esc(a.tag)}</span><span class="file-name" title="${esc(a.url)}">${esc(a.url)}</span></span>
+        row.innerHTML = `<span class="file-left">${iconSvg(b.icon, b.icCls)}<span class="file-name" title="${esc(a.url)}">${esc(a.url)}</span></span>
           <span style="display:flex;align-items:center;gap:4px;flex-shrink:0">
             <span style="color:${a.broken ? 'var(--red)' : 'var(--text-2)'};font-size:10px">${esc(extra)}</span>
             ${a.nodeId ? `<button class="chip" data-nid="${a.nodeId}" title="Inspect in Elements">#${a.nodeId}</button>` : ''}
           </span>`;
         const jumpBtn = row.querySelector('[data-nid]');
-        if (jumpBtn) {
-          jumpBtn.onclick = ev => { ev.stopPropagation(); switchTab('elements'); selectNode(a.nodeId); };
-        }
+        if (jumpBtn) jumpBtn.onclick = ev => { ev.stopPropagation(); switchTab('elements'); selectNode(a.nodeId); };
         row.onclick = () => {
           if (a.url && !a.url.startsWith('<') && !a.url.includes('://')) {
-            const clean = a.url.replace(/^\.?\//, '').split(/[?#]/)[0];
-            openFilePreview(clean);
+            openFilePreview(a.url.replace(/^\.?\//, '').split(/[?#]/)[0]);
           } else if (a.nodeId) {
-            switchTab('elements');
-            selectNode(a.nodeId);
+            openSourceItem({
+              key: 'inline:' + a.nodeId,
+              sourceType: a.tag === 'style' ? 'inline-style' : (a.tag === 'script' ? 'inline-script' : 'remote'),
+              nodeId: a.nodeId, url: a.url, name: a.url, mime: b.label === 'CSS' ? 'text/css' : (b.label === 'JS' ? 'application/javascript' : '')
+            });
           }
         };
         host.appendChild(row);
       }
+    }
+  }
+
+  async function openSourceItem(item) {
+    if (!item) return;
+    if (item.sourceType === 'local' && item.localPath) {
+      return openFilePreview(item.localPath);
+    }
+    state.selectedSourceKey = item.key || '';
+    state.selectedFilePath = item.url || item.name || '';
+    state.fileEditMode = false;
+    state.fileImgZoom = 0;
+    $('fileActionStatus').textContent = '';
+    renderSourcesTree();
+    $('filePreviewTitle').textContent = (item.name || item.url) + ' (loading...)';
+
+    try {
+      if (item.sourceType === 'document') {
+        const qh = await rpc('DOM.querySelector', { selector: 'html' });
+        const out = qh && qh.nodeId ? await rpc('DOM.getOuterHTML', { nodeId: qh.nodeId, includeSelf: true }) : { html: '' };
+        const txt = '<!doctype html>\n' + (out.html || '');
+        state.lastFileRes = { path: item.url || 'index.html', mime: 'text/html', encoding: 'utf8', size: txt.length, text: txt };
+        state.fileEditedText = txt;
+        $('filePreviewTitle').textContent = `${item.name} [HTML] (${fmtBytes(txt.length)})`;
+        renderCurrentFileBody();
+        return;
+      }
+      if (item.sourceType === 'inline-style' && item.nodeId) {
+        await refreshStyleSheets();
+        const sh = state.sheets.find(s => s.nodeId === item.nodeId);
+        const txt = sh ? (sh.text || '') : '';
+        state.lastFileRes = { path: item.name, mime: 'text/css', encoding: 'utf8', size: txt.length, text: txt, sheetNodeId: item.nodeId };
+        state.fileEditedText = txt;
+        $('filePreviewTitle').textContent = `${item.name} [CSS] (${fmtBytes(txt.length)})`;
+        renderCurrentFileBody();
+        return;
+      }
+      if (item.sourceType === 'inline-script' && item.nodeId) {
+        const out = await rpc('DOM.getOuterHTML', { nodeId: item.nodeId, includeSelf: false });
+        const txt = out.html || '';
+        state.lastFileRes = { path: item.name, mime: 'application/javascript', encoding: 'utf8', size: txt.length, text: txt };
+        state.fileEditedText = txt;
+        $('filePreviewTitle').textContent = `${item.name} [JS] (${fmtBytes(txt.length)})`;
+        renderCurrentFileBody();
+        return;
+      }
+      // Remote resource (CSS, JS, HTML, Image, etc.)
+      const b = fileTypeBadge(item.name || item.url, item.mime);
+      if (b.label === 'IMG' || b.label === 'SVG') {
+        state.lastFileRes = null;
+        $('filePreviewTitle').textContent = `${item.name} [${b.label}]`;
+        $('btnFileViewMode').style.display = 'none';
+        $('btnFileEditMode').style.display = 'none';
+        $('btnFileApplyLive').style.display = 'none';
+        $('btnFileImgZoom').style.display = 'none';
+        $('btnFileCopyPath').style.display = '';
+        $('fileFindBar').classList.remove('open');
+        $('filePreviewBody').innerHTML = `
+          <div style="padding:8px 10px;border-bottom:1px solid var(--border);background:var(--bg-1)" class="mono">
+            <div style="color:var(--accent);word-break:break-all">${esc(item.url)}</div>
+            <div style="color:var(--text-2);font-size:10.5px;margin-top:2px">${esc(item.mime || b.label)} ${item.size ? '| ' + fmtBytes(item.size) : ''}</div>
+          </div>
+          <div class="img-preview-box"><img src="${esc(item.url)}" alt="${esc(item.name)}"></div>`;
+        return;
+      }
+      if (b.label === 'CSS') {
+        await refreshStyleSheets();
+        const sh = state.sheets.find(s => s.href && item.url && (s.href === item.url || item.url.endsWith(s.href.replace(/^\.?\//, ''))));
+        if (sh && sh.text) {
+          state.lastFileRes = { path: item.url, mime: 'text/css', encoding: 'utf8', size: sh.text.length, text: sh.text, sheetNodeId: sh.nodeId };
+          state.fileEditedText = sh.text;
+          $('filePreviewTitle').textContent = `${item.name} [CSS] (${fmtBytes(sh.text.length)})`;
+          renderCurrentFileBody();
+          return;
+        }
+      }
+      // Show metadata + button to load remote body via fetch in page realm
+      const nr = item.netRecord;
+      state.lastFileRes = null;
+      $('filePreviewTitle').textContent = `${item.name} [${b.label}]`;
+      $('btnFileViewMode').style.display = 'none';
+      $('btnFileEditMode').style.display = 'none';
+      $('btnFileApplyLive').style.display = 'none';
+      $('btnFileImgZoom').style.display = 'none';
+      $('btnFileCopyPath').style.display = '';
+      $('fileFindBar').classList.remove('open');
+      $('filePreviewBody').innerHTML = `
+        <div style="padding:14px">
+          <div class="mem-card">
+            <h4><span>Remote Resource</span><span class="badge b-purple">${esc(b.label)}</span></h4>
+            <div class="kv-list">
+              <div class="kv-row"><span class="kv-k">URL</span><span class="kv-v">${esc(item.url)}</span></div>
+              <div class="kv-row"><span class="kv-k">MIME</span><span class="kv-v">${esc(item.mime || (nr && nr.contentType) || '-')}</span></div>
+              <div class="kv-row"><span class="kv-k">Transfer</span><span class="kv-v">${fmtBytes(item.size || (nr && nr.bytes) || 0)}${nr ? ` | HTTP ${nr.httpStatus} | ${(nr.durationMs||0).toFixed(1)}ms` : ''}</span></div>
+            </div>
+            <div style="margin-top:10px;display:flex;gap:6px">
+              ${item.nodeId ? `<button id="btnSrcJumpEl">Inspect DOM Node #${item.nodeId}</button>` : ''}
+              <button id="btnSrcCopyUrl">Copy URL</button>
+            </div>
+          </div>
+        </div>`;
+      if ($('btnSrcJumpEl')) $('btnSrcJumpEl').onclick = () => { switchTab('elements'); selectNode(item.nodeId); };
+      if ($('btnSrcCopyUrl')) $('btnSrcCopyUrl').onclick = () => { if (navigator.clipboard) navigator.clipboard.writeText(item.url).catch(() => {}); };
+    } catch (e) {
+      $('filePreviewTitle').textContent = item.name || item.url;
+      $('fileFindBar').classList.remove('open');
+      $('filePreviewBody').innerHTML = `<div style="padding:16px;color:var(--red)" class="mono">Failed to load source: ${esc(e.message)}</div>`;
     }
   }
 
@@ -2549,7 +3048,9 @@ pre.json-view {
     try {
       if (res.mime === 'text/css') {
         await refreshStyleSheets();
-        const match = state.sheets.find(s => s.kind === 'link' && s.href && s.href.replace(/^\.?\//, '').split(/[?#]/)[0] === res.path);
+        const match = res.sheetNodeId
+          ? { nodeId: res.sheetNodeId }
+          : state.sheets.find(s => s.kind === 'link' && s.href && s.href.replace(/^\.?\//, '').split(/[?#]/)[0] === res.path);
         const params = match ? { nodeId: match.nodeId, text } : { createLive: true, text };
         await rpc('CSS.setStyleSheetText', params);
         await Promise.all([refreshStyleSheets(), state.selectedNodeId ? selectNode(state.selectedNodeId, true) : Promise.resolve()]);
@@ -2578,10 +3079,11 @@ pre.json-view {
 
   async function openFilePreview(path) {
     state.selectedFilePath = path;
+    state.selectedSourceKey = 'local:' + path;
     state.fileEditMode = false;
     state.fileImgZoom = 0;
     $('fileActionStatus').textContent = '';
-    renderFilesList();
+    renderSourcesTree();
     $('filePreviewTitle').textContent = path + ' (loading...)';
     try {
       const res = await rpc('Resources.readFile', { path, maxBytes: 131072 });
@@ -2597,16 +3099,12 @@ pre.json-view {
     }
   }
 
-  function setFilesSidebarMode(mode) {
-    state.filesSidebarMode = mode;
-    $('btnFilesModeAll').classList.toggle('active', mode === 'all');
-    $('btnFilesModeTree').classList.toggle('active', mode === 'tree');
-    $('btnFilesModeAssets').classList.toggle('active', mode === 'assets');
-    renderFilesList();
+  function setSourcesMode(mode) {
+    state.sourcesMode = mode;
+    $('sourcesSubTabs').querySelectorAll('.subtab').forEach(b => b.classList.toggle('active', b.dataset.srcmode === mode));
+    renderSourcesTree();
   }
-  $('btnFilesModeAll').onclick = () => setFilesSidebarMode('all');
-  $('btnFilesModeTree').onclick = () => setFilesSidebarMode('tree');
-  $('btnFilesModeAssets').onclick = () => setFilesSidebarMode('assets');
+  $('sourcesSubTabs').querySelectorAll('.subtab').forEach(b => b.onclick = () => setSourcesMode(b.dataset.srcmode));
   $('btnFileViewMode').onclick = () => { state.fileEditMode = false; renderCurrentFileBody(); };
   $('btnFileEditMode').onclick = () => { state.fileEditMode = true; renderCurrentFileBody(); };
   $('btnFileApplyLive').onclick = applyCurrentFileLive;
@@ -2615,8 +3113,469 @@ pre.json-view {
   $('btnFileCopyPath').onclick = () => {
     if (state.selectedFilePath && navigator.clipboard) navigator.clipboard.writeText(state.selectedFilePath).catch(() => {});
   };
-  $('btnFilesRefresh').onclick = refreshFiles;
-  $('filesFilter').oninput = renderFilesList;
+  $('btnSourcesRefresh').onclick = refreshSources;
+  $('sourcesFilter').oninput = renderSourcesTree;
+
+  /* ---- Application Panel (Chrome-style: Application / Storage / Background Services) ---- */
+  function pageOriginLabel() {
+    const p = parseOriginAndPath(state.currentUrl || (state.appOverview && state.appOverview.page && state.appOverview.page.url) || 'file:///index.html', 'file://');
+    return p ? p.origin : 'file://';
+  }
+
+  async function evalJsonInPage(jsExpr) {
+    try {
+      const r = await rpc('Runtime.evaluate', { expression: `(() => { try { return JSON.stringify(${jsExpr}); } catch (e) { return JSON.stringify({ __err: String(e) }); } })()` });
+      if (!r || r.threw || !r.value) return null;
+      let raw = String(r.value);
+      if ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'"))) {
+        try { raw = JSON.parse(raw); } catch {}
+      }
+      return JSON.parse(raw);
+    } catch { return null; }
+  }
+
+  async function readWebStorage(kind) {
+    const arr = await evalJsonInPage(`(() => { const s = window.${kind}; if (!s) return []; const out = []; for (let i = 0; i < s.length; i++) { const k = s.key(i); out.push({ key: k, value: s.getItem(k) }); } return out; })()`);
+    return Array.isArray(arr) ? arr : [];
+  }
+
+  async function refreshApplication() {
+    try {
+      const [ov, ck, ls, ss] = await Promise.all([
+        rpc('Application.getOverview').catch(() => null),
+        rpc('Application.getCookies').catch(() => ({ cookies: [] })),
+        readWebStorage('localStorage'),
+        readWebStorage('sessionStorage'),
+      ]);
+      state.appOverview = ov;
+      state.appCookies = (ck && ck.cookies) || [];
+      state.appLocalItems = ls;
+      state.appSessionItems = ss;
+      const org = pageOriginLabel();
+      $('appOriginPill').textContent = org;
+      renderAppSidebar();
+      renderAppSection();
+    } catch {}
+  }
+
+  function renderAppSidebar() {
+    const host = $('appSidebar');
+    if (!host) return;
+    const ov = state.appOverview || {};
+    const bg = ov.background || {};
+    const org = pageOriginLabel();
+    const groups = [
+      {
+        id: 'app', title: 'Application', items: [
+          { id: 'manifest', label: 'Manifest', icon: 'manifest', sub: (ov.page && ov.page.manifestHref) ? 'linked' : '' },
+          { id: 'frames', label: 'Frames', icon: 'frame', sub: 'top' },
+        ]
+      },
+      {
+        id: 'storage', title: 'Storage', items: [
+          { id: 'storage', label: 'Storage', icon: 'storage', sub: '' },
+          { id: 'localStorage', label: 'Local storage', icon: 'kv', sub: `${state.appLocalItems.length} | ${org}` },
+          { id: 'sessionStorage', label: 'Session storage', icon: 'kv', sub: `${state.appSessionItems.length}` },
+          { id: 'indexedDB', label: 'IndexedDB', icon: 'storage', sub: state.appIdbList.length ? String(state.appIdbList.length) : '' },
+          { id: 'cookies', label: 'Cookies', icon: 'cookie', sub: String(state.appCookies.length) },
+          { id: 'cacheStorage', label: 'Cache storage', icon: 'cache', sub: (ov.storage && ov.storage.fileCacheHits) ? `${ov.storage.fileCacheHits} hit` : '' },
+        ]
+      },
+      {
+        id: 'bg', title: 'Background services', items: [
+          { id: 'timers', label: 'Timers & Scheduler', icon: 'timer', sub: String(bg.timerCount || 0) },
+          { id: 'bgNet', label: 'Network & Sockets', icon: 'net', sub: String(bg.activeHttpRequests || 0) },
+          { id: 'services', label: 'Runtime Services', icon: 'cpu', sub: '' },
+        ]
+      }
+    ];
+    host.innerHTML = '';
+    for (const g of groups) {
+      const collapsed = state.appCollapsedGroups.has(g.id);
+      const gh = document.createElement('div');
+      gh.className = 'app-group-hdr';
+      gh.innerHTML = `${iconSvg(collapsed ? 'chevR' : 'chevD', 'ic-muted')}<span>${esc(g.title)}</span>`;
+      gh.onclick = () => {
+        if (state.appCollapsedGroups.has(g.id)) state.appCollapsedGroups.delete(g.id);
+        else state.appCollapsedGroups.add(g.id);
+        renderAppSidebar();
+      };
+      host.appendChild(gh);
+      if (collapsed) continue;
+      for (const it of g.items) {
+        const row = document.createElement('div');
+        row.className = 'app-nav-item' + (state.appSection === it.id ? ' active' : '');
+        row.innerHTML = `${iconSvg(it.icon, state.appSection === it.id ? 'ic-org' : 'ic-muted')}<span>${esc(it.label)}</span>${it.sub ? `<span class="app-nav-sub" title="${esc(it.sub)}">${esc(it.sub)}</span>` : ''}`;
+        row.onclick = () => { state.appSection = it.id; renderAppSidebar(); renderAppSection(); };
+        host.appendChild(row);
+      }
+    }
+  }
+
+  function renderKvStorageView(kind, label, items) {
+    const host = $('appMain');
+    const q = ($('appFilter').value || '').trim().toLowerCase();
+    const org = pageOriginLabel();
+    const filtered = items.filter(it => !q || String(it.key).toLowerCase().includes(q) || String(it.value).toLowerCase().includes(q));
+    const totalBytes = items.reduce((a, x) => a + (String(x.key).length + String(x.value).length), 0);
+    host.innerHTML = `
+      <div class="kpi-grid">
+        <div class="kpi"><span class="kpi-lbl">Store</span><span class="kpi-val">${esc(label)}</span></div>
+        <div class="kpi"><span class="kpi-lbl">Keys</span><span class="kpi-val">${items.length}</span></div>
+        <div class="kpi"><span class="kpi-lbl">Used</span><span class="kpi-val">${fmtBytes(totalBytes)}</span><span class="kpi-sub">/ 5.00 MiB</span></div>
+        <div class="kpi"><span class="kpi-lbl">Origin</span><span class="kpi-val" style="font-size:11.5px">${esc(org)}</span></div>
+      </div>
+      <div class="app-form-bar">
+        <input id="kvAddKey" placeholder="Key" style="width:150px">
+        <input id="kvAddVal" placeholder="Value" style="flex:1;min-width:140px">
+        <button id="btnKvAdd" class="active">${iconSvg('plus')}Set Item</button>
+        <button id="btnKvClear" class="danger">${iconSvg('trash')}Clear All</button>
+      </div>
+      <div class="scroll-body" style="padding:0">
+        <table class="dt" id="kvTable">
+          <thead><tr><th style="width:28%">Key</th><th>Value</th><th style="width:68px">Size</th><th style="width:52px"></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>`;
+    const tb = $('kvTable').querySelector('tbody');
+    if (!filtered.length) {
+      tb.innerHTML = `<tr><td colspan="4" style="color:var(--text-2);text-align:center;padding:16px">No ${esc(label)} entries for ${esc(org)}</td></tr>`;
+    } else {
+      for (const it of filtered) {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td style="color:var(--accent);word-break:break-all">${esc(it.key)}</td>
+          <td style="word-break:break-all">${esc(it.value)}</td>
+          <td>${fmtBytes(String(it.key).length + String(it.value).length)}</td>
+          <td><button class="decl-del" title="Remove key">x</button></td>`;
+        tr.onclick = () => { $('kvAddKey').value = it.key; $('kvAddVal').value = it.value; $('kvAddVal').focus(); };
+        tr.querySelector('.decl-del').onclick = async ev => {
+          ev.stopPropagation();
+          await rpc('Runtime.evaluate', { expression: `window.${kind}.removeItem(${JSON.stringify(it.key)})` }).catch(() => {});
+          await refreshApplication();
+        };
+        tb.appendChild(tr);
+      }
+    }
+    const doSet = async () => {
+      const k = $('kvAddKey').value;
+      const v = $('kvAddVal').value;
+      if (!k) return;
+      await rpc('Runtime.evaluate', { expression: `window.${kind}.setItem(${JSON.stringify(k)}, ${JSON.stringify(v)})` }).catch(e => appendConsole('err', e.message));
+      $('kvAddKey').value = ''; $('kvAddVal').value = '';
+      await refreshApplication();
+    };
+    $('btnKvAdd').onclick = doSet;
+    $('kvAddVal').addEventListener('keydown', e => { if (e.key === 'Enter') doSet(); });
+    $('btnKvClear').onclick = async () => {
+      await rpc('Runtime.evaluate', { expression: `window.${kind}.clear()` }).catch(() => {});
+      await refreshApplication();
+    };
+  }
+
+  function renderCookiesView() {
+    const host = $('appMain');
+    const q = ($('appFilter').value || '').trim().toLowerCase();
+    const rows = state.appCookies.filter(c => !q || (c.name||'').toLowerCase().includes(q) || (c.value||'').toLowerCase().includes(q) || (c.domain||'').toLowerCase().includes(q));
+    const totalBytes = state.appCookies.reduce((a, c) => a + (c.size || 0), 0);
+    const httpOnlyCnt = state.appCookies.filter(c => c.httpOnly).length;
+    host.innerHTML = `
+      <div class="kpi-grid">
+        <div class="kpi"><span class="kpi-lbl">Cookies</span><span class="kpi-val">${state.appCookies.length}</span></div>
+        <div class="kpi"><span class="kpi-lbl">Total Size</span><span class="kpi-val">${fmtBytes(totalBytes)}</span></div>
+        <div class="kpi"><span class="kpi-lbl">HttpOnly</span><span class="kpi-val">${httpOnlyCnt}</span></div>
+      </div>
+      <div class="app-form-bar">
+        <input id="ckAddExpr" placeholder="name=value; Path=/; SameSite=Lax" style="flex:1;min-width:200px">
+        <button id="btnCkAdd" class="active">${iconSvg('plus')}Set Cookie</button>
+        <button id="btnCkClear" class="danger">${iconSvg('trash')}Clear All</button>
+      </div>
+      <div class="scroll-body" style="padding:0">
+        <table class="dt" id="ckTable">
+          <thead><tr><th>Name</th><th>Value</th><th>Domain</th><th>Path</th><th>Expires</th><th>Size</th><th>HttpOnly</th><th>Secure</th><th>SameSite</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>`;
+    const tb = $('ckTable').querySelector('tbody');
+    if (!rows.length) {
+      tb.innerHTML = '<tr><td colspan="10" style="color:var(--text-2);text-align:center;padding:16px">No cookies in current session jar. (HTTP/HTTPS pages store cookies here.)</td></tr>';
+    } else {
+      for (const c of rows) {
+        const tr = document.createElement('tr');
+        const exp = c.expires ? new Date(Number(c.expires) / 1e6).toISOString().replace('T', ' ').slice(0, 19) : 'Session';
+        tr.innerHTML = `<td style="color:var(--accent)">${esc(c.name)}</td>
+          <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(c.value)}">${esc(c.value)}</td>
+          <td>${esc(c.domain)}</td><td>${esc(c.path)}</td><td>${esc(exp)}</td>
+          <td>${c.size} B</td>
+          <td>${c.httpOnly ? '<span class="badge b-amber">Yes</span>' : '-'}</td>
+          <td>${c.secure ? '<span class="badge b-green">Yes</span>' : '-'}</td>
+          <td>${esc(c.sameSite || 'Lax')}</td>
+          <td><button class="decl-del" title="Delete cookie">x</button></td>`;
+        tr.querySelector('.decl-del').onclick = async ev => {
+          ev.stopPropagation();
+          await rpc('Application.deleteCookie', { name: c.name, domain: c.domain, path: c.path }).catch(() => {});
+          await refreshApplication();
+        };
+        tb.appendChild(tr);
+      }
+    }
+    const doSetCk = async () => {
+      const raw = $('ckAddExpr').value.trim();
+      if (!raw) return;
+      try {
+        await rpc('Application.setCookie', { cookie: raw });
+        $('ckAddExpr').value = '';
+        await refreshApplication();
+      } catch (e) { appendConsole('err', 'Set cookie failed: ' + e.message); }
+    };
+    $('btnCkAdd').onclick = doSetCk;
+    $('ckAddExpr').addEventListener('keydown', e => { if (e.key === 'Enter') doSetCk(); });
+    $('btnCkClear').onclick = async () => {
+      await rpc('Application.clearCookies', {}).catch(() => {});
+      await refreshApplication();
+    };
+  }
+
+  function renderAppSection() {
+    const host = $('appMain');
+    if (!host) return;
+    const ov = state.appOverview || {};
+    const p = ov.page || {};
+    const st = ov.storage || {};
+    const bg = ov.background || {};
+    const sub = bg.subsystems || {};
+    const sec = state.appSection;
+
+    if (sec === 'localStorage') return renderKvStorageView('localStorage', 'Local Storage', state.appLocalItems);
+    if (sec === 'sessionStorage') return renderKvStorageView('sessionStorage', 'Session Storage', state.appSessionItems);
+    if (sec === 'cookies') return renderCookiesView();
+
+    if (sec === 'manifest') {
+      host.innerHTML = `
+        <div class="kpi-grid">
+          <div class="kpi"><span class="kpi-lbl">Mode</span><span class="kpi-val">${esc(p.mode || '-')}</span></div>
+          <div class="kpi"><span class="kpi-lbl">Viewport</span><span class="kpi-val">${p.viewportWidth||0}x${p.viewportHeight||0}</span><span class="kpi-sub">@${(p.dpr||1).toFixed(1)}x</span></div>
+          <div class="kpi"><span class="kpi-lbl">Charset</span><span class="kpi-val">${esc(p.charset || 'UTF-8')}</span></div>
+          <div class="kpi"><span class="kpi-lbl">Visible</span><span class="kpi-val" style="color:${p.visible ? 'var(--green)' : 'var(--amber)'}">${p.visible ? 'yes' : 'no'}</span></div>
+        </div>
+        <div class="scroll-body">
+          <div class="mem-card">
+            <h4><span>Identity &amp; App Manifest</span><span class="badge ${p.manifestHref ? 'b-green' : 'b-muted'}">${p.manifestHref ? 'Manifest Linked' : 'No Manifest'}</span></h4>
+            <div class="kv-list">
+              <div class="kv-row"><span class="kv-k">Page URL</span><span class="kv-v">${esc(p.url || state.currentUrl || '-')}</span></div>
+              <div class="kv-row"><span class="kv-k">Origin</span><span class="kv-v">${esc(pageOriginLabel())}</span></div>
+              <div class="kv-row"><span class="kv-k">Title</span><span class="kv-v">${esc(p.title || '(untitled)')}</span></div>
+              <div class="kv-row"><span class="kv-k">Manifest Href</span><span class="kv-v">${esc(p.manifestHref || '(none declared in <link rel="manifest">)')}</span></div>
+              <div class="kv-row"><span class="kv-k">Mounted App</span><span class="kv-v">${esc(p.mountedPath || '(none)')} ${p.isArchive ? '<span class="badge b-purple">.astp archive</span>' : ''}</span></div>
+              <div class="kv-row"><span class="kv-k">User-Agent</span><span class="kv-v">${esc(p.userAgent || '-')}</span></div>
+            </div>
+          </div>
+        </div>`;
+      return;
+    }
+
+    if (sec === 'frames') {
+      host.innerHTML = `
+        <div class="kpi-grid">
+          <div class="kpi"><span class="kpi-lbl">DOM</span><span class="kpi-val">${p.domNodes || 0}</span></div>
+          <div class="kpi"><span class="kpi-lbl">View</span><span class="kpi-val">${p.viewNodes || 0}</span></div>
+          <div class="kpi"><span class="kpi-lbl">CSS/JS</span><span class="kpi-val">${p.stylesheets || 0}/${p.scripts || 0}</span></div>
+          <div class="kpi"><span class="kpi-lbl">Img/Cvs</span><span class="kpi-val">${p.images || 0}/${p.canvases || 0}</span></div>
+          <div class="kpi"><span class="kpi-lbl">Shadow</span><span class="kpi-val">${p.shadowRoots || 0}</span></div>
+        </div>
+        <div class="scroll-body">
+          <div class="mem-card">
+            <h4><span>Top Frame (Main Document)</span>
+              <span style="display:flex;gap:4px">
+                <button id="btnAppGoEl" style="padding:1px 6px">Open Elements</button>
+                <button id="btnAppGoSrc" style="padding:1px 6px">Open Sources</button>
+              </span>
+            </h4>
+            <div class="kv-list">
+              <div class="kv-row"><span class="kv-k">URL</span><span class="kv-v">${esc(p.url || state.currentUrl || '-')}</span></div>
+              <div class="kv-row"><span class="kv-k">Origin</span><span class="kv-v">${esc(pageOriginLabel())}</span></div>
+              <div class="kv-row"><span class="kv-k">Loading</span><span class="kv-v">${p.loading ? 'loading...' : 'complete'}</span></div>
+              <div class="kv-row"><span class="kv-k">Subframes</span><span class="kv-v">${p.iframes || 0} &lt;iframe&gt; | ${p.shadowRoots || 0} ShadowRoot</span></div>
+            </div>
+          </div>
+        </div>`;
+      if ($('btnAppGoEl')) $('btnAppGoEl').onclick = () => switchTab('elements');
+      if ($('btnAppGoSrc')) $('btnAppGoSrc').onclick = () => switchTab('sources');
+      return;
+    }
+
+    if (sec === 'storage') {
+      const areas = st.areas || [];
+      const usedBytes = areas.reduce((a, x) => a + (x.bytes || 0), 0);
+      const quota = st.quotaPerOrigin || 5242880;
+      const pct = Math.min(100, (usedBytes * 100) / Math.max(1, quota));
+      host.innerHTML = `
+        <div class="kpi-grid">
+          <div class="kpi"><span class="kpi-lbl">Web Storage</span><span class="kpi-val">${fmtBytes(usedBytes)}</span><span class="kpi-sub">${areas.length} areas</span></div>
+          <div class="kpi"><span class="kpi-lbl">Cookies</span><span class="kpi-val">${state.appCookies.length}</span></div>
+          <div class="kpi"><span class="kpi-lbl">HTTP Cache</span><span class="kpi-val">${st.fileCacheHits || 0} hit</span><span class="kpi-sub">${fmtBytes(st.fileCacheBodyBytes || 0)}</span></div>
+        </div>
+        <div class="scroll-body">
+          <div class="mem-card">
+            <h4><span>Storage Usage &amp; Quota (${esc(pageOriginLabel())})</span>
+              <button id="btnClearSiteData" class="danger">${iconSvg('trash')}Clear Site Data</button>
+            </h4>
+            <div class="prog"><div class="prog-fill" style="width:${pct.toFixed(1)}%"></div></div>
+            <div class="mono" style="margin-top:6px;font-size:10.5px;color:var(--text-1)">
+              Used ${fmtBytes(usedBytes)} of ${fmtBytes(quota)} per-origin Web Storage quota (${pct.toFixed(2)}%)
+            </div>
+          </div>
+          <div class="mem-card">
+            <h4><span>Active Web Storage Areas (All Origins in Session)</span></h4>
+            <table class="dt">
+              <thead><tr><th>Origin</th><th>Type</th><th>Keys</th><th>Used</th><th>Quota</th></tr></thead>
+              <tbody>${areas.length ? areas.map(a => `<tr><td style="color:var(--accent)">${esc(a.origin || '(opaque)')}</td><td><span class="badge ${a.type==='local'?'b-cyan':'b-purple'}">${esc(a.type)}</span></td><td>${a.count}</td><td>${fmtBytes(a.bytes)}</td><td>${fmtBytes(a.quota)}</td></tr>`).join('') : '<tr><td colspan="5" style="color:var(--text-2);text-align:center;padding:12px">No Web Storage areas allocated yet</td></tr>'}</tbody>
+            </table>
+          </div>
+        </div>`;
+      if ($('btnClearSiteData')) {
+        $('btnClearSiteData').onclick = async () => {
+          await Promise.all([
+            rpc('Runtime.evaluate', { expression: 'try{localStorage.clear();}catch{} try{sessionStorage.clear();}catch{}' }).catch(() => {}),
+            rpc('Application.clearCookies', {}).catch(() => {}),
+          ]);
+          await refreshApplication();
+        };
+      }
+      return;
+    }
+
+    if (sec === 'indexedDB') {
+      host.innerHTML = `
+        <div class="kpi-grid">
+          <div class="kpi"><span class="kpi-lbl">IndexedDB</span><span class="kpi-val">${state.appIdbList.length} DB</span></div>
+          <div class="kpi"><span class="kpi-lbl">Origin</span><span class="kpi-val" style="font-size:11.5px">${esc(pageOriginLabel())}</span></div>
+        </div>
+        <div class="app-form-bar">
+          <button id="btnScanIdb" class="active">${iconSvg('refresh')}Inspect IndexedDB Databases</button>
+          <span id="idbStatus" class="mono" style="color:var(--text-1)"></span>
+        </div>
+        <div class="scroll-body" id="idbBody">
+          <div style="color:var(--text-2);font-size:11.5px">Click "Inspect IndexedDB Databases" to query <code>indexedDB.databases()</code> in the active page context.</div>
+        </div>`;
+      const scanIdb = async () => {
+        $('idbStatus').textContent = 'Scanning...';
+        const res = await evalJsonInPage(`(typeof indexedDB !== 'undefined' && indexedDB) ? { supported: true, hasDatabases: typeof indexedDB.databases === 'function' } : { supported: false }`);
+        if (!res || !res.supported) {
+          $('idbStatus').textContent = 'Unavailable on current origin';
+          return;
+        }
+        if (res.hasDatabases) {
+          await rpc('Runtime.evaluate', { expression: `window.__asterIdbProbe = null; indexedDB.databases().then(dbs => { window.__asterIdbProbe = dbs.map(d => ({ name: d.name, version: d.version })); }).catch(e => { window.__asterIdbProbe = { error: String(e) }; })` }).catch(() => {});
+          setTimeout(async () => {
+            const dbs = await evalJsonInPage('window.__asterIdbProbe');
+            if (Array.isArray(dbs)) {
+              state.appIdbList = dbs;
+              $('idbStatus').textContent = `${dbs.length} database(s) found`;
+              $('idbBody').innerHTML = dbs.length
+                ? `<table class="dt"><thead><tr><th>Database Name</th><th>Version</th></tr></thead><tbody>${dbs.map(d => `<tr><td style="color:var(--accent)">${esc(d.name)}</td><td>${esc(d.version)}</td></tr>`).join('')}</tbody></table>`
+                : '<div style="color:var(--text-2);padding:12px">No IndexedDB databases created for this origin yet.</div>';
+              renderAppSidebar();
+            } else {
+              $('idbStatus').textContent = dbs && dbs.error ? dbs.error : 'Empty / pending';
+            }
+          }, 120);
+        } else {
+          $('idbStatus').textContent = 'indexedDB available (databases() enumeration not exposed)';
+        }
+      };
+      $('btnScanIdb').onclick = scanIdb;
+      return;
+    }
+
+    if (sec === 'cacheStorage') {
+      const cachedReqs = (state.netEntries || []).filter(r => r.cached || r.validated);
+      host.innerHTML = `
+        <div class="kpi-grid">
+          <div class="kpi"><span class="kpi-lbl">Cache Hits</span><span class="kpi-val" style="color:var(--green)">${st.fileCacheHits || 0}</span></div>
+          <div class="kpi"><span class="kpi-lbl">304 Validated</span><span class="kpi-val">${st.validatedCacheHits || 0}</span></div>
+          <div class="kpi"><span class="kpi-lbl">Served Bytes</span><span class="kpi-val">${fmtBytes(st.fileCacheBodyBytes || 0)}</span></div>
+          <div class="kpi"><span class="kpi-lbl">Session Cached</span><span class="kpi-val">${cachedReqs.length}</span></div>
+        </div>
+        <div class="scroll-body">
+          <div class="mem-card">
+            <h4><span>Aster Persistent HTTP Cache</span></h4>
+            <div class="kv-list">
+              <div class="kv-row"><span class="kv-k">Cache Dir</span><span class="kv-v">${esc(st.cacheDirectory || '(in-memory / disabled)')}</span></div>
+              <div class="kv-row"><span class="kv-k">Cache Hits</span><span class="kv-v">${st.fileCacheHits || 0} (${st.validatedCacheHits || 0} revalidated 304)</span></div>
+            </div>
+          </div>
+          <div class="sec-title"><span>Cached Responses Observed in Session</span></div>
+          <table class="dt">
+            <thead><tr><th>URL</th><th>Kind</th><th>Status</th><th>Size</th></tr></thead>
+            <tbody>${cachedReqs.length ? cachedReqs.map(r => `<tr><td style="color:var(--accent);word-break:break-all">${esc(r.url)}</td><td>${esc(r.kind)}</td><td><span class="badge b-cyan">${r.validated ? '304' : 'cache'}</span></td><td>${fmtBytes(r.bytes)}</td></tr>`).join('') : '<tr><td colspan="4" style="color:var(--text-2);text-align:center;padding:12px">No cached HTTP responses recorded yet</td></tr>'}</tbody>
+          </table>
+        </div>`;
+      return;
+    }
+
+    if (sec === 'timers') {
+      const q = ($('appFilter').value || '').trim().toLowerCase();
+      const timers = (bg.timers || []).filter(t => !q || String(t.id).includes(q) || (t.kind||'').includes(q));
+      host.innerHTML = `
+        <div class="kpi-grid">
+          <div class="kpi"><span class="kpi-lbl">Active Timers</span><span class="kpi-val">${bg.timerCount || 0}</span></div>
+          <div class="kpi"><span class="kpi-lbl">Deferred</span><span class="kpi-val">${bg.deferredCount || 0}</span></div>
+          <div class="kpi"><span class="kpi-lbl">Input Queue</span><span class="kpi-val">${bg.inputQueueDepth || 0}</span></div>
+          <div class="kpi"><span class="kpi-lbl">Loads</span><span class="kpi-val">${bg.loadActive || 0}</span><span class="kpi-sub">done:${bg.loadCompleted||0}/${bg.loadStarted||0}</span></div>
+        </div>
+        <div class="scroll-body" style="padding:0">
+          <table class="dt">
+            <thead><tr><th>Timer ID</th><th>Type</th><th>Interval</th><th>Due In</th></tr></thead>
+            <tbody>${timers.length ? timers.map(t => `<tr><td>#${t.id}</td><td><span class="badge ${t.kind==='interval'?'b-purple':'b-cyan'}">${esc(t.kind)}</span></td><td>${t.intervalMs > 0 ? t.intervalMs.toFixed(1) + ' ms' : '-'}</td><td>${t.dueInMs.toFixed(1)} ms</td></tr>`).join('') : '<tr><td colspan="4" style="color:var(--text-2);text-align:center;padding:16px">No active native timers queued right now</td></tr>'}</tbody>
+          </table>
+        </div>`;
+      return;
+    }
+
+    if (sec === 'bgNet') {
+      const pol = state.netPolicy || {};
+      host.innerHTML = `
+        <div class="kpi-grid">
+          <div class="kpi"><span class="kpi-lbl">In-Flight HTTP</span><span class="kpi-val">${bg.activeHttpRequests || 0}</span></div>
+          <div class="kpi"><span class="kpi-lbl">Connections</span><span class="kpi-val">${bg.activeConnections || 0}</span></div>
+          <div class="kpi"><span class="kpi-lbl">Sent</span><span class="kpi-val">${fmtBytes(bg.sentBytes || 0)}</span></div>
+          <div class="kpi"><span class="kpi-lbl">Received</span><span class="kpi-val">${fmtBytes(bg.receivedBytes || 0)}</span></div>
+        </div>
+        <div class="scroll-body">
+          <div class="mem-card">
+            <h4><span>Network Transport &amp; Security Policy</span></h4>
+            <div class="kv-list">
+              <div class="kv-row"><span class="kv-k">HTTP / TLS / WS</span><span class="kv-v">HTTP=${sub.http?'on':'off'} | TLS=${sub.tls?'on':'off'} | WebSocket=${sub.websocket?'on':'off'}</span></div>
+              <div class="kv-row"><span class="kv-k">Policy</span><span class="kv-v">network=${pol.networkAllowed?'allow':'deny'} | remote=${pol.remoteResourcesAllowed?'allow':'deny'} | local=${pol.localFilesAllowed?'allow':'deny'}</span></div>
+              <div class="kv-row"><span class="kv-k">Resource Limit</span><span class="kv-v">${pol.resourceLimitBytes ? fmtBytes(pol.resourceLimitBytes) : 'default'}</span></div>
+            </div>
+          </div>
+        </div>`;
+      return;
+    }
+
+    // Runtime Services matrix
+    const svcList = [
+      { name: 'QuickJS Script Engine', on: !!sub.script, desc: 'ES2023 runtime, DOM/Web APIs & event loop' },
+      { name: 'HTTP / Fetch Stack', on: !!sub.http && !!sub.network, desc: 'Async non-blocking HTTP/1.1 + keep-alive pool' },
+      { name: 'TLS (mbedTLS)', on: !!sub.tls, desc: 'HTTPS transport with system/custom CA trust' },
+      { name: 'WebSocket Client', on: !!sub.websocket, desc: 'Full-duplex RFC 6455 messaging' },
+      { name: 'Acc2D Compositor', on: !!sub.acc2d, desc: 'Hardware 2D fill/blit/blur surface acceleration' },
+      { name: 'Media Subsystem', on: !!sub.media, desc: 'Audio/video decode and playback pump' },
+      { name: 'Embedded Bridge (Emb)', on: !!sub.emb, desc: 'Native device IPC & embedded channel bridge' },
+      { name: 'Service Workers', on: !!sub.serviceWorkers, desc: 'Offline SW lifecycle (not enabled in Aster)' },
+    ];
+    host.innerHTML = `
+      <div class="scroll-body">
+        <div class="sec-title"><span>Aster Runtime &amp; Background Subsystems</span></div>
+        <div class="storage-grid">
+          ${svcList.map(s => `<div class="svc-card"><div class="svc-head"><span>${esc(s.name)}</span><span class="badge ${s.on ? 'b-green' : 'b-muted'}">${s.on ? 'ACTIVE' : 'OFF'}</span></div><div class="svc-meta">${esc(s.desc)}</div></div>`).join('')}
+        </div>
+      </div>`;
+  }
+
+  $('btnAppRefresh').onclick = refreshApplication;
+  $('appFilter').oninput = renderAppSection;
 
   /* ---- Layers Panel ---- */
   async function refreshLayers() {
@@ -2694,7 +3653,9 @@ pre.json-view {
   function updateProfButton() {
     const b = $('btnProfToggle');
     b.classList.toggle('rec-on', state.profActive);
-    b.textContent = state.profActive ? 'Stop' : 'Record';
+    b.innerHTML = state.profActive
+      ? '<svg class="ico-sm" viewBox="0 0 16 16" fill="currentColor"><rect x="3.5" y="3.5" width="9" height="9" rx="1"/></svg>Stop'
+      : '<svg class="ico-sm" viewBox="0 0 16 16" fill="currentColor"><circle cx="8" cy="8" r="4.5"/></svg>Record';
   }
 
   async function refreshProf() {
@@ -3124,9 +4085,10 @@ pre.json-view {
     if (name === 'elements' && state.domStale) { state.domStale = false; refreshDom(); }
     else if (name === 'layers') { state.domStale = false; refreshLayers(); }
     else if (name === 'network') refreshNetwork();
-    else if (name === 'files') refreshFiles();
+    else if (name === 'sources') refreshSources();
+    else if (name === 'application') refreshApplication();
     else if (name === 'memory') refreshMemory();
-    else if (name === 'performance') refreshProf();
+    else if (name === 'performance') { refreshProf(); requestAnimationFrame(renderProfChart); }
     else if (name === 'console') { try { $('consoleInput').focus(); } catch {} }
     else if (name === 'ai' && !state.aiData) refreshAi();
   }
@@ -3196,19 +4158,65 @@ pre.json-view {
     e.target.value = '';
   };
 
-  /* Draggable vertical splitter */
-  let dragSplit = false;
-  $('splitter').onmousedown = () => { dragSplit = true; $('splitter').classList.add('dragging'); };
+  /* ---- Universal Draggable Splitters (all col & row dividers) ---- */
+  let activeSplit = null;
+  function bindSplitter(cfg) {
+    const handle = $(cfg.handleId);
+    const pane = $(cfg.paneId);
+    if (!handle || !pane) return;
+    handle.addEventListener('mousedown', e => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const parent = handle.parentElement;
+      if (!parent) return;
+      const pRect = parent.getBoundingClientRect();
+      const rRect = pane.getBoundingClientRect();
+      activeSplit = {
+        ...cfg,
+        handle,
+        pane,
+        parentRect: pRect,
+        startPos: cfg.axis === 'row' ? e.clientY : e.clientX,
+        startSize: cfg.axis === 'row' ? rRect.height : rRect.width,
+      };
+      handle.classList.add('dragging');
+      document.body.classList.add(cfg.axis === 'row' ? 'resizing-row' : 'resizing-col');
+    });
+  }
   window.addEventListener('mousemove', e => {
-    if (!dragSplit) return;
-    const pct = Math.max(22, Math.min(72, (e.clientX / window.innerWidth) * 100));
-    $('devicePane').style.width = pct + '%';
-    drawOverlay();
-    if (state.activeTab === 'performance') renderProfChart();
+    if (!activeSplit) return;
+    const s = activeSplit;
+    const cur = s.axis === 'row' ? e.clientY : e.clientX;
+    const delta = (cur - s.startPos) * (s.invert ? -1 : 1);
+    const total = Math.max(1, s.axis === 'row' ? s.parentRect.height : s.parentRect.width);
+    const minPx = s.minPx || 90;
+    const maxPx = s.maxPx ? Math.min(s.maxPx, total - minPx) : (s.maxPct ? total * s.maxPct : total - minPx);
+    const nextPx = Math.max(minPx, Math.min(Math.max(minPx, maxPx), s.startSize + delta));
+    if (s.axis === 'row') {
+      s.pane.style.height = Math.round(nextPx) + 'px';
+      s.pane.style.flex = '0 0 ' + Math.round(nextPx) + 'px';
+    } else {
+      s.pane.style.width = Math.round(nextPx) + 'px';
+      s.pane.style.flex = '0 0 ' + Math.round(nextPx) + 'px';
+    }
+    if (s.onResize) s.onResize();
   });
   window.addEventListener('mouseup', () => {
-    if (dragSplit) { dragSplit = false; $('splitter').classList.remove('dragging'); }
+    if (!activeSplit) return;
+    activeSplit.handle.classList.remove('dragging');
+    document.body.classList.remove('resizing-col', 'resizing-row');
+    if (activeSplit.onResize) activeSplit.onResize();
+    activeSplit = null;
   });
+
+  bindSplitter({ handleId: 'splitter', paneId: 'devicePane', axis: 'col', minPx: 240, maxPct: 0.72, onResize: () => { drawOverlay(); if (state.activeTab === 'performance') renderProfChart(); } });
+  bindSplitter({ handleId: 'elSplitter', paneId: 'domPane', axis: 'col', minPx: 180, maxPct: 0.80 });
+  bindSplitter({ handleId: 'sourcesSplitter', paneId: 'sourcesSidebar', axis: 'col', minPx: 170, maxPct: 0.65 });
+  bindSplitter({ handleId: 'appSplitter', paneId: 'appSidebar', axis: 'col', minPx: 165, maxPct: 0.50 });
+  bindSplitter({ handleId: 'netSplitter', paneId: 'netDetail', axis: 'row', invert: true, minPx: 95, maxPct: 0.68 });
+  bindSplitter({ handleId: 'layersSplitter', paneId: 'layersTopPane', axis: 'row', minPx: 90, maxPct: 0.80 });
+  bindSplitter({ handleId: 'profSplitter', paneId: 'profChartBox', axis: 'row', minPx: 92, maxPct: 0.58, onResize: renderProfChart });
+
   window.addEventListener('resize', () => { drawOverlay(); if (state.activeTab === 'performance') renderProfChart(); });
   $('screenImg').onload = drawOverlay;
 

@@ -185,6 +185,12 @@ int main(int argc, char **argv)
     send_rpc(ins, "{\"jsonrpc\":\"2.0\",\"id\":12,\"method\":\"Inspector.aiSnapshot\"}");
     CHECK(strstr(sink.last, "\"session\"") != NULL && strstr(sink.last, "\"profiler\"") != NULL);
 
+    send_rpc(ins, "{\"jsonrpc\":\"2.0\",\"id\":13,\"method\":\"Application.getOverview\"}");
+    CHECK(strstr(sink.last, "\"page\"") != NULL && strstr(sink.last, "\"storage\"") != NULL && strstr(sink.last, "\"background\"") != NULL);
+
+    send_rpc(ins, "{\"jsonrpc\":\"2.0\",\"id\":14,\"method\":\"Application.getCookies\"}");
+    CHECK(strstr(sink.last, "\"cookies\"") != NULL);
+
     /* 6. Malformed JSON & oversized message safety */
     send_rpc(ins, "{not valid json");
     CHECK(strstr(sink.last, "-32700") != NULL);

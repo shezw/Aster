@@ -185,6 +185,8 @@ bool ins_handle_page_runtime(AsterInspector *ins, uint32_t client_id, const char
                              int *err_code, const char **err_msg);
 bool ins_handle_resources_network(AsterInspector *ins, const char *method, const InsJsonVal *params,
                                   InsJsonWriter *w, int *err_code, const char **err_msg);
+bool ins_handle_application(AsterInspector *ins, const char *method, const InsJsonVal *params,
+                            InsJsonWriter *w, int *err_code, const char **err_msg);
 bool ins_handle_overlay(AsterInspector *ins, const char *method, const InsJsonVal *params,
                         InsJsonWriter *w, int *err_code, const char **err_msg);
 void ins_write_net_record(InsJsonWriter *w, const AsterNetRecord *r);

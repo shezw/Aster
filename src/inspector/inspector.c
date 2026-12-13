@@ -480,6 +480,7 @@ static void write_hello(AsterInspector *ins, InsJsonWriter *w)
     ins_jw_str(w, "Input");
     ins_jw_str(w, "Network");
     ins_jw_str(w, "Resources");
+    ins_jw_str(w, "Application");
     ins_jw_str(w, "Overlay");
     ins_jw_arr_end(w);
     ins_jw_obj_end(w);
@@ -666,6 +667,7 @@ AsterStatus aster_inspector_on_message(AsterInspector *ins, uint32_t client_id,
             ins_handle_profiler(ins, method, params, &result_w, &err_code, &err_msg) ||
             ins_handle_page_runtime(ins, client_id, method, params, &result_w, &err_code, &err_msg) ||
             ins_handle_resources_network(ins, method, params, &result_w, &err_code, &err_msg) ||
+            ins_handle_application(ins, method, params, &result_w, &err_code, &err_msg) ||
             ins_handle_overlay(ins, method, params, &result_w, &err_code, &err_msg);
         if (!handled) {
             err_code = -32601;

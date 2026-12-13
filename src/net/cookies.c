@@ -445,3 +445,69 @@ AsterStatus cookie_response_headers(HttpRequest *r)
     }
     return ASTER_OK;
 }
+#if ASTER_INSPECTOR_ENABLE
+static const char *same_site_str(SameSite ss)
+{
+    switch(ss){
+    case SAME_STRICT:return "Strict";
+    case SAME_LAX:return "Lax";
+    case SAME_NONE:return "None";
+    default:return "Lax";
+    }
+}
+void net_cookie_inspect(Aster *a,void (*visitor)(void *,const NetCookieInfo *),void *ctx)
+{
+    if(!a || !visitor)return;
+    NetSystem *s=session(a);
+    if(!s || !s->cookies)return;
+    uint64_t now=aster_now_ns(s->owner);
+    purge(s,now);
+    for(WebCookie *c=s->cookies;c;c=c->next){
+        NetCookieInfo info={
+            .name=c->name.data,.name_len=c->name.size,
+            .value=c->value.data,.value_len=c->value.size,
+            .domain=c->domain.data,.domain_len=c->domain.size,
+            .path=c->path.data,.path_len=c->path.size,
+            .expiry=c->expiry,
+            .same_site=same_site_str(c->same_site),
+            .host_only=c->host_only,.secure=c->secure,.http_only=c->http_only
+        };
+        visitor(ctx,&info);
+    }
+}
+bool net_cookie_delete_one(Aster *a,const char *name,const char *domain,const char *path)
+{
+    if(!a || !name)return false;
+    NetSystem *s=session(a);
+    if(!s || !s->cookies)return false;
+    Span sn=string(name),sd=string(domain),sp=string(path);
+    for(WebCookie **p=&s->cookies;*p;p=&(*p)->next){
+        WebCookie *c=*p;
+        if(!exact(c->name,sn))continue;
+        if(sd.size && compare(c->domain,sd)!=0)continue;
+        if(sp.size && !exact(c->path,sp))continue;
+        *p=c->next;
+        aster_free(s->owner,c);
+        return true;
+    }
+    return false;
+}
+uint32_t net_cookie_clear_all(Aster *a,const char *domain_filter)
+{
+    if(!a)return 0u;
+    NetSystem *s=session(a);
+    if(!s || !s->cookies)return 0u;
+    Span sd=string(domain_filter);
+    uint32_t removed=0u;
+    for(WebCookie **p=&s->cookies;*p;){
+        WebCookie *c=*p;
+        if(sd.size && !domain_match(sd,c->domain) && compare(c->domain,sd)!=0){
+            p=&c->next;continue;
+        }
+        *p=c->next;
+        aster_free(s->owner,c);
+        ++removed;
+    }
+    return removed;
+}
+#endif

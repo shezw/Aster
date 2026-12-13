@@ -10,6 +10,7 @@ add_library(aster_inspector STATIC
   "${aster_root}/src/inspector/inspector_prof.c"
   "${aster_root}/src/inspector/inspector_page.c"
   "${aster_root}/src/inspector/inspector_resources.c"
+  "${aster_root}/src/inspector/inspector_app.c"
   "${aster_root}/src/inspector/inspector_overlay.c")
 target_include_directories(aster_inspector
   PUBLIC "${aster_root}/include"
@@ -23,6 +24,7 @@ target_include_directories(aster_inspector
     "${aster_root}/src/resource"
     "${aster_root}/src/graphics"
     "${aster_root}/src/script"
+    "${aster_root}/src/net"
     "${aster_root}/platform/meditation")
 target_link_libraries(aster_inspector
   PUBLIC aster_view aster_script aster_meditation
