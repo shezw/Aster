@@ -58,7 +58,8 @@ typedef struct AsterInputSource AsterInputSource;
 typedef enum {
     ASTER_INPUT_CAP_MOUSE    = 1u << 0,
     ASTER_INPUT_CAP_TOUCH    = 1u << 1,
-    ASTER_INPUT_CAP_KEYBOARD = 1u << 2
+    ASTER_INPUT_CAP_KEYBOARD = 1u << 2,
+    ASTER_INPUT_CAP_ROTARY   = 1u << 3
 } AsterInputCapabilities;
 typedef struct {
     const char *device_path; /* Optional explicit device node; NULL auto-detects. */

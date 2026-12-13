@@ -2,6 +2,7 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include <inttypes.h>
 #include "script_internal.h"
+#include "../dom/editor_commands.h"
 #include <stdio.h>
 #include "input_bytecode.inc"
 static AsterNode *fallback(AsterDocument *d)
@@ -111,7 +112,8 @@ AsterStatus script_ui_event(void *opaque,AsterNode *node,const char *type,const 
     if(JS_IsException(result)){if(s->owner->closed)JS_FreeValue(ctx,JS_GetException(ctx));else script_report_exception(s);}
     else if(cancelled&&status==ASTER_OK)*cancelled=!JS_ToBool(ctx,result);
     if(event->kind==DOM_UI_CLIPBOARD && !JS_IsException(object)){
-        bool capture=status==ASTER_OK && !s->owner->closed && cancelled && *cancelled;
+        bool capture=status==ASTER_OK && !s->owner->closed && cancelled && *cancelled &&
+            !(event->clipboard && event->clipboard->read_only);
         AsterStatus finish=script_clipboard_event_finish(s,object,event->clipboard,capture);
         if(status==ASTER_OK)status=finish;
     }

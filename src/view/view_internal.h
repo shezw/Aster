@@ -222,6 +222,11 @@ struct AsterView {
     void *dialog_context;
     AsterViewKeyDefault key_default;
     void *key_default_context;
+    AsterImeCallback ime_changed;
+    void *ime_context;
+    AsterImeState last_ime;
+    bool ime_initialized;
+    AsterNavigationMode navigation_mode;
     char dialog_release_key[32];
     ViewScroll *scrolls;
     uint32_t overscan_node; /* Zero when there is no retained element scrollport. */
@@ -368,6 +373,8 @@ void view_fragment_cancel(AsterView *);
 AsterStatus view_dialog_focus(void *,AsterNode *);
 AsterStatus view_focus(void *,AsterNode *,bool,int);
 AsterStatus view_focus_move(AsterView *,bool backwards);
+AsterStatus view_focus_spatial(AsterView *,AsterFocusDirection dir,bool *moved);
+void view_ime_notify(AsterView *);
 bool view_focusable(AsterView *,AsterNode *);
 bool view_disabled(const AsterNode *);
 int32_t view_tab_index(const AsterNode *);

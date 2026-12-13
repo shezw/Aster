@@ -10,6 +10,7 @@ struct DomClipboardWrite;
 int script_editor_commands_init(AsterScript *);
 bool script_is_transfer(JSValueConst);
 JSValue script_new_transfer(JSContext *);
+JSValue script_new_transfer_text(JSContext *,const char *text,size_t length,bool read_only);
 AsterStatus script_finish_transfer(AsterScript *,JSValueConst,struct DomClipboardWrite *,bool);
 AsterStatus script_clipboard_event_finish(AsterScript *,JSValueConst,struct DomClipboardWrite *,bool);
 JSValue script_eval_builtin(JSContext *, const unsigned char *, size_t);

@@ -1,0 +1,62 @@
+# Aster | A S T E R | CMake Package Config | 2026-12-12
+# @link: https://shezw.com | @author: shezw | @email: hello@shezw.com
+@PACKAGE_INIT@
+
+include(CMakeFindDependencyMacro)
+
+set(Aster_VERSION "@ASTER_RUNTIME_VERSION@")
+set(Aster_PROFILE "@ASTER_PROFILE_NORMALIZED@")
+set(Aster_SHARED @ASTER_PKG_SHARED@)
+set(Aster_HAS_CAIRO @ASTER_PKG_CAIRO@)
+set(Aster_HAS_THORVG @ASTER_PKG_THORVG@)
+set(Aster_HAS_SVG @ASTER_PKG_SVG@)
+set(Aster_HAS_XML @ASTER_PKG_XML@)
+set(Aster_HAS_NET @ASTER_PKG_NET@)
+set(Aster_HAS_HTTP @ASTER_PKG_HTTP@)
+set(Aster_HAS_WEBSOCKET @ASTER_PKG_WEBSOCKET@)
+set(Aster_HAS_TLS @ASTER_PKG_TLS@)
+set(Aster_HAS_EMB @ASTER_PKG_EMB@)
+set(Aster_HAS_DOCUMENT @ASTER_PKG_DOCUMENT@)
+set(Aster_HAS_GRAPHICS @ASTER_PKG_GRAPHICS@)
+set(Aster_HAS_VIEW @ASTER_PKG_VIEW@)
+set(Aster_HAS_STORAGE @ASTER_PKG_STORAGE@)
+set(Aster_MCU_OPTIMIZE @ASTER_PKG_MCU_OPTIMIZE@)
+
+set(_aster_need_threads @ASTER_PKG_NEED_THREADS@)
+if(_aster_need_threads)
+  find_dependency(Threads)
+endif()
+
+set(_aster_need_sqlite @ASTER_PKG_NEED_SQLITE@)
+if(_aster_need_sqlite)
+  find_dependency(SQLite3)
+endif()
+
+set(_aster_need_icu @ASTER_PKG_NEED_ICU@)
+if(_aster_need_icu)
+  if(APPLE AND NOT ICU_ROOT AND NOT DEFINED ENV{ICU_ROOT})
+    find_path(_aster_brew_icu NAMES include/unicode/uloc.h
+      PATHS /opt/homebrew/opt/icu4c /usr/local/opt/icu4c NO_DEFAULT_PATH)
+    if(_aster_brew_icu)
+      set(ICU_ROOT "${_aster_brew_icu}")
+    endif()
+  endif()
+  find_dependency(ICU 72 COMPONENTS uc i18n)
+endif()
+
+include("${CMAKE_CURRENT_LIST_DIR}/AsterTargets.cmake")
+
+# Component availability flags for find_package(Aster REQUIRED COMPONENTS ...).
+set(Aster_core_FOUND TRUE)
+set(Aster_posix_FOUND TRUE)
+set(Aster_runtime_FOUND TRUE)
+set(Aster_html_FOUND ${Aster_HAS_DOCUMENT})
+set(Aster_css_FOUND ${Aster_HAS_DOCUMENT})
+set(Aster_script_FOUND ${Aster_HAS_DOCUMENT})
+set(Aster_graphics_FOUND ${Aster_HAS_GRAPHICS})
+set(Aster_text_FOUND ${Aster_HAS_GRAPHICS})
+set(Aster_view_FOUND ${Aster_HAS_VIEW})
+set(Aster_net_FOUND ${Aster_HAS_NET})
+set(Aster_storage_FOUND ${Aster_HAS_STORAGE})
+
+check_required_components(Aster)

@@ -300,8 +300,76 @@ static AsterStatus cluster(void *context,uint32_t begin,uint32_t end)
     if (begin<=b->pos && end>b->pos) b->next=end;
     return ASTER_OK;
 }
+static bool ui_clipboard_primary(AsterView *v,const AsterInput *e)
+{
+    const char *platform=v->owner->config.platform.platform_name;
+    unsigned primary=platform && !strncmp(platform,"Mac",3)?ASTER_MOD_META:ASTER_MOD_CONTROL;
+    return (e->modifiers&(ASTER_MOD_ALT|ASTER_MOD_SHIFT|ASTER_MOD_CONTROL|ASTER_MOD_META))==primary;
+}
+static AsterStatus ui_paste(AsterView *v,DomWidget *w)
+{
+    AsterPlatform *p=&v->owner->config.platform;
+    if (!p->clipboard_read_text) return ASTER_OK;
+    char stack_buf[1024];
+    size_t len=0;
+    AsterStatus st=p->clipboard_read_text(p->context,stack_buf,sizeof(stack_buf),&len);
+    char *buf=stack_buf;
+    char *heap=NULL;
+    if (st==ASTER_LIMIT && len) {
+        if (len>65536u) len=65536u;
+        heap=aster_allocate(v->owner,len);
+        if (!heap) return ASTER_NOMEM;
+        size_t actual=0;
+        st=p->clipboard_read_text(p->context,heap,len,&actual);
+        if (st==ASTER_OK || st==ASTER_LIMIT) { len=actual<len?actual:len; buf=heap; st=ASTER_OK; }
+    } else if (st==ASTER_OK && len>sizeof(stack_buf)) {
+        len=sizeof(stack_buf);
+    }
+    if (st==ASTER_OK && len) {
+        HtmlBuffer clean={0};
+        for (size_t i=0;i<len;) {
+            unsigned char c=(unsigned char)buf[i];
+            if (c==0) { ++i; continue; }
+            if (c=='\r' || c=='\n') { ++i; continue; }
+            if (c<0x80) {
+                if (!html_buffer_append(v->owner,&clean,buf+i,1)) { st=ASTER_NOMEM; break; }
+                ++i; continue;
+            }
+            size_t seq=0; unsigned low=0x80,high=0xbf;
+            if (c>=0xc2 && c<=0xdf) seq=2;
+            else if (c>=0xe0 && c<=0xef) { seq=3; if (c==0xe0) low=0xa0; if (c==0xed) high=0x9f; }
+            else if (c>=0xf0 && c<=0xf4) { seq=4; if (c==0xf0) low=0x90; if (c==0xf4) high=0x8f; }
+            bool ok=seq && i+seq<=len;
+            if (ok) {
+                unsigned d=(unsigned char)buf[i+1];
+                if (d<low || d>high) ok=false;
+                for (size_t k=2;ok && k<seq;++k) { unsigned x=(unsigned char)buf[i+k]; if (x<0x80 || x>0xbf) ok=false; }
+            }
+            if (ok) { if (!html_buffer_append(v->owner,&clean,buf+i,seq)) { st=ASTER_NOMEM; break; } i+=seq; }
+            else { if (!html_buffer_append(v->owner,&clean,"\xef\xbf\xbd",3)) { st=ASTER_NOMEM; break; } ++i; }
+        }
+        if (st==ASTER_OK && clean.length) st=replace_selection(v,w,html_string(&clean),clean.length);
+        html_buffer_free(v->owner,&clean);
+    }
+    if (heap) aster_free(v->owner,heap);
+    return (st==ASTER_DENIED || st==ASTER_UNSUPPORTED || st==ASTER_IO || st==ASTER_LIMIT)?ASTER_OK:st;
+}
 static AsterStatus edit_key(AsterView *v,DomWidget *w,const AsterInput *e)
 {
+    if (ui_clipboard_primary(v,e) && e->key[0] && !e->key[1]) {
+        unsigned char k=html_lower((unsigned char)e->key[0]);
+        if (k=='a') { w->selected=true;w->caret=w->value.length;return ASTER_OK; }
+        if ((k=='c' || k=='x') && v->owner->config.platform.clipboard_write_text) {
+            if (w->value.length) {
+                AsterStatus st=v->owner->config.platform.clipboard_write_text(
+                    v->owner->config.platform.context,html_string(&w->value),w->value.length);
+                if (st==ASTER_OK && k=='x') { w->selected=true; return replace_selection(v,w,NULL,0); }
+                return (st==ASTER_DENIED || st==ASTER_UNSUPPORTED || st==ASTER_IO)?ASTER_OK:st;
+            }
+            return ASTER_OK;
+        }
+        if (k=='v') return ui_paste(v,w);
+    }
     if ((e->modifiers&(ASTER_MOD_META|ASTER_MOD_CONTROL)) && (!strcmp(e->key,"a") || !strcmp(e->key,"A"))) {
         w->selected=true;w->caret=w->value.length;return ASTER_OK;
     }
@@ -553,16 +621,26 @@ AsterStatus view_ui_input(AsterView *v,const AsterInput *e,bool *used)
     }
     if (e->type==ASTER_FOCUS_OUT) { ui->captured=NULL;w->editing=false;html_buffer_clear(&w->preedit);ui->dirty=true; }
     if (e->type==ASTER_KEY_DOWN && !w->editing) {
-        if (!strcmp(e->key,"Tab")) {
+        bool nav_next=!strcmp(e->key,"Tab") && !(e->modifiers&ASTER_MOD_SHIFT);
+        bool nav_prev=!strcmp(e->key,"Tab") && (e->modifiers&ASTER_MOD_SHIFT);
+        if (!strcmp(e->key,"NavigateNext")) nav_next=true;
+        else if (!strcmp(e->key,"NavigatePrevious")) nav_prev=true;
+        else if (w->focus && (!strcmp(e->key,"ArrowRight") || !strcmp(e->key,"ArrowDown"))) nav_next=true;
+        else if (w->focus && (!strcmp(e->key,"ArrowLeft") || !strcmp(e->key,"ArrowUp"))) nav_prev=true;
+        else if (!w->focus && v->navigation_mode==ASTER_NAV_SPATIAL && (!strcmp(e->key,"ArrowDown"))) nav_next=true;
+        else if (!w->focus && v->navigation_mode==ASTER_NAV_SPATIAL && (!strcmp(e->key,"ArrowUp"))) nav_prev=true;
+        if (nav_next || nav_prev) {
             unsigned first=w->kind==UI_PROMPT?0:1,last=w->kind==UI_ALERT?1:2;
-            w->focus=(e->modifiers&ASTER_MOD_SHIFT)?(w->focus==first?last:w->focus-1):(w->focus==last?first:w->focus+1);
-            ui->dirty=true;return ASTER_OK;
+            w->focus=nav_prev?(w->focus==first?last:w->focus-1):(w->focus==last?first:w->focus+1);
+            ui->dirty=true;view_ime_notify(v);return ASTER_OK;
         }
-        if (!e->repeat && (!strcmp(e->key,"Escape") || !strcmp(e->key,"Enter") || (!strcmp(e->key," ") && w->focus))) {
+        bool back=!strcmp(e->key,"Escape") || !strcmp(e->key,"GoBack");
+        bool confirm=!strcmp(e->key,"Enter") || !strcmp(e->key,"Select") || (!strcmp(e->key," ") && w->focus);
+        if (!e->repeat && (back || confirm)) {
             memcpy(v->dialog_release_key,e->key,sizeof(v->dialog_release_key));
-            bool accepted=strcmp(e->key,"Escape") && w->focus!=2;
+            bool accepted=!back && w->focus!=2;
             if(accepted && ui->field_picker==w)return view_field_accept(v,w);
-            finish(v,w,accepted);return ASTER_OK;
+            finish(v,w,accepted);view_ime_notify(v);return ASTER_OK;
         }
     }
     if (w->kind==UI_PROMPT && !w->focus) {
@@ -603,5 +681,6 @@ AsterStatus aster_view_modal_frame(AsterView *v,AsterDrawTarget target,bool *pen
         if (status==ASTER_OK) status=aster_graphics_render(v->graphics,v->transparent_background?(AsterColor){0,0,0,0}:(AsterColor){255,255,255,255});
     }
     if (status==ASTER_OK) status=view_ui_paint(v,target);
+    if (status==ASTER_OK) view_ime_notify(v);
     *pending=status==ASTER_OK;return status;
 }

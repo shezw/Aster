@@ -142,6 +142,7 @@ AsterStatus view_backdrop(AsterView *v,uint32_t i,AsterDrawNode *scope,AsterDraw
     AsterStatus status=view_filter_ops(v,i,list,scale,&ops,&storage);
     if (status!=ASTER_OK) return status;
 
+#if ASTER_BACKEND_CAIRO
     /* Render-time region compositing path on Cairo (both acc2d GPU and pure-CPU):
      * avoids prepare-time behind-scene re-rendering by sampling directly from
      * the active compositing surface when the backdrop node is drawn. */
@@ -170,6 +171,9 @@ AsterStatus view_backdrop(AsterView *v,uint32_t i,AsterDrawNode *scope,AsterDraw
             return status;
         }
     }
+#else
+    (void)from_parent_group;
+#endif
 
     BackdropSource s={.scene=scope->graphics,.scope=scope,.to_local=inverse,.scale=scale,
         .left=(int64_t)l,.top=(int64_t)t,.right=(int64_t)r,.bottom=(int64_t)b};

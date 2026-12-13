@@ -5,6 +5,7 @@
 /* Private desktop host header: SDL never crosses the public Aster API. */
 #include "aster/graphics.h"
 #include "aster/input.h"
+#include "aster/view.h"
 #include <SDL.h>
 #include <stdio.h>
 typedef struct {
@@ -20,7 +21,7 @@ typedef struct {
     float mouse_x, mouse_y;
     struct { SDL_TouchID device; SDL_FingerID finger; uint64_t id; float x,y; bool active; } touches[32];
     FILE *record;
-    bool composing, quit, resized, exposed, hidden;
+    bool composing, quit, resized, exposed, hidden, text_input_active;
 } AsterSDL;
 /* Query native backing metrics before constructing the runtime. */
 AsterStatus aster_sdl_open(AsterSDL *,uint32_t width,uint32_t height);
@@ -33,6 +34,7 @@ AsterStatus aster_sdl_present_regions(AsterSDL *,const AsterPixelRect *,size_t);
 AsterStatus aster_sdl_present_region(AsterSDL *,AsterPixelRect);
 AsterDrawTarget aster_sdl_target(AsterSDL *host);
 void aster_sdl_ime_rect(AsterSDL *host, int x, int y, int width, int height);
+void aster_sdl_ime_update(AsterSDL *host, const AsterImeState *state);
 /* The same translator is exercised by synthetic SDL event tests. */
 AsterStatus aster_sdl_event(AsterSDL *host, const SDL_Event *event);
 #endif

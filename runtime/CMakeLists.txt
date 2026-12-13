@@ -209,3 +209,4 @@ add_test(NAME aster_core_dependency_audit COMMAND "${Python3_EXECUTABLE}"
 if(ENABLE_SHARED_ASTER)
   include("${CMAKE_CURRENT_SOURCE_DIR}/shared.cmake")
 endif()
+include("${CMAKE_CURRENT_SOURCE_DIR}/install.cmake")

@@ -93,8 +93,10 @@ static AsterStatus update(AsterView *v,ViewComposition *c,const AsterInput *e,bo
             if(c->start>c->end)c->start=c->end;
             c->revision=edit->value_revision;c->updated=true;html_buffer_free(v->owner,&c->text);c->text=text;text=(HtmlBuffer){0};
             const char *raw=e->text?e->text:"";
-            uint32_t begin=ending?c->end:c->start+dom_string_units(raw,e->selection_start);
-            uint32_t end_selection=ending?c->end:begin+dom_string_units(raw+e->selection_start,e->selection_length);
+            uint32_t sel_start=e->selection_start>e->text_length?(uint32_t)e->text_length:e->selection_start;
+            uint32_t sel_len=e->selection_length>e->text_length-sel_start?(uint32_t)(e->text_length-sel_start):e->selection_length;
+            uint32_t begin=ending?c->end:c->start+dom_string_units(raw,sel_start);
+            uint32_t end_selection=ending?c->end:begin+dom_string_units(raw+sel_start,sel_len);
             if(begin>c->end)begin=c->end;
             if(end_selection>c->end)end_selection=c->end;
             status=dom_edit_user_selection(c->node,begin,end_selection,0);
@@ -115,7 +117,17 @@ static AsterStatus update(AsterView *v,ViewComposition *c,const AsterInput *e,bo
 AsterStatus view_composition_input(AsterView *v,AsterNode *n,const AsterInput *e)
 {
     if(e->type==ASTER_COMPOSITION_START)return start(v,n,e);
-    ViewComposition *c=v->composition;if(!c)return ASTER_OK;++c->references;
+    ViewComposition *c=v->composition;
+    if(!c){
+        /* Harden against hosts that emit UPDATE or END without a preceding START. */
+        if(!e->text_length || !view_editor_usable(v,n,true))return ASTER_OK;
+        if(e->type==ASTER_COMPOSITION_END)return view_editor_text(v,n,e);
+        AsterInput begin=*e;begin.type=ASTER_COMPOSITION_START;begin.text=NULL;begin.text_length=0;begin.selection_start=0;begin.selection_length=0;
+        AsterStatus st=start(v,n,&begin);
+        if(st!=ASTER_OK || !v->composition)return st;
+        c=v->composition;
+    }
+    ++c->references;
     bool ending=e->type==ASTER_COMPOSITION_END;
     bool same=c->text.length==e->text_length&&(!e->text_length||!memcmp(html_string(&c->text),e->text,e->text_length));
     AsterStatus status=ASTER_OK;

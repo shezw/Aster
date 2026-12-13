@@ -49,6 +49,28 @@ JSValue script_new_transfer(JSContext *ctx)
     JSValue proto=JS_GetClassProto(ctx,transfer_class);
     JSValue obj=create_transfer(ctx,proto);JS_FreeValue(ctx,proto);return obj;
 }
+JSValue script_new_transfer_text(JSContext *ctx,const char *text,size_t length,bool read_only)
+{
+    JSValue obj=script_new_transfer(ctx);
+    if(JS_IsException(obj))return obj;
+    TextTransfer *t=JS_GetOpaque(obj,transfer_class);
+    if(t){
+        if(text && length){
+            JSAtom plain=JS_NewAtom(ctx,"text/plain");
+            TransferItem *item=plain?js_mallocz(ctx,sizeof(*item)):NULL;
+            JSValue val=item?JS_NewStringLen(ctx,text,length):JS_EXCEPTION;
+            if(!plain || !item || JS_IsException(val)){
+                if(plain)JS_FreeAtom(ctx,plain);
+                if(item)js_free(ctx,item);
+                JS_FreeValue(ctx,obj);
+                return JS_EXCEPTION;
+            }
+            item->format=plain;item->value=val;t->items=item;
+        }
+        if(read_only)t->active=false;
+    }
+    return obj;
+}
 static JSValue construct(JSContext *ctx,JSValueConst new_target,int argc,JSValueConst *argv)
 {
     (void)argc;(void)argv;

@@ -1,6 +1,7 @@
 /* Aster | Typed UI events for platform input and Web IDL constructors | 2026-11-23
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "script_internal.h"
+#include "../dom/editor_commands.h"
 #include <math.h>
 #include <stddef.h>
 #include <string.h>
@@ -475,7 +476,10 @@ JSValue script_new_ui_event(AsterScript *s,const char *type,const DomUIEvent *ev
     UIData *d=allocate_data(s->context,event->kind);
     if (!d) return JS_EXCEPTION;
     JSContext *ctx=s->context;
-    d->related=event->kind==DOM_UI_CLIPBOARD?script_new_transfer(ctx):
+    d->related=event->kind==DOM_UI_CLIPBOARD?
+        (event->clipboard && event->clipboard->read_only?
+            script_new_transfer_text(ctx,html_string(&event->clipboard->plain),event->clipboard->plain.length,true):
+            script_new_transfer(ctx)):
         event->kind==DOM_UI_POP_STATE?script_history_state(s):
         event->related?script_wrap(s,event->related):JS_NULL;
     if (JS_IsException(d->related)) goto fail;

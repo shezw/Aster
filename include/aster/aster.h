@@ -115,6 +115,11 @@ typedef struct {
     /* Optional plain-text clipboard writer. Borrowed, NUL-terminated UTF-8;
      * length excludes the terminator. Hosts can reject unrepresentable text. */
     AsterStatus (*clipboard_write_text)(void *context,const char *text,size_t length);
+    /* Optional plain-text clipboard reader. Writes UTF-8 bytes into buffer up to
+     * capacity and stores the required/actual byte count in *length. Return
+     * ASTER_LIMIT with *length set to required size when capacity is too small
+     * (core caps paste reads at 64 KiB). NULL disables clipboard paste reads. */
+    AsterStatus (*clipboard_read_text)(void *context,char *buffer,size_t capacity,size_t *length);
     /* Optional synchronous fork-join parallel dispatch across host CPU cores.
      * Splits [0, count) across up to parallel_workers participants (worker_id 0 =
      * caller, 1..N-1 = worker threads) and returns only after all slices complete.

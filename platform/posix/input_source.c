@@ -27,7 +27,9 @@ enum {
 typedef enum {
     DEV_KIND_MOUSE,
     DEV_KIND_TOUCH_MT,
-    DEV_KIND_TOUCH_ST
+    DEV_KIND_TOUCH_ST,
+    DEV_KIND_KEYPAD,
+    DEV_KIND_ROTARY
 } InputDevKind;
 
 typedef struct {
@@ -57,6 +59,7 @@ struct AsterInputSource {
     size_t count;
     int cursor_x, cursor_y;
     unsigned buttons;
+    uint32_t key_modifiers;
     bool has_mouse;
     bool explicit_device;
     /* Asynchronous background probe state (auto-detect & hot-plug).
@@ -119,6 +122,16 @@ static bool already_open(const AsterInputSource *src, dev_t rdev, const char *pa
     return false;
 }
 
+static bool has_nav_or_typing_keys(const unsigned long *key_bits)
+{
+    return test_bit(key_bits, KEY_UP) || test_bit(key_bits, KEY_DOWN) ||
+        test_bit(key_bits, KEY_LEFT) || test_bit(key_bits, KEY_RIGHT) ||
+        test_bit(key_bits, KEY_ENTER) || test_bit(key_bits, KEY_KPENTER) ||
+        test_bit(key_bits, KEY_OK) || test_bit(key_bits, KEY_SELECT) ||
+        test_bit(key_bits, KEY_BACK) || test_bit(key_bits, KEY_TAB) ||
+        test_bit(key_bits, KEY_A);
+}
+
 static bool probe_device(int fd, uint32_t want_caps, bool force_open, InputDev *out)
 {
     unsigned long ev_bits[4] = {0};
@@ -144,6 +157,11 @@ static bool probe_device(int fd, uint32_t want_caps, bool force_open, InputDev *
     bool is_st = !is_mt && test_bit(ev_bits, EV_ABS) &&
         test_bit(abs_bits, ABS_X) && test_bit(abs_bits, ABS_Y) &&
         test_bit(ev_bits, EV_KEY) && test_bit(key_bits, BTN_TOUCH);
+    bool is_rotary = !is_mouse && test_bit(ev_bits, EV_REL) &&
+        (test_bit(rel_bits, REL_DIAL) ||
+         (test_bit(rel_bits, REL_WHEEL) && !test_bit(rel_bits, REL_X) && !test_bit(rel_bits, REL_Y)));
+    bool is_keypad = !is_mouse && !is_mt && !is_st && test_bit(ev_bits, EV_KEY) &&
+        has_nav_or_typing_keys(key_bits);
 
     if (is_mt && (want_caps & ASTER_INPUT_CAP_TOUCH)) {
         struct input_absinfo ax = {0}, ay = {0};
@@ -159,6 +177,10 @@ static bool probe_device(int fd, uint32_t want_caps, bool force_open, InputDev *
         out->kind = DEV_KIND_TOUCH_ST;
         out->min_x = ax.minimum; out->max_x = ax.maximum;
         out->min_y = ay.minimum; out->max_y = ay.maximum;
+    } else if (is_rotary && (want_caps & ASTER_INPUT_CAP_ROTARY)) {
+        out->kind = DEV_KIND_ROTARY;
+    } else if (is_keypad && (want_caps & ASTER_INPUT_CAP_KEYBOARD)) {
+        out->kind = DEV_KIND_KEYPAD;
     } else if ((is_mouse && (want_caps & ASTER_INPUT_CAP_MOUSE)) || force_open) {
         out->kind = DEV_KIND_MOUSE;
     } else {
@@ -169,11 +191,19 @@ static bool probe_device(int fd, uint32_t want_caps, bool force_open, InputDev *
     if (ioctl(fd, EVIOCGNAME(sizeof(name) - 1), name) > 0 && name[0]) {
         snprintf(out->name, sizeof(out->name), "%s", name);
     } else {
-        snprintf(out->name, sizeof(out->name), "%s",
-                 out->kind == DEV_KIND_MOUSE ? "mouse" : "touch");
+        const char *fallback = out->kind == DEV_KIND_MOUSE ? "mouse"
+            : out->kind == DEV_KIND_ROTARY ? "rotary"
+            : out->kind == DEV_KIND_KEYPAD ? "keypad" : "touch";
+        snprintf(out->name, sizeof(out->name), "%s", fallback);
     }
     for (unsigned s = 0; s < MAX_TOUCH_SLOTS; ++s) out->slots[s].tracking_id = -1;
     return true;
+}
+
+static uint32_t default_caps(const AsterInputSource *src)
+{
+    return src->config.capabilities ? src->config.capabilities
+        : (ASTER_INPUT_CAP_MOUSE | ASTER_INPUT_CAP_TOUCH | ASTER_INPUT_CAP_KEYBOARD | ASTER_INPUT_CAP_ROTARY);
 }
 
 static bool try_attach_direct(AsterInputSource *src, const char *path, bool force_open)
@@ -188,8 +218,7 @@ static bool try_attach_direct(AsterInputSource *src, const char *path, bool forc
     dev.fd = fd;
     dev.rdev = rdev;
     snprintf(dev.path, sizeof(dev.path), "%s", path);
-    uint32_t caps = src->config.capabilities ? src->config.capabilities
-                                             : (ASTER_INPUT_CAP_MOUSE | ASTER_INPUT_CAP_TOUCH);
+    uint32_t caps = default_caps(src);
     if (!probe_device(fd, caps, force_open, &dev)) {
         close(fd);
         return false;
@@ -261,7 +290,15 @@ static bool sysfs_might_match(int idx, uint32_t want_caps)
         test_bit(abs_bits, ABS_X) && test_bit(abs_bits, ABS_Y) &&
         test_bit(ev_bits, EV_KEY) && test_bit(key_bits, BTN_TOUCH);
 
+    bool is_rotary = !is_mouse && test_bit(ev_bits, EV_REL) &&
+        (test_bit(rel_bits, REL_DIAL) ||
+         (test_bit(rel_bits, REL_WHEEL) && !test_bit(rel_bits, REL_X) && !test_bit(rel_bits, REL_Y)));
+    bool is_keypad = !is_mouse && !is_mt && !is_st && test_bit(ev_bits, EV_KEY) &&
+        has_nav_or_typing_keys(key_bits);
+
     if ((is_mt || is_st) && (want_caps & ASTER_INPUT_CAP_TOUCH)) return true;
+    if (is_rotary && (want_caps & ASTER_INPUT_CAP_ROTARY)) return true;
+    if (is_keypad && (want_caps & ASTER_INPUT_CAP_KEYBOARD)) return true;
     if (is_mouse && (want_caps & ASTER_INPUT_CAP_MOUSE)) return true;
     return false;
 }
@@ -292,8 +329,7 @@ static bool probe_is_closing(AsterInputSource *src)
 static void *probe_thread_main(void *arg)
 {
     AsterInputSource *src = arg;
-    uint32_t caps = src->config.capabilities ? src->config.capabilities
-                                             : (ASTER_INPUT_CAP_MOUSE | ASTER_INPUT_CAP_TOUCH);
+    uint32_t caps = default_caps(src);
     InputDev found[MAX_INPUT_DEVICES];
     size_t found_count = 0;
 
@@ -365,8 +401,7 @@ static void *probe_thread_main(void *arg)
 static size_t scan_evdev_sync(AsterInputSource *src)
 {
     if (src->explicit_device) return src->count;
-    uint32_t caps = src->config.capabilities ? src->config.capabilities
-                                             : (ASTER_INPUT_CAP_MOUSE | ASTER_INPUT_CAP_TOUCH);
+    uint32_t caps = default_caps(src);
     DIR *dir = opendir("/dev/input");
     if (!dir) return src->count;
     int indices[64];
@@ -674,6 +709,134 @@ static AsterStatus poll_touch_st(AsterInputSource *src, InputDev *dev, Aster *a,
     return ASTER_OK;
 }
 
+static bool evdev_key_to_dom(uint16_t code, bool shift, char key[32], char dom_code[32], char *text_char)
+{
+    *text_char = 0;
+    static const struct { uint16_t ev; const char *key; const char *code; } special[] = {
+        {KEY_UP, "ArrowUp", "ArrowUp"}, {KEY_DOWN, "ArrowDown", "ArrowDown"},
+        {KEY_LEFT, "ArrowLeft", "ArrowLeft"}, {KEY_RIGHT, "ArrowRight", "ArrowRight"},
+        {KEY_ENTER, "Enter", "Enter"}, {KEY_KPENTER, "Enter", "NumpadEnter"},
+        {KEY_OK, "Select", "Select"}, {KEY_SELECT, "Select", "Select"},
+        {KEY_ESC, "Escape", "Escape"}, {KEY_BACK, "GoBack", "BrowserBack"},
+        {KEY_EXIT, "GoBack", "BrowserBack"}, {KEY_TAB, "Tab", "Tab"},
+        {KEY_SPACE, " ", "Space"}, {KEY_BACKSPACE, "Backspace", "Backspace"},
+        {KEY_DELETE, "Delete", "Delete"}, {KEY_HOME, "Home", "Home"},
+        {KEY_END, "End", "End"}, {KEY_PAGEUP, "PageUp", "PageUp"},
+        {KEY_PAGEDOWN, "PageDown", "PageDown"},
+        {KEY_NEXT, "NavigateNext", "NavigateNext"}, {KEY_PREVIOUS, "NavigatePrevious", "NavigatePrevious"},
+        {KEY_LEFTSHIFT, "Shift", "ShiftLeft"}, {KEY_RIGHTSHIFT, "Shift", "ShiftRight"},
+        {KEY_LEFTCTRL, "Control", "ControlLeft"}, {KEY_RIGHTCTRL, "Control", "ControlRight"},
+        {KEY_LEFTALT, "Alt", "AltLeft"}, {KEY_RIGHTALT, "Alt", "AltRight"},
+        {KEY_LEFTMETA, "Meta", "MetaLeft"}, {KEY_RIGHTMETA, "Meta", "MetaRight"}
+    };
+    for (size_t i = 0; i < sizeof(special) / sizeof(special[0]); ++i) {
+        if (special[i].ev == code) {
+            snprintf(key, 32, "%s", special[i].key);
+            snprintf(dom_code, 32, "%s", special[i].code);
+            if (code == KEY_SPACE) *text_char = ' ';
+            return true;
+        }
+    }
+    static const struct { uint16_t ev; char normal, shifted; const char *code; } ascii[] = {
+        {KEY_1,'1','!',"Digit1"},{KEY_2,'2','@',"Digit2"},{KEY_3,'3','#',"Digit3"},{KEY_4,'4','$',"Digit4"},
+        {KEY_5,'5','%',"Digit5"},{KEY_6,'6','^',"Digit6"},{KEY_7,'7','&',"Digit7"},{KEY_8,'8','*',"Digit8"},
+        {KEY_9,'9','(',"Digit9"},{KEY_0,'0',')',"Digit0"},{KEY_MINUS,'-','_',"Minus"},{KEY_EQUAL,'=','+',"Equal"},
+        {KEY_Q,'q','Q',"KeyQ"},{KEY_W,'w','W',"KeyW"},{KEY_E,'e','E',"KeyE"},{KEY_R,'r','R',"KeyR"},
+        {KEY_T,'t','T',"KeyT"},{KEY_Y,'y','Y',"KeyY"},{KEY_U,'u','U',"KeyU"},{KEY_I,'i','I',"KeyI"},
+        {KEY_O,'o','O',"KeyO"},{KEY_P,'p','P',"KeyP"},{KEY_A,'a','A',"KeyA"},{KEY_S,'s','S',"KeyS"},
+        {KEY_D,'d','D',"KeyD"},{KEY_F,'f','F',"KeyF"},{KEY_G,'g','G',"KeyG"},{KEY_H,'h','H',"KeyH"},
+        {KEY_J,'j','J',"KeyJ"},{KEY_K,'k','K',"KeyK"},{KEY_L,'l','L',"KeyL"},{KEY_Z,'z','Z',"KeyZ"},
+        {KEY_X,'x','X',"KeyX"},{KEY_C,'c','C',"KeyC"},{KEY_V,'v','V',"KeyV"},{KEY_B,'b','B',"KeyB"},
+        {KEY_N,'n','N',"KeyN"},{KEY_M,'m','M',"KeyM"},{KEY_COMMA,',','<',"Comma"},{KEY_DOT,'.','>',"Period"},
+        {KEY_SLASH,'/','?',"Slash"},{KEY_SEMICOLON,';',':',"Semicolon"},{KEY_APOSTROPHE,'\'','"',"Quote"}
+    };
+    for (size_t i = 0; i < sizeof(ascii) / sizeof(ascii[0]); ++i) {
+        if (ascii[i].ev == code) {
+            char ch = shift ? ascii[i].shifted : ascii[i].normal;
+            key[0] = ch; key[1] = '\0';
+            snprintf(dom_code, 32, "%s", ascii[i].code);
+            *text_char = ch;
+            return true;
+        }
+    }
+    return false;
+}
+
+static AsterStatus post_rotary_steps(AsterInputSource *src, Aster *a, int steps)
+{
+    if (!steps) return ASTER_OK;
+    bool forward = steps > 0;
+    int count = steps > 0 ? steps : -steps;
+    if (count > 16) count = 16;
+    for (int k = 0; k < count; ++k) {
+        AsterInput down = {.type = ASTER_KEY_DOWN, .modifiers = src->key_modifiers, .button = -1};
+        snprintf(down.key, sizeof(down.key), "%s", forward ? "NavigateNext" : "NavigatePrevious");
+        snprintf(down.code, sizeof(down.code), "%s", down.key);
+        AsterStatus s = aster_input_post(a, &down);
+        if (s != ASTER_OK) return s;
+        AsterInput up = down;
+        up.type = ASTER_KEY_UP;
+        s = aster_input_post(a, &up);
+        if (s != ASTER_OK) return s;
+    }
+    return ASTER_OK;
+}
+
+static AsterStatus poll_keypad_or_rotary(AsterInputSource *src, InputDev *dev, Aster *a, bool *disconnected)
+{
+    struct input_event events[64];
+    for (;;) {
+        ssize_t bytes = read(dev->fd, events, sizeof(events));
+        if (bytes < 0) {
+            if (errno == EAGAIN || errno == EINTR) break;
+            *disconnected = true;
+            break;
+        }
+        if (bytes == 0 || bytes % (ssize_t)sizeof(events[0]) != 0) {
+            *disconnected = true;
+            break;
+        }
+        size_t count = (size_t)bytes / sizeof(events[0]);
+        for (size_t i = 0; i < count; ++i) {
+            const struct input_event *ev = &events[i];
+            if (ev->type == EV_REL && (ev->code == REL_DIAL || ev->code == REL_WHEEL) && ev->value != 0) {
+                AsterStatus s = post_rotary_steps(src, a, ev->value);
+                if (s != ASTER_OK) return s;
+            } else if (ev->type == EV_KEY && (ev->value == 0 || ev->value == 1 || ev->value == 2)) {
+                uint32_t mod = 0;
+                if (ev->code == KEY_LEFTSHIFT || ev->code == KEY_RIGHTSHIFT) mod = ASTER_MOD_SHIFT;
+                else if (ev->code == KEY_LEFTCTRL || ev->code == KEY_RIGHTCTRL) mod = ASTER_MOD_CONTROL;
+                else if (ev->code == KEY_LEFTALT || ev->code == KEY_RIGHTALT) mod = ASTER_MOD_ALT;
+                else if (ev->code == KEY_LEFTMETA || ev->code == KEY_RIGHTMETA) mod = ASTER_MOD_META;
+                if (mod) {
+                    if (ev->value) src->key_modifiers |= mod;
+                    else src->key_modifiers &= ~mod;
+                }
+                AsterInput inp = {
+                    .type = ev->value ? ASTER_KEY_DOWN : ASTER_KEY_UP,
+                    .modifiers = src->key_modifiers,
+                    .button = -1,
+                    .repeat = ev->value == 2
+                };
+                char ch = 0;
+                if (!evdev_key_to_dom(ev->code, (src->key_modifiers & ASTER_MOD_SHIFT) != 0,
+                                      inp.key, inp.code, &ch))
+                    continue;
+                AsterStatus s = aster_input_post(a, &inp);
+                if (s != ASTER_OK) return s;
+                if (ev->value && ch && !(src->key_modifiers & (ASTER_MOD_CONTROL | ASTER_MOD_ALT | ASTER_MOD_META))) {
+                    char buf[2] = {ch, '\0'};
+                    AsterInput txt = {.type = ASTER_TEXT_INPUT, .modifiers = src->key_modifiers,
+                                      .button = -1, .text = buf, .text_length = 1};
+                    s = aster_input_post(a, &txt);
+                    if (s != ASTER_OK) return s;
+                }
+            }
+        }
+    }
+    return ASTER_OK;
+}
+
 AsterStatus aster_input_source_open(const AsterInputSourceConfig *config, AsterInputSource **out)
 {
     if (!config || !out || !config->viewport_width || !config->viewport_height) return ASTER_INVALID;
@@ -752,7 +915,8 @@ AsterStatus aster_input_source_poll(AsterInputSource *source, Aster *instance)
         AsterStatus s = ASTER_OK;
         if (dev->kind == DEV_KIND_MOUSE) s = poll_mouse(source, dev, instance, &disconnected);
         else if (dev->kind == DEV_KIND_TOUCH_MT) s = poll_touch_mt(source, dev, instance, &disconnected);
-        else s = poll_touch_st(source, dev, instance, &disconnected);
+        else if (dev->kind == DEV_KIND_TOUCH_ST) s = poll_touch_st(source, dev, instance, &disconnected);
+        else s = poll_keypad_or_rotary(source, dev, instance, &disconnected);
         if (disconnected) {
             close(dev->fd);
             source->devices[i] = source->devices[--source->count];

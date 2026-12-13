@@ -289,7 +289,7 @@ AsterStatus aster_sdl_open(AsterSDL *h,uint32_t width,uint32_t height)
         (int)width,(int)height,SDL_WINDOW_RESIZABLE|SDL_WINDOW_SHOWN|SDL_WINDOW_ALLOW_HIGHDPI);
     if (!h->window) { SDL_Quit(); return ASTER_IO; }
     AsterStatus s=resize(h); if (s!=ASTER_OK) { aster_sdl_destroy(h); return s; }
-    SDL_StartTextInput(); h->modifiers=modifiers(SDL_GetModState());
+    SDL_StopTextInput(); h->text_input_active=false; h->modifiers=modifiers(SDL_GetModState());
     int x,y; SDL_GetMouseState(&x,&y); h->mouse_x=(float)x; h->mouse_y=(float)y;
     return ASTER_OK;
 }
@@ -371,3 +371,17 @@ AsterStatus aster_sdl_present(AsterSDL *h)
 AsterDrawTarget aster_sdl_target(AsterSDL *h) { return (AsterDrawTarget){h->pixels,h->width,h->height,h->width}; }
 void aster_sdl_ime_rect(AsterSDL *h, int x, int y, int width, int height)
 { (void)h; SDL_Rect rect={x,y,width,height}; SDL_SetTextInputRect(&rect); }
+void aster_sdl_ime_update(AsterSDL *h, const AsterImeState *state)
+{
+    if (!h || !h->window || !state) return;
+    bool want=state->active && state->purpose!=ASTER_IME_PURPOSE_NONE;
+    if (want!=h->text_input_active) {
+        if (want) SDL_StartTextInput();
+        else { SDL_StopTextInput(); h->composing=false; }
+        h->text_input_active=want;
+    }
+    if (want && state->caret.height>0) {
+        aster_sdl_ime_rect(h,(int)state->caret.x,(int)state->caret.y,
+                           state->caret.width>1?(int)state->caret.width:1,(int)state->caret.height);
+    }
+}

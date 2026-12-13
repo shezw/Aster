@@ -11,6 +11,38 @@ extern "C" {
 #endif
 typedef struct AsterView AsterView;
 typedef enum { ASTER_FONT_NORMAL,ASTER_FONT_ITALIC,ASTER_FONT_OBLIQUE } AsterFontStyle;
+typedef enum {
+    ASTER_IME_PURPOSE_NONE = 0,
+    ASTER_IME_PURPOSE_TEXT,
+    ASTER_IME_PURPOSE_SEARCH,
+    ASTER_IME_PURPOSE_URL,
+    ASTER_IME_PURPOSE_EMAIL,
+    ASTER_IME_PURPOSE_TEL,
+    ASTER_IME_PURPOSE_NUMERIC,
+    ASTER_IME_PURPOSE_DECIMAL,
+    ASTER_IME_PURPOSE_PASSWORD,
+    ASTER_IME_PURPOSE_MULTILINE
+} AsterImePurpose;
+typedef struct {
+    bool active;              /* Writable text control or modal prompt accepts text/IME input. */
+    bool composing;           /* Active IME preedit session is open. */
+    AsterImePurpose purpose;  /* Input-mode hint for OS or embedded soft keyboards. */
+    AsterRect caret;          /* Caret rect in viewport CSS pixels (valid when active). */
+    AsterRect control;        /* Control bounding box in viewport CSS pixels (valid when active). */
+} AsterImeState;
+typedef void (*AsterImeCallback)(void *context,AsterView *view,const AsterImeState *state);
+typedef enum {
+    ASTER_FOCUS_DIR_UP = 0,
+    ASTER_FOCUS_DIR_DOWN,
+    ASTER_FOCUS_DIR_LEFT,
+    ASTER_FOCUS_DIR_RIGHT,
+    ASTER_FOCUS_DIR_NEXT, /* Sequential forward (Tab / rotary clockwise). */
+    ASTER_FOCUS_DIR_PREV  /* Sequential backward (Shift+Tab / rotary counter-clockwise). */
+} AsterFocusDirection;
+typedef enum {
+    ASTER_NAV_DEFAULT = 0, /* Standard Web keyboard focus (Tab only). */
+    ASTER_NAV_SPATIAL = 1  /* D-Pad / remote arrow keys perform 2D spatial focus navigation. */
+} AsterNavigationMode;
 typedef struct {
     const char *path,*family;
     bool generic;
@@ -41,6 +73,12 @@ typedef struct {
     AsterFontCacheTier font_cache_tier;
     /* Clear root canvas to transparent (0,0,0,0) instead of opaque white for overlay views. */
     bool transparent_background;
+    /* Optional host IME state-change notification (deduplicated). Called when
+     * text-entry focus, input purpose, composition state, or caret geometry changes. */
+    AsterImeCallback ime_changed;
+    void *ime_context;
+    /* Focus navigation mode (default Web Tab-only, or D-Pad 2D spatial navigation). */
+    AsterNavigationMode navigation_mode;
 } AsterViewConfig;
 typedef struct {
     size_t live_bytes,peak_bytes;
@@ -71,6 +109,12 @@ AsterStatus aster_view_hit_nodes(AsterView *,double x,double y,AsterHitVisitor,v
 /* NULL clears explicit focus. Input posted to the instance routes automatically
  * through its view before the optional host input observer. */
 AsterStatus aster_view_focus(AsterView *,AsterNode *,bool prevent_scroll);
+/* Move focus spatially (UP/DOWN/LEFT/RIGHT) or sequentially (NEXT/PREV).
+ * Forces :focus-visible and scrolls the newly focused control into view.
+ * If moved is non-NULL, reports whether focus moved to a target element. */
+AsterStatus aster_view_focus_move(AsterView *,AsterFocusDirection direction,bool *moved);
+void aster_view_set_navigation_mode(AsterView *,AsterNavigationMode mode);
+AsterNavigationMode aster_view_navigation_mode(const AsterView *);
 #define ASTER_VIEW_CACHE_AUTO SIZE_MAX
 #define ASTER_VIEW_CACHE_UNLIMITED (SIZE_MAX-1)
 void aster_view_config_init(AsterViewConfig *);
@@ -115,6 +159,10 @@ void aster_view_presented(AsterView *);
 AsterStatus aster_view_modal_frame(AsterView *,AsterDrawTarget,bool *pending);
 /* Focused editable caret in viewport CSS pixels, for a host IME candidate box. */
 AsterStatus aster_view_caret_rect(AsterView *,AsterRect *);
+/* Structured host IME state snapshot (active, composing, purpose, caret & control rects). */
+AsterStatus aster_view_ime_state(AsterView *,AsterImeState *);
+/* Attach or detach the host IME state callback after view creation (NULL detaches). */
+void aster_view_set_ime_callback(AsterView *,AsterImeCallback,void *context);
 AsterStatus aster_view_node_rect(AsterView *,AsterNode *,AsterRect *);
 /* Untransformed CSS pixels before JS integer rounding. Missing boxes return
  * zero metrics. Reads flush pending layout; no retained snapshot is allocated. */

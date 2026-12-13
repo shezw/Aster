@@ -127,6 +127,7 @@ void view_input_clear(AsterView *v)
     view_select_detach(v,NULL);view_media_detach(v,NULL);view_composition_forget(v);dom_edit_commit(v->focus);
     while(v->pointers){ViewPointer *p=v->pointers;v->pointers=p->next;release_pointer(v,p);}
     view_node_assign(&v->focus,NULL);view_node_assign(&v->space_target,NULL);view_node_assign(&v->focus_start,NULL);
+    view_ime_notify(v);
 }
 void view_input_detach(AsterView *v,AsterNode *root)
 {
@@ -149,6 +150,7 @@ void view_input_detach(AsterView *v,AsterNode *root)
         if(parent)view_state_changed(v,parent,state_mask);
         else view_interaction_changed(v);
     }
+    if(state_mask & ASTER_STATE_FOCUS_WITHIN)view_ime_notify(v);
 }
 AsterStatus view_ui_event(AsterView *v,AsterNode *node,const char *type,const DomUIEvent *event,bool *cancelled)
 {
@@ -648,7 +650,16 @@ static DomEditCommand clipboard_key(AsterView *v,const AsterInput *e)
     unsigned primary=platform && !strncmp(platform,"Mac",3)?ASTER_MOD_META:ASTER_MOD_CONTROL;
     if((e->modifiers&(ASTER_MOD_ALT|ASTER_MOD_SHIFT|ASTER_MOD_CONTROL|ASTER_MOD_META))!=primary)return DOM_COMMAND_UNKNOWN;
     unsigned char key=html_lower((unsigned char)e->key[0]);
-    return key=='c'?DOM_COMMAND_COPY:key=='x'?DOM_COMMAND_CUT:DOM_COMMAND_UNKNOWN;
+    return key=='c'?DOM_COMMAND_COPY:key=='x'?DOM_COMMAND_CUT:key=='v'?DOM_COMMAND_PASTE:DOM_COMMAND_UNKNOWN;
+}
+static bool spatial_arrow(const AsterInput *e,AsterFocusDirection *out)
+{
+    if(e->modifiers&(ASTER_MOD_CONTROL|ASTER_MOD_ALT|ASTER_MOD_META))return false;
+    if(!strcmp(e->key,"ArrowUp")){*out=ASTER_FOCUS_DIR_UP;return true;}
+    if(!strcmp(e->key,"ArrowDown")){*out=ASTER_FOCUS_DIR_DOWN;return true;}
+    if(!strcmp(e->key,"ArrowLeft")){*out=ASTER_FOCUS_DIR_LEFT;return true;}
+    if(!strcmp(e->key,"ArrowRight")){*out=ASTER_FOCUS_DIR_RIGHT;return true;}
+    return false;
 }
 static AsterStatus keyboard(AsterView *v,const AsterInput *e)
 {
@@ -664,34 +675,65 @@ static AsterStatus keyboard(AsterView *v,const AsterInput *e)
     AsterStatus status=emit(v,NULL,node,NULL,e,e->type==ASTER_KEY_DOWN?"keydown":"keyup",DOM_UI_KEYBOARD,true,true,&cancelled);
     v->document->clipboard_shortcut=DOM_COMMAND_UNKNOWN;
     if(status==ASTER_OK && !v->owner->closed && !cancelled && e->type==ASTER_KEY_DOWN &&
-       !strcmp(e->key,"Escape") && !popup && !view_composition_active(v)){
-        status=dom_dialog_escape(v->document,&cancelled);
+       (!strcmp(e->key,"Escape") || !strcmp(e->key,"GoBack")) && !view_composition_active(v)){
+        if(popup){view_select_dismiss(v,NULL);cancelled=true;}
+        else status=dom_dialog_escape(v->document,&cancelled);
+        if(status==ASTER_OK && !cancelled && !strcmp(e->key,"GoBack") && v->document->popovers){
+            status=dom_popover_light_dismiss(v->document,NULL);
+            cancelled=true;
+        }
     }
     if(status==ASTER_OK && !v->owner->closed && !cancelled && e->type==ASTER_KEY_DOWN && v->key_default && !view_composition_active(v))
         status=v->key_default(v->key_default_context,e,&cancelled);
-    if(status==ASTER_OK && !cancelled && !v->owner->closed && shortcut!=DOM_COMMAND_UNKNOWN)
+    if(status==ASTER_OK && !cancelled && !v->owner->closed && shortcut!=DOM_COMMAND_UNKNOWN){
         status=dom_edit_command_run(v->document,shortcut,true,&cancelled);
+        if(status==ASTER_OK && shortcut==DOM_COMMAND_PASTE && v->focus && view_editor_usable(v,v->focus,false))
+            status=view_editor_reveal(v,v->focus);
+    }
     v->text_cancelled=e->type==ASTER_KEY_DOWN&&cancelled;
     if(status==ASTER_OK&&!cancelled&&e->type==ASTER_KEY_DOWN){
+        AsterFocusDirection sdir=ASTER_FOCUS_DIR_UP;
+        bool is_arrow=spatial_arrow(e,&sdir);
+        bool is_select=!strcmp(e->key,"Select");
         if(!strcmp(e->key,"Tab")){view_select_dismiss(v,NULL);status=view_focus_move(v,(e->modifiers&ASTER_MOD_SHIFT)!=0);}
-        else if((button_target(node)||dom_activation_kind(node)==7)&&!view_choice(node)&&!strcmp(e->key,"Enter"))status=emit(v,NULL,node,NULL,e,"click",DOM_UI_POINTER,true,true,NULL);
+        else if(!strcmp(e->key,"NavigateNext") || !strcmp(e->key,"NavigatePrevious")){
+            view_select_dismiss(v,NULL);
+            status=view_focus_spatial(v,!strcmp(e->key,"NavigatePrevious")?ASTER_FOCUS_DIR_PREV:ASTER_FOCUS_DIR_NEXT,NULL);
+        }
+        else if((button_target(node)||dom_activation_kind(node)==7)&&((!view_choice(node)&&!strcmp(e->key,"Enter")) || is_select))
+            status=emit(v,NULL,node,NULL,e,"click",DOM_UI_POINTER,true,true,NULL);
         else if(button_target(node)&&!strcmp(e->key," ")&&!e->repeat){view_state_assign(v,&v->space_target,node,ASTER_STATE_ACTIVE);}
-        else if(view_choice(node)&&dom_input_type(node)==DOM_INPUT_RADIO&&!(e->modifiers&(ASTER_MOD_CONTROL|ASTER_MOD_ALT|ASTER_MOD_META))&&
-            (!strcmp(e->key,"ArrowLeft")||!strcmp(e->key,"ArrowRight")||!strcmp(e->key,"ArrowUp")||!strcmp(e->key,"ArrowDown")))status=radio_key(v,node,e);
-        else if(node&&dom_is(node,"select")&&(popup||view_select_popup_target(v)!=node))status=view_select_key(v,node,e);
+        else if(view_choice(node)&&dom_input_type(node)==DOM_INPUT_RADIO&&is_arrow)status=radio_key(v,node,e);
+        else if(node&&dom_is(node,"select")&&(popup||view_select_popup_target(v)!=node)){
+            if(is_select && !popup)status=view_select_open(v,node);
+            else status=view_select_key(v,node,e);
+        }
         else if(view_range(node))status=view_range_key(v,node,e);
-        else if(view_value_field(node) && (!strcmp(e->key,"Enter") || !strcmp(e->key," ") ||
+        else if(view_value_field(node) && (!strcmp(e->key,"Enter") || !strcmp(e->key," ") || is_select ||
                 ((e->modifiers&ASTER_MOD_ALT) && !strcmp(e->key,"ArrowDown"))))
             status=view_field_open(v,node,e);
         else if(view_editor_usable(v,node,false)){
-            bool enter=!strcmp(e->key,"Enter") && dom_is(node,"input") && !view_composition_active(v);
-            status=view_editor_key(v,node,e);
-            if(status==ASTER_OK && enter && view_editor_usable(v,node,false)){
-                AsterNode *button=dom_form_default_button(node->form_owner);
-                if(button && !dom_control_disabled(button))
-                    status=emit(v,NULL,button,NULL,e,"click",DOM_UI_POINTER,true,true,NULL);
-                else if(!button && node->form_owner) status=dom_form_implicit(node->form_owner);
+            bool vertical_escape=v->navigation_mode==ASTER_NAV_SPATIAL && is_arrow &&
+                (sdir==ASTER_FOCUS_DIR_UP || sdir==ASTER_FOCUS_DIR_DOWN) &&
+                !dom_is(node,"textarea") && dom_input_type(node)!=DOM_INPUT_NUMBER &&
+                !view_composition_active(v);
+            if(vertical_escape){
+                status=view_focus_spatial(v,sdir,NULL);
+            }else{
+                bool enter=!strcmp(e->key,"Enter") && dom_is(node,"input") && !view_composition_active(v);
+                status=view_editor_key(v,node,e);
+                if(status==ASTER_OK && enter && view_editor_usable(v,node,false)){
+                    AsterNode *button=dom_form_default_button(node->form_owner);
+                    if(button && !dom_control_disabled(button))
+                        status=emit(v,NULL,button,NULL,e,"click",DOM_UI_POINTER,true,true,NULL);
+                    else if(!button && node->form_owner) status=dom_form_implicit(node->form_owner);
+                }
             }
+        }
+        else if(v->navigation_mode==ASTER_NAV_SPATIAL && is_arrow && !view_composition_active(v)){
+            bool moved=false;
+            status=view_focus_spatial(v,sdir,&moved);
+            if(status==ASTER_OK && !moved && key_target(v)==node)status=view_scroll_key(v,node,e);
         }
         else if(!view_composition_active(v) && key_target(v)==node && !(button_target(node)&&!strcmp(e->key," ")))
             status=view_scroll_key(v,node,e);
@@ -784,5 +826,7 @@ AsterStatus view_input(void *opaque,const AsterInput *e)
         aster_node_release(target);
     }
 done:
-    --v->owner->callback_depth;v->dispatching=false;return v->owner->closed?ASTER_CLOSED:status;
+    --v->owner->callback_depth;v->dispatching=false;
+    if(!v->owner->closed)view_ime_notify(v);
+    return v->owner->closed?ASTER_CLOSED:status;
 }

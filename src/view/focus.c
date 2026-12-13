@@ -257,10 +257,15 @@ AsterStatus view_focus(void *opaque,AsterNode *node,bool prevent_scroll,int visi
         }
     }
     aster_node_release(old);aster_node_release(node);--v->owner->callback_depth;v->dispatching=was_dispatching;
+    if(!v->owner->closed)view_ime_notify(v);
     return v->owner->closed?ASTER_CLOSED:status;
 }
 AsterStatus aster_view_focus(AsterView *v,AsterNode *node,bool prevent_scroll)
 { return view_focus(v,node,prevent_scroll,-1); }
+void aster_view_set_navigation_mode(AsterView *v,AsterNavigationMode mode)
+{ if(v)v->navigation_mode=mode; }
+AsterNavigationMode aster_view_navigation_mode(const AsterView *v)
+{ return v?v->navigation_mode:ASTER_NAV_DEFAULT; }
 static bool before(int32_t tab,uint32_t index,int32_t other,uint32_t other_index)
 {
     uint32_t rank=tab>0?(uint32_t)tab:UINT32_MAX,other_rank=other>0?(uint32_t)other:UINT32_MAX;
@@ -354,4 +359,135 @@ AsterStatus view_focus_move(AsterView *v,bool backwards)
         if(improves_best){best=i;best_tab=tab;best_node=n;}
     }
     return view_focus(v,best_node?best_node:edge_node,false,-1);
+}
+
+static bool spatial_node_rect(AsterView *v,AsterNode *node,AsterRect *out)
+{
+#if SVG_ENABLE
+    if(node->ns==ASTER_NS_SVG)return view_svg_node_rect(v,node,out) && out->width>0 && out->height>0;
+#endif
+    uint32_t idx=node_index(v,node);
+    if(idx==UINT32_MAX || !v->nodes[idx].has_bounds)return false;
+    *out=view_client_bounds(v,idx);
+    return isfinite(out->x) && isfinite(out->y) && out->width>0 && out->height>0;
+}
+
+static bool spatial_score(AsterRect cur,AsterRect cand,AsterFocusDirection dir,
+                          double vw,double vh,double *out_score)
+{
+    double cx1=cur.x+cur.width*0.5,cy1=cur.y+cur.height*0.5;
+    double cx2=cand.x+cand.width*0.5,cy2=cand.y+cand.height*0.5;
+    double d_main=0,d_ortho=0,align_bonus=0;
+    switch(dir){
+    case ASTER_FOCUS_DIR_RIGHT:
+        if(!(cx2>cx1+0.5 && cand.x>=cur.x-1.0 && cand.x+cand.width>cur.x+cur.width-1.0))return false;
+        d_main=cand.x>=cur.x+cur.width ? cand.x-(cur.x+cur.width) : (cx2-cx1)*0.5;
+        {
+            double ov=fmin(cur.y+cur.height,cand.y+cand.height)-fmax(cur.y,cand.y);
+            if(ov>0){d_ortho=0;align_bonus=-fmin(ov,cur.height)*0.05;}
+            else d_ortho=fmax(cand.y-(cur.y+cur.height),cur.y-(cand.y+cand.height));
+        }
+        break;
+    case ASTER_FOCUS_DIR_LEFT:
+        if(!(cx2<cx1-0.5 && cand.x+cand.width<=cur.x+cur.width+1.0 && cand.x<cur.x+1.0))return false;
+        d_main=cur.x>=cand.x+cand.width ? cur.x-(cand.x+cand.width) : (cx1-cx2)*0.5;
+        {
+            double ov=fmin(cur.y+cur.height,cand.y+cand.height)-fmax(cur.y,cand.y);
+            if(ov>0){d_ortho=0;align_bonus=-fmin(ov,cur.height)*0.05;}
+            else d_ortho=fmax(cand.y-(cur.y+cur.height),cur.y-(cand.y+cand.height));
+        }
+        break;
+    case ASTER_FOCUS_DIR_DOWN:
+        if(!(cy2>cy1+0.5 && cand.y>=cur.y-1.0 && cand.y+cand.height>cur.y+cur.height-1.0))return false;
+        d_main=cand.y>=cur.y+cur.height ? cand.y-(cur.y+cur.height) : (cy2-cy1)*0.5;
+        {
+            double ov=fmin(cur.x+cur.width,cand.x+cand.width)-fmax(cur.x,cand.x);
+            if(ov>0){d_ortho=0;align_bonus=-fmin(ov,cur.width)*0.05;}
+            else d_ortho=fmax(cand.x-(cur.x+cur.width),cur.x-(cand.x+cand.width));
+        }
+        break;
+    case ASTER_FOCUS_DIR_UP:
+        if(!(cy2<cy1-0.5 && cand.y+cand.height<=cur.y+cur.height+1.0 && cand.y<cur.y+1.0))return false;
+        d_main=cur.y>=cand.y+cand.height ? cur.y-(cand.y+cand.height) : (cy1-cy2)*0.5;
+        {
+            double ov=fmin(cur.x+cur.width,cand.x+cand.width)-fmax(cur.x,cand.x);
+            if(ov>0){d_ortho=0;align_bonus=-fmin(ov,cur.width)*0.05;}
+            else d_ortho=fmax(cand.x-(cur.x+cur.width),cur.x-(cand.x+cand.width));
+        }
+        break;
+    default:
+        return false;
+    }
+    bool on_screen=cand.x+cand.width>0 && cand.x<vw && cand.y+cand.height>0 && cand.y<vh;
+    double offscreen=on_screen?0.0:5000.0;
+    /* W3C Spatial Navigation priority: candidates overlapping the travel corridor
+     * (d_ortho == 0) belong to Tier 1 and beat off-axis diagonal candidates. */
+    double tier_penalty=d_ortho>0.0?2000.0:0.0;
+    double euclid=hypot(cx2-cx1,cy2-cy1);
+    *out_score=tier_penalty+d_main+3.0*d_ortho+0.1*euclid+align_bonus+offscreen;
+    return true;
+}
+
+AsterStatus view_focus_spatial(AsterView *v,AsterFocusDirection dir,bool *moved)
+{
+    if(moved)*moved=false;
+    if(!v)return ASTER_INVALID;
+    if(dir==ASTER_FOCUS_DIR_NEXT || dir==ASTER_FOCUS_DIR_PREV){
+        AsterNode *prev=v->focus;
+        v->keyboard_focus=true;
+        AsterStatus status=view_focus_move(v,dir==ASTER_FOCUS_DIR_PREV);
+        if(status==ASTER_OK && v->focus){
+            if(!v->focus_visible){v->focus_visible=true;view_state_changed(v,v->focus,ASTER_STATE_FOCUS_VISIBLE);}
+            if(moved)*moved=(v->focus!=prev || prev==NULL);
+        }
+        return status;
+    }
+    if(dir>ASTER_FOCUS_DIR_RIGHT)return ASTER_INVALID;
+    AsterStatus status=aster_view_update(v);
+    if(status!=ASTER_OK)return status;
+    AsterNode *root=v->document->root;
+    AsterNode *cur=view_active(v);
+    AsterRect cur_rect={0};
+    bool has_cur=cur && spatial_node_rect(v,cur,&cur_rect);
+    AsterNode *best=NULL,*first_vis=NULL,*last_vis=NULL,*first_any=NULL,*last_any=NULL;
+    double best_score=INFINITY;
+    double vw=(double)v->width,vh=(double)v->height;
+    for(AsterNode *n=root->first;n;n=focus_next(root,n)){
+        if(n==cur)continue;
+        if(view_tab_index(n)<0)continue;
+        bool focusable=false;
+        status=tab_focusable(v,n,&focusable);
+        if(status!=ASTER_OK)return status;
+        if(!focusable)continue;
+        AsterRect r={0};
+        if(!spatial_node_rect(v,n,&r))continue;
+        if(!first_any)first_any=n;
+        last_any=n;
+        bool on_screen=r.x+r.width>0 && r.x<vw && r.y+r.height>0 && r.y<vh;
+        if(on_screen){
+            if(!first_vis)first_vis=n;
+            last_vis=n;
+        }
+        if(has_cur){
+            double score=0;
+            if(spatial_score(cur_rect,r,dir,vw,vh,&score) && score<best_score-1e-6){
+                best_score=score;
+                best=n;
+            }
+        }
+    }
+    if(!has_cur){
+        bool reverse=(dir==ASTER_FOCUS_DIR_UP || dir==ASTER_FOCUS_DIR_LEFT);
+        best=reverse?(last_vis?last_vis:last_any):(first_vis?first_vis:first_any);
+    }
+    if(!best)return ASTER_OK;
+    v->keyboard_focus=true;
+    status=view_focus(v,best,false,1);
+    if(status==ASTER_OK && moved)*moved=(v->focus==best);
+    return status;
+}
+
+AsterStatus aster_view_focus_move(AsterView *v,AsterFocusDirection direction,bool *moved)
+{
+    return view_focus_spatial(v,direction,moved);
 }

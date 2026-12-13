@@ -137,6 +137,110 @@ AsterStatus aster_view_caret_rect(AsterView *v,AsterRect *out)
     return view_control_caret_geometry(v,index,offset,1,out);
 }
 
+static bool ascii_ci_eq(AsterStringView sv,const char *lit)
+{
+    size_t len=strlen(lit);
+    if(sv.length!=len)return false;
+    for(size_t i=0;i<len;++i)if(html_lower((unsigned char)sv.data[i])!=(unsigned char)lit[i])return false;
+    return true;
+}
+
+static AsterImePurpose editor_ime_purpose(const AsterNode *n)
+{
+    if(!n)return ASTER_IME_PURPOSE_NONE;
+    AsterStringView mode=aster_node_attribute(n,"inputmode",NULL);
+    if(mode.length){
+        if(ascii_ci_eq(mode,"none"))return ASTER_IME_PURPOSE_NONE;
+        if(ascii_ci_eq(mode,"text"))return ASTER_IME_PURPOSE_TEXT;
+        if(ascii_ci_eq(mode,"search"))return ASTER_IME_PURPOSE_SEARCH;
+        if(ascii_ci_eq(mode,"url"))return ASTER_IME_PURPOSE_URL;
+        if(ascii_ci_eq(mode,"email"))return ASTER_IME_PURPOSE_EMAIL;
+        if(ascii_ci_eq(mode,"tel"))return ASTER_IME_PURPOSE_TEL;
+        if(ascii_ci_eq(mode,"numeric"))return ASTER_IME_PURPOSE_NUMERIC;
+        if(ascii_ci_eq(mode,"decimal"))return ASTER_IME_PURPOSE_DECIMAL;
+    }
+    if(dom_is(n,"textarea"))return ASTER_IME_PURPOSE_MULTILINE;
+    switch(dom_input_type(n)){
+    case DOM_INPUT_SEARCH: return ASTER_IME_PURPOSE_SEARCH;
+    case DOM_INPUT_URL: return ASTER_IME_PURPOSE_URL;
+    case DOM_INPUT_EMAIL: return ASTER_IME_PURPOSE_EMAIL;
+    case DOM_INPUT_TEL: return ASTER_IME_PURPOSE_TEL;
+    case DOM_INPUT_NUMBER: return ASTER_IME_PURPOSE_DECIMAL;
+    case DOM_INPUT_PASSWORD: return ASTER_IME_PURPOSE_PASSWORD;
+    default: return ASTER_IME_PURPOSE_TEXT;
+    }
+}
+
+static AsterStatus query_ime_state(AsterView *v,bool allow_update,AsterImeState *out)
+{
+    *out=(AsterImeState){0};
+    DomWidget *w=view_ui_modal(v->ui);
+    if(w){
+        if(w->kind==UI_PROMPT && !w->focus){
+            out->active=true;
+            out->composing=w->editing;
+            out->purpose=ASTER_IME_PURPOSE_TEXT;
+            out->caret=v->ui->caret;
+            out->control=v->ui->caret;
+        }
+        return ASTER_OK;
+    }
+    AsterNode *n=v->focus;
+    if(!view_editor_usable(v,n,true) || !v->window_focused)return ASTER_OK;
+    if(allow_update && !v->busy){
+        AsterStatus status=aster_view_update(v);
+        if(status!=ASTER_OK)return status;
+    }
+    out->active=true;
+    out->composing=view_composition_active(v);
+    out->purpose=editor_ime_purpose(n);
+    uint32_t index=0;ViewNode *b=box(v,n,&index);
+    if(b){
+        uint32_t offset=n->edit->direction==2?n->edit->start:n->edit->end;
+        (void)view_control_caret_geometry(v,index,offset,1,&out->caret);
+        out->control=view_client_bounds(v,index);
+    }
+    return ASTER_OK;
+}
+
+AsterStatus aster_view_ime_state(AsterView *v,AsterImeState *out)
+{
+    if(!v || !out)return ASTER_INVALID;
+    return query_ime_state(v,true,out);
+}
+
+void aster_view_set_ime_callback(AsterView *v,AsterImeCallback cb,void *context)
+{
+    if(!v)return;
+    v->ime_changed=cb;
+    v->ime_context=context;
+    v->ime_initialized=false;
+}
+
+static bool rect_nearly_eq(AsterRect a,AsterRect b)
+{
+    return fabs(a.x-b.x)<0.5 && fabs(a.y-b.y)<0.5 && fabs(a.width-b.width)<0.5 && fabs(a.height-b.height)<0.5;
+}
+
+void view_ime_notify(AsterView *v)
+{
+    if(!v || !v->ime_changed || v->owner->closed)return;
+    AsterImeState state={0};
+    if(query_ime_state(v,!v->busy,&state)!=ASTER_OK)return;
+    if(v->ime_initialized &&
+       state.active==v->last_ime.active &&
+       state.composing==v->last_ime.composing &&
+       state.purpose==v->last_ime.purpose &&
+       rect_nearly_eq(state.caret,v->last_ime.caret) &&
+       rect_nearly_eq(state.control,v->last_ime.control))
+        return;
+    v->last_ime=state;
+    v->ime_initialized=true;
+    ++v->owner->callback_depth;
+    v->ime_changed(v->ime_context,v,&state);
+    --v->owner->callback_depth;
+}
+
 AsterStatus view_control_caret_geometry(AsterView *v,uint32_t index,uint32_t offset,double width,AsterRect *out)
 {
     ViewNode *b=&v->nodes[index];

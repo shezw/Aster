@@ -22,6 +22,32 @@ static AsterStatus write_clipboard(void *context,const char *text,size_t length)
     if(memchr(text,0,length))return ASTER_UNSUPPORTED;
     return SDL_SetClipboardText(text)==0?ASTER_OK:ASTER_IO;
 }
+static AsterStatus read_clipboard(void *context,char *buffer,size_t capacity,size_t *length)
+{
+    HostDisplay *host=context;
+    if(!length)return ASTER_INVALID;
+    *length=0;
+    if(!host->window || SDL_GetKeyboardFocus()!=host->window)return ASTER_DENIED;
+    if(!SDL_HasClipboardText())return ASTER_OK;
+    char *text=SDL_GetClipboardText();
+    if(!text)return ASTER_IO;
+    size_t n=strlen(text);
+    *length=n;
+    AsterStatus st=ASTER_OK;
+    if(n>capacity){
+        if(buffer && capacity)memcpy(buffer,text,capacity);
+        st=ASTER_LIMIT;
+    }else if(n){
+        memcpy(buffer,text,n);
+    }
+    SDL_free(text);
+    return st;
+}
+static void host_ime_changed(void *context,AsterView *view,const AsterImeState *state)
+{
+    (void)view;
+    aster_sdl_ime_update((HostDisplay *)context,state);
+}
 #endif
 static bool viewport_size(const char *value,uint32_t *width,uint32_t *height)
 {
@@ -255,9 +281,8 @@ static AsterStatus wait_dialog(void *context,AsterView *view)
         if (s!=ASTER_OK || !pending) return s;
 #ifndef ASTER_MEDITATION_ONLY
         if (!h->headless) {
-            AsterRect caret;AsterStatus ime=aster_view_caret_rect(view,&caret);
-            if (ime==ASTER_OK) aster_sdl_ime_rect(h->sdl,(int)caret.x,(int)caret.y,1,(int)caret.height);
-            else if (ime!=ASTER_NOT_FOUND) return ime;
+            AsterImeState ime={0};
+            if (aster_view_ime_state(view,&ime)==ASTER_OK) aster_sdl_ime_update(h->sdl,&ime);
             s=aster_sdl_present(h->sdl);if (s!=ASTER_OK) return s;
         }
 #endif
@@ -303,7 +328,7 @@ int main(int argc,char **argv)
 #if defined(ASTER_EMB_DEMO)
     bool mock_emb=false;
 #endif
-    const char *app=NULL,*entry=NULL,*dump=NULL,*record=NULL,*replay_path=NULL; unsigned frames=0; uint64_t run_ns=0; bool headless=false,meditation=false,escape_quit=false;
+    const char *app=NULL,*entry=NULL,*dump=NULL,*record=NULL,*replay_path=NULL; unsigned frames=0; uint64_t run_ns=0; bool headless=false,meditation=false,escape_quit=false,spatial_nav=false;
     AsterFormFactor form_factor=ASTER_FORM_DESKTOP;
     AsterBackend backend=aster_backend_compiled(ASTER_CAIRO)?ASTER_CAIRO:ASTER_THORVG;
 #if ENABLE_CMD_CONSOLE
@@ -358,6 +383,7 @@ int main(int argc,char **argv)
         else if (!strcmp(argv[i],"--meditation")) meditation=true;
         else if (!strcmp(argv[i],"--headless")) headless=true;
         else if (!strcmp(argv[i],"--escape-quit")) escape_quit=true;
+        else if (!strcmp(argv[i],"--spatial-nav")) spatial_nav=true;
         else if (!strcmp(argv[i],"--frames") && i+1<argc) frames=(unsigned)strtoul(argv[++i],NULL,10);
         else if (!strcmp(argv[i],"--run-ms") && i+1<argc) {
             const char *value=argv[++i];char *end;
@@ -439,9 +465,11 @@ int main(int argc,char **argv)
         if(status==ASTER_OK){
             config.platform.context=&host;config.platform.wake=wake_window;
             config.platform.clipboard_write_text=write_clipboard;
+            config.platform.clipboard_read_text=read_clipboard;
             config.platform.device_pixel_ratio=host.device_pixel_ratio;
             config.platform.screen=&host.screen;
             vc.width=host.logical_width;vc.height=host.logical_height;
+            vc.ime_changed=host_ime_changed;vc.ime_context=&host;
         }
     }
 #endif
@@ -484,6 +512,7 @@ int main(int argc,char **argv)
 #endif
     const AsterViewFont fonts[]={{.path="NotoSans-Regular.ttf",.family="Test"},{.path="NotoNaskhArabic-Regular.ttf",.family="Arabic"},{.path="NotoSansCJKsc-Regular.otf",.family="CJK"}};
     vc.backend=backend;vc.fonts=fonts;vc.font_count=3;
+    if (spatial_nav) vc.navigation_mode=ASTER_NAV_SPATIAL;
     AsterDrawTarget target={.width=vc.width,.height=vc.height,.stride_pixels=vc.width};
     DialogHost dialogs={.owner=a,.sdl=&host,.target=&target,.headless=headless,.timed=timed,
         .click_targets=click_targets,.click_count=click_count,.checkpoint_dir=checkpoint_dir,.box_selector=trace_boxes};
@@ -551,9 +580,8 @@ int main(int argc,char **argv)
         host.exposed=false;
 #ifndef ASTER_MEDITATION_ONLY
         if(status==ASTER_OK&&!headless){
-            AsterRect caret;AsterStatus queried=aster_view_caret_rect(view,&caret);
-            if(queried==ASTER_OK)aster_sdl_ime_rect(&host,(int)caret.x,(int)caret.y,1,(int)caret.height);
-            else if(queried!=ASTER_NOT_FOUND)status=queried;
+            AsterImeState ime={0};
+            if(aster_view_ime_state(view,&ime)==ASTER_OK)aster_sdl_ime_update(&host,&ime);
             const AsterPixelRect *areas=NULL;
             size_t count=aster_view_present_regions(view,&areas);
             if(status==ASTER_OK)status=aster_sdl_present_regions(&host,areas,count);

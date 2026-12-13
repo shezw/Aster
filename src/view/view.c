@@ -296,6 +296,8 @@ AsterStatus aster_view_create(AsterDocument *document,const AsterViewConfig *con
     v->compositor.configured_resources=config->raster_resource_bytes;cache_limits(v);
     v->overscan_pixels=config->scroll_overscan_pixels;
     v->wait_dialog=config->wait_dialog;v->dialog_context=config->dialog_context;
+    v->ime_changed=config->ime_changed;v->ime_context=config->ime_context;
+    v->navigation_mode=config->navigation_mode;
     AsterStatus status=aster_text_create(a,config->glyph_cache_bytes,&v->text);
     if (status==ASTER_OK) {
         aster_text_set_font_cache_tier(v->text,config->font_cache_tier);
@@ -339,6 +341,13 @@ AsterStatus aster_view_destroy(AsterView *v)
     if (!v) return ASTER_OK;
     if (v->busy || v->dispatching || (v->ui && v->ui->first->synchronous)) return ASTER_BUSY;
     Aster *a=v->owner; view_ui_clear(v);view_scroll_events_clear(v); view_input_clear(v);
+    if (v->ime_changed && v->last_ime.active) {
+        AsterImeState inactive = {0};
+        v->last_ime = inactive;
+        ++a->callback_depth;
+        v->ime_changed(v->ime_context, v, &inactive);
+        --a->callback_depth;
+    }
     if (a->view==v) { a->view=NULL; a->view_trim=NULL; a->view_pump=NULL; a->view_delay=NULL; a->view_input=NULL; }
     v->document->view_cache_image=NULL;
     view_tree_clear(v); view_text_image_cache_clear(v); aster_node_release(v->last_overscan_dom); v->last_overscan_dom=NULL;
