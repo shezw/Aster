@@ -31,14 +31,15 @@ Every subsystem under `src/` builds as a clean, composable CMake target so const
 
 | Directory | CMake Target | Responsibility |
 | --- | --- | --- |
-| `src/core/`, `src/resource/` | `aster` | Instance lifecycle, budgeted allocator, monotonic timers, deferred queues, `aster_pump`, directory & `.astp` ZIP streaming, WHATWG URL/IDNA. |
+| `src/core/`, `src/resource/` | `aster` | Instance lifecycle, budgeted allocator, monotonic timers, unified DFPS frame pacer, modular 7-module Media ABI v1 (`media.c`, optional integer `audio_mixer.c`), deferred queues, `aster_pump`, directory & `.astp` ZIP streaming, WHATWG URL/IDNA. |
 | `src/net/`, `src/emb/` | `aster` *(optional)* | Bounded HTTP/1.1 (`llhttp`), WebSocket, Mbed TLS, HTTP disk cache; standardized `aster.emb` provider bridge & lock-free `AsterRing` SPSC buffers. |
 | `src/html/`, `src/dom/`, `src/xml/` | `aster_html` | Incremental UTF-8 HTML5 tokenizer/tree builder, DOM/Shadow DOM/Range/Forms, optional Expat XML DOM. Independent of JS. |
-| `src/css/` | `aster_css` | Tokenizer, parser, selector matching, cascade (`@layer`/`@container`/`@media`/`@supports`), variables, style reuse, invalidation, transitions/WAAPI. |
+| `src/css/` | `aster_css` | Tokenizer, parser, exact `RuleMap` + ancestor Bloom selector matching, cascade (`@layer`/`@container`/`@media`/`@supports`), variables, style reuse, fine-grained invalidation, Transforms L2 (`rotate`/`scale`), transitions/WAAPI. |
 | `src/script/` | `aster_script` + `aster_pbt_natv` | Adapted QuickJS lifecycle, DOM/CSSOM/Web/`aster.emb` bindings, ES module graph + `importmap`, `.astbc` bytecode lookup, Kernel SLOT ABI v1, PBT native emitters. |
-| `src/text/`, `src/image/` | `aster_text`, `aster_bitmap` | Font streaming (`FreeType`), complex shaping (`HarfBuzz`), Unicode BiDi (`ICU`), line break (`libunibreak`), `.astf` static bitmap fonts; PNG/JPEG/WebP streaming decoders. |
+| `src/text/`, `src/image/` | `aster_text`, `aster_bitmap` | Font streaming (`FreeType`, OS-agnostic `AsterFontStream`, embedded 8.9 KiB Noto Sans ASCII fallback), complex shaping (`HarfBuzz`), Unicode BiDi (`ICU`), line break (`libunibreak`), `.astf` static bitmap fonts; PNG/JPEG/WebP streaming decoders. |
 | `src/geometry/`, `src/canvas/`, `src/svg/`, `src/graphics/` | `aster_geometry`, `aster_canvas`, `aster_graphics` | Path geometry, Canvas 2D state & paint, inline/external SVG, unified retained scene, `acc2d.h` dispatch, Cairo/Pixman and ThorVG adapters. |
-| `src/view/` | `aster_view` | Block/Inline/Flex/Grid/Table/Float layout, `position: sticky`, scrolling, native form controls, hit testing, Layer Compositor, `--aster-*` cache, multi-region damage. |
+| `src/view/` | `aster_view` | Block/Inline/Flex/Grid/Table/Float layout, `position: sticky`, scrolling, Porcelain & Celadon native controls/pickers, `<audio>`/`<video>` controls, Host IME & 2D spatial focus, hit testing, Layer Compositor, `--aster-*` cache, multi-region damage. |
+| `src/inspector/` | `aster_inspector` *(optional)* | Compile-gated (`ASTER_INSPECTOR_ENABLE=OFF` by default) zero-dependency Remote Inspector protocol, 64-frame structured `ASTER_ACC2D_PROF` ring, embedded Web DevTools SPA, and dual-window local DevTools bridge. |
 
 ## Three Invariants That Shape the Engine
 

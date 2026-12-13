@@ -14,14 +14,17 @@ Concise, self-contained reference cards organized by **role (`N = 3`) × topic (
 | **Web** | [Network & Storage](web/network-storage.md) | Web / HMI Devs & AI | `fetch`, Streams, `WebSocket`, `URL`, `localStorage`, `IndexedDB`, UA |
 | **Web** | [Embedded Bridge JS (`aster.emb`)](web/emb-js.md) | Embedded Web Apps & AI | `aster.emb`, `AsterRing`, typed TS/runtime enums, 15 domains + `custom(ns)`, [`aster-emb.d.ts`](aster-emb.d.ts) |
 | **Web** | [`--aster-*` & Built-in UI](web/aster-extensions.md) | HMI Devs & AI Agents | `--aster-*` policy CSS, LLM templates & DO/DON'T, `aster.ui` dialogs/toasts |
-| **Embedded** | [Core & Platform](embedded/core-platform.md) | Firmware / Host Engineers | `aster.h` (`AsterPlatform`, `AsterConfig`, `aster_pump`, `.astp` mount) |
-| **Embedded** | [Document, Script, View & Input](embedded/document-script-view.md) | Firmware / Host Engineers | `document.h`, `script.h`, `view.h`, `input.h`, `present_regions`, evdev |
-| **Embedded** | [Embedded Bridge & `AsterRing` C API](embedded/emb-provider.md) | Peripheral Driver Authors | `emb.h`, `ring.h`, `emb_mock.h`, `aster_emb_register`, sync fast path, lock-free SPSC ring |
-| **Embedded** | [Network & Storage Providers](embedded/network-storage-providers.md) | System / Network Engineers | `net.h`, `websocket.h`, `storage.h`, `indexed_db.h`, `aster_tls_configure` |
-| **Embedded** | [Binary Acceleration Hooks](embedded/binary-acceleration.md) | Toolchain / Perf Engineers | `.astp`, `.astbc` (`lookup_classic`), `slot_abi.h` (`.astb`), `.astf`, `PBT` |
-| **Embedded** | [CMake Build Profiles](embedded/cmake-profiles.md) | Build & Release Engineers | Feature switches, `EMB_*` per-domain trimming, `MCU_OPTIMIZE`, external libs |
+| **Embedded** | [Core & Platform](embedded/core-platform.md) | Firmware / Host Engineers | `aster.h` (`AsterPlatform`, `AsterSyncOps`, `AsterConfig`, `aster_pump`, `.astp` mount) |
+| **Embedded** | [Dynamic FPS (DFPS) & Unified Pacer](embedded/dynamic-fps.md) | System / Power Engineers | `AsterFpsTier` (`0..120/MAX`), `ASTER_FIXED_JS_FRAMES`, `AsterFrameMetrics`, `aster.fps` |
+| **Embedded** | [Document, Script, View & Input](embedded/document-script-view.md) | Firmware / Host Engineers | `document.h`, `script.h`, `view.h`, `text.h`, `input.h`, IME, Spatial Focus, `AsterFontStream` |
+| **Embedded** | [Embedded Bridge & `AsterRing` C API](embedded/emb-provider.md) | Peripheral Driver Authors | `emb.h`, `ring.h`, `emb_mock.h`, `aster_emb_register`, sync fast path, zero-RMW SPSC ring |
+| **Embedded** | [Modular Media ABI v1 & Audio Mixer](embedded/media-abi.md) | Audio / Video / Voice Engineers | `media.h` (7 modules, `USE_{AUDIO,VIDEO}_SOLUTION`), `audio_mixer.h` (0-malloc integer mixer) |
+| **Embedded** | [Network & Storage Providers](embedded/network-storage-providers.md) | System / Network Engineers | `net.h`, `websocket.h`, `storage.h`, `indexed_db.h`, `aster_tls_configure`, DNS profiles |
+| **Embedded** | [Binary Acceleration Hooks](embedded/binary-acceleration.md) | Toolchain / Perf Engineers | `.astp`, `.astbc` (`lookup_classic`), `slot_abi.h` (`.astb`), `.astf`, `PBT` (5-arch `NATV`) |
+| **Embedded** | [CMake Build Profiles & `find_package`](embedded/cmake-profiles.md) | Build & Release Engineers | `ASTER_PROFILE` presets, `install()` / `Aster::*` targets, `EMB_*` trimming, `MCU_OPTIMIZE` |
 | **Graphics** | [2D Hardware Acceleration (`acc2d.h`)](graphics/acc2d-abi.md) | GPU / 2D Driver Authors | `Aster2DAccelerator`, `Aster2DSurface`, cache domains, caps, `ASTER_ACC2D_PROF` |
 | **Graphics** | [Unified Scene & Backends](graphics/scene-backends.md) | Graphics Engineers | `graphics.h`, `AsterGraphics`, offscreen scenes, Cairo vs ThorVG, HiDPI |
 | **Graphics** | [Meditation Capture & Console](graphics/meditation-capture.md) | QA / CI / Headless Hosts | `--console`, `aster.capture`, `--frame-trace`, `platform/meditation` C API |
+| **Graphics** | [Remote Inspector & Built-in DevTools](graphics/remote-inspector.md) | Developers & AI Tuning | `inspector.h` (`ASTER_INSPECTOR_ENABLE`), dual-window local SDL DevTools, Web DevTools, `aster_inspect.py` |
 
 Looking for architectural rationale, benchmarks, or roadmap? Head back to [Guides & Architecture](../README.md).

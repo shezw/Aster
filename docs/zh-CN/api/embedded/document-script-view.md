@@ -21,20 +21,23 @@
 - `AsterScriptConfig`：`log` 回调、`stack_limit`（`0` = 256 KiB）、`execution_limit_ns`（`0` = 1 秒单轮时限保护）、`lookup_classic`（`.astbc` ROM 字节码钩子）、`local_storage`、`open_indexed_db`。
 - `aster_script_hotpath_enable/reset/snapshot` — 采集 `AsterHotpathStats`（DOM 变更次数/耗时、事件派发、包装对象数量、QuickJS 堆统计）。
 
-### 视图与增量绘制（`view.h`）
-- `AsterViewConfig`：`backend`（`ASTER_CAIRO` / `ASTER_THORVG`）、`width`/`height`、`fonts`/`font_count`、`glyph_cache_bytes`、`compositor_cache_bytes`（`ASTER_VIEW_CACHE_AUTO` 或 `0` 关闭）、`device_pixel_ratio`、`font_cache_tier`、`transparent_background`（为 `true` 时根画布清为 `(0,0,0,0)`，用于透明叠加浮层）、`wait_dialog`。
+### 视图、字体流、宿主 IME、空间焦点与增量绘制（`view.h`、`text.h`）
+- `AsterViewConfig`：`backend`（`ASTER_CAIRO` / `ASTER_THORVG`）、`width`/`height`、`fonts`/`font_count`、`register_host_fonts`/`host_fonts_context`（可选 OS/ROM 字体流注册回调，按 `config->fonts` 之后、内嵌 8.9 KiB Noto Sans ASCII 回退字体之前调用）、`glyph_cache_bytes`、`compositor_cache_bytes`（`ASTER_VIEW_CACHE_AUTO` 或 `0` 关闭）、`device_pixel_ratio`、`font_cache_tier`、`transparent_background`、`ime_changed`/`ime_context`、`navigation_mode`（`ASTER_NAV_DEFAULT` / `ASTER_NAV_SPATIAL`）、`wait_dialog`。
+- **OS 无关外部字体流（`text.h`、`view.h`）**：通过 `aster_view_add_font_stream()`（或 `aster_text_add_font_stream()`）接入 `AsterFontStream`（`read`、`close`、`size`、`face_index`），让系统字体、Flash/ROM XIP 或 mmap 字体经共享 LRU 缓存按页读取而不占用实例堆预算；`aster_text_add_builtin_font()` 注册内嵌 8.9 KiB Noto Sans Regular ASCII 回退字体。
 - `aster_view_share_presentation(member, source)` — 将主视图的图形、文字与硬件加速域共享给辅助 `Aster` 实例（例如多标签页或浮层视图）；须在 `aster_view_create()` 前调用，且 `source` 生命周期必须覆盖所有共享成员。
 - `aster_view_set_display(view, w, h, dpr)` — 原子更新逻辑视口尺寸与 HiDPI 像素倍率。
+- `aster_view_render_blocked(view)` — 存在未就绪的渲染阻塞样式表时返回 `true`，供宿主抑制首屏 FOUC 闪烁。
 - `aster_view_render_changes(view, target, lost, &dirty_union)` — 在持久预乘 `0xAARRGGBB` 目标上仅重绘变化区域；表面重建后传 `lost = true`。
 - `aster_view_present_regions(view, &rects)` — 获取最多 `ASTER_VIEW_MAX_PRESENT_REGIONS`（8 个）待提交局部矩形区域。
 - `aster_view_presented(view)` — **宿主完成显示提交后必须调用**，用于清空已提交脏区。
-- `aster_view_caret_rect(view, &rect)` — 获取焦点编辑框光标的视口 CSS 坐标，用于定位宿主 IME 候选框。
+- **宿主 IME 契约**：`aster_view_ime_state(view, &state)` 与 `aster_view_set_ime_callback(view, cb, ctx)` 提供去重后的 `AsterImeState`（`active`、`composing`、10 类 `AsterImePurpose` 软键盘意图：`TEXT`/`SEARCH`/`URL`/`EMAIL`/`TEL`/`NUMERIC`/`DECIMAL`/`PASSWORD`/`MULTILINE` 以及 `caret`/`control` CSS 像素矩形）；`aster_view_caret_rect(view, &rect)` 直接查询光标框。
+- **2D 空间与旋钮焦点导航**：`aster_view_set_navigation_mode(view, ASTER_NAV_SPATIAL)` 与 `aster_view_focus_move(view, dir, &moved)`（`UP`/`DOWN`/`LEFT`/`RIGHT`/`NEXT`/`PREV`）原生支持十字键、遥控器与旋钮导航，自动激活 `:focus-visible` 并滚动入视口。
 - `aster_view_compositor_stats(view)` — 查询合成层显存占用、命中/重绘与修复像素统计。
 
 ### 输入与标准 Linux evdev 输入源（`input.h`）
 - `aster_input_post(aster, &ev)` / `aster_input_post_coalesced(aster, &ev)` — 投递鼠标/多指触摸、滚轮、按键、`TEXT_INPUT`、`COMPOSITION_START/UPDATE/END`、焦点、尺寸与可见性事件（队列上限 512 条；后者自动合并连续移动事件）。
 - `aster_input_encode` / `aster_input_decode` — 可移植 `AIN1` 二进制录制与回放格式。
-- `aster_input_source_open/fds/poll/rescan/close` — 内建 Linux `evdev` 鼠标与触摸设备自动发现源。
+- `aster_input_source_open/fds/poll/rescan/close` — 内建 Linux `evdev` 鼠标、键盘、多指触摸与旋钮（`ASTER_INPUT_CAP_ROTARY`）设备自动发现源。
 
 ## 最小增量绘制循环示例
 

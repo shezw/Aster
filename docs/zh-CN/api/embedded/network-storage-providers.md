@@ -39,6 +39,7 @@ aster_tls_configure(aster, &tls);
 ```
 
 - **HTTP 磁盘缓存**：在 `aster_create()` 前设置 `AsterConfig.network_cache_directory`，通过 `aster_network_stats()` 与 `aster_network_validated_cache_hits()` 查看命中情况。
+- **POSIX 参考传输层（`platform/posix/net.h`）**：支持带故障切换的内建 DNS Profile（`AsterPosixDnsProfile`：`ASTER_POSIX_DNS_DEFAULT`/`SYSTEM`/`GLOBAL`/`APAC`，编译默认值 `-DASTER_DNS_PROFILE=SYSTEM|GLOBAL|APAC`）、HTTP CONNECT 代理（`connect_proxy` 与 `proxy_bypass_loopback`），并在交互式桌面宿主模式下自动加载系统 CA 根证书并继承 `HTTPS_PROXY`/`HTTP_PROXY`（默认绕过回环）。
 - **编译期检测**：`aster_network_compiled()`、`aster_http_compiled()`、`aster_websocket_compiled()`、`aster_tls_compiled()`。
 
 ## 2. 持久化 Web Storage（`storage.h`）

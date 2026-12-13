@@ -33,6 +33,7 @@ All adapted dependencies follow three strict rules:
 | **llhttp** | `9.4.4` | Generated C HTTP/1.1 parser shared by HTTP and WebSocket upgrades; zero implicit heap allocation. | `NET_ENABLE` | [licenses/llhttp/LICENSE](../licenses/llhttp/LICENSE) (MIT) |
 | **Mbed TLS** | `4.1.2` | Client TLS + TF-PSA-Crypto; instance-scoped PSA state, Aster allocator, explicit CA/clock/entropy. | `TLS_ENABLE` | [licenses/mbedtls/LICENSE](../licenses/mbedtls/LICENSE) (Apache-2.0 / GPL-2.0-or-later) |
 | **Unicode Data** | WHATWG / UCD | URL IDNA/property tables and HTML named character entities. | Built-in | [licenses/unicode/LICENSE](../licenses/unicode/LICENSE) (Unicode-3.0) |
+| **Noto Sans (ASCII subset)** | Regular (106 glyphs, 8.9 KiB) | Built-in minimal fallback font (`src/text/builtin_font.c`, generated via `tools/subset_fallback_font.py`). | `ASTER_BUILD_GRAPHICS` | SIL Open Font License 1.1 |
 
 ## External Prebuilt Libraries & Host Tools
 

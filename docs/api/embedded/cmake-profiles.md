@@ -2,6 +2,18 @@
 
 English | [简体中文](../../zh-CN/api/embedded/cmake-profiles.md)
 
+## Preset Pruning Profiles (`-DASTER_PROFILE`)
+
+Select a pre-validated feature bundle via `-DASTER_PROFILE=<name>` (`runtime/profiles.cmake`). Explicit `-D<OPTION>=ON|OFF` command-line flags always take precedence over profile defaults:
+
+| Profile | Target Tier | Graphics / Media / Services Summary |
+| --- | --- | --- |
+| `CUSTOM` *(default)* | Backward-compatible | Preserves canonical per-option defaults. |
+| `MCU_MINIMAL` | Minimal MCU | Headless, ThorVG, `MCU_OPTIMIZE=ON`, `EMB_ENABLE=ON`; disables Cairo, SVG, XML, Net, SQLite, backdrop-filter, WOFF2, WebP, Media (`NONE`). |
+| `EMBEDDED_LITE` | Lightweight Embedded UI | Same minimal base as `MCU_MINIMAL`, with `USE_AUDIO_SOLUTION=TINY` & `USE_VIDEO_SOLUTION=TINY`. |
+| `EMBEDDED_UI` | Embedded Linux HMI | Headless, Cairo, SVG, XML, backdrop-filter, WOFF2, WebP, HTTP/WS/TLS, EMB, SQLite storage, `USE_{AUDIO,VIDEO}_SOLUTION=MID`. |
+| `DESKTOP_FULL` | Full Desktop Dev Host | SDL2, Cairo + ThorVG, SVG/XML, Net/TLS, Storage + IndexedDB, `USE_{AUDIO,VIDEO}_SOLUTION=FULL`. |
+
 ## Core Feature Switches
 
 | Option | Default | Effect |
@@ -16,8 +28,12 @@ English | [简体中文](../../zh-CN/api/embedded/cmake-profiles.md)
 | `ENABLE_CMD_CONSOLE` | `OFF` | Build interactive `--console` JS REPL and `aster.capture()` in desktop host. |
 | `MCU_OPTIMIZE` | `OFF` | Enable MCU performance profile (full FreeType text layout + low-memory font stream tier). |
 | `ASTER_BUILTIN_DEBUG_INFO` | `LINES` | Built-in JS bytecode debug level (`LINES`, `FULL`, `NONE`). |
-| `NET_ENABLE` | `OFF` | Master switch for network services (`HTTP_ENABLE=ON`, `WEBSOCKET_ENABLE=OFF`, `TLS_ENABLE=OFF`). |
+| `NET_ENABLE` | `OFF` | Master switch for network services (`HTTP_ENABLE=ON`, `WEBSOCKET_ENABLE=OFF`, `TLS_ENABLE=OFF`, `ASTER_DNS_PROFILE=SYSTEM\|GLOBAL\|APAC`). |
 | `EMB_ENABLE` | `ON` | Master switch for the standardized Embedded Bridge (`aster.emb` + `AsterRing`; `EMB_MOCK_ENABLE=ON` builds desktop mock providers). |
+| `USE_AUDIO_SOLUTION` / `USE_VIDEO_SOLUTION` | `TINY` / `TINY` | Media ABI solution tier (`NONE`, `TINY`, `MID`, `FULL`); `AsterAudioMixer` compiles in `MID`/`FULL`. |
+| `ASTER_INSPECTOR_ENABLE` | `OFF` | Compile lightweight Remote Inspector protocol, built-in Web DevTools, and 64-frame structured profiler (`OFF` = zero compiled code/symbols). |
+| `ASTER_MAX_FPS` / `ASTER_FIXED_JS_FRAMES` | `120` / `0` | DFPS compile-time max FPS (`1..1000`) and optional compile-time hard lock for JS `requestAnimationFrame` (`0` = follow dynamic FPS). |
+| `ASTER_ENABLE_INSTALL` | Top-level `ON` | Generate standard CMake `install()` rules and relocatable `find_package(Aster)` (`Aster::*` targets). |
 | `XML_ENABLE` / `SVG_ENABLE` | `ON` / `ON` | Toggle Expat XML DOM and SVG vector/image support independently. |
 | `BACKDROP_FILTER_ENABLE` | `ON` | Toggle CSS `backdrop-filter` sampling & filtering. |
 | `WOFF2_ENABLE` / `WEBP_ENABLE` | Auto | Toggle Brotli WOFF2 font decoding and static WebP decoding. |
@@ -59,3 +75,19 @@ cmake -S . -B build-net -DCMAKE_BUILD_TYPE=Release \
   -DASTER_BUILD_PLAYGROUNDS=OFF \
   -DNET_ENABLE=ON -DHTTP_ENABLE=ON -DWEBSOCKET_ENABLE=ON -DTLS_ENABLE=ON
 ```
+
+### 4. Standard `cmake --install` & `find_package(Aster)` Integration
+```sh
+cmake -S . -B build-ui -DCMAKE_BUILD_TYPE=Release \
+  -DASTER_PROFILE=EMBEDDED_UI -DCMAKE_INSTALL_PREFIX=/opt/aster-sdk
+cmake --build build-ui -j 6
+cmake --install build-ui
+```
+
+```cmake
+find_package(Aster REQUIRED COMPONENTS core posix view script net)
+add_executable(panel_app main.c)
+target_link_libraries(panel_app PRIVATE Aster::runtime)
+```
+
+Available exported targets (both in-tree and installed): `Aster::core`, `Aster::posix`, `Aster::html`, `Aster::css`, `Aster::script`, `Aster::graphics`, `Aster::text`, `Aster::view`, `Aster::posix_net`, `Aster::posix_storage`, `Aster::emb_mock`, and the umbrella `Aster::runtime`.

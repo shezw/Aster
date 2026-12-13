@@ -2,6 +2,18 @@
 
 [English](../../../api/embedded/cmake-profiles.md) | 简体中文
 
+## 预置裁剪 Profile（`-DASTER_PROFILE`）
+
+可通过 `-DASTER_PROFILE=<name>` 一键选择经过验证的能力裁剪组合（`runtime/profiles.cmake`），命令行显式传入的 `-D<OPTION>=ON|OFF` 始终优先覆盖 Profile 默认值：
+
+| Profile | 适用层级 | 图形 / 媒体 / 服务组合摘要 |
+| --- | --- | --- |
+| `CUSTOM` *（默认）* | 向后兼容 | 保持各独立选项的经典默认值。 |
+| `MCU_MINIMAL` | 极简 MCU | 无窗口、ThorVG、`MCU_OPTIMIZE=ON`、`EMB_ENABLE=ON`；关闭 Cairo、SVG、XML、网络、SQLite、`backdrop-filter`、WOFF2、WebP 与媒体（`NONE`）。 |
+| `EMBEDDED_LITE` | 轻量嵌入式 UI | 与 `MCU_MINIMAL` 同基线，开启 `USE_AUDIO_SOLUTION=TINY` 与 `USE_VIDEO_SOLUTION=TINY`。 |
+| `EMBEDDED_UI` | 嵌入式 Linux HMI | 无窗口、Cairo、SVG、XML、`backdrop-filter`、WOFF2、WebP、HTTP/WS/TLS、EMB、SQLite 存储、`USE_{AUDIO,VIDEO}_SOLUTION=MID`。 |
+| `DESKTOP_FULL` | 全功能桌面宿主 | SDL2、Cairo + ThorVG、SVG/XML、网络/TLS、Storage + IndexedDB、`USE_{AUDIO,VIDEO}_SOLUTION=FULL`。 |
+
 ## 核心能力开关总表
 
 | CMake 选项 | 默认值 | 作用 |
@@ -16,8 +28,12 @@
 | `ENABLE_CMD_CONSOLE` | `OFF` | 在桌面宿主中启用交互式 `--console` 终端与 `aster.capture()`。 |
 | `MCU_OPTIMIZE` | `OFF` | 开启 MCU 性能档（全程 FreeType 排版 + 低内存字体流缓存）。 |
 | `ASTER_BUILTIN_DEBUG_INFO` | `LINES` | 内置脚本字节码调试信息档位（`LINES`、`FULL`、`NONE`）。 |
-| `NET_ENABLE` | `OFF` | 网络服务总开关（子项：`HTTP_ENABLE=ON`、`WEBSOCKET_ENABLE=OFF`、`TLS_ENABLE=OFF`）。 |
+| `NET_ENABLE` | `OFF` | 网络服务总开关（子项：`HTTP_ENABLE=ON`、`WEBSOCKET_ENABLE=OFF`、`TLS_ENABLE=OFF`、`ASTER_DNS_PROFILE=SYSTEM\|GLOBAL\|APAC`）。 |
 | `EMB_ENABLE` | `ON` | 标准化嵌入式能力桥接（`aster.emb` + `AsterRing`）总开关（`EMB_MOCK_ENABLE=ON` 构建桌面模拟 Provider 库）。 |
+| `USE_AUDIO_SOLUTION` / `USE_VIDEO_SOLUTION` | `TINY` / `TINY` | 媒体 ABI 编译档位（`NONE`、`TINY`、`MID`、`FULL`）；`AsterAudioMixer` 在 `MID`/`FULL` 编入。 |
+| `ASTER_INSPECTOR_ENABLE` | `OFF` | 编译轻量 Remote Inspector 协议、内置 Web DevTools 与 64 帧结构化剖析器（`OFF` 态零编译零符号）。 |
+| `ASTER_MAX_FPS` / `ASTER_FIXED_JS_FRAMES` | `120` / `0` | DFPS 编译上限（`1..1000`）与可选 JS `requestAnimationFrame` 编译期硬锁定（`0` = 跟随动态帧率）。 |
+| `ASTER_ENABLE_INSTALL` | 顶层 `ON` | 生成标准 CMake `install()` 规则与可重定位 `find_package(Aster)`（导出 `Aster::*` 目标）。 |
 | `XML_ENABLE` / `SVG_ENABLE` | `ON` / `ON` | 独立控制 Expat XML DOM 与 SVG 矢量/图片能力。 |
 | `BACKDROP_FILTER_ENABLE` | `ON` | 控制 CSS `backdrop-filter` 背景采样与滤镜。 |
 | `WOFF2_ENABLE` / `WEBP_ENABLE` | 自动 | 控制 Brotli WOFF2 字体与静态 WebP 解码。 |
@@ -59,3 +75,19 @@ cmake -S . -B build-net -DCMAKE_BUILD_TYPE=Release \
   -DASTER_BUILD_PLAYGROUNDS=OFF \
   -DNET_ENABLE=ON -DHTTP_ENABLE=ON -DWEBSOCKET_ENABLE=ON -DTLS_ENABLE=ON
 ```
+
+### 4. 标准 `cmake --install` 与 `find_package(Aster)` 集成
+```sh
+cmake -S . -B build-ui -DCMAKE_BUILD_TYPE=Release \
+  -DASTER_PROFILE=EMBEDDED_UI -DCMAKE_INSTALL_PREFIX=/opt/aster-sdk
+cmake --build build-ui -j 6
+cmake --install build-ui
+```
+
+```cmake
+find_package(Aster REQUIRED COMPONENTS core posix view script net)
+add_executable(panel_app main.c)
+target_link_libraries(panel_app PRIVATE Aster::runtime)
+```
+
+导出及树内一致的命名目标包括：`Aster::core`、`Aster::posix`、`Aster::html`、`Aster::css`、`Aster::script`、`Aster::graphics`、`Aster::text`、`Aster::view`、`Aster::posix_net`、`Aster::posix_storage`、`Aster::emb_mock` 与聚合目标 `Aster::runtime`。

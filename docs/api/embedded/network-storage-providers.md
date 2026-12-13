@@ -39,6 +39,7 @@ aster_tls_configure(aster, &tls);
 ```
 
 - **HTTP disk caching**: Set `AsterConfig.network_cache_directory` before `aster_create()`. Inspect hit rates via `aster_network_stats()` and `aster_network_validated_cache_hits()`.
+- **POSIX Reference Transport (`platform/posix/net.h`)**: Supports built-in wire DNS profiles with failover via `AsterPosixDnsProfile` (`ASTER_POSIX_DNS_DEFAULT`, `SYSTEM`, `GLOBAL`, `APAC`; compile default `-DASTER_DNS_PROFILE=SYSTEM|GLOBAL|APAC`), HTTP CONNECT proxy (`connect_proxy` + `proxy_bypass_loopback`), and automatic system CA bundle + `HTTPS_PROXY`/`HTTP_PROXY` loading in interactive desktop host mode.
 - **Feature checks**: `aster_network_compiled()`, `aster_http_compiled()`, `aster_websocket_compiled()`, `aster_tls_compiled()`.
 
 ## 2. Durable Web Storage (`storage.h`)

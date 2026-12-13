@@ -78,19 +78,23 @@ English | [简体中文](../../zh-CN/api/web/aster-extensions.md)
 - **DON'T** combine `border-radius`, `backdrop-filter`, or `position: sticky` on an `overflow: auto` container if you expect `ScrollWindowLayer` strip-shifting (it safely falls back to full paint).
 - **DON'T** drive `--aster-xscroll` with `scale`/`rotate`; only pure `translateX`/`translateY` uses the zero-repaint fast path.
 
-## 5. Built-in `aster.ui` (Dialogs, Toasts & Progress)
+## 5. Built-in `aster.ui` (Porcelain & Celadon Native UI) & `aster.fps`
 
-Always available in graphical hosts (even when `EMB_ENABLE=OFF`):
+Always available in graphical hosts (even when `EMB_ENABLE=OFF`), styled in Aster's **Porcelain Light** and **Tenmoku Dark** Native UI themes (with adaptive Bottom Sheet / Right Drawer touch pickers and opaque overlay partial-paint fast-path):
 
 ```js
-// Async alert / confirm / prompt + non-blocking toast
-await aster.ui.toast('Saved settings', { duration: 2000 });
+// Async alert / confirm / prompt + semantic closable toast ('info' | 'success' | 'warning' | 'error')
+await aster.ui.toast('Saved settings', { type: 'success', duration: 2000, closable: true });
 const ok = await aster.ui.confirm('Factory reset device?');
 
 // Cancellable native progress overlay
 const job = aster.ui.progress({ title: 'Updating firmware', cancellable: true });
 job.update({ value: 0.45, message: 'Verifying package...' });
 job.close();
+
+// Dynamic FPS (DFPS) control when permitted by host policy
+aster.fps.set(30); // Valid tiers: 0, 1, 5, 10, 30, 60, 90, 120, 'max'
+console.log(aster.fps.get(), aster.fps.getJsFps(), aster.fps.isJsFixed());
 ```
 
-*Diagnostics:* Run with `ASTER_ACC2D_PROF=1` to inspect live `[PROF:layer_comp]`, `[PROF:scroll_win]`, `[PROF:aster_cache]`, and `[PROF:inc_patch]` counters.
+*Diagnostics:* Run with `ASTER_ACC2D_PROF=1` or open built-in DevTools (`--devtools` / `F12` / `--inspector`, see [Remote Inspector API](../graphics/remote-inspector.md)) to inspect live `[PROF:layer_comp]`, `[PROF:scroll_win]`, `[PROF:aster_cache]`, and `[PROF:inc_patch]` metrics.

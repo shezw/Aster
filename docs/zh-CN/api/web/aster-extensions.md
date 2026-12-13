@@ -78,19 +78,23 @@
 - **DON'T**：不要在期望走 `ScrollWindowLayer` 窄带滚动的 `overflow: auto` 容器上叠加 `border-radius`、`backdrop-filter` 或 `position: sticky`（会安全回退为整区重绘）。
 - **DON'T**：不要用 `scale`/`rotate` 驱动 `--aster-xscroll` 轨道，仅纯平移 `translateX`/`translateY` 走零重绘快速路径。
 
-## 5. 内建 `aster.ui`（弹窗、Toast 与进度条）
+## 5. 内建 `aster.ui`（釉白/天目 Native UI）与 `aster.fps`
 
-在图形宿主中默认可用（即便关闭 `EMB_ENABLE=OFF`）：
+在图形宿主中默认可用（即便关闭 `EMB_ENABLE=OFF`），内置 **Porcelain 釉白 / Tenmoku 天目暗黑** 主题、自适应 Bottom Sheet / Right Drawer 触控选择器与不透明弹层局部重绘快路径：
 
 ```js
-// 异步弹窗与 Toast
-await aster.ui.toast('设置已保存', { duration: 2000 });
+// 异步弹窗与语义化可关闭 Toast（'info' | 'success' | 'warning' | 'error'）
+await aster.ui.toast('设置已保存', { type: 'success', duration: 2000, closable: true });
 const ok = await aster.ui.confirm('确认恢复出厂设置？');
 
 // 可取消的原生进度弹窗
 const job = aster.ui.progress({ title: '正在升级固件', cancellable: true });
 job.update({ value: 0.45, message: '正在校验升级包...' });
 job.close();
+
+// 动态帧率（DFPS）控制（受宿主 allow_script_fps_control 策略约束）
+aster.fps.set(30); // 合法档位：0, 1, 5, 10, 30, 60, 90, 120, 'max'
+console.log(aster.fps.get(), aster.fps.getJsFps(), aster.fps.isJsFixed());
 ```
 
-*性能排查*：运行时设置 `ASTER_ACC2D_PROF=1` 可实时查看 `[PROF:layer_comp]`、`[PROF:scroll_win]`、`[PROF:aster_cache]` 与 `[PROF:inc_patch]` 探针日志。
+*性能排查*：运行时设置 `ASTER_ACC2D_PROF=1` 或打开内置 DevTools（`--devtools` / `F12` / `--inspector`，见 [Remote Inspector API](../graphics/remote-inspector.md)）可实时查看 `[PROF:layer_comp]`、`[PROF:scroll_win]`、`[PROF:aster_cache]` 与 `[PROF:inc_patch]` 指标。

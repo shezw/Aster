@@ -31,14 +31,15 @@ flowchart TD
 
 | 目录 | CMake 目标 | 职责 |
 | --- | --- | --- |
-| `src/core/`、`src/resource/` | `aster` | 实例生命周期、预算分配器、单调时钟定时器、延后队列、`aster_pump`、目录与 `.astp` ZIP 流式读取、WHATWG URL/IDNA。 |
+| `src/core/`、`src/resource/` | `aster` | 实例生命周期、预算分配器、单调时钟定时器、统一 DFPS 帧节拍器、7 模块媒体 ABI v1（`media.c` 及可选整数 `audio_mixer.c`）、延后队列、`aster_pump`、目录与 `.astp` ZIP 流式读取、WHATWG URL/IDNA。 |
 | `src/net/`、`src/emb/` | `aster` *（可选）* | 有界 HTTP/1.1（`llhttp`）、WebSocket、Mbed TLS、HTTP 磁盘缓存；标准化 `aster.emb` 嵌入式能力桥接与无锁 `AsterRing` SPSC 环形缓冲。 |
 | `src/html/`、`src/dom/`、`src/xml/` | `aster_html` | 增量 UTF-8 HTML5 分词与建树、DOM/Shadow DOM/Range/表单控件、可选 Expat XML DOM；不依赖 JS 引擎。 |
-| `src/css/` | `aster_css` | 分词解析、选择器匹配、层叠（`@layer`/`@container`/`@media`/`@supports`）、CSS 变量、样式复用、局部失效、过渡与 WAAPI。 |
+| `src/css/` | `aster_css` | 分词解析、精确 `RuleMap` + 祖先 Bloom 选择器匹配、层叠（`@layer`/`@container`/`@media`/`@supports`）、CSS 变量、样式复用、细粒度失效、Transforms L2（`rotate`/`scale`）、过渡与 WAAPI。 |
 | `src/script/` | `aster_script` + `aster_pbt_natv` | 适配版 QuickJS、DOM/CSSOM/Web/`aster.emb` 绑定、ES Module 图与 `importmap`、`.astbc` 字节码钩子、Kernel SLOT ABI v1、PBT 原生发射器。 |
-| `src/text/`、`src/image/` | `aster_text`、`aster_bitmap` | 字体流式读取（`FreeType`）、复杂脚本整形（`HarfBuzz`）、Unicode BiDi（`ICU`）、断行（`libunibreak`）、`.astf` 静态字体；PNG/JPEG/WebP 流式解码。 |
+| `src/text/`、`src/image/` | `aster_text`、`aster_bitmap` | 字体流式读取（`FreeType`、OS 无关 `AsterFontStream`、内嵌 8.9 KiB Noto Sans ASCII 回退字体）、复杂脚本整形（`HarfBuzz`）、Unicode BiDi（`ICU`）、断行（`libunibreak`）、`.astf` 静态字体；PNG/JPEG/WebP 流式解码。 |
 | `src/geometry/`、`src/canvas/`、`src/svg/`、`src/graphics/` | `aster_geometry`、`aster_canvas`、`aster_graphics` | 路径几何、Canvas 2D 状态与绘制、内联/外部 SVG、统一保留场景、`acc2d.h` 分发、Cairo/Pixman 与 ThorVG 适配层。 |
-| `src/view/` | `aster_view` | 块/行内/Flex/Grid/Table/Float 布局、`position: sticky`、滚动、原生表单控件、命中测试、Layer Compositor、`--aster-*` 缓存与多区域脏区追踪。 |
+| `src/view/` | `aster_view` | 块/行内/Flex/Grid/Table/Float 布局、`position: sticky`、滚动、釉白/天目原生表单与选择器、`<audio>`/`<video>` 原生控件、宿主 IME 与 2D 空间焦点、命中测试、Layer Compositor、`--aster-*` 缓存与多区域脏区追踪。 |
+| `src/inspector/` | `aster_inspector` *（可选）* | 编译期可裁剪（默认 `ASTER_INSPECTOR_ENABLE=OFF`）的零依赖 Remote Inspector 协议、64 帧结构化 `ASTER_ACC2D_PROF` 环、内置 Web DevTools 与双窗口本地 DevTools 桥接。 |
 
 ## 决定引擎形态的三条硬不变量
 

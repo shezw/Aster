@@ -1,35 +1,123 @@
-# 开发蓝图（工作草案）
+# 开发蓝图与已交付里程碑
 
 [English](../roadmap.md) | 简体中文
 
-> **说明**：本页为持续演进的 L1 路线草案。所有条目均聚焦于 **Aster 运行时内核层**——具体芯片驱动与操作系统移植属于下游宿主/卫星层职责，Aster 负责提供厂商无关的 C11 接入契约与核心加速能力。
+> **定位说明**：本文记录 **Aster 运行时内核层** 的 **历史已交付重要里程碑（含实现规格与实测验证结果）** 以及 **后续演进路线**。具体芯片驱动与操作系统移植归属下游宿主/卫星仓库，Aster 内核专注提供厂商无关的 C11 契约与核心加速能力。
 
-## Short-term（近期）
+---
 
-- **嵌入式能力桥接生态与实机验证**：基于已落地的 `aster.emb` + `AsterRing` 标准化桥接协议，持续补齐 RTOS 与嵌入式 Linux 卫星仓的真实板级 Provider、硬件在环验证与开发工具链。
-- **音视频媒体管线**：补齐标准 `<audio>` / `<video>` DOM、播放状态机与 `TextTrack`，通过厂商无关的 C11 解码器/音频输出 Provider 契约对接软解或硬件 VPU，解码帧直连合成器 `DirectTextureLayer` 零拷贝上屏。
-- **二进制加速体系收敛**：将 `PBT`（`CSSB`、`JSB`、`PBTB`，并将 `NATV` 发射器从 ARM32/ARM64 扩展至 RISC-V 与 x86_64）、Kernel **SLOT ABI v1**（`.astb`）、`.astbc` 字节码与 `.astf` 静态位图字体收敛为统一稳定的构建工具链与接口规范。
-- **2D 渲染与增量管线深化**：完善 `acc2d.h` 的异步 Command-List 批处理与 `A8` 遮罩卸载；补齐多矩形脏区提交（Multi-rect Damage），避免屏幕远距离局部更新被合并成整屏重绘。
-- **嵌入式交互与工程集成体验**：加固宿主 IME/剪贴板契约，补齐面向旋钮、遥控器与实体按键的空间焦点导航（D-Pad / Spatial Focus），并提供标准 CMake `install()` / `find_package(Aster)` 分发与预置裁剪 Profile。
+## 已交付里程碑（历史成果、实现规格与验证结果）
 
-## Mid-term（中期）
+### 总览矩阵
 
-- **GPU 硬件加速后端接入**：在 Layer Compositor 抽象下引入统一的 GPU 2D 合成与光栅通道（GLES / Vulkan），优先卸载多层合成、高斯模糊、`backdrop-filter`、阴影与圆角裁切等瓶颈。
-- **DFPS（动态帧率分级与统一节拍器）**：合入按场景自适应的动态帧率分级与统一 Pacer，在静息画面、常规交互与高帧动效之间平衡流畅度与功耗。
-- **Native 组件补齐**：补全内建原生表单控件与 `aster.ui` 标准组件能力（更丰富的选择器、可定制主题与嵌入式常用交互控件），降低设备应用对重型前端 UI 框架的依赖。
-- **轻量远程调试与剖析协议（Remote Inspector）**：在 `Meditation` 基础上提供面向无屏/远端设备的远程调试协议，实时查看 DOM/样式、合成器分层、显存/堆预算与逐帧性能探针（`ASTER_ACC2D_PROF`），兼顾开发者与 AI 辅助调优。
-- **现代 Web 补充**：补齐 `SubtleCrypto` / `crypto.randomUUID()` 以及结构化无障碍语义树导出接口。
+| 里程碑 | 实现范围与核心头文件 / 产物 | 核心验证结果 |
+| --- | --- | --- |
+| **M1 · 核心运行时、硬内存预算与现代 Web 基座** | 零 OS 纯 C11 内核（`aster.h`）、HTML5/DOM/Shadow DOM/XML、CSS Grid/Flex/Table/WAAPI、适配版 QuickJS ES2022+、Cairo/ThorVG 双 CPU 后端、FreeType/HarfBuzz/ICU BiDi、Canvas 2D、SVG、`NET_ENABLE`（HTTP/1.1、WS、Mbed TLS、SQLite 磁盘缓存、IndexedDB）、`Meditation` | 同平台冷启动快 **12×–15×**（`24.9–25.3 ms` vs WebKit `310.1 ms` / Blink `387.3 ms`）、峰值 RSS 低 **26×–37×**（`21.8–26.7 MiB` vs Blink `694 MiB`）；CSS 遮罩 WPT **168/168（100%）**、WAAPI WPT **193/198**、Shadow Parts **146/180** + **7/7** 零差像素参考；6 可控应用 **48/48**；100 真实公网站 × 4 配置共 **400 站次 0 崩溃 / 0 挂死** |
+| **M2 · Layer Compositor、`--aster-*` 策略对齐与 `acc2d.h` v1** | 四类原生层（`SolidColorLayer` 0 B VRAM、`ContentLayer`、`DirectTextureLayer`、`ScrollWindowLayer`）、Layout.1/2/3 增量修补、非继承 `--aster-*` 策略 CSS、`acc2d.h` v1（扩展混合模式/色彩矩阵/A8 遮罩/2.5D 透视/硬件 JPEG&PNG 解码/硬件光标/异步批处理/多矩形脏区提交） | Cairo 与 ThorVG 双后端逐像素一致；ThorVG 与 Canvas2D 整数 `fillRect` 接入 `acc2d` 快路径；8 阶段 `ASTER_ACC2D_PROF` 探针全链路覆盖；RK3506 毛玻璃 / 2.5D 透视 / Hero FLIP 专项优化验证通过 |
+| **M3 · 标准化嵌入式桥接（`aster.emb`）、零 RMW `AsterRing` 与 `AsterSyncOps`** | `emb.h`、`ring.h`、`aster.h`（`AsterSyncOps`）、15 类标准外设域 + `custom(ns)`、按域编译裁剪（`<aster/emb_config.h>`）、`aster-emb.d.ts`、32 位零 RMW SPSC 环形缓冲（`Overwrite`/`DropNew`/`Backpressure`、`I24Le`）、宿主自有不透明锁（`MUTEX`/`FAST`/`RW`） | 宿主 Release 与 Debug ASan/UBSan（`aster_sync`、`aster_emb_core`、`aster_emb_ring`、`aster_emb_script`）全通过，`EMB_ENABLE=OFF` 零符号；双核 MCU 实机验证：**ESP32-S3**（零 `s32c1i` PSRAM RMW）与 **BK7258**（零 `ldrex/strex/ldaex/stlex` PSRAM RMW，内部 SRAM 自旋锁段 + 双核音频 AEC/NS 环形管线） |
+| **M4 · 二进制加速体系收敛（`.astp` / `.astbc` / SLOT / `.astf` / PBT）** | 统一二进制头与 SHA-256 失败闭合校验：`.astp`、`.astbc`（`ASBC`）、Kernel SLOT ABI v1（`.astb`）、`.astf`（`ASTF_FLAG_HAS_SHA256`）与 PBT（`CSSB`/`JSB`/`PBTB` + **五架构 PIC `NATV`**：`arm64`/`arm32`/`x86_64`/`riscv64`/`riscv32`），统一 `tools/aster_accel.py` 工具链 | 嵌入式 Linux `.astbc`（`191 KiB` React 应用）：JS 冷加载 **`328.4 ms → 43.1 ms`（提速 7.6×）**、整页加载 **`-76.8%`**、首帧堆峰值 **`-352 KiB`**；`aster_pbt_wire` / `aster_pbt_natv` / `aster_accel_toolchain` 全通过；前端工具链与脚手架独立发布于 npm（`shezw/aster-tools`） |
+| **M5 · 釉白/天目 Native UI 与模块化 7 模块媒体 ABI v1** | Porcelain 釉白 & Tenmoku 天目暗黑主题、原生 2D SV+Hue 取色器/日历/月份网格/日期时间/iOS 3D 滚轮时间选择器、竖屏 Bottom Sheet / 横屏 Right Drawer、语义化 `aster.ui.toast`、不透明弹层局部重绘快路径；`media.h` 7 大独立模块、`USE_{AUDIO,VIDEO}_SOLUTION`（`NONE`/`TINY`/`MID`/`FULL`）、零分配整数 `AsterAudioMixer`（`audio_mixer.h`） | `aster_media_e2e`（7 模块协同、原生 `<audio/video controls>` 点击/拖拽/反向同步、抗锯齿圆角打洞、全屏顶层与播完复播）与 `aster_audio_mixer`（4 组：PCM 混音、饱和截断、IMA-ADPCM 精度、Ring+SRC）在 `-Wall -Wextra -Wpedantic -Werror` 下全通过 |
+| **M6 · 标准 CMake 分发、宿主 IME/剪贴板与空间焦点导航** | 可重定位 `install()` / `find_package(Aster)` 导出 `Aster::*` 目标（`cmake/AsterConfig.cmake.in`、`runtime/install.cmake`）、5 档预置裁剪 Profile（`-DASTER_PROFILE=CUSTOM\|MCU_MINIMAL\|EMBEDDED_LITE\|EMBEDDED_UI\|DESKTOP_FULL`）、`AsterImeState`（10 类用途）与 `clipboard_read_text`（64 KiB 上限）、2D 空间/十字键/旋钮焦点导航（`ASTER_NAV_SPATIAL`、`ASTER_INPUT_CAP_ROTARY`） | 双后端 `aster_ime_clipboard_{cairo,thorvg}` 与 `aster_spatial_focus_{cairo,thorvg}` 全通过；独立树外 CMake 配置/编译/测试验证通过 |
+| **M7 · 可裁剪 Remote Inspector、双窗口本地自托管 DevTools 与引擎深化** | 编译期开关 `ASTER_INSPECTOR_ENABLE`（默认 `OFF`）、12 协议域 JSON-RPC 2.0 内核（`inspector.h` + `Inspector.aiSnapshot`）、64 帧结构化 `ASTER_ACC2D_PROF` 环、宿主堆预算隔离、内置 Web DevTools（`GET /`、WS/NDJSON/UDS/stdio）、**纯 Aster 自托管双窗口本地 SDL DevTools**（`--devtools`/`F12`，零传图）、`tools/aster_inspect.py`；CSS `RuleMap` + 祖先 Bloom 缓存、CSS Transforms L2（`rotate`/`scale`）、FOUC 抑制、`Intl.Segmenter`、**8.9 KiB** 内嵌 Noto Sans ASCII 回退字体、`AsterFontStream`、内建 DNS Profile（`SYSTEM`/`GLOBAL`/`APAC`）+ 系统 CA 自动加载 + 代理继承 | `aster_inspector_disabled` 审计确认 `OFF` 态零编译零符号；`aster_inspector_unit_test` 与 `tests/remote_inspector.py` 覆盖 TCP/WS/UDS/stdio 及 Cairo/ThorVG 双后端全通过；`ASTER_NOMEM` 时交互式 DevTools 保活以支持现场 OOM 排查；消除重型站点多秒级样式刷新卡顿 |
+| **M8 · 动态帧率分级（DFPS）与统一帧节拍器** | 9 档离散帧率（`0, 1, 5, 10, 30, 60, 90, 120, MAX`，默认 `60`，编译上限 `ASTER_MAX_FPS` 默认 `120`），统一锁定 CSS 动效、平滑滚动、UI 动效、`ResizeObserver` 与 JS `rAF`；`ASTER_FIXED_JS_FRAMES` 固定锁、`AsterFpsObserver`、`AsterFrameMetrics`、`globalThis.aster.fps`、环境变量（`ASTER_FPS`）与 CLI（`--fps` / `--fixed-js-fps` / `--deny-script-fps`） | 双后端 `aster_dfps_{cairo,thorvg}` 覆盖档位钳位、变更回调、rAF 跟随/锁定、`0 FPS` 停帧保活（输入与定时器持续响应）、视图动效门控、遥测指标与环境变量解析全通过 |
 
-## Long-term（远期）
+---
 
-- **3D 变换与 3D 合成管线**：在中期 GPU 后端与合成器已预留的 4×4 变换属性树边界之上，落地 CSS 3D（`perspective`、`preserve-3d`）与空间图层排序合成。
+### 各里程碑实现规格与验证明细
+
+#### M1 · 核心运行时、硬内存预算与现代 Web 基座
+- **实现规格**：
+  - 零 OS 依赖的 C11 平台契约（`AsterPlatform`）、单所属线程事件循环（`aster_pump` / `aster_pump_for`）、实例硬堆上限（`AsterConfig.memory_limit` 默认 `8 MiB`，支持 `reserved_bytes` 扣减静态/栈占用），所有第三方库动态分配统一路由至 Aster 实例分配器。
+  - 自研 HTML5 分词/建树、DOM、Shadow DOM（`attachShadow`、声明式影子树、`ElementInternals`、`CustomStateSet`、Popover API）、Custom Elements、可选 Expat XML DOM、CSS 级联（`@layer`、`@container`、`@media`、`@supports`、CSS Nesting、Selectors L4、OKLab/OKLCH、`filter`/`backdrop-filter`、`box-shadow`、`conic-gradient`、Text Decoration L3/4、Transitions & WAAPI）、Block/Inline/Flex/Grid/Table/Float/`position: sticky` 布局、Canvas 2D（含 `Path2D`、`toDataURL`/`toBlob`）、内联/外部 SVG、适配版 QuickJS（ES2022+、ESM + `importmap`、WHATWG Streams）、共享 FreeType/HarfBuzz/ICU BiDi/libunibreak、PNG/JPEG（EXIF）/WebP、可选 `NET_ENABLE`（HTTP/1.1 `llhttp`、WebSocket、Mbed TLS、SQLite HTTP 磁盘缓存、`localStorage`/`IndexedDB`），以及无屏 `Meditation` 与 `--console`。
+- **验证结果**：
+  - **跨引擎冷热启动与内存基准**（`800×480`，20 / 200 行交互列表，`0 ms` 本地延迟）：macOS 冷启动 **`24.9–25.3 ms`**（较 WebKit `310.1 ms` 快 **12×**、较 Blink `387.3 ms` 快 **15×**）；热启动 macOS **`16.9 ms`** / Linux **`8.3–8.5 ms`**（**`0`** 次 HTTP 回源）；峰值 RSS **`21.8–26.7 MiB`**（较 Blink `694.1–695.0 MiB` 低 **26×–37×**）；10× 列表规模热启动扩展比仅 **`1.24×–1.60×`**。
+  - **标准测试与可控应用**：CSS 遮罩 WPT **`168/168`（100%）**（macOS/Linux × Cairo/ThorVG 四配置全过）；Web Animations WPT **`193/198`**（追平 Blink，超过 WebKit `192/198`）；Shadow Parts WPT **`146/180`** + **`7/7`** 像素参考零差异；6 个可控应用 **`48/48`**（目录与 `.astp` 88 对状态画面逐像素一致，2,400 次代表操作首次有效反馈 P95 `≤ 100 ms`）。
+  - **100 个真实公网站稳定性验收**（`80` Dev + `20` 严格盲测 × `4` 配置 = **`400` 站次**）：全程 **`0` 崩溃 / `0` 挂死**；Dev 可达非单色渲染 **`98.6%`**（`72/73`）；非受阻多步骤交互全通 **`84.5%`**（`60/71`，Linux Cairo 稳态复验达 **`88.6%`**）；未调优盲测全通 **`58.8%`**（`10/17`）。
+
+#### M2 · Layer Compositor、`--aster-*` 策略对齐与 2D 硬件加速（`acc2d.h`）
+- **实现规格**：
+  - 内核 `ViewLayerList` 提供四类原生层（0 字节显存 `SolidColorLayer`、`ContentLayer`、`DirectTextureLayer`、`ScrollWindowLayer`），配合持久化 ViewTree 增量修补（Layout.1 隐式重排边界、Layout.2 约束键子树缓存、Layout.3 原地 DrawTree 修补与局部特效脏区）。
+  - 严格非继承（`declared_only`）的 `--aster-*` 策略 CSS（`--aster-xscroll/yscroll`、`--aster-container`、`--aster-element`、`--aster-layer`、`--aster-isolation`、`--aster-cache-budget`、`--aster-overscan`、`--aster-prefetch`、`--aster-scroll-policy`、`--aster-surface`）。
+  - `include/aster/acc2d.h` v1：反转表面所有权（`alloc_surface`）、显式 `CLEAN`/`CPU_DIRTY`/`HW_DIRTY` Cache 域、Immediate / Queue+Fence / Command-List 三种执行模式、扩展混合模式（`PLUS_LIGHTER`/`SCREEN`/`MULTIPLY`）、`color_matrix()`、`mask_blit()`（A8 遮罩圆角毛玻璃）、`persp_blit()`（2.5D 透视四边形与 Hero FLIP）、`decode_image()`（JPEG/PNG 硬件解码卸载）、`set_cursor()`（硬件光标平面与双矩形 save-under 回退）、多矩形脏区提交（最多 8 个脏区），以及 ThorVG 与 Canvas 2D 整数 `fillRect` 的 `acc2d` 接入。
+- **验证结果**：
+  - Cairo 与 ThorVG 双后端像素一致回归（`aster_view_aster_hints_*`）、RK3506 毛玻璃 / 2.5D 透视 / Hero FLIP 专项优化验证，以及 `ASTER_ACC2D_PROF` 8 阶段实时性能计数覆盖。
+
+#### M3 · 标准化嵌入式桥接（`aster.emb`）、零 RMW `AsterRing` 与平台同步契约（`AsterSyncOps`）
+- **实现规格**：
+  - `include/aster/emb.h` 与 `ring.h`：4 类 L0 原语（异步 Promise + 零 Promise `callSync` 同步快路径、合并 `snapshot()` 状态、强类型 `on()` 事件、无锁 SPSC `AsterRing`），覆盖 15 类标准外设域（`ble`、`bt`、`wlan`、`uart`、`i2c`、`spi`、`gpio`、`pwm`、`adc`、`kv`、`storage`、`display`、`input`、`power`、`imu`）+ 一等 `custom(ns)` 扩展，支持按域 CMake 裁剪（`<aster/emb_config.h>`）与单一 Schema TypeScript 声明（[`docs/api/aster-emb.d.ts`](../api/aster-emb.d.ts)）。
+  - 零 RMW 32 位 `AsterRing`（单写者 load/store `_Atomic uint32_t` 索引、2 的幂容量、无撕裂 `Overwrite`/`DropNew`/`Backpressure` 策略、3 字节紧致 `I24Le` 节省 25% 内存、零 GC `drainInto`）。
+  - 平台委托同步契约 `AsterSyncOps`（`MUTEX`/`FAST`/`RW` 宿主自有不透明锁句柄，支持 `FAST`/`RW → MUTEX` 自动降级与缺锁时失败闭合钳位 `parallel_workers=1`；绝不在 `struct Aster` / 外部 PSRAM 内嵌锁状态）。
+- **验证结果**：
+  - 宿主 Release 与 Debug ASan/UBSan（`aster_sync`、`aster_emb_core`、`aster_emb_ring`、`aster_emb_script`）全通过，`EMB_ENABLE=OFF` 时零符号编入。
+  - 双核 MCU 实机验证：**ESP32-S3**（Xtensa LX7，确认 `0` 条 PSRAM `s32c1i` RMW 指令）与 **BK7258**（Cortex-M33，确认 `0` 条 PSRAM `ldrex/strex/ldaex/stlex` RMW 指令，内部 SRAM 自旋锁段 + Core0/Core1 音频 AEC/NS 与 `AsterRing` + `emb-workbench` dBFS 遥测）。
+
+#### M4 · 二进制加速体系收敛（`.astp` / `.astbc` / SLOT / `.astf` / PBT）
+- **实现规格**：
+  - 收敛统一二进制头与 SHA-256 失败闭合校验（`src/core/pbt_wire.c`）：`.astp`（字体/加速产物 `STORE` + 文本 `DEFLATE`）、`.astbc`（`ASBC` QuickJS ROM 字节码）、Kernel **SLOT ABI v1**（`.astb` 静态 DOM 蓝图 + 16 字节紧致批量提交指令 + 零封装动作掩码）、`.astf`（带 `ASTF_FLAG_HAS_SHA256` 校验的静态位图字体），以及 **PBT**（`CSSB` 预展开级联表 + `JSB` 字节码 + 4 KB 对齐零重定位 PIC `NATV` 发射器，完整覆盖 **`arm64`、`arm32`、`x86_64`、`riscv64`、`riscv32` 五大架构**并支持 LP64/ILP32 双向交叉编译）；统一离线工具链入口 `tools/aster_accel.py`、`aster-compile-css`、`aster-compile-pbt`、`aster-compile-font`。
+  - 配套前端优化插件与项目脚手架独立发布于 npm（`shezw/aster-tools`：`@asteros/kernel-abi`、`@asteros/compiler-core`、`@asteros/optimizer`、`@asteros/plugin-vue`、`@asteros/plugin-react`、`create-aster-app`）。
+- **验证结果**：
+  - 嵌入式 Linux `.astbc` 实测（`191 KiB` React 应用，`LINES` 档）：JS 冷加载 **`328.4 ms → 43.1 ms`（提速 7.6×）**，整页加载 **`363.0 ms → 84.1 ms`（-76.8%）**，首帧堆峰值 **`-352 KiB`**。
+  - 核心 CTest `aster_pbt_wire`、`aster_pbt_natv`、`aster_accel_toolchain` 覆盖二进制线缆校验、五架构原生发射与离线打包全通过。
+
+#### M5 · 釉白/天目 Native UI 与模块化 7 模块媒体 ABI v1
+- **实现规格**：
+  - **Native UI（`src/view/ui_theme.h`）**：Porcelain 釉白与 Tenmoku 天目暗黑主题、由 `AsterFormFactor`（`--form-factor`）驱动的 `(pointer: coarse|fine)` / `(hover: none|hover)` 媒体查询、整框可点专用原生选择器（2D SV+Hue 取色器、7 列日历、4×3 月份网格、日期时间选择器、支持 1:1 跟手拖拽/惯性甩动/磁吸回弹的 iOS 3D 滚轮时间选择器）、竖屏 Bottom Sheet / 横屏 Right Drawer 自适应停靠、语义化 `aster.ui.toast`（`info`/`success`/`warning`/`error` 及可关闭按钮）、原生 `<audio controls>` / `<video controls>` 控件（含全屏顶层与缓冲动画），以及不透明弹层局部重绘快路径。
+  - **模块化媒体 ABI v1（`include/aster/media.h`、`audio_mixer.h`）**：7 大可独立注册 C11 Provider 模块（`AudioOut`、`AudioIn`、支持抗锯齿圆角 `DEST_OUT` 打洞的 `VideoOut`、多实例按优先级路由的 `Decoder`、`Camera`、`TTS`、`ASR`）、零拷贝 `AsterMediaByteSource` 流式打开钩子（`XIP` / `AsterRing` / HTTP Range）、编译期档位裁剪（`USE_AUDIO_SOLUTION` / `USE_VIDEO_SOLUTION` = `NONE`/`TINY`/`MID`/`FULL`，限定音轨上限 `0/1/4/16` 与视频表面上限 `0/1/4/8`），以及零堆分配/零浮点定率整数混音器 `AsterAudioMixer`（PCM S16LE + 4-bit IMA-ADPCM + `AsterRing` 线性重采样，MCU 约 2.5 KiB SRAM）。
+- **验证结果**：
+  - `aster_media_e2e` 覆盖 7 大模块协同、原生 `<audio/video controls>` 点击/拖拽/进度同步、抗锯齿圆角打洞与播完重播全通过。
+  - `aster_audio_mixer` 4 组测试（PCM 混音、16 位饱和、IMA-ADPCM 解码精度、无锁环 + 重采样）在 `-Wall -Wextra -Wpedantic -Werror` 下全通过。
+
+#### M6 · 标准 CMake 分发、宿主 IME/剪贴板与空间焦点导航
+- **实现规格**：
+  - 标准 CMake `install()` 与可重定位 `find_package(Aster)`（`cmake/AsterConfig.cmake.in`、`runtime/install.cmake`），导出规范 `Aster::*` 目标（`Aster::core`、`Aster::posix`、`Aster::html`、`Aster::css`、`Aster::script`、`Aster::graphics`、`Aster::text`、`Aster::view`、`Aster::posix_net`、`Aster::posix_storage`、`Aster::runtime`），由 `ASTER_ENABLE_INSTALL` 控制。
+  - 五档预验证裁剪 Profile（`-DASTER_PROFILE=CUSTOM|MCU_MINIMAL|EMBEDDED_LITE|EMBEDDED_UI|DESKTOP_FULL`，`runtime/profiles.cmake`），命令行显式 `-D<OPT>=ON|OFF` 始终优先覆盖 Profile 默认值。
+  - 宿主 IME 与剪贴板契约：`AsterImeState`（10 类 `AsterImePurpose` 软键盘意图、激活/组合态、光标与控件矩形）、去重 `AsterImeCallback`（`aster_view_ime_state` / `aster_view_set_ime_callback`），以及 `AsterPlatform.clipboard_read_text`（内核上限 64 KiB）与 `clipboard_write_text`。
+  - 嵌入式友好的 2D 空间 / 十字键 / 旋钮焦点导航：`ASTER_NAV_SPATIAL`、`aster_view_focus_move()`（`UP`/`DOWN`/`LEFT`/`RIGHT`/`NEXT`/`PREV`）、Linux evdev `ASTER_INPUT_CAP_ROTARY` 支持，自动触发 `:focus-visible` 并滚动入视口。
+- **验证结果**：
+  - 双后端 `aster_ime_clipboard_{cairo,thorvg}` 与 `aster_spatial_focus_{cairo,thorvg}` 在 `-Wall -Wextra -Wpedantic -Werror` 下全通过。
+
+#### M7 · 可裁剪 Remote Inspector、双窗口自托管本地 DevTools 与引擎深化
+- **实现规格**：
+  - **Remote Inspector 与内置 DevTools（`include/aster/inspector.h`，`ASTER_INSPECTOR_ENABLE` 默认 `OFF`）**：传输无关的纯 C11 JSON-RPC 2.0 内核，覆盖 12 个域（含 `Inspector.aiSnapshot` 单次 AI 复合诊断包、`DOM`、`CSS` 级联与样式表实时编辑、`Layers`、`Network` 实时在途瀑布、`Resources`/Sources 页面源码树、`Application`、与被测 8/16 MiB 实例堆完全隔离的 `Memory`、`Profiler` 64 帧结构化 `ASTER_ACC2D_PROF` 环、`Page` 推流/重载/导航、`Runtime`、`Input`、`Overlay`）；内置零依赖 Chrome 风格 Web DevTools（同端口服务 `GET /`、`GET /json`、RFC 6455 WS 与 NDJSON，支持 TCP/UDS/stdio）；**纯 Aster 自托管双窗口本地 SDL DevTools**（`--devtools` / `F12` / `Cmd+Opt+I`，零 PNG 传图、进程内 QuickJS 直连与主窗口原生盒模型/图层/脏区叠画）；零依赖 CLI 客户端 `tools/aster_inspect.py`；`ASTER_NOMEM` 时保活交互式 DevTools 会话以便现场排查 OOM。
+  - **引擎、字体与网络深化**：精确 CSS `RuleMap` 索引 + 祖先 Bloom 缓存 + 细粒度失效、CSS Transforms Level 2 独立属性 `rotate`/`scale`、inline-size 容器高度变化免全量失效、首屏渲染阻塞样式表 FOUC 抑制（`aster_view_render_blocked`）、`Intl.Segmenter`、内嵌 **8.9 KiB**（9,136 字节、106 字形）Noto Sans Regular ASCII 回退字体（`aster_text_add_builtin_font`）、OS 无关 `AsterFontStream` 与 `AsterViewConfig.register_host_fonts` 钩子（及 POSIX 可选系统字体注册）、原生顶部加载进度条与 `aster_resource_load_stats`、桌面交互模式系统 CA 自动加载与代理自动继承（回环绕过），以及内建 DNS Profile（`ASTER_DNS_PROFILE=SYSTEM|GLOBAL|APAC`）与故障切换。
+- **验证结果**：
+  - `aster_inspector_disabled` 自动审计确认关闭态下 `src/inspector/*` 不参与编译，产物零 `aster_inspector_*` / `aster_prof_*` 符号（传 `--inspector` 返回退出码 `2`）。
+  - `aster_inspector_unit_test` 与 `tests/remote_inspector.py` 端到端测试在 TCP、RFC 6455 WebSocket、Unix Domain Socket、stdio 及 Cairo/ThorVG 双后端下全部通过。
+
+#### M8 · 动态帧率分级（DFPS）与统一帧节拍器
+- **实现规格**：
+  - 9 档离散帧率（`ASTER_FPS_0`、`1`、`5`、`10`、`30`、`60`、`90`、`120`、`ASTER_FPS_MAX`，默认 `60`，编译上限 `ASTER_MAX_FPS` 默认 `120`），策略由宿主/OS 或应用层掌控，内核统一相位锁定 CSS 动效、平滑滚动、UI 覆盖层动效、`ResizeObserver` 与 JS `requestAnimationFrame`。
+  - 支持编译期/启动期/运行期锁定 JS rAF 帧率（`ASTER_FIXED_JS_FRAMES`）、OS 锁权开关（`allow_script_fps_control`）、`AsterFpsObserver` 同步回调、`AsterFrameMetrics` 活动度与分阶段耗时遥测、C 支撑的 `globalThis.aster.fps` 接口、POSIX 环境变量（`ASTER_FPS`、`ASTER_FIXED_JS_FRAMES`、`ASTER_ALLOW_SCRIPT_FPS`）与 CLI 参数（`--fps`、`--fixed-js-fps`、`--deny-script-fps`）；`0 FPS` 暂停周期性动效唤醒但保持输入与定时器即时响应。
+- **验证结果**：
+  - 双后端 `aster_dfps_{cairo,thorvg}` 完整验证档位解析/钳位、观察者回调、rAF 跟随与固定锁、`0 FPS` 停帧、视图动效门控、帧指标遥测及环境变量解析全通过。
+
+---
+
+## 后续演进路线
+
+### Short-term（近期）
+
+- **真实板级卫星生态与硬件在环验证**：基于已收敛的 `aster.emb` + `AsterRing`、**Media ABI v1**（ALSA/TinyALSA/I2S、硬件 VPU/MPP/FFmpeg 解码器、V4L2/DVP 摄像头）、`acc2d.h` 芯片驱动与 DFPS 实机功耗/延迟剖析，持续补齐 RTOS 与嵌入式 Linux 卫星仓的真实板级 Provider。
+- **现代 Web 兼容与 100 站发布门槛收口**：收口剩余真实站点视觉/控件差异与重型 SPA 单轮调度预算；补齐 `SubtleCrypto` / `crypto.randomUUID()` 以及结构化无障碍语义树导出接口。
+- **GPU 硬件加速后端（一期：2D 合成卸载）**：在 Layer Compositor 抽象下引入统一的 GPU 2D 合成与光栅通道（GLES / Vulkan），优先卸载多层合成、高斯模糊、`backdrop-filter`、阴影与圆角裁切等瓶颈。
+
+### Mid-term（中期）
+
+- **GPU 矢量光栅与高级特效**：将 GPU 后端扩展至矢量路径细分/光栅化、硬件加速 `Canvas 2D` / `OffscreenCanvas` 与多通道滤镜图。
 - **二进制签名与差分热更新**：完善 PBT 规范已预留的 `Ed25519` 签名校验，以及面向 `.astp` / `.pbt` 的差分增量更新与可回滚热重载机制。
-- **GPU 矢量与轻量化 WebGL 探索**：面向复杂仪表盘、地图与空间 HMI 场景，探索 GPU 路径光栅化与受控 WebGL 子集。
-- **跨框架开放静态化生态**：将 SLOT ABI、`--aster-*` 与 PBT 演进为面向主流前端框架及 AI 代码生成工具的开放中间契约。
+- **Remote Inspector 嵌入式传输与遥测扩展**：基于 `include/aster/inspector.h` 补齐 MCU UART/USB-CDC/RTT 传输适配，并在 DevTools 中扩展 DFPS 与 Media ABI 实时遥测面板。
+
+### Long-term（远期）
+
+- **3D 变换与 3D 合成管线**：在 GPU 后端与合成器已预留的 4×4 变换属性树边界之上，落地 CSS 3D（`perspective`、`preserve-3d`）与空间图层排序合成。
+- **轻量化受控 WebGL 子集**：面向复杂仪表盘、座舱与空间 HMI 场景，探索受内存预算约束的 WebGL 子集。
+- **跨框架开放静态化生态**：将 SLOT ABI、`--aster-*`、PBT 与配套前端构建工具（`shezw/aster-tools`）演进为面向主流前端框架及 AI 代码生成工具的开放中间契约。
+
+---
 
 ## 未决事项（Undecided）
 
-- **Web Workers**：目前尚未形成明确态度（未决）。多核嵌入式 Linux 场景下可选编译开关（`WORKER_ENABLE`）有一定生态与防阻塞价值，但单核/极小内存 MCU 更适合通过 C 层异步 Provider 承担重计算。
+- **Web Workers**：目前尚未形成明确态度（未决）。多核嵌入式 Linux 场景下可选编译开关（`WORKER_ENABLE`）有一定生态与防阻塞价值，但单核/极小内存 MCU 更适合通过 C 层异步 Provider 与 `AsterRing` 承担重计算。
 
 ## 暂未规划与明确非目标
 

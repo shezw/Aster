@@ -33,6 +33,7 @@ Aster 的全部运行时第三方依赖均在 [runtime/dependencies.json](../../
 | **llhttp** | `9.4.4` | 生成的 C HTTP/1.1 解析器，HTTP 与 WebSocket 握手共用，零隐式堆分配。 | `NET_ENABLE` | [licenses/llhttp/LICENSE](../../licenses/llhttp/LICENSE) (MIT) |
 | **Mbed TLS** | `4.1.2` | TLS 客户端与 TF-PSA-Crypto；PSA 状态实例隔离、Aster 分配器、显式 CA/时钟/熵。 | `TLS_ENABLE` | [licenses/mbedtls/LICENSE](../../licenses/mbedtls/LICENSE) (Apache-2.0 / GPL-2.0-or-later) |
 | **Unicode 数据** | WHATWG / UCD | URL IDNA/属性表与 HTML 命名实体数据。 | 内置 | [licenses/unicode/LICENSE](../../licenses/unicode/LICENSE) (Unicode-3.0) |
+| **Noto Sans（ASCII 子集）** | Regular（106 字形，8.9 KiB） | 内嵌最小回退字体（`src/text/builtin_font.c`，由 `tools/subset_fallback_font.py` 生成）。 | `ASTER_BUILD_GRAPHICS` | SIL Open Font License 1.1 |
 
 ## 系统外部库与再分发说明
 

@@ -17,12 +17,12 @@ Aster documentation is intentionally split into two tracks:
 | [Compositor & `--aster-*` Extensions](compositor-and-extensions.md) | Core Layer Compositor (`SolidColorLayer` / `ContentLayer` / `DirectTextureLayer` / `ScrollWindowLayer`) and policy-enforced `--aster-*` alignment. |
 | [Modern Web Coverage & Benchmarks](web-coverage.md) | Source-verified HTML/CSS/DOM/JS/Canvas/SVG/Network/Intl coverage, startup & RSS comparisons vs Blink/WebKit, and explicit boundaries. |
 | [Dependencies & Trimming](dependencies.md) | Pinned third-party runtime dependencies, upstream trimming policies, and `licenses/{lib}/LICENSE` compliance map. |
-| [Roadmap (Draft)](roadmap.md) | Working Short / Mid / Long-term roadmap, open undecided topics, and explicit non-goals. |
+| [Roadmap & Delivered Milestones](roadmap.md) | Historical delivered milestones with implemented specifications & verification results, plus Short / Mid / Long-term roadmap and non-goals. |
 
 ## API Quick Reference (`N × M`)
 
 Go to the [API Reference Index](api/README.md) or jump straight to your domain:
 
 - **Web Developers**: [DOM/CSS/Layout](api/web/dom-css-layout.md) · [Canvas 2D](api/web/canvas-2d.md) · [SVG](api/web/svg.md) · [Network & Storage](api/web/network-storage.md) · [`aster.emb` JS & `AsterRing`](api/web/emb-js.md) · [`--aster-*` & LLM Cheat Sheet](api/web/aster-extensions.md)
-- **Embedded & Host Integration**: [Core & Platform](api/embedded/core-platform.md) · [Document, Script, View & Input](api/embedded/document-script-view.md) · [`aster.emb` & `AsterRing` C Providers](api/embedded/emb-provider.md) · [Network & Storage Providers](api/embedded/network-storage-providers.md) · [Binary Acceleration Hooks](api/embedded/binary-acceleration.md) · [CMake Build Profiles](api/embedded/cmake-profiles.md)
-- **Graphics Adapters**: [2D Hardware Acceleration (`acc2d.h`)](api/graphics/acc2d-abi.md) · [Unified Scene & Backends](api/graphics/scene-backends.md) · [Meditation Capture & Console](api/graphics/meditation-capture.md)
+- **Embedded & Host Integration**: [Core & Platform](api/embedded/core-platform.md) · [Dynamic FPS (DFPS)](api/embedded/dynamic-fps.md) · [Document, Script, View & Input](api/embedded/document-script-view.md) · [`aster.emb` & `AsterRing` C Providers](api/embedded/emb-provider.md) · [Modular Media ABI v1](api/embedded/media-abi.md) · [Network & Storage Providers](api/embedded/network-storage-providers.md) · [Binary Acceleration Hooks](api/embedded/binary-acceleration.md) · [CMake Build Profiles](api/embedded/cmake-profiles.md)
+- **Graphics Adapters**: [2D Hardware Acceleration (`acc2d.h`)](api/graphics/acc2d-abi.md) · [Unified Scene & Backends](api/graphics/scene-backends.md) · [Meditation Capture & Console](api/graphics/meditation-capture.md) · [Remote Inspector & DevTools](api/graphics/remote-inspector.md)

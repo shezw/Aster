@@ -18,7 +18,7 @@ All runtime calls must run on the instance's **owner thread**. No POSIX, SDL, or
 | `file_mmap_ro` / `file_munmap` | Opt. | Read-only file mapping for demand-paged binary bundles (PBT); leave `NULL` on platforms without OS `mmap`. |
 | `wall_time_ms` / `timezone_offset_minutes` | Opt. | Real wall clock & local UTC offset (minutes west of UTC) for `Date` and TLS certificate validity. |
 | `random_bytes` | Opt.\* | CSPRNG output. **Required** for TLS handshakes, Expat XML hash salt, and `crypto.getRandomValues()`. |
-| `clipboard_write_text` | Opt. | Plain-text UTF-8 clipboard write hook. |
+| `clipboard_write_text` / `clipboard_read_text` | Opt. | Plain-text UTF-8 clipboard write and bounded read hooks (core caps paste reads at 64 KiB; return `ASTER_LIMIT` with `*length` set to required bytes if capacity is too small). |
 | `device_pixel_ratio`, `screen`, `identity`, `platform_name` | Opt. | Display density, `window.screen`, User-Agent (`os`, `architecture`, `form_factor`, `device_family`), `navigator.platform`. |
 | `parallel_workers` / `parallel_for` | Opt. | Synchronous fork-join helper across host CPU cores (caller = worker 0); `NULL` runs single-threaded. |
 | `sync` (`AsterSyncOps`) | Opt.\* | Platform-owned synchronization primitives (`create`/`destroy`/`lock`/`unlock`, optional `try_lock`, `read_lock`/`read_unlock`). **Required** when `parallel_workers > 1`. |
@@ -51,6 +51,8 @@ cfg.policy = (AsterPolicy){
     .remote_to_local = false,
     .emb = true,
 };
+cfg.fps_tier = ASTER_FPS_60;             /* Discrete DFPS tier (0..120 or ASTER_FPS_MAX) */
+cfg.allow_script_fps_control = true;     /* Set false for OS-only FPS governance */
 cfg.disable_page_text_selection = true;  /* Ideal for touchscreen HMIs */
 cfg.user_agent_override = NULL;          /* Optional printable ASCII UA override (<= 255 B) */
 ```
@@ -65,7 +67,8 @@ cfg.user_agent_override = NULL;          /* Optional printable ASCII UA override
 | `aster_timer_start` / `aster_timer_cancel` | Monotonic one-shot (`interval_ns == 0`) or repeating host callbacks. |
 | `aster_pump` / `aster_pump_for` | Runs up to `max_tasks` (and optional `task_batch_ns` budget), drains microtasks and frame callbacks, and writes `next_delay_ns` (`UINT64_MAX` = idle). |
 | `aster_mount` | Mounts a local directory or `.astp`/`.zip` package once per instance. |
-| `aster_resource_open` / `read` / `seek` / `size` / `close` | Random-access resource reader (`seek` works on native files and ZIP `STORE` entries). |
+| `aster_set_fps_tier` / `aster_frame_metrics` / `aster_set_fps_observer` | Dynamic FPS tier control, activity/stage timing telemetry, and synchronous change callbacks. See [Dynamic FPS API](dynamic-fps.md). |
+| `aster_resource_open` / `read` / `seek` / `size` / `close` / `aster_resource_load_stats` | Random-access resource reader (`seek` works on native files and ZIP `STORE` entries) and live in-flight resource counters (`active`/`started`/`completed`). |
 | `aster_user_agent` / `aster_status_string` | Stable UA string (≤ 255 B; defaults to `Aster/<ver>` or `AsterConfig.user_agent_override`) and human-readable `AsterStatus` names. |
 
 ## Minimal Host Loop Example
