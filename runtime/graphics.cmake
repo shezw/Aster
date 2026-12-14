@@ -133,6 +133,7 @@ target_compile_definitions(aster_graphics PRIVATE ASTER_BACKEND_CAIRO=$<BOOL:${A
   ASTER_BACKEND_THORVG=$<BOOL:${ASTER_BACKEND_THORVG}>)
 target_compile_options(aster_graphics PRIVATE -Wall -Wextra -Wpedantic -Werror)
 set_target_properties(aster_graphics PROPERTIES C_EXTENSIONS OFF)
+include("${CMAKE_CURRENT_LIST_DIR}/gpu.cmake")
 if(SVG_ENABLE)
   include("${CMAKE_CURRENT_LIST_DIR}/svg.cmake")
 endif()

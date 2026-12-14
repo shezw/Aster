@@ -716,7 +716,7 @@ int main(int argc,char **argv)
         }
         else if (!strcmp(argv[i],"--backend") && i+1<argc) {
             const char *name=argv[++i];
-            if (!strcmp(name,"cairo")) backend=ASTER_CAIRO; else if (!strcmp(name,"thorvg")) backend=ASTER_THORVG; else return 2;
+            if (!strcmp(name,"cairo")) backend=ASTER_CAIRO; else if (!strcmp(name,"thorvg")) backend=ASTER_THORVG; else if (!strcmp(name,"gpu")) backend=ASTER_GPU; else return 2;
         } else return 2;
     }
     if(trace_region.width && !frame_trace)return 2;
@@ -739,7 +739,7 @@ int main(int argc,char **argv)
 #if ASTER_INSPECTOR_ENABLE
         "[--devtools] [--no-devtools] [--inspector tcp://host:port|unix://path|stdio] [--inspector-pause] "
 #endif
-        "[--meditation] [--entry path|URL] --backend cairo|thorvg [--viewport WxH] [--frames N | --run-ms N] [--replay-checkpoints directory] [--replay-click-targets selector ...] "
+        "[--meditation] [--entry path|URL] --backend cairo|thorvg|gpu [--viewport WxH] [--frames N | --run-ms N] [--replay-checkpoints directory] [--replay-click-targets selector ...] "
 #ifdef ASTER_DESKTOP_STORAGE
         "[--storage-profile file | --private-storage] "
 #endif

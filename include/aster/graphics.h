@@ -13,7 +13,7 @@ typedef struct AsterPath AsterPath;
 typedef struct AsterImage AsterImage;
 typedef struct AsterDrawNode AsterDrawNode;
 typedef struct AsterClip AsterClip;
-typedef enum { ASTER_CAIRO, ASTER_THORVG } AsterBackend;
+typedef enum { ASTER_CAIRO, ASTER_THORVG, ASTER_GPU } AsterBackend;
 typedef struct { uint8_t r, g, b, a; } AsterColor;
 /* CSS affine order: x'=a*x+c*y+e; y'=b*x+d*y+f. */
 typedef struct { float a, b, c, d, e, f; } AsterTransform;

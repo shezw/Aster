@@ -16,6 +16,9 @@ bool aster_backend_compiled(AsterBackend b)
 #if ASTER_BACKEND_THORVG
     case ASTER_THORVG: return true;
 #endif
+#if ASTER_BACKEND_GPU
+    case ASTER_GPU: return true;
+#endif
     default: return false;
     }
 }
@@ -28,9 +31,41 @@ static const AsterGraphicsBackend *backend_ops(AsterBackend b)
 #if ASTER_BACKEND_THORVG
     case ASTER_THORVG: return &aster_thorvg_backend;
 #endif
+#if ASTER_BACKEND_GPU
+    case ASTER_GPU: return &aster_gpu_backend;
+#endif
     default: return NULL;
     }
 }
+#if !ASTER_BACKEND_GPU
+bool aster_gpu_backend_compiled(AsterGpuBackendKind kind)
+{
+    (void)kind;
+    return false;
+}
+AsterStatus aster_gpu_device_create(AsterGpuBackendKind kind,
+                                    const AsterGpuConfig *config,
+                                    AsterGpuDevice *out_device)
+{
+    (void)kind;
+    (void)config;
+    if (out_device) memset(out_device, 0, sizeof(*out_device));
+    return ASTER_UNSUPPORTED;
+}
+void aster_gpu_device_destroy(AsterGpuDevice *device)
+{
+    if (device) memset(device, 0, sizeof(*device));
+}
+AsterStatus aster_graphics_set_gpu_device(AsterGraphics *graphics,
+                                          const AsterGpuDevice *device,
+                                          bool take_ownership)
+{
+    (void)graphics;
+    (void)device;
+    (void)take_ownership;
+    return ASTER_UNSUPPORTED;
+}
+#endif
 static AsterStatus new_node(AsterGraphics *g, AsterNodeKind kind, AsterDrawNode **out)
 {
     if (!out) return ASTER_INVALID;
@@ -192,6 +227,9 @@ void aster_graphics_destroy(AsterGraphics *g)
     while(remaining && remaining->owner!=a)remaining=remaining->domain_next;
     if(!remaining && (!domain->contexts || a!=domain->owner)){a->graphics=NULL;a->graphics_close=NULL;}
     if(!domain->contexts){
+#if ASTER_BACKEND_GPU
+        aster_gpu_detach_domain(domain);
+#endif
         aster_acc2d_detach_domain(domain);
         aster_pixels_close(domain);
         aster_free(domain->owner,domain);

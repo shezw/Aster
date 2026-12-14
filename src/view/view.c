@@ -1,6 +1,7 @@
 #include "document_selection.h"
 #include "prof_internal.h"
 #include "aster/acc2d.h"
+#include "aster/gpu.h"
 /* Aster | A S T E R | 2026-11-16
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "computed_store.h"
@@ -1294,6 +1295,11 @@ AsterStatus aster_view_set_accelerator(AsterView *v, const Aster2DAccelerator *a
 {
     if (!v || !v->graphics) return ASTER_INVALID;
     return aster_graphics_set_accelerator(v->graphics, accelerator);
+}
+AsterStatus aster_view_set_gpu_device(AsterView *v, const AsterGpuDevice *device, bool take_ownership)
+{
+    if (!v || !v->graphics) return ASTER_INVALID;
+    return aster_graphics_set_gpu_device(v->graphics, device, take_ownership);
 }
 AsterStatus aster_view_set_target_surface(AsterView *v, Aster2DSurface *surface)
 {

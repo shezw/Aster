@@ -89,6 +89,7 @@ int main(int argc, char **argv)
             const char *name=argv[++i];
             if (!strcmp(name,"cairo")) backend=ASTER_CAIRO;
             else if (!strcmp(name,"thorvg")) backend=ASTER_THORVG;
+            else if (!strcmp(name,"gpu")) backend=ASTER_GPU;
             else return 2;
         } else if (!strcmp(argv[i],"--frames") && i+1<argc) frames=(unsigned)strtoul(argv[++i],NULL,10);
         else if (!strcmp(argv[i],"--record") && i+1<argc) record=argv[++i];

@@ -133,6 +133,9 @@ AsterStatus aster_image_destroy(AsterImage *i)
     AsterImage **link = &i->graphics->images;
     while (*link != i) link = &(*link)->next;
     *link = i->next;
+#if ASTER_BACKEND_GPU
+    if (i->gpu_texture) aster_gpu_release_image(i->graphics, i);
+#endif
     if (i->bitmap) {
         if (i->hw_surface) aster_acc2d_free_owned_surface(i->hw_surface);
         aster_bitmap_release(i->bitmap);

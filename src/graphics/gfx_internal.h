@@ -3,6 +3,7 @@
 #ifndef ASTER_GFX_INTERNAL_H
 #define ASTER_GFX_INTERNAL_H
 #include "aster/graphics.h"
+#include "aster/gpu.h"
 #include "acc2d_internal.h"
 #include "raster.h"
 #include "blur.h"
@@ -83,6 +84,8 @@ struct AsterImage {
     bool opaque; /* True when every pixel has alpha == 0xFF (allows RGB24 SRC fast path). */
     AsterAcc2DOwnedSurface *hw_surface;
     bool hw_import_failed;
+    AsterGpuTexture *gpu_texture;
+    uint64_t gpu_texture_revision;
     bool persistent; /* Survives aster_graphics_clear_scene; owned by caller cache until graphics_destroy. */
 };
 struct AsterDrawNode {
@@ -139,6 +142,8 @@ typedef struct AsterGraphicsDomain {
     bool acc2d_group_in_use[2];
     unsigned acc2d_frame_depth;
     bool acc2d_active, acc2d_in_batch, acc2d_pending_hw;
+    AsterGpuDevice gpu_device;
+    bool gpu_attached, gpu_owned;
 } AsterGraphicsDomain;
 AsterStatus aster_graphics_recolor(AsterDrawNode *,bool stroke,AsterColor);
 AsterStatus aster_image_create_cpu(AsterGraphics *,uint32_t width,uint32_t height,AsterImage **out);
@@ -174,6 +179,9 @@ extern const AsterGraphicsBackend aster_cairo_backend;
 void aster_cairo_reset_surface(AsterGraphics *graphics);
 void aster_graphics_reset_surface(AsterGraphics *graphics);
 extern const AsterGraphicsBackend aster_thorvg_backend;
+extern const AsterGraphicsBackend aster_gpu_backend;
+void aster_gpu_detach_domain(AsterGraphicsDomain *domain);
+void aster_gpu_release_image(AsterGraphics *g, AsterImage *img);
 #ifdef __cplusplus
 }
 #endif
