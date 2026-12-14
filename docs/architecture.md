@@ -15,9 +15,11 @@ flowchart TD
     View --> Comp["Layer Compositor + --aster-* Policy"]
     View --> Text["Text: FreeType / HarfBuzz / ICU BiDi / .astf"]
     Comp --> Gfx["Unified C11 Scene (AsterGraphics)"]
-    Gfx --> Acc2D["Optional 2D HW Accelerator (acc2d.h)"]
+    Gfx --> GPU["Vendor-Neutral GPU (Metal / GLES / GL / Vulkan)"]
+    Gfx --> Acc2D["Optional 2D HW Offload (acc2d.h)"]
     Gfx --> CPU["CPU Backends: Cairo/Pixman or ThorVG"]
-    Acc2D --> Target["Host Pixel Surface / Scanout Target"]
+    GPU --> Target["Host Pixel Surface / Zero-Readback Present"]
+    Acc2D --> Target
     CPU --> Target
     JS --> Emb["aster.emb + AsterRing Bridge"] --> Providers["Host Peripheral Providers"]
     JS --> Net["HTTP/1.1 + WebSocket + TLS"] --> Transport["Host AsterNetTransport"]
@@ -37,7 +39,7 @@ Every subsystem under `src/` builds as a clean, composable CMake target so const
 | `src/css/` | `aster_css` | Tokenizer, parser, exact `RuleMap` + ancestor Bloom selector matching, cascade (`@layer`/`@container`/`@media`/`@supports`), variables, style reuse, fine-grained invalidation, Transforms L2 (`rotate`/`scale`), transitions/WAAPI. |
 | `src/script/` | `aster_script` + `aster_pbt_natv` | Adapted QuickJS lifecycle, DOM/CSSOM/Web/`aster.emb` bindings, ES module graph + `importmap`, `.astbc` bytecode lookup, Kernel SLOT ABI v1, PBT native emitters. |
 | `src/text/`, `src/image/` | `aster_text`, `aster_bitmap` | Font streaming (`FreeType`, OS-agnostic `AsterFontStream`, embedded 8.9 KiB Noto Sans ASCII fallback), complex shaping (`HarfBuzz`), Unicode BiDi (`ICU`), line break (`libunibreak`), `.astf` static bitmap fonts; PNG/JPEG/WebP streaming decoders. |
-| `src/geometry/`, `src/canvas/`, `src/svg/`, `src/graphics/` | `aster_geometry`, `aster_canvas`, `aster_graphics` | Path geometry, Canvas 2D state & paint, inline/external SVG, unified retained scene, `acc2d.h` dispatch, Cairo/Pixman and ThorVG adapters. |
+| `src/geometry/`, `src/canvas/`, `src/svg/`, `src/graphics/` | `aster_geometry`, `aster_canvas`, `aster_graphics` | Path geometry, Canvas 2D state & paint (including zero-Pixman GPU composite), inline/external SVG, unified retained scene, vendor-neutral `ASTER_GPU` backend (`Metal`/`GL`/`GLES`/`Vulkan` + `gpu_tess`), `acc2d.h` dispatch, Cairo/Pixman and ThorVG adapters. |
 | `src/view/` | `aster_view` | Block/Inline/Flex/Grid/Table/Float layout, `position: sticky`, scrolling, Porcelain & Celadon native controls/pickers, `<audio>`/`<video>` controls, Host IME & 2D spatial focus, hit testing, Layer Compositor, `--aster-*` cache, multi-region damage. |
 | `src/inspector/` | `aster_inspector` *(optional)* | Compile-gated (`ASTER_INSPECTOR_ENABLE=OFF` by default) zero-dependency Remote Inspector protocol, 64-frame structured `ASTER_ACC2D_PROF` ring, embedded Web DevTools SPA, and dual-window local DevTools bridge. |
 

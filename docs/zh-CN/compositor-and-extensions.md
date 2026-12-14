@@ -36,13 +36,16 @@
 - **显式升层控制（`--aster-layer: force | none`）**：无 `z-index` 的高频小浮标可强制独立成层；大量静态定位装饰块可强制禁升层省显存。
 - **静态底板缓存（`--aster-element: static`）**：将复杂静态渐变或大面积背景外壳持久缓存，跨场景重建零重绘。
 
-## 厂商无关 2D 硬件卸载（`acc2d.h`）
+## 厂商无关 GPU 后端（`gpu.h`）与 2D 硬件卸载（`acc2d.h`）
 
-Layer Compositor 通过 `include/aster/acc2d.h` 将纯色填充、位图拷贝、预乘 Alpha 混合、缩放混合、A8 遮罩填充、模糊与显示翻页卸载给 2D 硬件加速驱动。任意硬件不支持的边缘情况或小于面积阈值的微操作都会自动同步 Cache 域并回退 Cairo/ThorVG，驱动侧零软件模拟负担。
+在统一的 `AsterGraphics` 场景图之下，Aster 提供两条互补的硬件加速路径：
+- **GPU 后端（`ASTER_GPU`，`include/aster/gpu.h`）**：覆盖 **Metal**、**OpenGL ES 3.0**、**OpenGL 3.3 Core**、**Vulkan 1.1+**（内置 7 模块 SPIR-V 1.0）与自定义 RHI（`ASTER_GPU_CUSTOM`），硬件加速解析圆角/阴影、可分离高斯模糊与 `backdrop-filter`、CSS `mix-blend-mode`、齐次 2.5D 透视、复杂嵌套裁剪、`2048×1024` R8 字形图集、原生 YUV420P/NV12 视频表面、零 Pixman Canvas 2D 合成及零回读上屏（`CAMetalLayer` / `EGLSurface`）。
+- **2D 硬件卸载（`include/aster/acc2d.h`）**：在无 GPU 或配备 2D Blitter 的 SoC（RGA、G2D、DMA2D、PPA、NeoChrom）上，Layer Compositor 通过 `acc2d.h` 卸载填充、拷贝、混合、遮罩、模糊与翻页，并在边缘情况自动同步 Cache 域回退 Cairo/ThorVG。
 
 运行时设置环境变量 `ASTER_ACC2D_PROF=1` 即可在 `stderr` 输出逐帧管线探针（`[PROF:layer_comp]`、`[PROF:scroll_win]`、`[PROF:aster_cache]`、`[PROF:inc_patch]`、`[PROF:rebuild]`）。
 
 ## 相关 API 速查
 
 - [`--aster-*` 属性速查与 LLM 专用模板](api/web/aster-extensions.md)
+- [厂商无关 GPU 后端 ABI（`gpu.h`）](api/graphics/gpu-backend.md)
 - [2D 硬件加速 ABI（`acc2d.h`）](api/graphics/acc2d-abi.md)

@@ -16,7 +16,7 @@ Rather than shrinking a desktop browser, Aster is built from the ground up for e
 | --- | --- |
 | **Binary Acceleration** | Streaming `.astp` app packages, precompiled `.astbc` QuickJS ROM bytecode (**7.6×** faster JS cold load), **Kernel SLOT ABI v1** (`.astb`) static DOM blueprints + batch opcodes, **`.astf`** static bitmap fonts, and **PBT** (`CSSB` / `JSB` / `PBTB` + multi-arch `NATV` emitters) for zero-parse cold start and native-grade updates. |
 | **Embedded-First Core** | Pure C11 core with zero POSIX/SDL/RTOS assumptions (`AsterPlatform` + `AsterSyncOps`), single-owner-thread scheduling, **Dynamic FPS (DFPS)** unified pacer (`0..120/MAX`), hard per-instance memory budgets, preset `ASTER_PROFILE` + `find_package(Aster)`, **`aster.emb` + zero-RMW `AsterRing`**, **Modular 7-module Media ABI v1** + zero-malloc `AsterAudioMixer`, spatial/rotary focus & host IME, headless **Meditation**, and compile-gated **Remote Inspector & native dual-window DevTools**. |
-| **Predictable Rendering** | Core Layer Compositor (`SolidColorLayer`, `ContentLayer`, `DirectTextureLayer`, `ScrollWindowLayer`), **`--aster-*` Policy-Enforced Alignment**, **Porcelain & Celadon Native UI** (color/calendar/iOS 3D time wheel pickers, adaptive sheets, `<audio>`/`<video>` controls), **Cairo/Pixman** & **ThorVG** dual CPU backends, and a vendor-neutral **2D Hardware Acceleration ABI** (`acc2d.h`). |
+| **Predictable Rendering** | Core Layer Compositor (`SolidColorLayer`, `ContentLayer`, `DirectTextureLayer`, `ScrollWindowLayer`), **`--aster-*` Policy-Enforced Alignment**, **Porcelain & Celadon Native UI** (color/calendar/iOS 3D time wheel pickers, adaptive sheets, `<audio>`/`<video>` controls), **Cairo/Pixman** & **ThorVG** CPU backends, a vendor-neutral **GPU Backend (`ASTER_GPU` — Metal / OpenGL ES 3.0 / OpenGL 3.3 / Vulkan 1.1+)**, and a **2D Hardware Acceleration ABI** (`acc2d.h`). |
 | **Modern Web Coverage** | Self-written HTML5/CSS/Layout engines + QuickJS: CSS Grid, Flexbox, Table, `position: sticky`, `@layer`, `@container`, Filters, Shadows, WAAPI, Shadow DOM, Custom Elements, Observers, Canvas 2D, Inline/External SVG, Fetch/Streams/WebSocket/TLS, Storage/IndexedDB, ICU BiDi + HarfBuzz + `Intl`, PNG/JPEG/WebP. |
 
 ## Measured Footprint & Startup
@@ -53,9 +53,10 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DASTER_BUILD_PLAYGROUNDS=OFF
 cmake --build build -j 6
 ctest --test-dir build --output-on-failure
 
-# Run an interactive Web app on Cairo or ThorVG
+# Run an interactive Web app on Cairo, ThorVG, or GPU (Metal / OpenGL / GLES / Vulkan)
 ./build/runtime/aster_view_demo --app build/runtime/range-fixtures/app --backend cairo
 ./build/runtime/aster_view_demo --app build/runtime/range-fixtures/app.astp --backend thorvg
+./build/runtime/aster_view_demo --app build/runtime/range-fixtures/app --backend gpu
 ```
 
 ### Headless Meditation & Interactive JS Console
@@ -100,7 +101,7 @@ See [Playground/PBT/README.md](Playground/PBT/README.md) for the `CSSB` / `JSB` 
 
 | Path | Purpose |
 | --- | --- |
-| `include/aster/` | Public C11 headers (`aster.h`, `document.h`, `script.h`, `view.h`, `input.h`, `graphics.h`, `acc2d.h`, `emb.h`, `ring.h`, `media.h`, `audio_mixer.h`, `inspector.h`, `net.h`, `slot_abi.h`, ...) |
+| `include/aster/` | Public C11 headers (`aster.h`, `document.h`, `script.h`, `view.h`, `input.h`, `graphics.h`, `gpu.h`, `acc2d.h`, `emb.h`, `ring.h`, `media.h`, `audio_mixer.h`, `inspector.h`, `net.h`, `slot_abi.h`, ...) |
 | `src/` | Core C11 implementation (core, resource, html, dom, css, script, view, text, image, graphics, canvas, svg, xml, net, emb, inspector) |
 | `runtime/` & `cmake/` | CMake module assembly, `ASTER_PROFILE` presets, `install()` / `find_package(Aster)` packaging, and pinned `dependencies.json` |
 | `platform/` & `host/` | Reference POSIX / SDL2 / Meditation platform adapters and CLI hosts |
@@ -123,7 +124,7 @@ See [Playground/PBT/README.md](Playground/PBT/README.md) for the `CSSB` / `JSB` 
 - **API Quick Reference for Developers & AI** ([docs/api/README.md](docs/api/README.md) · [中文](docs/zh-CN/api/README.md))
   - **Web Developers**: DOM/CSS, Canvas 2D, SVG, Network/Storage, `aster.emb` JS & `AsterRing`, `--aster-*` & Native UI / `aster.fps`
   - **Embedded & Host Integration**: Core/Platform C API, Dynamic FPS (DFPS), Document/Script/View/Input/IME/Spatial Focus, `aster.emb` & `AsterRing` C Providers, Modular Media ABI v1 & Audio Mixer, Network/Storage Providers, Binary Acceleration Hooks, CMake Profiles & `find_package(Aster)`
-  - **Graphics & Diagnostics**: `acc2d.h` 2D Hardware Acceleration ABI, Unified Scene & Backends, Meditation Capture, Remote Inspector & Built-in DevTools
+  - **Graphics & Diagnostics**: Vendor-Neutral GPU Backend (`gpu.h`), `acc2d.h` 2D Hardware Acceleration ABI, Unified Scene & Backends, Meditation Capture, Remote Inspector & Built-in DevTools
 
 ## License
 

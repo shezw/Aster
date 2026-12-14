@@ -9,10 +9,10 @@
 | Profile | 适用层级 | 图形 / 媒体 / 服务组合摘要 |
 | --- | --- | --- |
 | `CUSTOM` *（默认）* | 向后兼容 | 保持各独立选项的经典默认值。 |
-| `MCU_MINIMAL` | 极简 MCU | 无窗口、ThorVG、`MCU_OPTIMIZE=ON`、`EMB_ENABLE=ON`；关闭 Cairo、SVG、XML、网络、SQLite、`backdrop-filter`、WOFF2、WebP 与媒体（`NONE`）。 |
-| `EMBEDDED_LITE` | 轻量嵌入式 UI | 与 `MCU_MINIMAL` 同基线，开启 `USE_AUDIO_SOLUTION=TINY` 与 `USE_VIDEO_SOLUTION=TINY`。 |
-| `EMBEDDED_UI` | 嵌入式 Linux HMI | 无窗口、Cairo、SVG、XML、`backdrop-filter`、WOFF2、WebP、HTTP/WS/TLS、EMB、SQLite 存储、`USE_{AUDIO,VIDEO}_SOLUTION=MID`。 |
-| `DESKTOP_FULL` | 全功能桌面宿主 | SDL2、Cairo + ThorVG、SVG/XML、网络/TLS、Storage + IndexedDB、`USE_{AUDIO,VIDEO}_SOLUTION=FULL`。 |
+| `MCU_MINIMAL` | 极简 MCU | 无窗口、ThorVG、`MCU_OPTIMIZE=ON`、`EMB_ENABLE=ON`；关闭 Cairo、GPU、SVG、XML、网络、SQLite、`backdrop-filter`、WOFF2、WebP 与媒体（`NONE`）。 |
+| `EMBEDDED_LITE` | 轻量嵌入式 UI | 与 `MCU_MINIMAL` 同基线，开启 `USE_AUDIO_SOLUTION=TINY` 与 `USE_VIDEO_SOLUTION=TINY`（`GPU=OFF`）。 |
+| `EMBEDDED_UI` | 嵌入式 Linux HMI | 无窗口、Cairo + GPU（`ASTER_BACKEND_GPU=ON`）、SVG、XML、`backdrop-filter`、WOFF2、WebP、HTTP/WS/TLS、EMB、SQLite 存储、`USE_{AUDIO,VIDEO}_SOLUTION=MID`。 |
+| `DESKTOP_FULL` | 全功能桌面宿主 | SDL2、Cairo + ThorVG + GPU（`ASTER_BACKEND_GPU=ON`）、SVG/XML、网络/TLS、Storage + IndexedDB、`USE_{AUDIO,VIDEO}_SOLUTION=FULL`。 |
 
 ## 核心能力开关总表
 
@@ -24,6 +24,7 @@
 | `ASTER_BUILD_PLAYGROUNDS` | `ON` | 构建独立的 Cairo、ThorVG 与 PBT 实验台（`Playground/`）。 |
 | `ASTER_HEADLESS_ONLY` | `OFF` | 剥离 SDL2 与桌面窗口链接，保留纯软件绘制与 Meditation。 |
 | `ASTER_BACKEND_CAIRO` / `ASTER_BACKEND_THORVG` | `ON` / `ON` | 单选或双开 CPU 图形后端。 |
+| `ASTER_BACKEND_GPU` | 自动（宿主/Linux `ON`，MCU `OFF`） | 开启厂商无关 `ASTER_GPU` 后端（`ASTER_GPU_METAL`/`GL`/`GLES`/`VULKAN`）；开启 `ASTER_BUILD_GRAPHICS=ON` 时 Cairo/ThorVG/GPU 须至少启用其一。 |
 | `ENABLE_SHARED_ASTER` | `OFF` | 以共享库形式构建 `libaster.so` 与 `libqjs.so`（启用 PIC）。 |
 | `ENABLE_CMD_CONSOLE` | `OFF` | 在桌面宿主中启用交互式 `--console` 终端与 `aster.capture()`。 |
 | `MCU_OPTIMIZE` | `OFF` | 开启 MCU 性能档（全程 FreeType 排版 + 低内存字体流缓存）。 |

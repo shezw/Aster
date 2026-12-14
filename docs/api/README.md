@@ -22,8 +22,9 @@ Concise, self-contained reference cards organized by **role (`N = 3`) × topic (
 | **Embedded** | [Network & Storage Providers](embedded/network-storage-providers.md) | System / Network Engineers | `net.h`, `websocket.h`, `storage.h`, `indexed_db.h`, `aster_tls_configure`, DNS profiles |
 | **Embedded** | [Binary Acceleration Hooks](embedded/binary-acceleration.md) | Toolchain / Perf Engineers | `.astp`, `.astbc` (`lookup_classic`), `slot_abi.h` (`.astb`), `.astf`, `PBT` (5-arch `NATV`) |
 | **Embedded** | [CMake Build Profiles & `find_package`](embedded/cmake-profiles.md) | Build & Release Engineers | `ASTER_PROFILE` presets, `install()` / `Aster::*` targets, `EMB_*` trimming, `MCU_OPTIMIZE` |
+| **Graphics** | [Vendor-Neutral GPU Backend (`gpu.h`)](graphics/gpu-backend.md) | GPU / HMI Engineers | `ASTER_GPU` (`Metal`/`GLES`/`GL`/`Vulkan`), 6 unified shaders, R8 glyph atlas, YUV/NV12 video, zero-readback present |
 | **Graphics** | [2D Hardware Acceleration (`acc2d.h`)](graphics/acc2d-abi.md) | GPU / 2D Driver Authors | `Aster2DAccelerator`, `Aster2DSurface`, cache domains, caps, `ASTER_ACC2D_PROF` |
-| **Graphics** | [Unified Scene & Backends](graphics/scene-backends.md) | Graphics Engineers | `graphics.h`, `AsterGraphics`, offscreen scenes, Cairo vs ThorVG, HiDPI |
+| **Graphics** | [Unified Scene & Backends](graphics/scene-backends.md) | Graphics Engineers | `graphics.h`, `AsterGraphics`, offscreen scenes, Cairo vs ThorVG vs GPU, HiDPI |
 | **Graphics** | [Meditation Capture & Console](graphics/meditation-capture.md) | QA / CI / Headless Hosts | `--console`, `aster.capture`, `--frame-trace`, `platform/meditation` C API |
 | **Graphics** | [Remote Inspector & Built-in DevTools](graphics/remote-inspector.md) | Developers & AI Tuning | `inspector.h` (`ASTER_INSPECTOR_ENABLE`), dual-window local SDL DevTools, Web DevTools, `aster_inspect.py` |
 

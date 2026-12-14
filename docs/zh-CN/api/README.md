@@ -22,8 +22,9 @@
 | **嵌入式集成** | [网络与存储 Provider](embedded/network-storage-providers.md) | 系统 / 网络工程师 | `net.h`、`websocket.h`、`storage.h`、`indexed_db.h`、`aster_tls_configure`、DNS Profile |
 | **嵌入式集成** | [二进制加速接入](embedded/binary-acceleration.md) | 工具链 / 性能工程师 | `.astp`、`.astbc`（`lookup_classic`）、`slot_abi.h`（`.astb`）、`.astf`、`PBT`（五架构 `NATV`） |
 | **嵌入式集成** | [CMake 裁剪配置与 `find_package`](embedded/cmake-profiles.md) | 构建与发布工程师 | `ASTER_PROFILE` 预置档位、`install()` / `Aster::*` 目标、`EMB_*` 按域裁剪、`MCU_OPTIMIZE` |
+| **图形适配** | [厂商无关 GPU 后端 ABI（`gpu.h`）](graphics/gpu-backend.md) | GPU / HMI 工程师 | `ASTER_GPU`（`Metal`/`GLES`/`GL`/`Vulkan`）、6 类统一着色器、R8 字形图集、YUV/NV12 视频、零回读直呈 |
 | **图形适配** | [2D 硬件加速 ABI（`acc2d.h`）](graphics/acc2d-abi.md) | 2D / 图形驱动开发者 | `Aster2DAccelerator`、`Aster2DSurface`、Cache 域、能力表、`ASTER_ACC2D_PROF` |
-| **图形适配** | [统一场景与双后端](graphics/scene-backends.md) | 图形工程师 | `graphics.h`、`AsterGraphics`、离屏场景、Cairo vs ThorVG、HiDPI |
+| **图形适配** | [统一场景与图形后端](graphics/scene-backends.md) | 图形工程师 | `graphics.h`、`AsterGraphics`、离屏场景、Cairo vs ThorVG vs GPU、HiDPI |
 | **图形适配** | [Meditation 截图与控制台](graphics/meditation-capture.md) | QA / CI / 无屏宿主 | `--console`、`aster.capture`、`--frame-trace`、`platform/meditation` C API |
 | **图形适配** | [Remote Inspector 与内置 DevTools](graphics/remote-inspector.md) | 开发者与 AI 调优 | `inspector.h`（`ASTER_INSPECTOR_ENABLE`）、双窗口本地 SDL DevTools、Web DevTools、`aster_inspect.py` |
 

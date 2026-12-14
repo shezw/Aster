@@ -20,6 +20,7 @@
 | **M6 · 标准 CMake 分发、宿主 IME/剪贴板与空间焦点导航** | 可重定位 `install()` / `find_package(Aster)` 导出 `Aster::*` 目标（`cmake/AsterConfig.cmake.in`、`runtime/install.cmake`）、5 档预置裁剪 Profile（`-DASTER_PROFILE=CUSTOM\|MCU_MINIMAL\|EMBEDDED_LITE\|EMBEDDED_UI\|DESKTOP_FULL`）、`AsterImeState`（10 类用途）与 `clipboard_read_text`（64 KiB 上限）、2D 空间/十字键/旋钮焦点导航（`ASTER_NAV_SPATIAL`、`ASTER_INPUT_CAP_ROTARY`） | 双后端 `aster_ime_clipboard_{cairo,thorvg}` 与 `aster_spatial_focus_{cairo,thorvg}` 全通过；独立树外 CMake 配置/编译/测试验证通过 |
 | **M7 · 可裁剪 Remote Inspector、双窗口本地自托管 DevTools 与引擎深化** | 编译期开关 `ASTER_INSPECTOR_ENABLE`（默认 `OFF`）、12 协议域 JSON-RPC 2.0 内核（`inspector.h` + `Inspector.aiSnapshot`）、64 帧结构化 `ASTER_ACC2D_PROF` 环、宿主堆预算隔离、内置 Web DevTools（`GET /`、WS/NDJSON/UDS/stdio）、**纯 Aster 自托管双窗口本地 SDL DevTools**（`--devtools`/`F12`，零传图）、`tools/aster_inspect.py`；CSS `RuleMap` + 祖先 Bloom 缓存、CSS Transforms L2（`rotate`/`scale`）、FOUC 抑制、`Intl.Segmenter`、**8.9 KiB** 内嵌 Noto Sans ASCII 回退字体、`AsterFontStream`、内建 DNS Profile（`SYSTEM`/`GLOBAL`/`APAC`）+ 系统 CA 自动加载 + 代理继承 | `aster_inspector_disabled` 审计确认 `OFF` 态零编译零符号；`aster_inspector_unit_test` 与 `tests/remote_inspector.py` 覆盖 TCP/WS/UDS/stdio 及 Cairo/ThorVG 双后端全通过；`ASTER_NOMEM` 时交互式 DevTools 保活以支持现场 OOM 排查；消除重型站点多秒级样式刷新卡顿 |
 | **M8 · 动态帧率分级（DFPS）与统一帧节拍器** | 9 档离散帧率（`0, 1, 5, 10, 30, 60, 90, 120, MAX`，默认 `60`，编译上限 `ASTER_MAX_FPS` 默认 `120`），统一锁定 CSS 动效、平滑滚动、UI 动效、`ResizeObserver` 与 JS `rAF`；`ASTER_FIXED_JS_FRAMES` 固定锁、`AsterFpsObserver`、`AsterFrameMetrics`、`globalThis.aster.fps`、环境变量（`ASTER_FPS`）与 CLI（`--fps` / `--fixed-js-fps` / `--deny-script-fps`） | 双后端 `aster_dfps_{cairo,thorvg}` 覆盖档位钳位、变更回调、rAF 跟随/锁定、`0 FPS` 停帧保活（输入与定时器持续响应）、视图动效门控、遥测指标与环境变量解析全通过 |
+| **M9 · 厂商无关 `ASTER_GPU` 硬件后端（Wave 1+2）与离树表面即时回收** | 纯 C11 `include/aster/gpu.h` RHI（`ASTER_GPU_METAL`/`GLES`/`GL`/`VULKAN`/`CUSTOM`）、6 类统一着色器（`SOLID_SDF`/`PATH`/`TEXTURE` + `2048×1024` R8 字形图集/`BLUR`/`BLEND`/`YUV_VIDEO`）、7 模块 Vulkan 1.1+ SPIR-V 1.0 生成器、解析式圆角阴影、复杂嵌套裁剪、2.5D 透视、零 Pixman Canvas 2D 合成与零回读 `CAMetalLayer`/表面直呈；离树 DOM/合成层表面即时驱逐与 QuickJS `orphan_pressure`/私有字段事件回收 | `aster_gpu_backend` 覆盖 Mock RHI 契约、实机 GPU 测试 A–M（SDF、纹理、双通道毛玻璃模糊与 `DEST_OUT` 打洞、CSS `mix-blend-mode`、2.5D 透视、复杂裁剪、解析阴影、CSS 滤镜、12 帧环形缓冲压测、R8 字形图集、YUV420P/NV12 视频、Canvas 2D 合成）与 Vulkan 7 模块 SPIR-V 结构校验（已在 Metal、OpenGL 3.3 Core 与 ARMHF 实测通过） |
 
 ---
 
@@ -91,21 +92,28 @@
 - **验证结果**：
   - 双后端 `aster_dfps_{cairo,thorvg}` 完整验证档位解析/钳位、观察者回调、rAF 跟随与固定锁、`0 FPS` 停帧、视图动效门控、帧指标遥测及环境变量解析全通过。
 
+#### M9 · 厂商无关 `ASTER_GPU` 硬件后端（Wave 1 + Wave 2）与离树表面即时回收
+- **实现规格**：
+  - **纯 C11 GPU RHI（`include/aster/gpu.h`，`ASTER_GPU_ABI_VERSION = 1`）**：公开头文件零 Metal / OpenGL / EGL / Vulkan 依赖泄漏；`src/graphics/platform/{metal,gl,vulkan}/` 实现 **Apple Metal**（三缓冲 2 MiB 环形缓冲、进程级 `MTLDevice`/`MTLLibrary`/PSO 缓存、异步 `end_frame()` 与 SDL 宿主零回读 `CAMetalLayer` 直呈）、**OpenGL ES 3.0 + EGL**、**桌面 OpenGL 3.3 Core**（状态缓存与占位纹理绑定）、**Vulkan 1.1+**（动态加载 + 内置 7 模块 SPIR-V 1.0 着色器：1 个顶点 + 6 个片元），以及自定义 RHI（`ASTER_GPU_CUSTOM`）与宿主 `--backend gpu` 入口。
+  - **Wave 1 + Wave 2 GPU 全管线加速**：6 类着色器跨四大平台共享统一 20 字节 `AsterGpuVertex` 与 16 字节对齐 `AsterGpuUniforms`（`SOLID_SDF`、基于 `gpu_tess.c` 的 `PATH`、`TEXTURE`、`BLUR`、`BLEND`、`YUV_VIDEO`），完整支持解析式圆角 `box-shadow`（Evan Wallace `erf`、`ASTER_NODE_SHADOW`）、可分离高斯模糊 `backdrop-filter` 与元素级 CSS `filter`、完整 CSS `mix-blend-mode`（`MULTIPLY`/`SCREEN`/`OVERLAY`/`DARKEN`/`LIGHTEN`）、齐次 2.5D 透视投影、通用复杂/嵌套/并交 `AsterClip` 遮罩、域级 `2048×1024` R8 GPU 字形图集（`ASTER_NODE_GLYPHS`，多色逐顶点合批）、原生 GPU 视频表面（`AsterGpuVideoSurface` / `ASTER_NODE_VIDEO`，支持 `YUV420P`/`NV12`/外部 `IOSurface`/`DMA-BUF`/`EGLImage` 与解析圆角）以及零 Pixman 原生 GPU Canvas 2D 合成（全部 13 种 Porter-Duff/混合模式、遮罩与亚像素裁剪）。
+  - **离树 DOM/合成层表面与 JS 内存即时回收**：`view_detach` 与场景清理时立即驱逐离树子树占用的合成层与硬件/CMA 表面；修复 QuickJS `orphan_pressure` 孤儿子树 GC 触发与 checkpoint 阈值抬升问题、将初始 GC 阈值封顶为 `memory_limit/32`（上限 2 MiB），并将 `MessageEvent`/`CloseEvent` 底层由 `WeakMap` 改为私有类字段以通过引用计数即时回收事件负载。
+- **验证结果**：
+  - `aster_gpu_backend` 覆盖 Mock RHI 合批契约、实机 GPU 测试 A–M（SDF/渐变、纹理上传、双通道毛玻璃模糊与 `DEST_OUT` 视频打洞、`mix-blend-mode`、2.5D 透视、复杂嵌套裁剪、解析阴影、元素 CSS 滤镜、12 帧环形缓冲压测、R8 字形图集、YUV420P/NV12 视频表面、原生 Canvas 2D 合成）与 Vulkan 1.0 7 模块 SPIR-V 结构/唯一性校验——已在 Metal、OpenGL 3.3 Core 与 ARMHF 上验证通过。
+
 ---
 
 ## 后续演进路线
 
 ### Short-term（近期）
 
-- **真实板级卫星生态与硬件在环验证**：基于已收敛的 `aster.emb` + `AsterRing`、**Media ABI v1**（ALSA/TinyALSA/I2S、硬件 VPU/MPP/FFmpeg 解码器、V4L2/DVP 摄像头）、`acc2d.h` 芯片驱动与 DFPS 实机功耗/延迟剖析，持续补齐 RTOS 与嵌入式 Linux 卫星仓的真实板级 Provider。
+- **真实板级卫星生态与硬件在环验证**：基于已收敛的 `aster.emb` + `AsterRing`、**Media ABI v1**（ALSA/TinyALSA/I2S、硬件 VPU/MPP/FFmpeg 解码器、V4L2/DVP 摄像头）、`acc2d.h` 芯片驱动、**嵌入式 Linux `ASTER_GPU` DRM/GBM/Wayland 零拷贝 `DMA-BUF` 直呈**（Mali/Adreno/Vivante/Vulkan）与 DFPS 实机功耗/延迟剖析，持续补齐 RTOS 与嵌入式 Linux 卫星仓的真实板级 Provider。
 - **现代 Web 兼容与 100 站发布门槛收口**：收口剩余真实站点视觉/控件差异与重型 SPA 单轮调度预算；补齐 `SubtleCrypto` / `crypto.randomUUID()` 以及结构化无障碍语义树导出接口。
-- **GPU 硬件加速后端（一期：2D 合成卸载）**：在 Layer Compositor 抽象下引入统一的 GPU 2D 合成与光栅通道（GLES / Vulkan），优先卸载多层合成、高斯模糊、`backdrop-filter`、阴影与圆角裁切等瓶颈。
 
 ### Mid-term（中期）
 
-- **GPU 矢量光栅与高级特效**：将 GPU 后端扩展至矢量路径细分/光栅化、硬件加速 `Canvas 2D` / `OffscreenCanvas` 与多通道滤镜图。
+- **GPU 高级矢量与离屏管线**：将 `ASTER_GPU` 扩展至 GPU 原生曲线光栅化、`OffscreenCanvas` 与多通道 SVG/CSS 滤镜图。
 - **二进制签名与差分热更新**：完善 PBT 规范已预留的 `Ed25519` 签名校验，以及面向 `.astp` / `.pbt` 的差分增量更新与可回滚热重载机制。
-- **Remote Inspector 嵌入式传输与遥测扩展**：基于 `include/aster/inspector.h` 补齐 MCU UART/USB-CDC/RTT 传输适配，并在 DevTools 中扩展 DFPS 与 Media ABI 实时遥测面板。
+- **Remote Inspector 嵌入式传输与遥测扩展**：基于 `include/aster/inspector.h` 补齐 MCU UART/USB-CDC/RTT 传输适配，并在 DevTools 中扩展 DFPS、GPU 与 Media ABI 实时遥测面板。
 
 ### Long-term（远期）
 

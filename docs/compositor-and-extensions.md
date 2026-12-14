@@ -36,13 +36,16 @@ Traditional browser compositors rely on opaque internal heuristics—neither dev
 - **Explicit Layer Control (`--aster-layer: force | none`)**: Force-promote small live indicators without `z-index`, or keep decorative positioned blocks merged in `BaseLayer` to conserve VRAM.
 - **Static Surface Caching (`--aster-element: static`)**: Cache heavy static gradients/backgrounds across scene rebuilds.
 
-## Vendor-Neutral 2D Hardware Offload (`acc2d.h`)
+## Vendor-Neutral GPU Backend (`gpu.h`) & 2D Hardware Offload (`acc2d.h`)
 
-The Layer Compositor dispatches fills, opaque blits, premultiplied alpha blends, scaled blends, masks, blurs, and scanout presentation through `include/aster/acc2d.h`. Any operation unsupported by the target 2D engine—or smaller than its CPU-vs-HW area threshold—automatically syncs cache domains and falls back to Cairo or ThorVG with zero extra code in the driver.
+Aster provides two complementary hardware acceleration paths under the unified `AsterGraphics` scene graph:
+- **GPU Backend (`ASTER_GPU`, `include/aster/gpu.h`)**: Runs across **Metal**, **OpenGL ES 3.0**, **OpenGL 3.3 Core**, **Vulkan 1.1+** (embedded 7-module SPIR-V 1.0), or custom RHI (`ASTER_GPU_CUSTOM`)—accelerating analytical rounded rects/shadows, separable Gaussian blurs/`backdrop-filter`, CSS `mix-blend-mode`, homogeneous 2.5D perspective, complex nested clips, a `2048×1024` R8 glyph atlas, native YUV420P/NV12 video surfaces, zero-Pixman Canvas 2D compositing, and zero-readback native presentation (`CAMetalLayer` / `EGLSurface`).
+- **2D Hardware Offload (`include/aster/acc2d.h`)**: On CPU-rendered or 2D-blitter SoCs (RGA, G2D, DMA2D, PPA, NeoChrom), the Layer Compositor dispatches fills, opaque blits, premultiplied alpha blends, scaled blends, masks, blurs, and scanout presentation through `acc2d.h`, seamlessly syncing cache domains and falling back to Cairo or ThorVG on any unsupported edge case.
 
 Run any app with `ASTER_ACC2D_PROF=1` to print live per-frame diagnostics (`[PROF:layer_comp]`, `[PROF:scroll_win]`, `[PROF:aster_cache]`, `[PROF:inc_patch]`, `[PROF:rebuild]`).
 
 ## Related API Reference
 
 - [`--aster-*` Quick Reference & LLM Cheat Sheet](api/web/aster-extensions.md)
+- [Vendor-Neutral GPU Backend ABI (`gpu.h`)](api/graphics/gpu-backend.md)
 - [2D Hardware Acceleration ABI (`acc2d.h`)](api/graphics/acc2d-abi.md)

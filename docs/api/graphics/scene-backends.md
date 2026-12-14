@@ -1,21 +1,21 @@
-# Unified Scene & Dual CPU Backends (`graphics.h`)
+# Unified Scene & Graphics Backends (`graphics.h`)
 
 English | [简体中文](../../zh-CN/api/graphics/scene-backends.md)
 
 Header: `include/aster/graphics.h` · CMake target: `aster_graphics`
 
-Aster exposes one retained C11 2D scene graph backed by either **Cairo/Pixman** (`ASTER_CAIRO`) or **ThorVG** (`ASTER_THORVG`). Both backends render into caller-owned native-endian premultiplied `0xAARRGGBB` pixel targets (`AsterDrawTarget`) and share Aster's memory allocator.
+Aster exposes one retained C11 2D scene graph backed by **Cairo/Pixman** (`ASTER_CAIRO`), **ThorVG** (`ASTER_THORVG`), or the vendor-neutral **GPU Backend** (`ASTER_GPU` — Metal / OpenGL ES 3.0 / OpenGL 3.3 / Vulkan 1.1+). CPU backends render into caller-owned premultiplied `0xAARRGGBB` pixel targets (`AsterDrawTarget`), while `ASTER_GPU` supports both zero-readback native surface presentation and CPU readback.
 
-## Choosing Between Cairo and ThorVG
+## Choosing Between Cairo, ThorVG, and GPU
 
-| Dimension | `ASTER_CAIRO` (Cairo + Pixman) | `ASTER_THORVG` (ThorVG CPU) |
-| --- | --- | --- |
-| **Strengths** | Mature Pixman SIMD pixel compositing, strong clip/mask fidelity, fast opaque/blended rectangle fills, wired to `acc2d.h`. | Compact C++ core, strong retained vector scene reuse across frames, wired to `acc2d.h` rect/image offload, MIT license. |
-| **Build Toggle** | `-DASTER_BACKEND_CAIRO=ON` | `-DASTER_BACKEND_THORVG=ON` |
-| **Runtime Check** | `aster_backend_compiled(ASTER_CAIRO)` | `aster_backend_compiled(ASTER_THORVG)` |
-| **Switching** | Selected at `aster_graphics_create()` / `aster_view_create()` (no hot switching per scene). | Same. |
+| Dimension | `ASTER_CAIRO` (Cairo + Pixman) | `ASTER_THORVG` (ThorVG CPU) | `ASTER_GPU` (Metal / GLES / GL / Vulkan) |
+| --- | --- | --- | --- |
+| **Strengths** | Mature Pixman SIMD pixel compositing, strong clip/mask fidelity, fast rect fills, wired to `acc2d.h`. | Compact C++ core, strong retained vector scene reuse across frames, wired to `acc2d.h`, MIT license. | Hardware-accelerated SDF rects/shadows, separable Gaussian blur/`backdrop-filter`, CSS `mix-blend-mode`, 2.5D perspective, `2048×1024` R8 glyph atlas, YUV/NV12 video, zero-Pixman Canvas 2D, zero-readback present. |
+| **Build Toggle** | `-DASTER_BACKEND_CAIRO=ON` | `-DASTER_BACKEND_THORVG=ON` | `-DASTER_BACKEND_GPU=ON` (+ `ASTER_GPU_{METAL,GL,GLES,VULKAN}`) |
+| **Runtime Check** | `aster_backend_compiled(ASTER_CAIRO)` | `aster_backend_compiled(ASTER_THORVG)` | `aster_backend_compiled(ASTER_GPU)` + `aster_gpu_backend_compiled(kind)` |
+| **Switching** | Selected at `aster_graphics_create()` / `aster_view_create()` (no hot switching per scene). | Same. | Same (or `--backend gpu` in `aster_view_demo`). |
 
-Use the standalone workbenches in `Playground/Cairo/` and `Playground/ThorVG/` to benchmark both backends head-to-head on your target CPU.
+See [Vendor-Neutral GPU Backend ABI (`gpu.h`)](gpu-backend.md) for GPU-specific APIs, or use `Playground/Cairo/` and `Playground/ThorVG/` to benchmark CPU backends head-to-head.
 
 ## Retained Scene Primitives (`graphics.h`)
 

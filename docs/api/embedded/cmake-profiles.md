@@ -9,10 +9,10 @@ Select a pre-validated feature bundle via `-DASTER_PROFILE=<name>` (`runtime/pro
 | Profile | Target Tier | Graphics / Media / Services Summary |
 | --- | --- | --- |
 | `CUSTOM` *(default)* | Backward-compatible | Preserves canonical per-option defaults. |
-| `MCU_MINIMAL` | Minimal MCU | Headless, ThorVG, `MCU_OPTIMIZE=ON`, `EMB_ENABLE=ON`; disables Cairo, SVG, XML, Net, SQLite, backdrop-filter, WOFF2, WebP, Media (`NONE`). |
-| `EMBEDDED_LITE` | Lightweight Embedded UI | Same minimal base as `MCU_MINIMAL`, with `USE_AUDIO_SOLUTION=TINY` & `USE_VIDEO_SOLUTION=TINY`. |
-| `EMBEDDED_UI` | Embedded Linux HMI | Headless, Cairo, SVG, XML, backdrop-filter, WOFF2, WebP, HTTP/WS/TLS, EMB, SQLite storage, `USE_{AUDIO,VIDEO}_SOLUTION=MID`. |
-| `DESKTOP_FULL` | Full Desktop Dev Host | SDL2, Cairo + ThorVG, SVG/XML, Net/TLS, Storage + IndexedDB, `USE_{AUDIO,VIDEO}_SOLUTION=FULL`. |
+| `MCU_MINIMAL` | Minimal MCU | Headless, ThorVG, `MCU_OPTIMIZE=ON`, `EMB_ENABLE=ON`; disables Cairo, GPU, SVG, XML, Net, SQLite, backdrop-filter, WOFF2, WebP, Media (`NONE`). |
+| `EMBEDDED_LITE` | Lightweight Embedded UI | Same minimal base as `MCU_MINIMAL`, with `USE_AUDIO_SOLUTION=TINY` & `USE_VIDEO_SOLUTION=TINY` (`GPU=OFF`). |
+| `EMBEDDED_UI` | Embedded Linux HMI | Headless, Cairo + GPU (`ASTER_BACKEND_GPU=ON`), SVG, XML, backdrop-filter, WOFF2, WebP, HTTP/WS/TLS, EMB, SQLite storage, `USE_{AUDIO,VIDEO}_SOLUTION=MID`. |
+| `DESKTOP_FULL` | Full Desktop Dev Host | SDL2, Cairo + ThorVG + GPU (`ASTER_BACKEND_GPU=ON`), SVG/XML, Net/TLS, Storage + IndexedDB, `USE_{AUDIO,VIDEO}_SOLUTION=FULL`. |
 
 ## Core Feature Switches
 
@@ -24,6 +24,7 @@ Select a pre-validated feature bundle via `-DASTER_PROFILE=<name>` (`runtime/pro
 | `ASTER_BUILD_PLAYGROUNDS` | `ON` | Build independent Cairo, ThorVG, and PBT experimental benches (`Playground/`). |
 | `ASTER_HEADLESS_ONLY` | `OFF` | Omit SDL2 and desktop window linkage; keep software rendering & Meditation. |
 | `ASTER_BACKEND_CAIRO` / `ASTER_BACKEND_THORVG` | `ON` / `ON` | Select one or both CPU graphics backends. |
+| `ASTER_BACKEND_GPU` | Auto (`ON` on host/Linux, `OFF` on MCU) | Enable vendor-neutral `ASTER_GPU` backend (`ASTER_GPU_METAL`, `ASTER_GPU_GL`, `ASTER_GPU_GLES`, `ASTER_GPU_VULKAN`). At least one of Cairo/ThorVG/GPU must be `ON` when `ASTER_BUILD_GRAPHICS=ON`. |
 | `ENABLE_SHARED_ASTER` | `OFF` | Build `libaster.so` and `libqjs.so` as shared libraries (PIC enabled). |
 | `ENABLE_CMD_CONSOLE` | `OFF` | Build interactive `--console` JS REPL and `aster.capture()` in desktop host. |
 | `MCU_OPTIMIZE` | `OFF` | Enable MCU performance profile (full FreeType text layout + low-memory font stream tier). |

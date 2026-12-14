@@ -16,7 +16,7 @@ Aster 不是把桌面浏览器做减法，而是从零面向嵌入式 HMI、工�
 | --- | --- |
 | **二进制加速体系** | `.astp` 流式免解压应用包、`.astbc` 预编译 QuickJS ROM 字节码（JS 冷加载提速 **7.6×**）、**Kernel SLOT ABI v1**（`.astb`）静态 DOM 蓝图与批量提交指令、**`.astf`** 静态位图字体，以及 **PBT**（`CSSB` / `JSB` / `PBTB` + 多架构 `NATV` 生成器），实现零解析冷启动与原生级交互刷新。 |
 | **嵌入式优先内核** | 纯 C11 核心、零 POSIX/SDL/RTOS 硬依赖（`AsterPlatform` + `AsterSyncOps`）、单所属线程调度、**动态帧率 DFPS** 统一节拍（`0..120/MAX`）、硬性实例内存预算、预置 `ASTER_PROFILE` 与 `find_package(Aster)`、**`aster.emb` + 零 RMW `AsterRing`**、**模块化 7 模块媒体 ABI v1** + 零分配 `AsterAudioMixer`、空间/旋钮焦点与宿主 IME、无屏 **Meditation**，以及可裁剪 **Remote Inspector 与双窗口自托管本地 DevTools**。 |
-| **确定性渲染管线** | 内核级 Layer Compositor（`SolidColorLayer` / `ContentLayer` / `DirectTextureLayer` / `ScrollWindowLayer`）、**`--aster-*` 策略强制对齐体系**、**Porcelain 釉白 / Tenmoku 天目 Native UI**（取色器/日历/iOS 3D 滚轮时间选择器、自适应抽屉、`<audio>`/`<video>` 控件）、**Cairo/Pixman** 与 **ThorVG** 双 CPU 后端，以及厂商无关的 **2D 硬件加速 C ABI**（`acc2d.h`）。 |
+| **确定性渲染管线** | 内核级 Layer Compositor（`SolidColorLayer` / `ContentLayer` / `DirectTextureLayer` / `ScrollWindowLayer`）、**`--aster-*` 策略强制对齐体系**、**Porcelain 釉白 / Tenmoku 天目 Native UI**（取色器/日历/iOS 3D 滚轮时间选择器、自适应抽屉、`<audio>`/`<video>` 控件）、**Cairo/Pixman** 与 **ThorVG** CPU 后端、厂商无关 **GPU 后端（`ASTER_GPU` — Metal / OpenGL ES 3.0 / OpenGL 3.3 / Vulkan 1.1+）**，以及 **2D 硬件加速 C ABI**（`acc2d.h`）。 |
 | **现代 Web 覆盖** | 自研 HTML5/CSS/布局引擎 + QuickJS：CSS Grid、Flexbox、Table、`position: sticky`、`@layer`、`@container`、滤镜、阴影、WAAPI、Shadow DOM、Custom Elements、各类 Observer、Canvas 2D、内联/外部 SVG、Fetch/Streams/WebSocket/TLS、Storage/IndexedDB、ICU BiDi + HarfBuzz + `Intl`、PNG/JPEG/WebP。 |
 
 ## 实测体积与启动表现
@@ -53,9 +53,10 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DASTER_BUILD_PLAYGROUNDS=OFF
 cmake --build build -j 6
 ctest --test-dir build --output-on-failure
 
-# 分别以 Cairo / ThorVG 后端运行本地目录或 .astp 应用包
+# 分别以 Cairo / ThorVG / GPU（Metal / OpenGL / GLES / Vulkan）后端运行应用
 ./build/runtime/aster_view_demo --app build/runtime/range-fixtures/app --backend cairo
 ./build/runtime/aster_view_demo --app build/runtime/range-fixtures/app.astp --backend thorvg
+./build/runtime/aster_view_demo --app build/runtime/range-fixtures/app --backend gpu
 ```
 
 ### Meditation 无屏模式与 JS 控制台
@@ -100,7 +101,7 @@ cmake --build build-play -j 6
 
 | 目录 | 说明 |
 | --- | --- |
-| `include/aster/` | 公开 C11 头文件（`aster.h`、`document.h`、`script.h`、`view.h`、`input.h`、`graphics.h`、`acc2d.h`、`emb.h`、`ring.h`、`media.h`、`audio_mixer.h`、`inspector.h`、`net.h`、`slot_abi.h` 等） |
+| `include/aster/` | 公开 C11 头文件（`aster.h`、`document.h`、`script.h`、`view.h`、`input.h`、`graphics.h`、`gpu.h`、`acc2d.h`、`emb.h`、`ring.h`、`media.h`、`audio_mixer.h`、`inspector.h`、`net.h`、`slot_abi.h` 等） |
 | `src/` | 正式 C11 实现（core、resource、html、dom、css、script、view、text、image、graphics、canvas、svg、xml、net、emb、inspector） |
 | `runtime/` 与 `cmake/` | CMake 模块装配、`ASTER_PROFILE` 预置裁剪、`install()` / `find_package(Aster)` 分发与锁定版 `dependencies.json` |
 | `platform/` 与 `host/` | POSIX / SDL2 / Meditation 参考平台适配与桌面 CLI 宿主 |
@@ -123,7 +124,7 @@ cmake --build build-play -j 6
 - **面向开发者与 AI 的 API 速查**（[中文索引](docs/zh-CN/api/README.md) · [English](docs/api/README.md)）
   - **Web 开发者**：DOM/CSS、Canvas 2D、SVG、网络与存储、`aster.emb` JS 与 `AsterRing`、`--aster-*` 与 Native UI / `aster.fps`
   - **嵌入式与宿主集成**：Core/Platform C API、动态帧率 DFPS、Document/Script/View/Input/IME/空间焦点、`aster.emb` 与 `AsterRing` Provider、模块化媒体 ABI v1 与混音器、网络/存储 Provider、二进制加速钩子、CMake 裁剪配置与 `find_package(Aster)`
-  - **图形与调试剖析**：`acc2d.h` 2D 硬件加速 ABI、统一场景与双后端、Meditation 无屏截图、Remote Inspector 与内置 DevTools
+  - **图形与调试剖析**：厂商无关 GPU 后端（`gpu.h`）、`acc2d.h` 2D 硬件加速 ABI、统一场景与图形后端、Meditation 无屏截图、Remote Inspector 与内置 DevTools
 
 ## 许可证
 

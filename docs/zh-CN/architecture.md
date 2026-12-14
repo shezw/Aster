@@ -15,9 +15,11 @@ flowchart TD
     View --> Comp["Layer Compositor + --aster-* 策略层"]
     View --> Text["文字链路: FreeType / HarfBuzz / ICU BiDi / .astf"]
     Comp --> Gfx["统一 C11 保留场景 (AsterGraphics)"]
-    Gfx --> Acc2D["可选 2D 硬件加速 (acc2d.h)"]
+    Gfx --> GPU["厂商无关 GPU 后端 (Metal / GLES / GL / Vulkan)"]
+    Gfx --> Acc2D["可选 2D 硬件卸载 (acc2d.h)"]
     Gfx --> CPU["CPU 双后端: Cairo/Pixman 或 ThorVG"]
-    Acc2D --> Target["宿主像素表面 / 显示翻页目标"]
+    GPU --> Target["宿主像素表面 / 零回读直呈"]
+    Acc2D --> Target
     CPU --> Target
     JS --> Emb["aster.emb + AsterRing 桥接层"] --> Providers["宿主外设 Provider"]
     JS --> Net["HTTP/1.1 + WebSocket + TLS"] --> Transport["宿主 AsterNetTransport"]
@@ -37,7 +39,7 @@ flowchart TD
 | `src/css/` | `aster_css` | 分词解析、精确 `RuleMap` + 祖先 Bloom 选择器匹配、层叠（`@layer`/`@container`/`@media`/`@supports`）、CSS 变量、样式复用、细粒度失效、Transforms L2（`rotate`/`scale`）、过渡与 WAAPI。 |
 | `src/script/` | `aster_script` + `aster_pbt_natv` | 适配版 QuickJS、DOM/CSSOM/Web/`aster.emb` 绑定、ES Module 图与 `importmap`、`.astbc` 字节码钩子、Kernel SLOT ABI v1、PBT 原生发射器。 |
 | `src/text/`、`src/image/` | `aster_text`、`aster_bitmap` | 字体流式读取（`FreeType`、OS 无关 `AsterFontStream`、内嵌 8.9 KiB Noto Sans ASCII 回退字体）、复杂脚本整形（`HarfBuzz`）、Unicode BiDi（`ICU`）、断行（`libunibreak`）、`.astf` 静态字体；PNG/JPEG/WebP 流式解码。 |
-| `src/geometry/`、`src/canvas/`、`src/svg/`、`src/graphics/` | `aster_geometry`、`aster_canvas`、`aster_graphics` | 路径几何、Canvas 2D 状态与绘制、内联/外部 SVG、统一保留场景、`acc2d.h` 分发、Cairo/Pixman 与 ThorVG 适配层。 |
+| `src/geometry/`、`src/canvas/`、`src/svg/`、`src/graphics/` | `aster_geometry`、`aster_canvas`、`aster_graphics` | 路径几何、Canvas 2D 状态与绘制（含零 Pixman GPU 合成）、内联/外部 SVG、统一保留场景、厂商无关 `ASTER_GPU` 后端（`Metal`/`GL`/`GLES`/`Vulkan` + 路径细分）、`acc2d.h` 分发、Cairo/Pixman 与 ThorVG 适配层。 |
 | `src/view/` | `aster_view` | 块/行内/Flex/Grid/Table/Float 布局、`position: sticky`、滚动、釉白/天目原生表单与选择器、`<audio>`/`<video>` 原生控件、宿主 IME 与 2D 空间焦点、命中测试、Layer Compositor、`--aster-*` 缓存与多区域脏区追踪。 |
 | `src/inspector/` | `aster_inspector` *（可选）* | 编译期可裁剪（默认 `ASTER_INSPECTOR_ENABLE=OFF`）的零依赖 Remote Inspector 协议、64 帧结构化 `ASTER_ACC2D_PROF` 环、内置 Web DevTools 与双窗口本地 DevTools 桥接。 |
 

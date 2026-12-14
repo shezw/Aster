@@ -1,21 +1,21 @@
-# 统一保留场景与双 CPU 后端（`graphics.h`）
+# 统一保留场景与图形后端（`graphics.h`）
 
 [English](../../../api/graphics/scene-backends.md) | 简体中文
 
 头文件：`include/aster/graphics.h` · CMake 目标：`aster_graphics`
 
-Aster 对外提供统一的 C11 2D 保留场景图，底层可选择 **Cairo/Pixman**（`ASTER_CAIRO`）或 **ThorVG**（`ASTER_THORVG`）。双后端均绘制到宿主提供的本机端序预乘 `0xAARRGGBB` 像素缓冲（`AsterDrawTarget`），并完全受实例预算分配器管控。
+Aster 对外提供统一的 C11 2D 保留场景图，底层可选 **Cairo/Pixman**（`ASTER_CAIRO`）、**ThorVG**（`ASTER_THORVG`）或厂商无关 **GPU 后端**（`ASTER_GPU` — Metal / OpenGL ES 3.0 / OpenGL 3.3 / Vulkan 1.1+）。CPU 后端绘制到宿主提供的预乘 `0xAARRGGBB` 像素缓冲（`AsterDrawTarget`），而 `ASTER_GPU` 同时支持零回读原生表面直呈与 CPU 回读。
 
-## Cairo 与 ThorVG 选型参考
+## Cairo、ThorVG 与 GPU 选型参考
 
-| 维度 | `ASTER_CAIRO`（Cairo + Pixman） | `ASTER_THORVG`（ThorVG CPU） |
-| --- | --- | --- |
-| **优势** | Pixman SIMD 像素合成成熟、裁剪/遮罩一致性高、矩形填充与混合快，已接入 `acc2d.h` 卸载。 | 体积紧凑、跨帧保留矢量几何复用效率高，已接入 `acc2d.h` 矩形与图像卸载，MIT 许可证。 |
-| **编译开关** | `-DASTER_BACKEND_CAIRO=ON` | `-DASTER_BACKEND_THORVG=ON` |
-| **运行时查询** | `aster_backend_compiled(ASTER_CAIRO)` | `aster_backend_compiled(ASTER_THORVG)` |
-| **切换方式** | 在 `aster_graphics_create()` / `aster_view_create()` 时选定（不支持单场景热切换）。 | 同左。 |
+| 维度 | `ASTER_CAIRO`（Cairo + Pixman） | `ASTER_THORVG`（ThorVG CPU） | `ASTER_GPU`（Metal / GLES / GL / Vulkan） |
+| --- | --- | --- | --- |
+| **优势** | Pixman SIMD 像素合成成熟、裁剪/遮罩一致性高、矩形填充快，已接入 `acc2d.h` 卸载。 | 体积紧凑、跨帧保留矢量几何复用效率高，已接入 `acc2d.h` 卸载，MIT 许可证。 | 硬件加速解析圆角/阴影、双通道高斯模糊/`backdrop-filter`、CSS `mix-blend-mode`、2.5D 透视、`2048×1024` R8 字形图集、YUV/NV12 视频、零 Pixman Canvas 2D 与零回读上屏。 |
+| **编译开关** | `-DASTER_BACKEND_CAIRO=ON` | `-DASTER_BACKEND_THORVG=ON` | `-DASTER_BACKEND_GPU=ON`（及 `ASTER_GPU_{METAL,GL,GLES,VULKAN}`） |
+| **运行时查询** | `aster_backend_compiled(ASTER_CAIRO)` | `aster_backend_compiled(ASTER_THORVG)` | `aster_backend_compiled(ASTER_GPU)` + `aster_gpu_backend_compiled(kind)` |
+| **切换方式** | 在 `aster_graphics_create()` / `aster_view_create()` 时选定（不支持单场景热切换）。 | 同左。 | 同左（桌面宿主传 `--backend gpu`）。 |
 
-可在 `Playground/Cairo/` 与 `Playground/ThorVG/` 中直接在目标 CPU 上对两套后端做同场景基准实测。
+GPU 专属接口详见 [厂商无关 GPU 后端 ABI（`gpu.h`）](gpu-backend.md)；CPU 双后端可在 `Playground/Cairo/` 与 `Playground/ThorVG/` 同场景对比实测。
 
 ## 保留场景原语速查（`graphics.h`）
 
