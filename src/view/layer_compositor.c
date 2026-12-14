@@ -2343,12 +2343,54 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
     return status;
 }
 
+static bool layer_node_in_subtree(const AsterNode *node, const AsterNode *root)
+{
+    for (const AsterNode *p = node; p; p = p->parent ? p->parent : dom_shadow_host(p)) {
+        if (p == root) return true;
+    }
+    return false;
+}
+
+static bool layer_node_connected(const AsterDocument *doc, const AsterNode *node)
+{
+    if (!doc || !node) return false;
+    for (const AsterNode *p = node; p; p = p->parent ? p->parent : dom_shadow_host(p)) {
+        if (p == doc->root) return true;
+    }
+    return false;
+}
+
+void view_layer_comp_detach_node(ViewCompositor *c, const AsterNode *root)
+{
+    if (!c || !c->layer_comp || !root) return;
+    ViewLayerCompState *st = c->layer_comp;
+    if (st->active_rendering || !st->surf_first) return;
+    bool locked = c->locked;
+    c->locked = true;
+    for (ViewLayerSurface *s = st->surf_first; s; ) {
+        ViewLayerSurface *next = s->next;
+        if (s->owner && layer_node_in_subtree(s->owner, root)) free_surface(c, s);
+        s = next;
+    }
+    c->locked = locked;
+}
+
 void view_layer_comp_scene_cleared(ViewCompositor *c)
 {
     if (!c || !c->layer_comp) return;
+    ViewLayerCompState *st = c->layer_comp;
+    if (st->active_rendering || !st->surf_first) return;
     /* Persistent AsterImage surfaces survive aster_graphics_clear_scene so BaseLayer
-     * and unchanged modal/overlay surfaces hit in 0ms across DOM/paint rebuilds. */
-    (void)c;
+     * and unchanged modal/overlay surfaces hit in 0ms across DOM/paint rebuilds,
+     * while surfaces owned by detached DOM nodes are reclaimed immediately. */
+    bool locked = c->locked;
+    c->locked = true;
+    for (ViewLayerSurface *s = st->surf_first; s; ) {
+        ViewLayerSurface *next = s->next;
+        if (s->owner && !layer_node_connected(c->document, s->owner)) free_surface(c, s);
+        s = next;
+    }
+    c->locked = locked;
 }
 
 void view_layer_comp_trim(ViewCompositor *c)

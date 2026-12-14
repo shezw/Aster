@@ -3,15 +3,15 @@
 ((native,helpers)=>{
     'use strict';
     const N=helpers.network,Target=EventTarget,EventClass=Event,Exception=DOMException,MessageEvent=globalThis.MessageEvent;
-    const closes=new WeakMap();
     let state;
     const flags=s=>s.handle?native.socket(3,s.handle):[s.ready,0];
     function retain(socket){const s=state(socket);if(!s.handle)return;const [ready,buffered]=flags(s);
         const types=ready===0?['open','message','error','close']:ready===1?['message','error','close']:ready===2?['error','close']:[];
         native.socket(4,s.handle,helpers.listenerCount(socket,types)>0);}
     class CloseEvent extends EventClass{
-        constructor(type,init={}){if(!arguments.length)throw new TypeError("Event type required");super(type,init);init=init??{};closes.set(this,{wasClean:!!init.wasClean,code:(Number(init.code??0)>>>0)&65535,reason:N.usv(init.reason??'')});}
-        get wasClean(){return closes.get(this).wasClean;}get code(){return closes.get(this).code;}get reason(){return closes.get(this).reason;}
+        #wasClean;#code;#reason;
+        constructor(type,init={}){if(!arguments.length)throw new TypeError("Event type required");super(type,init);init=init??{};this.#wasClean=!!init.wasClean;this.#code=(Number(init.code??0)>>>0)&65535;this.#reason=N.usv(init.reason??'');}
+        get wasClean(){return this.#wasClean;}get code(){return this.#code;}get reason(){return this.#reason;}
     }
     function receive(socket,event){const s=state(socket);
         if(event.type===0){s.ready=1;s.protocol=event.protocol;helpers.dispatchActivation(socket,new EventClass('open'),true);}

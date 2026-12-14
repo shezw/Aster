@@ -46,6 +46,9 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
  * survive scene rebuilds (preserving BaseLayer/Modal/Overlay textures). */
 void view_layer_comp_scene_cleared(ViewCompositor *c);
 
+/* Evict cached layer surfaces owned by a detached DOM node or its descendants. */
+void view_layer_comp_detach_node(ViewCompositor *c, const AsterNode *root);
+
 /* Free all compositor layer surfaces and state (view destroy / OOM / trim). */
 void view_layer_comp_clear(ViewCompositor *c);
 void view_layer_comp_trim(ViewCompositor *c);

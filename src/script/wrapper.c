@@ -281,16 +281,22 @@ void script_safepoint(AsterScript *s)
             }
     }
     if (nodes<=s->gc_nodes+32) return;
+    size_t grown=nodes-s->gc_nodes;
     AsterMemoryStats mem=aster_memory_stats(s->owner);
     bool mem_pressure=false;
     if (mem.limit_bytes!=SIZE_MAX && mem.limit_bytes>mem.reserved_bytes) {
         size_t budget=mem.limit_bytes-mem.reserved_bytes;
-        mem_pressure=mem.live_bytes>=budget-(budget>>2) && nodes>s->gc_nodes && nodes-s->gc_nodes>32;
+        mem_pressure=mem.live_bytes>=budget-(budget>>2) && grown>32;
     }
-    size_t live=nodes>detached ? nodes-detached : 0;
-    size_t detached_limit=live>>2;
-    if (detached_limit<256) detached_limit=256;
-    bool orphan_pressure=detached>=detached_limit && nodes>s->gc_nodes && nodes-s->gc_nodes>64;
+    /* detached_nodes counts detached subtree roots (parent == NULL), not
+     * descendants inside detached subtrees. A detached subtree of K >= 5
+     * nodes only increments detached by 1 while inflating nodes by K, so
+     * comparing detached against live/4 can never fire. Trigger GC when
+     * detached roots exist and node count has grown past the live baseline. */
+    size_t growth_limit=s->gc_nodes>>1;
+    if (growth_limit<128) growth_limit=128;
+    if (growth_limit>512) growth_limit=512;
+    bool orphan_pressure=detached>0 && (grown>=growth_limit || (detached>=64 && grown>64));
     if (mem_pressure || orphan_pressure) {
         uint64_t gc0=s->hotpath_enabled?aster_now_ns(s->owner):0;
         s->qjs_alloc_since_gc=0;

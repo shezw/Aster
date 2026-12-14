@@ -116,6 +116,21 @@ void view_layers_trim(ViewCompositor *c)
     }
 }
 void view_layers_clear(ViewCompositor *c){while(c->layers)remove_layer(c,&c->layers);}
+static bool motion_node_in_subtree(const AsterNode *node,const AsterNode *root)
+{
+    for(const AsterNode *p=node;p;p=p->parent?p->parent:dom_shadow_host(p))if(p==root)return true;
+    return false;
+}
+void view_layers_detach_node(ViewCompositor *c,const AsterNode *root)
+{
+    if(!c || !root || !c->layers)return;
+    bool locked=c->locked;c->locked=true;
+    for(ViewMotionLayer **slot=&c->layers;*slot;){
+        if((*slot)->owner && motion_node_in_subtree((*slot)->owner,root))remove_layer(c,slot);
+        else slot=&(*slot)->next;
+    }
+    c->locked=locked;
+}
 void view_layers_remap_nodes(ViewCompositor *c,uint32_t pos,int32_t delta)
 {
     for(ViewMotionLayer *l=c->layers;l;l=l->next)if(l->index>=pos)l->index=(uint32_t)((int32_t)l->index+delta);

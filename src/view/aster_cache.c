@@ -98,6 +98,39 @@ bool view_aster_cache_has_card(const ViewCompositor *c, const AsterNode *owner)
     return c && owner && find_entry(c, owner, ASTER_ITEM_CARD) != NULL;
 }
 
+static bool aster_node_in_subtree(const AsterNode *node, const AsterNode *root)
+{
+    for (const AsterNode *p = node; p; p = p->parent ? p->parent : dom_shadow_host(p)) {
+        if (p == root) return true;
+    }
+    return false;
+}
+
+static bool aster_node_connected(const AsterDocument *doc, const AsterNode *node)
+{
+    if (!doc || !node) return false;
+    for (const AsterNode *p = node; p; p = p->parent ? p->parent : dom_shadow_host(p)) {
+        if (p == doc->root) return true;
+    }
+    return false;
+}
+
+void view_aster_cache_detach_node(ViewCompositor *c, const AsterNode *root)
+{
+    if (!c || !root || !c->aster_first) return;
+    bool locked = c->locked;
+    c->locked = true;
+    for (ViewAsterCacheEntry *e = c->aster_first; e; ) {
+        ViewAsterCacheEntry *next = e->next;
+        if ((e->owner && aster_node_in_subtree(e->owner, root)) ||
+            (e->pool_key && aster_node_in_subtree(e->pool_key, root))) {
+            free_entry(c, e);
+        }
+        e = next;
+    }
+    c->locked = locked;
+}
+
 void view_aster_cache_invalidate_node(ViewCompositor *c, const AsterNode *owner)
 {
     if (!c || !owner) return;
@@ -218,7 +251,8 @@ void view_aster_cache_scene_cleared(ViewCompositor *c)
     c->locked = true;
     for (ViewAsterCacheEntry *e = c->aster_first; e; ) {
         ViewAsterCacheEntry *next = e->next;
-        if (!e->image || !e->image->persistent || !e->dom_fingerprint) {
+        if (!e->image || !e->image->persistent || !e->dom_fingerprint ||
+            (e->owner && !aster_node_connected(c->document, e->owner))) {
             free_entry(c, e);
         } else {
             /* Detached pictures are not in g->nodes; direct_in_scene pictures

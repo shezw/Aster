@@ -210,11 +210,11 @@ AsterStatus aster_script_create(AsterDocument *d,const AsterScriptConfig *config
     s->runtime=JS_NewRuntime2(&memory,a); if (!s->runtime) goto fail;
     JS_SetRuntimeOpaque(s->runtime,s);
     JS_SetMaxStackSize(s->runtime,s->config.stack_limit ? s->config.stack_limit : 256*1024);
-    size_t gc_threshold=4u*1024u*1024u;
+    size_t gc_threshold=2u*1024u*1024u;
     if(a->config.memory_limit!=SIZE_MAX){
-        gc_threshold=a->config.memory_limit/16u;
+        gc_threshold=a->config.memory_limit/32u;
         if(gc_threshold<128u*1024u)gc_threshold=128u*1024u;
-        if(gc_threshold>4u*1024u*1024u)gc_threshold=4u*1024u*1024u;
+        if(gc_threshold>2u*1024u*1024u)gc_threshold=2u*1024u*1024u;
     }
     JS_SetGCThreshold(s->runtime,gc_threshold);
     JS_SetInterruptHandler(s->runtime,interrupt,s);
@@ -462,12 +462,24 @@ AsterStatus aster_script_checkpoint(AsterScript *s)
                 ran_gc=true;
             }
         }
+        if (!ran_gc) script_safepoint(s);
         if (!ran_gc && s->owner->dom_roots_changed) {
             bool need_collect=false;
             for (AsterDocument *d=s->owner->documents;d;d=d->next) {
                 if (d->detached_nodes || d->script_created || d->inert_template) { need_collect=true; break; }
             }
-            if (need_collect) script_collect_documents(s,false);
+            if (need_collect) {
+                /* Sweep unreferenced DOM nodes without moving s->gc_nodes;
+                 * s->gc_nodes tracks the post-JS_RunGC baseline so cyclic
+                 * detached wrapper subtrees still trigger script_safepoint. */
+                dom_collect_managed(s->owner);
+                s->collected_revision=s->owner->document_revision;
+                s->owner->dom_roots_changed=false;
+                size_t live_nodes=0;
+                for (AsterDocument *d=s->owner->documents;d;d=d->next)
+                    if (d==s->document || d->binding_owner==s) live_nodes+=d->node_count;
+                if (live_nodes<s->gc_nodes) s->gc_nodes=live_nodes;
+            }
             else { s->owner->dom_roots_changed=false; s->collected_revision=s->owner->document_revision; }
         }
     }

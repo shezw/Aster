@@ -180,7 +180,14 @@ static void history_position(void *opaque,double *x,double *y)
 static AsterStatus hit_nodes(void *opaque,double x,double y,bool (*visit)(void *,AsterNode *),void *context)
 { return aster_view_hit_nodes(opaque,x,y,visit,context); }
 static void detach_node(void *opaque,AsterNode *node)
-{ view_input_detach(opaque,node); view_scroll_detach(opaque,node); }
+{
+    AsterView *v=opaque;
+    view_input_detach(v,node);
+    view_scroll_detach(v,node);
+    view_layer_comp_detach_node(&v->compositor,node);
+    view_aster_cache_detach_node(&v->compositor,node);
+    view_layers_detach_node(&v->compositor,node);
+}
 static AsterStatus set_scroll(void *opaque,AsterNode *node,double x,double y)
 { return aster_view_scroll_to(opaque,node,x,y); }
 static AsterStatus scroll_command(void *opaque,AsterNode *node,double x,double y,unsigned behavior,const DomScrollIntoOptions *into,DomScrollCompletion completion)

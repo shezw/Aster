@@ -642,26 +642,24 @@
             const timerId=idleTimers.get(id);
             if(timerId!==undefined){idleTimers.delete(id);clearTimeout(timerId);}
         }});
-    const msgEvents=new WeakMap();
     const msgString=v=>{if(typeof v==='symbol')throw new TypeError('DOMString required');return String(v);};
     class MessageEvent extends Event {
+        #data;#origin;#lastEventId;#source;#ports;
         constructor(type,init={}){
             if(!arguments.length)throw new TypeError('Event type required');
             super(type,init);
             init=init??{};
-            msgEvents.set(this,{
-                data:init.data===undefined?null:init.data,
-                origin:msgString(init.origin??''),
-                lastEventId:msgString(init.lastEventId??''),
-                source:init.source??null,
-                ports:Object.freeze([...(init.ports??[])])
-            });
+            this.#data=init.data===undefined?null:init.data;
+            this.#origin=msgString(init.origin??'');
+            this.#lastEventId=msgString(init.lastEventId??'');
+            this.#source=init.source??null;
+            this.#ports=Object.freeze([...(init.ports??[])]);
         }
-        get data(){const s=msgEvents.get(this);if(!s)throw new TypeError('Illegal MessageEvent receiver');return s.data;}
-        get origin(){const s=msgEvents.get(this);if(!s)throw new TypeError('Illegal MessageEvent receiver');return s.origin;}
-        get lastEventId(){const s=msgEvents.get(this);if(!s)throw new TypeError('Illegal MessageEvent receiver');return s.lastEventId;}
-        get source(){const s=msgEvents.get(this);if(!s)throw new TypeError('Illegal MessageEvent receiver');return s.source;}
-        get ports(){const s=msgEvents.get(this);if(!s)throw new TypeError('Illegal MessageEvent receiver');return s.ports;}
+        get data(){if(!(#data in this))throw new TypeError('Illegal MessageEvent receiver');return this.#data;}
+        get origin(){if(!(#origin in this))throw new TypeError('Illegal MessageEvent receiver');return this.#origin;}
+        get lastEventId(){if(!(#lastEventId in this))throw new TypeError('Illegal MessageEvent receiver');return this.#lastEventId;}
+        get source(){if(!(#source in this))throw new TypeError('Illegal MessageEvent receiver');return this.#source;}
+        get ports(){if(!(#ports in this))throw new TypeError('Illegal MessageEvent receiver');return this.#ports;}
     }
     const portSecret={},portStates=new WeakMap();
     const portState=o=>{const s=portStates.get(o);if(!s)throw new TypeError('Illegal MessagePort receiver');return s;};
