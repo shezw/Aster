@@ -9,6 +9,7 @@
 #import <Metal/Metal.h>
 #import <QuartzCore/CAMetalLayer.h>
 #import <IOSurface/IOSurface.h>
+#include <os/lock.h>
 
 #include "../../gpu_internal.h"
 #include <stdio.h>
@@ -64,11 +65,21 @@ static const char *const kAsterMetalShaders =
 "                     constant GpuUniforms &u [[buffer(1)]]) {\n"
 "    GpuVertex v = verts[vid];\n"
 "    VsOut o;\n"
-"    float ndc_x = (v.pos.x * u.viewport.z) * 2.0 - 1.0;\n"
-"    float ndc_y = 1.0 - (v.pos.y * u.viewport.w) * 2.0;\n"
-"    o.pos = float4(ndc_x, ndc_y, 0.0, 1.0);\n"
+"    if (u.color1.w > 0.5) {\n"
+"        float px = u.params1.x * v.pos.x + u.params1.y * v.pos.y + u.params1.z;\n"
+"        float py = u.params1.w * v.pos.x + u.params2.x * v.pos.y + u.params2.y;\n"
+"        float pw = u.params2.z * v.pos.x + u.params2.w * v.pos.y + u.color1.x;\n"
+"        float clip_x = (px * u.viewport.z) * 2.0 - pw;\n"
+"        float clip_y = pw - (py * u.viewport.w) * 2.0;\n"
+"        o.pos = float4(clip_x, clip_y, 0.0, pw);\n"
+"        o.px  = float2(px, py) / max(pw, 1e-5);\n"
+"    } else {\n"
+"        float ndc_x = (v.pos.x * u.viewport.z) * 2.0 - 1.0;\n"
+"        float ndc_y = 1.0 - (v.pos.y * u.viewport.w) * 2.0;\n"
+"        o.pos = float4(ndc_x, ndc_y, 0.0, 1.0);\n"
+"        o.px  = v.pos;\n"
+"    }\n"
 "    o.uv  = v.uv;\n"
-"    o.px  = v.pos;\n"
 "    o.col = unpack_argb(v.color);\n"
 "    return o;\n"
 "}\n"
@@ -78,6 +89,39 @@ static const char *const kAsterMetalShaders =
 "    rad = min(rad, min(half_sz.x, half_sz.y));\n"
 "    float2 q = abs(p) - half_sz + float2(rad);\n"
 "    return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - rad;\n"
+"}\n"
+"\n"
+"static inline float erf_approx(float x) {\n"
+"    float s = (x < 0.0) ? -1.0 : 1.0;\n"
+"    float a = abs(x);\n"
+"    float t = 1.0 + (0.278393 + (0.230389 + 0.078108 * (a * a)) * a) * a;\n"
+"    t *= t;\n"
+"    return s - s / (t * t);\n"
+"}\n"
+"\n"
+"static inline float eval_rrect_shadow(float2 p, float2 hs, float4 r, float sigma) {\n"
+"    if (sigma < 0.25) {\n"
+"        return clamp(0.5 - sd_round_box(p, hs, r), 0.0, 1.0);\n"
+"    }\n"
+"    float low  = max(-hs.y, p.y - 3.0 * sigma);\n"
+"    float high = min( hs.y, p.y + 3.0 * sigma);\n"
+"    if (high <= low) return 0.0;\n"
+"    float rad = (p.x > 0.0) ? ((p.y > 0.0) ? r.z : r.y) : ((p.y > 0.0) ? r.w : r.x);\n"
+"    rad = min(rad, min(hs.x, hs.y));\n"
+"    float step_y = (high - low) * 0.125;\n"
+"    float inv_s_sqrt2 = 0.70710678 / sigma;\n"
+"    float inv_2s2 = -0.5 / (sigma * sigma);\n"
+"    float norm = step_y * (0.39894228 / sigma);\n"
+"    float acc = 0.0;\n"
+"    for (int i = 0; i < 8; ++i) {\n"
+"        float ys = low + (float(i) + 0.5) * step_y;\n"
+"        float dyc = max(0.0, abs(ys) - (hs.y - rad));\n"
+"        float rx = hs.x - rad + sqrt(max(0.0, rad * rad - dyc * dyc));\n"
+"        float hx = 0.5 * (erf_approx((p.x + rx) * inv_s_sqrt2) - erf_approx((p.x - rx) * inv_s_sqrt2));\n"
+"        float dy = p.y - ys;\n"
+"        acc += hx * exp(dy * dy * inv_2s2);\n"
+"    }\n"
+"    return clamp(acc * norm, 0.0, 1.0);\n"
 "}\n"
 "\n"
 "static inline float apply_spread(float t, float spread) {\n"
@@ -161,8 +205,10 @@ static const char *const kAsterMetalShaders =
 "        float hw = u.params0.z * 0.5;\n"
 "        cov = clamp(0.5 - (abs(d) - hw), 0.0, 1.0);\n"
 "    } else {\n"
-"        float sigma = max(u.params0.z, 0.5);\n"
-"        cov = 1.0 - smoothstep(-sigma, sigma * 1.5, d);\n"
+"        cov = eval_rrect_shadow(in.px - center, half_sz, u.radii, u.params0.z);\n"
+"        if (u.params0.y >= 2.5) {\n"
+"            cov *= clamp(0.5 + d, 0.0, 1.0);\n"
+"        }\n"
 "    }\n"
 "    float4 c = eval_brush(u, in.px, in.col);\n"
 "    return c * (cov * u.params0.w);\n"
@@ -171,8 +217,9 @@ static const char *const kAsterMetalShaders =
 "fragment float4 fs_path(VsOut in [[stage_in]], constant GpuUniforms &u [[buffer(0)]]) {\n"
 "    float cov = 1.0;\n"
 "    if (u.params0.y > 0.5) {\n"
+"        float2 spx = (u.color1.w > 0.5) ? in.pos.xy : in.px;\n"
 "        float2 hs = u.rect.zw * 0.5;\n"
-"        float d = sd_round_box(in.px - (u.rect.xy + hs), hs, u.radii);\n"
+"        float d = sd_round_box(spx - (u.rect.xy + hs), hs, u.radii);\n"
 "        cov = clamp(0.5 - d, 0.0, 1.0);\n"
 "    }\n"
 "    float4 c = eval_brush(u, in.px, in.col);\n"
@@ -185,7 +232,7 @@ static const char *const kAsterMetalShaders =
 "                           sampler smp [[sampler(0)]]) {\n"
 "    float4 s = tex0.sample(smp, in.uv);\n"
 "    if (u.params0.x > 0.5 && u.params0.x < 1.5) {\n"
-"        s = u.color0 * s.r;\n"
+"        s = in.col * s.r;\n"
 "    } else if (u.params0.x >= 1.5) {\n"
 "        float a = s.a;\n"
 "        float3 rgb = (a > 1e-5) ? (s.rgb / a) : float3(0.0);\n"
@@ -197,8 +244,9 @@ static const char *const kAsterMetalShaders =
 "    }\n"
 "    float cov = 1.0;\n"
 "    if (u.params0.y > 0.5) {\n"
+"        float2 spx = (u.color1.w > 0.5) ? in.pos.xy : in.px;\n"
 "        float2 hs = u.rect.zw * 0.5;\n"
-"        float d = sd_round_box(in.px - (u.rect.xy + hs), hs, u.radii);\n"
+"        float d = sd_round_box(spx - (u.rect.xy + hs), hs, u.radii);\n"
 "        cov = clamp(0.5 - d, 0.0, 1.0);\n"
 "    }\n"
 "    return s * (cov * u.params0.w);\n"
@@ -228,11 +276,43 @@ static const char *const kAsterMetalShaders =
 "                         constant GpuUniforms &u [[buffer(0)]],\n"
 "                         texture2d<float> tex0 [[texture(0)]],\n"
 "                         texture2d<float> tex1 [[texture(1)]],\n"
+"                         texture2d<float> tex2 [[texture(2)]],\n"
 "                         sampler smp [[sampler(0)]]) {\n"
 "    float4 src = tex0.sample(smp, in.uv);\n"
 "    float4 aux = tex1.sample(smp, in.uv);\n"
 "    if (u.params0.x < 0.5) {\n"
 "        return src * (aux.a * u.params0.w);\n"
+"    }\n"
+"    if (u.params0.x >= 9.5) {\n"
+"        int pd = int(u.params0.x - 10.0 + 0.5);\n"
+"        float sa = src.a, da = aux.a;\n"
+"        float4 r = src;\n"
+"        if (pd == 0) r = src + aux * (1.0 - sa);\n"
+"        else if (pd == 1) r = src * da;\n"
+"        else if (pd == 2) r = src * (1.0 - da);\n"
+"        else if (pd == 3) r = src * da + aux * (1.0 - sa);\n"
+"        else if (pd == 4) r = aux + src * (1.0 - da);\n"
+"        else if (pd == 5) r = aux * sa;\n"
+"        else if (pd == 6) r = aux * (1.0 - sa);\n"
+"        else if (pd == 7) r = aux * sa + src * (1.0 - da);\n"
+"        else if (pd == 8) r = min(src + aux, float4(1.0));\n"
+"        else if (pd == 9) r = src;\n"
+"        else if (pd == 10) r = src * (1.0 - da) + aux * (1.0 - sa);\n"
+"        else {\n"
+"            float3 sc = (sa > 1e-5) ? (src.rgb / sa) : float3(0.0);\n"
+"            float3 dc = (da > 1e-5) ? (aux.rgb / da) : float3(0.0);\n"
+"            float3 bc = (pd == 11) ? (sc * dc) : (sc + dc - sc * dc);\n"
+"            r = float4(bc * sa * da + sc * sa * (1.0 - da) + dc * da * (1.0 - sa), sa + da * (1.0 - sa));\n"
+"        }\n"
+"        float m = 1.0;\n"
+"        if (u.params0.y > 1.5) {\n"
+"            m = tex2.sample(smp, in.uv).a;\n"
+"        } else if (u.params0.y > 0.5) {\n"
+"            float2 p0 = clamp(u.rect.xy - (in.px - 0.5), 0.0, 1.0);\n"
+"            float2 p1 = clamp((u.rect.xy + u.rect.zw) - (in.px - 0.5), 0.0, 1.0);\n"
+"            m = max(0.0, p1.x - p0.x) * max(0.0, p1.y - p0.y);\n"
+"        }\n"
+"        return mix(aux, r, m);\n"
 "    }\n"
 "    float3 sc = (src.a > 1e-5) ? (src.rgb / src.a) : float3(0.0);\n"
 "    float3 dc = (aux.a > 1e-5) ? (aux.rgb / aux.a) : float3(0.0);\n"
@@ -274,8 +354,9 @@ static const char *const kAsterMetalShaders =
 "    rgb = clamp(rgb, 0.0, 1.0);\n"
 "    float cov = 1.0;\n"
 "    if (u.params0.y > 0.5) {\n"
+"        float2 spx = (u.color1.w > 0.5) ? in.pos.xy : in.px;\n"
 "        float2 hs = u.rect.zw * 0.5;\n"
-"        float d = sd_round_box(in.px - (u.rect.xy + hs), hs, u.radii);\n"
+"        float d = sd_round_box(spx - (u.rect.xy + hs), hs, u.radii);\n"
 "        cov = clamp(0.5 - d, 0.0, 1.0);\n"
 "    }\n"
 "    float a = cov * u.params0.w;\n"
@@ -297,6 +378,14 @@ struct AsterGpuRenderTarget {
     AsterGpuTexture color;
 };
 
+enum { MTL_RING_SLOTS = 3, MTL_RING_BYTES = 2u * 1024u * 1024u };
+
+/* Process-wide cache for default Metal device, compiled MSL library, and PSOs. */
+static os_unfair_lock             g_mtl_cache_lock = OS_UNFAIR_LOCK_INIT;
+static id<MTLDevice>              g_mtl_cached_dev = nil;
+static id<MTLLibrary>             g_mtl_cached_lib = nil;
+static id<MTLRenderPipelineState> g_mtl_cached_pso[ASTER_GPU_SHADER_COUNT][ASTER_GPU_BLEND_COUNT];
+
 typedef struct {
     id<MTLDevice>               device;
     id<MTLCommandQueue>         queue;
@@ -304,9 +393,18 @@ typedef struct {
     id<MTLRenderPipelineState>  pipelines[ASTER_GPU_SHADER_COUNT][ASTER_GPU_BLEND_COUNT];
     id<MTLSamplerState>         smp_linear;
     id<MTLSamplerState>         smp_nearest;
+    id<MTLBuffer>               ring_bufs[MTL_RING_SLOTS];
+    id<MTLCommandBuffer>        ring_cmds[MTL_RING_SLOTS];
+    uint8_t                    *ring_ptrs[MTL_RING_SLOTS];
+    size_t                      ring_off;
+    int                         ring_idx;
     id<MTLCommandBuffer>        cmd_buf;
+    id<MTLCommandBuffer>        last_cmd_buf;
     id<MTLRenderCommandEncoder> encoder;
+    id<MTLRenderPipelineState>  bound_pso;
+    int                         bound_filter;
     AsterGpuRenderTarget       *active_rt;
+    bool                        use_shared_cache;
     char                        renderer_name[128];
 } MetalGpuCtx;
 
@@ -325,6 +423,15 @@ static id<MTLRenderPipelineState> mtl_get_pipeline(MetalGpuCtx *m, AsterGpuShade
 {
     if (sh >= ASTER_GPU_SHADER_COUNT || bl >= ASTER_GPU_BLEND_COUNT) return nil;
     if (m->pipelines[sh][bl]) return m->pipelines[sh][bl];
+    if (m->use_shared_cache) {
+        os_unfair_lock_lock(&g_mtl_cache_lock);
+        id<MTLRenderPipelineState> cached = g_mtl_cached_pso[sh][bl];
+        os_unfair_lock_unlock(&g_mtl_cache_lock);
+        if (cached) {
+            m->pipelines[sh][bl] = cached;
+            return cached;
+        }
+    }
 
     static NSString *const frag_names[ASTER_GPU_SHADER_COUNT] = {
         @"fs_solid_sdf", @"fs_path", @"fs_texture", @"fs_blur", @"fs_blend", @"fs_yuv_video"
@@ -392,8 +499,25 @@ static id<MTLRenderPipelineState> mtl_get_pipeline(MetalGpuCtx *m, AsterGpuShade
             fprintf(stderr, "[aster_gpu_metal] pipeline error: %s\n", [[err localizedDescription] UTF8String]);
         }
         m->pipelines[sh][bl] = pso;
+        if (pso && m->use_shared_cache) {
+            os_unfair_lock_lock(&g_mtl_cache_lock);
+            g_mtl_cached_pso[sh][bl] = pso;
+            os_unfair_lock_unlock(&g_mtl_cache_lock);
+        }
         return pso;
     }
+}
+
+static size_t mtl_ring_alloc(MetalGpuCtx *m, size_t bytes, size_t align, id<MTLBuffer> *out_buf)
+{
+    size_t off = (m->ring_off + align - 1u) & ~(align - 1u);
+    if (off + bytes <= MTL_RING_BYTES && m->ring_bufs[m->ring_idx]) {
+        m->ring_off = off + bytes;
+        *out_buf = m->ring_bufs[m->ring_idx];
+        return off;
+    }
+    *out_buf = nil;
+    return 0u;
 }
 
 /* =========================================================================
@@ -422,11 +546,18 @@ static void mtl_destroy(void *ctx)
     @autoreleasepool {
         if (m->encoder) { [m->encoder endEncoding]; m->encoder = nil; }
         if (m->cmd_buf) { [m->cmd_buf commit]; [m->cmd_buf waitUntilCompleted]; m->cmd_buf = nil; }
+        if (m->last_cmd_buf) { [m->last_cmd_buf waitUntilCompleted]; m->last_cmd_buf = nil; }
+        for (int i = 0; i < MTL_RING_SLOTS; ++i) {
+            if (m->ring_cmds[i]) { [m->ring_cmds[i] waitUntilCompleted]; m->ring_cmds[i] = nil; }
+            m->ring_bufs[i] = nil;
+            m->ring_ptrs[i] = NULL;
+        }
         for (int s = 0; s < ASTER_GPU_SHADER_COUNT; ++s) {
             for (int b = 0; b < ASTER_GPU_BLEND_COUNT; ++b) {
                 m->pipelines[s][b] = nil;
             }
         }
+        m->bound_pso = nil;
         m->smp_linear = nil;
         m->smp_nearest = nil;
         m->library = nil;
@@ -559,6 +690,12 @@ static AsterStatus mtl_begin_frame(void *ctx)
     MetalGpuCtx *m = (MetalGpuCtx *)ctx;
     if (!m || !m->queue) return ASTER_INVALID;
     @autoreleasepool {
+        m->ring_idx = (m->ring_idx + 1) % MTL_RING_SLOTS;
+        if (m->ring_cmds[m->ring_idx]) {
+            [m->ring_cmds[m->ring_idx] waitUntilCompleted];
+            m->ring_cmds[m->ring_idx] = nil;
+        }
+        m->ring_off = 0u;
         m->cmd_buf = [m->queue commandBuffer];
         if (!m->cmd_buf) return ASTER_IO;
     }
@@ -586,6 +723,8 @@ static AsterStatus mtl_begin_pass(void *ctx, AsterGpuRenderTarget *rt, const Ast
         m->encoder = [m->cmd_buf renderCommandEncoderWithDescriptor:rpd];
         if (!m->encoder) return ASTER_IO;
         m->active_rt = rt;
+        m->bound_pso = nil;
+        m->bound_filter = -1;
         MTLViewport vp = { 0.0, 0.0, (double)rt->color.w, (double)rt->color.h, 0.0, 1.0 };
         [m->encoder setViewport:vp];
         if (desc->has_scissor && desc->scissor.width > 0u && desc->scissor.height > 0u) {
@@ -607,7 +746,10 @@ static AsterStatus mtl_draw_mesh(void *ctx, const AsterGpuDrawCmd *cmd)
     if (!pso) return ASTER_IO;
 
     @autoreleasepool {
-        [m->encoder setRenderPipelineState:pso];
+        if (m->bound_pso != pso) {
+            [m->encoder setRenderPipelineState:pso];
+            m->bound_pso = pso;
+        }
         if (m->active_rt) {
             if (cmd->has_scissor && cmd->scissor.width > 0u && cmd->scissor.height > 0u) {
                 uint32_t sx = cmd->scissor.x < m->active_rt->color.w ? cmd->scissor.x : m->active_rt->color.w;
@@ -625,15 +767,34 @@ static AsterStatus mtl_draw_mesh(void *ctx, const AsterGpuDrawCmd *cmd)
 
         size_t vbytes = (size_t)cmd->vertex_count * sizeof(AsterGpuVertex);
         size_t ibytes = (size_t)cmd->index_count * sizeof(uint16_t);
-        if (vbytes <= 4096u) {
+        id<MTLBuffer> rbuf = nil;
+        size_t voff = mtl_ring_alloc(m, vbytes, 16u, &rbuf);
+        if (rbuf) {
+            memcpy(m->ring_ptrs[m->ring_idx] + voff, cmd->vertices, vbytes);
+            [m->encoder setVertexBuffer:rbuf offset:voff atIndex:0];
+        } else if (vbytes <= 4096u) {
             [m->encoder setVertexBytes:cmd->vertices length:vbytes atIndex:0];
         } else {
             id<MTLBuffer> vb = [m->device newBufferWithBytes:cmd->vertices length:vbytes options:MTLResourceStorageModeShared];
             [m->encoder setVertexBuffer:vb offset:0 atIndex:0];
         }
-        [m->encoder setVertexBytes:cmd->uniforms length:sizeof(AsterGpuUniforms) atIndex:1];
-        [m->encoder setFragmentBytes:cmd->uniforms length:sizeof(AsterGpuUniforms) atIndex:0];
-        [m->encoder setFragmentSamplerState:(cmd->filter == ASTER_GPU_FILTER_NEAREST ? m->smp_nearest : m->smp_linear) atIndex:0];
+
+        id<MTLBuffer> ubuf = nil;
+        size_t uoff = mtl_ring_alloc(m, sizeof(AsterGpuUniforms), 256u, &ubuf);
+        if (ubuf) {
+            memcpy(m->ring_ptrs[m->ring_idx] + uoff, cmd->uniforms, sizeof(AsterGpuUniforms));
+            [m->encoder setVertexBuffer:ubuf offset:uoff atIndex:1];
+            [m->encoder setFragmentBuffer:ubuf offset:uoff atIndex:0];
+        } else {
+            [m->encoder setVertexBytes:cmd->uniforms length:sizeof(AsterGpuUniforms) atIndex:1];
+            [m->encoder setFragmentBytes:cmd->uniforms length:sizeof(AsterGpuUniforms) atIndex:0];
+        }
+
+        int flt = (cmd->filter == ASTER_GPU_FILTER_NEAREST) ? 1 : 0;
+        if (m->bound_filter != flt) {
+            [m->encoder setFragmentSamplerState:(flt ? m->smp_nearest : m->smp_linear) atIndex:0];
+            m->bound_filter = flt;
+        }
 
         for (int i = 0; i < 3; ++i) {
             if (cmd->textures[i] && cmd->textures[i]->tex) {
@@ -641,12 +802,23 @@ static AsterStatus mtl_draw_mesh(void *ctx, const AsterGpuDrawCmd *cmd)
             }
         }
 
-        id<MTLBuffer> ib = [m->device newBufferWithBytes:cmd->indices length:ibytes options:MTLResourceStorageModeShared];
-        [m->encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle
-                               indexCount:cmd->index_count
-                                indexType:MTLIndexTypeUInt16
-                              indexBuffer:ib
-                        indexBufferOffset:0];
+        id<MTLBuffer> ibuf = nil;
+        size_t ioff = mtl_ring_alloc(m, ibytes, 4u, &ibuf);
+        if (ibuf) {
+            memcpy(m->ring_ptrs[m->ring_idx] + ioff, cmd->indices, ibytes);
+            [m->encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle
+                                   indexCount:cmd->index_count
+                                    indexType:MTLIndexTypeUInt16
+                                  indexBuffer:ibuf
+                            indexBufferOffset:ioff];
+        } else {
+            id<MTLBuffer> ib = [m->device newBufferWithBytes:cmd->indices length:ibytes options:MTLResourceStorageModeShared];
+            [m->encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle
+                                   indexCount:cmd->index_count
+                                    indexType:MTLIndexTypeUInt16
+                                  indexBuffer:ib
+                            indexBufferOffset:0];
+        }
     }
     return ASTER_OK;
 }
@@ -669,7 +841,8 @@ static AsterStatus mtl_end_frame(void *ctx)
     if (!m || !m->cmd_buf) return ASTER_INVALID;
     @autoreleasepool {
         [m->cmd_buf commit];
-        [m->cmd_buf waitUntilCompleted];
+        m->ring_cmds[m->ring_idx] = m->cmd_buf;
+        m->last_cmd_buf = m->cmd_buf;
         m->cmd_buf = nil;
     }
     return ASTER_OK;
@@ -681,6 +854,8 @@ static AsterStatus mtl_present(void *ctx, AsterGpuRenderTarget *rt, void *native
     if (!m || !rt || !rt->color.tex || !native_surface) return ASTER_INVALID;
     @autoreleasepool {
         CAMetalLayer *layer = (__bridge CAMetalLayer *)native_surface;
+        if (!layer.device) layer.device = m->device;
+        layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
         id<CAMetalDrawable> dr = [layer nextDrawable];
         if (!dr || !dr.texture) return ASTER_BUSY;
         id<MTLCommandBuffer> cb = [m->queue commandBuffer];
@@ -700,12 +875,18 @@ static AsterStatus mtl_present(void *ctx, AsterGpuRenderTarget *rt, void *native
 static AsterStatus mtl_readback(void *ctx, AsterGpuRenderTarget *rt,
                                 AsterPixelRect rect, uint32_t *dst_pixels, uint32_t dst_stride_pixels)
 {
-    (void)ctx;
-    if (!rt || !rt->color.tex || !dst_pixels || !rect.width || !rect.height) return ASTER_INVALID;
-    [rt->color.tex getBytes:dst_pixels
-                bytesPerRow:(NSUInteger)dst_stride_pixels * 4u
-                 fromRegion:MTLRegionMake2D(rect.x, rect.y, rect.width, rect.height)
-                mipmapLevel:0];
+    MetalGpuCtx *m = (MetalGpuCtx *)ctx;
+    if (!m || !rt || !rt->color.tex || !dst_pixels || !rect.width || !rect.height) return ASTER_INVALID;
+    @autoreleasepool {
+        if (m->last_cmd_buf) {
+            [m->last_cmd_buf waitUntilCompleted];
+            m->last_cmd_buf = nil;
+        }
+        [rt->color.tex getBytes:dst_pixels
+                    bytesPerRow:(NSUInteger)dst_stride_pixels * 4u
+                     fromRegion:MTLRegionMake2D(rect.x, rect.y, rect.width, rect.height)
+                    mipmapLevel:0];
+    }
     return ASTER_OK;
 }
 
@@ -720,21 +901,44 @@ AsterStatus aster_gpu_metal_create(const AsterGpuConfig *cfg, AsterGpuDevice *ou
     @autoreleasepool {
         if (cfg && cfg->native_device) {
             m->device = (__bridge id<MTLDevice>)cfg->native_device;
+            m->use_shared_cache = false;
         } else {
-            m->device = MTLCreateSystemDefaultDevice();
+            os_unfair_lock_lock(&g_mtl_cache_lock);
+            if (!g_mtl_cached_dev) g_mtl_cached_dev = MTLCreateSystemDefaultDevice();
+            m->device = g_mtl_cached_dev;
+            os_unfair_lock_unlock(&g_mtl_cache_lock);
+            m->use_shared_cache = true;
         }
         if (!m->device) { free(m); return ASTER_UNSUPPORTED; }
 
         m->queue = [m->device newCommandQueue];
         if (!m->queue) { mtl_destroy(m); return ASTER_IO; }
 
-        NSString *src = [NSString stringWithUTF8String:kAsterMetalShaders];
-        NSError *err = nil;
-        m->library = [m->device newLibraryWithSource:src options:nil error:&err];
-        if (!m->library) {
-            if (err) fprintf(stderr, "[aster_gpu_metal] shader compile failed: %s\n", [[err localizedDescription] UTF8String]);
-            mtl_destroy(m);
-            return ASTER_IO;
+        if (m->use_shared_cache) {
+            os_unfair_lock_lock(&g_mtl_cache_lock);
+            if (!g_mtl_cached_lib) {
+                NSString *src = [NSString stringWithUTF8String:kAsterMetalShaders];
+                NSError *err = nil;
+                g_mtl_cached_lib = [m->device newLibraryWithSource:src options:nil error:&err];
+                if (!g_mtl_cached_lib && err) {
+                    fprintf(stderr, "[aster_gpu_metal] shader compile failed: %s\n", [[err localizedDescription] UTF8String]);
+                }
+            }
+            m->library = g_mtl_cached_lib;
+            os_unfair_lock_unlock(&g_mtl_cache_lock);
+        } else {
+            NSString *src = [NSString stringWithUTF8String:kAsterMetalShaders];
+            NSError *err = nil;
+            m->library = [m->device newLibraryWithSource:src options:nil error:&err];
+            if (!m->library && err) {
+                fprintf(stderr, "[aster_gpu_metal] shader compile failed: %s\n", [[err localizedDescription] UTF8String]);
+            }
+        }
+        if (!m->library) { mtl_destroy(m); return ASTER_IO; }
+
+        for (int i = 0; i < MTL_RING_SLOTS; ++i) {
+            m->ring_bufs[i] = [m->device newBufferWithLength:MTL_RING_BYTES options:MTLResourceStorageModeShared];
+            if (m->ring_bufs[i]) m->ring_ptrs[i] = (uint8_t *)[m->ring_bufs[i] contents];
         }
 
         MTLSamplerDescriptor *sd = [[MTLSamplerDescriptor alloc] init];

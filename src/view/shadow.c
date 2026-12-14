@@ -2,6 +2,7 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "shadow.h"
 #include "../css/shadow.h"
+#include "../graphics/gfx_internal.h"
 #include "../graphics/shadow_mask.h"
 #include <math.h>
 struct ViewShadowDraw {
@@ -188,6 +189,22 @@ static AsterStatus paint_one(AsterView *v,const ViewNode *n,uint32_t index,Aster
             if(!empty)count+=view_round_rect(commands+count,sx,sy,shape.width,shape.height,shape.radius);
         }else count=view_round_rect(commands,sx,sy,shape.width,shape.height,shape.radius);
         return draw_path(v,group,commands,count,s->inset?ASTER_FILL_EVENODD:ASTER_FILL_NONZERO,color,index,s->current_color);
+    }
+    /* Analytic GPU rounded-box Gaussian shadow (zero CPU blur / zero shadow texture) */
+    if (!s->inset && !active && !slice && v->graphics->backend == ASTER_GPU &&
+        shape.width > 0.0 && shape.height > 0.0 &&
+        fabs(shape.radius[0][0] - shape.radius[0][1]) < 0.01 &&
+        fabs(shape.radius[1][0] - shape.radius[1][1]) < 0.01 &&
+        fabs(shape.radius[2][0] - shape.radius[2][1]) < 0.01 &&
+        fabs(shape.radius[3][0] - shape.radius[3][1]) < 0.01) {
+        float sr[4] = { (float)shape.radius[0][0], (float)shape.radius[1][0],
+                        (float)shape.radius[2][0], (float)shape.radius[3][0] };
+        AsterDrawNode *sdraw = NULL;
+        status = aster_draw_rrect_shadow(v->graphics, (float)sx, (float)sy,
+                                         (float)shape.width, (float)shape.height,
+                                         sr, (float)(s->lengths[2] * 0.5), color, false, &sdraw);
+        if (status == ASTER_OK) status = aster_draw_append(group, sdraw);
+        return status;
     }
     double scale=v->pixel_ratio;
     shape.width*=scale;shape.height*=scale;

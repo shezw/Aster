@@ -12,7 +12,10 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-typedef enum { ASTER_NODE_GROUP, ASTER_NODE_PATH, ASTER_NODE_IMAGE, ASTER_NODE_RASTER, ASTER_NODE_BACKDROP } AsterNodeKind;
+typedef enum {
+    ASTER_NODE_GROUP, ASTER_NODE_PATH, ASTER_NODE_IMAGE, ASTER_NODE_RASTER,
+    ASTER_NODE_BACKDROP, ASTER_NODE_SHADOW, ASTER_NODE_GLYPHS, ASTER_NODE_VIDEO
+} AsterNodeKind;
 typedef enum {
     ASTER_BLEND_NORMAL = 0,
     ASTER_BLEND_MULTIPLY = 1,
@@ -36,11 +39,38 @@ typedef struct AsterPerspPayload {
     double h[9];
     AsterRect bounds;
 } AsterPerspPayload;
+typedef struct AsterShadowPayload {
+    float x, y, w, h;
+    float radii[4]; /* tl, tr, br, bl */
+    float sigma;    /* Gaussian blur sigma (CSS blur_radius * 0.5) */
+    AsterColor color;
+    bool cutout;    /* True to analytically exclude interior rounded box */
+} AsterShadowPayload;
+typedef struct AsterGlyphInstance {
+    float    x, y, w, h;     /* Local device-scaled glyph quad */
+    float    u0, v0, u1, v1; /* Normalized atlas UVs */
+    uint32_t color;          /* Premultiplied 0xAARRGGBB */
+} AsterGlyphInstance;
+typedef struct AsterGlyphRunPayload {
+    AsterRect bounds;
+    uint32_t  atlas_gen;
+    uint32_t  count;
+    AsterGlyphInstance items[1]; /* Flexible trailing array */
+} AsterGlyphRunPayload;
+typedef struct AsterVideoPayload {
+    AsterGpuVideoSurface *surface;
+    AsterRect dst_rect;
+    float     radii[4];
+} AsterVideoPayload;
 typedef struct { double x1,y1,x2,y2; bool valid; } AsterBounds;
 AsterStatus aster_draw_mask_group(AsterGraphics *,AsterDrawNode *parent,AsterDrawNode **coverage,AsterDrawNode **content);
 AsterStatus aster_draw_backdrop(AsterGraphics *,AsterRect bounds,AsterPath *clip_path,const AsterFilterOp *ops,size_t op_count,double filter_scale,uint32_t halo_px,AsterDrawNode **out);
+AsterStatus aster_draw_rrect_shadow(AsterGraphics *,float x,float y,float w,float h,const float radii[4],float sigma,AsterColor color,bool cutout,AsterDrawNode **out);
+AsterStatus aster_draw_glyph_run(AsterGraphics *,const AsterGlyphInstance *items,size_t count,AsterRect bounds,uint32_t atlas_gen,AsterDrawNode **out);
+AsterStatus aster_gpu_atlas_upload_glyph(AsterGraphics *,uint64_t key,uint32_t w,uint32_t h,const uint8_t *alpha,int32_t stride,float *u0,float *v0,float *u1,float *v1,uint32_t *out_gen);
 AsterStatus aster_draw_blend_mode(AsterDrawNode *,AsterBlendMode);
 AsterStatus aster_draw_perspective(AsterDrawNode *,const double h[9],AsterRect bounds);
+bool aster_gpu_filter_scene(AsterGraphics *dst_gfx,AsterGraphics *source,const AsterFilterOp *ops,size_t count,double box_x,double box_y,double scale,AsterImage *output);
 AsterBounds aster_node_local_bounds(const AsterDrawNode *node);
 void aster_draw_invalidate_bounds(AsterDrawNode *node);
 void aster_draw_destroy_detached(AsterDrawNode *node);
@@ -85,6 +115,7 @@ struct AsterImage {
     AsterAcc2DOwnedSurface *hw_surface;
     bool hw_import_failed;
     AsterGpuTexture *gpu_texture;
+    AsterGpuRenderTarget *gpu_rt;
     uint64_t gpu_texture_revision;
     bool persistent; /* Survives aster_graphics_clear_scene; owned by caller cache until graphics_destroy. */
 };
@@ -96,7 +127,14 @@ struct AsterDrawNode {
     AsterClip *clip_region;
     AsterImage *image;
     AsterPathStyle style;
-    union {AsterColorStop *stops;AsterRasterSource *raster;AsterBackdropPayload *backdrop;};
+    union {
+        AsterColorStop *stops;
+        AsterRasterSource *raster;
+        AsterBackdropPayload *backdrop;
+        AsterShadowPayload *shadow;
+        AsterGlyphRunPayload *glyphs;
+        AsterVideoPayload *video;
+    };
     AsterPerspPayload *persp;
     AsterTransform transform;
     AsterFillRule clip_rule;
@@ -144,6 +182,9 @@ typedef struct AsterGraphicsDomain {
     bool acc2d_active, acc2d_in_batch, acc2d_pending_hw;
     AsterGpuDevice gpu_device;
     bool gpu_attached, gpu_owned;
+    void *gpu_surface;
+    uint32_t gpu_surface_w, gpu_surface_h;
+    void *gpu_atlas;
 } AsterGraphicsDomain;
 AsterStatus aster_graphics_recolor(AsterDrawNode *,bool stroke,AsterColor);
 AsterStatus aster_image_create_cpu(AsterGraphics *,uint32_t width,uint32_t height,AsterImage **out);

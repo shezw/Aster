@@ -245,25 +245,39 @@ static AsterScreenInfo display_info(SDL_Window *window)
 }
 static AsterStatus resize(AsterSDL *h)
 {
-    SDL_Surface *surface=SDL_GetWindowSurface(h->window); if (!surface) return ASTER_IO;
-    if (surface->w<=0 || surface->h<=0 || (uint64_t)surface->w*surface->h>SIZE_MAX/4) return ASTER_LIMIT;
-    if (h->width!=(uint32_t)surface->w || h->height!=(uint32_t)surface->h || !h->pixels) {
-        uint32_t *pixels=calloc((size_t)surface->w*surface->h,4); if (!pixels) return ASTER_NOMEM;
-        free(h->pixels); h->pixels=pixels; h->width=(uint32_t)surface->w; h->height=(uint32_t)surface->h;
+    int pw=0, ph=0;
+    if (h->metal_layer) {
+#if defined(__APPLE__) && SDL_VERSION_ATLEAST(2,0,12)
+        SDL_Metal_GetDrawableSize(h->window,&pw,&ph);
+#else
+        SDL_GetWindowSize(h->window,&pw,&ph);
+#endif
+        if (pw<=0 || ph<=0) return ASTER_IO;
+        h->width=(uint32_t)pw; h->height=(uint32_t)ph;
+        h->surface=NULL;
+    } else {
+        SDL_Surface *surface=SDL_GetWindowSurface(h->window); if (!surface) return ASTER_IO;
+        if (surface->w<=0 || surface->h<=0 || (uint64_t)surface->w*surface->h>SIZE_MAX/4) return ASTER_LIMIT;
+        if (h->width!=(uint32_t)surface->w || h->height!=(uint32_t)surface->h || !h->pixels) {
+            uint32_t *pixels=calloc((size_t)surface->w*surface->h,4); if (!pixels) return ASTER_NOMEM;
+            free(h->pixels); h->pixels=pixels; h->width=(uint32_t)surface->w; h->height=(uint32_t)surface->h;
+        }
+        pw=surface->w; ph=surface->h;
+        h->surface=surface;
     }
     int w,hgt;
     SDL_GetWindowSize(h->window,&w,&hgt);
     if(w<=0 || hgt<=0)return ASTER_IO;
     h->logical_width=(uint32_t)w;h->logical_height=(uint32_t)hgt;
     /* Pixel extents round independently. Choose a scale inside both rounding intervals. */
-    double lo=fmax((surface->w-.5)/w,(surface->h-.5)/hgt);
-    double hi=fmin((surface->w+.5)/w,(surface->h+.5)/hgt);
+    double lo=fmax((pw-.5)/w,(ph-.5)/hgt);
+    double hi=fmin((pw+.5)/w,(ph+.5)/hgt);
     if(lo>=hi)return ASTER_INVALID;
     double ratio=h->logical_width>=h->logical_height?(double)h->width/h->logical_width:(double)h->height/h->logical_height;
     if(round(h->logical_width*ratio)!=h->width || round(h->logical_height*ratio)!=h->height)ratio=(lo+hi)*.5;
     h->device_pixel_ratio=ratio;
     h->screen=display_info(h->window);
-    h->surface=surface; return ASTER_OK;
+    return ASTER_OK;
 }
 AsterStatus aster_sdl_resize_window(AsterSDL *h,uint32_t width,uint32_t height)
 {
@@ -278,6 +292,33 @@ AsterStatus aster_sdl_create(AsterSDL *h, Aster *owner, uint32_t width, uint32_t
     AsterStatus status=aster_sdl_open(h,width,height);
     if(status==ASTER_OK)h->owner=owner;
     return status;
+}
+AsterStatus aster_sdl_open_metal(AsterSDL *h,uint32_t width,uint32_t height)
+{
+#if defined(__APPLE__) && SDL_VERSION_ATLEAST(2,0,12)
+    if (!h || !width || !height || width>INT_MAX || height>INT_MAX) return ASTER_INVALID;
+    *h=(AsterSDL){.next_pointer=2};
+    if (SDL_Init(SDL_INIT_VIDEO|SDL_INIT_EVENTS)!=0) return ASTER_IO;
+    SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS,"0"); SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS,"0");
+#ifdef SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH
+    SDL_SetHint(SDL_HINT_MOUSE_FOCUS_CLICKTHROUGH,"1");
+#endif
+    h->window=SDL_CreateWindow("Aster · Metal GPU",SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED,
+        (int)width,(int)height,SDL_WINDOW_METAL|SDL_WINDOW_RESIZABLE|SDL_WINDOW_SHOWN|SDL_WINDOW_ALLOW_HIGHDPI);
+    if (!h->window) { SDL_Quit(); return ASTER_IO; }
+    SDL_MetalView mv=SDL_Metal_CreateView(h->window);
+    if (!mv) { aster_sdl_destroy(h); return ASTER_UNSUPPORTED; }
+    void *layer=SDL_Metal_GetLayer(mv);
+    if (!layer) { SDL_Metal_DestroyView(mv); aster_sdl_destroy(h); return ASTER_UNSUPPORTED; }
+    h->metal_view=(void *)mv;
+    h->metal_layer=layer;
+    AsterStatus s=resize(h); if (s!=ASTER_OK) { aster_sdl_destroy(h); return s; }
+    SDL_StopTextInput(); h->text_input_active=false; h->modifiers=modifiers(SDL_GetModState());
+    int x,y; SDL_GetMouseState(&x,&y); h->mouse_x=(float)x; h->mouse_y=(float)y;
+    return ASTER_OK;
+#else
+    return aster_sdl_open(h,width,height);
+#endif
 }
 AsterStatus aster_sdl_open(AsterSDL *h,uint32_t width,uint32_t height)
 {
@@ -325,7 +366,12 @@ void aster_sdl_destroy(AsterSDL *h)
 {
     if (!h) return;
     if (h->record) fclose(h->record);
-    SDL_StopTextInput(); if (h->window) SDL_DestroyWindow(h->window); free(h->pixels);
+    SDL_StopTextInput();
+#if defined(__APPLE__) && SDL_VERSION_ATLEAST(2,0,12)
+    if (h->metal_view) SDL_Metal_DestroyView((SDL_MetalView)h->metal_view);
+#endif
+    if (h->window) SDL_DestroyWindow(h->window);
+    free(h->pixels);
     *h=(AsterSDL){0}; SDL_Quit();
 }
 static Uint32 sdl_event_window_id(const SDL_Event *e)
@@ -432,7 +478,7 @@ AsterStatus aster_sdl_poll(AsterSDL *h, bool *activity)
 }
 AsterStatus aster_sdl_present_regions(AsterSDL *h,const AsterPixelRect *areas,size_t count)
 {
-    if(!count)return ASTER_OK;
+    if(!count || (h && h->metal_layer))return ASTER_OK;
     if(!areas || count>ASTER_VIEW_MAX_PRESENT_REGIONS)return ASTER_INVALID;
     SDL_Surface *surface=h->surface;SDL_Rect rects[ASTER_VIEW_MAX_PRESENT_REGIONS];
     AsterPixelRect full={0,0,h->width,h->height};
@@ -474,7 +520,11 @@ AsterStatus aster_sdl_present_buffer(AsterSDL *h, const uint32_t *pixels)
     h->pixels=saved;
     return st;
 }
-AsterDrawTarget aster_sdl_target(AsterSDL *h) { return (AsterDrawTarget){h->pixels,h->width,h->height,h->width}; }
+AsterDrawTarget aster_sdl_target(AsterSDL *h)
+{
+    if (h && h->metal_layer) return (AsterDrawTarget){NULL,h->width,h->height,0};
+    return (AsterDrawTarget){h->pixels,h->width,h->height,h->width};
+}
 void aster_sdl_ime_rect(AsterSDL *h, int x, int y, int width, int height)
 { (void)h; SDL_Rect rect={x,y,width,height}; SDL_SetTextInputRect(&rect); }
 void aster_sdl_ime_update(AsterSDL *h, const AsterImeState *state)

@@ -23,6 +23,9 @@ typedef struct {size_t first,count;} TextGlyphSlice;
 /* A paint-only projection. Its glyph positions remain in the source paragraph's coordinates. */
 AsterStatus text_slice_ink(const AsterTextLayout *,const TextGlyphSlice *,size_t,AsterTextLayout **);
 AsterStatus text_refresh_image(AsterTextLayout *,AsterImage *,const AsterTextPaint *,const AsterRect *,float,float,bool *done,bool *clipped);
+/* GPU R8 Glyph Atlas fast path: uploads each unique glyph once and emits a batched ASTER_NODE_GLYPHS. */
+AsterStatus text_draw_gpu_glyphs(AsterTextLayout *,AsterGraphics *,const AsterTextPaint *,size_t,
+    const AsterRect *clip,bool *clipped,AsterDrawNode **out);
 bool text_span_bounds(const AsterTextLayout *,uint32_t,AsterRect *);
 /* Paragraph-local groups are one-based indexes into this span array. A root
  * carries the stable box key used by the view when building inline fragments. */

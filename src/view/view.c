@@ -1240,7 +1240,7 @@ AsterStatus aster_view_render(AsterView *v,AsterDrawTarget target)
     status=aster_graphics_target(v->graphics,target);
     if(status==ASTER_OK)status=view_prepare_paint(v);
     if (status==ASTER_OK) { v->paint_dirty=false; status=view_render_region(v,(AsterPixelRect){0}); view_group_finish_frame(&v->compositor); }
-    if (status==ASTER_OK && v->ui) {
+    if (status==ASTER_OK && v->ui && target.pixels) {
         status=aster_graphics_sync_target_cpu(v->graphics);
         if (status==ASTER_OK) status=view_ui_paint(v,target);
     }
@@ -1300,6 +1300,16 @@ AsterStatus aster_view_set_gpu_device(AsterView *v, const AsterGpuDevice *device
 {
     if (!v || !v->graphics) return ASTER_INVALID;
     return aster_graphics_set_gpu_device(v->graphics, device, take_ownership);
+}
+AsterStatus aster_view_set_gpu_surface(AsterView *v, void *native_surface, uint32_t width, uint32_t height)
+{
+    if (!v || !v->graphics) return ASTER_INVALID;
+    return aster_graphics_set_gpu_surface(v->graphics, native_surface, width, height);
+}
+AsterStatus aster_view_gpu_present(AsterView *v)
+{
+    if (!v || !v->graphics) return ASTER_INVALID;
+    return aster_graphics_gpu_present(v->graphics);
 }
 AsterStatus aster_view_set_target_surface(AsterView *v, Aster2DSurface *surface)
 {

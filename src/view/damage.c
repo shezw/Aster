@@ -3,6 +3,7 @@
 #include "view_internal.h"
 #include "prof_internal.h"
 #include "aster/acc2d.h"
+#include "../graphics/gfx_internal.h"
 #include "../graphics/acc2d_internal.h"
 #include "ui.h"
 #include "shadow.h"
@@ -546,7 +547,9 @@ AsterStatus aster_view_render_changes(AsterView *v,AsterDrawTarget t,bool lost,A
     if(!v || t.width!=v->pixel_width || t.height!=v->pixel_height)return ASTER_INVALID;
     if(v->owner->closed)return ASTER_CLOSED;
     if(v->busy)return ASTER_BUSY;
-    if(!t.pixels || t.stride_pixels<t.width){view_damage_reason(v,"retry");return ASTER_INVALID;}
+    bool gpu_direct=(v->graphics && v->graphics->backend==ASTER_GPU && !t.pixels &&
+                     v->graphics->domain && v->graphics->domain->gpu_surface);
+    if(!gpu_direct && (!t.pixels || t.stride_pixels<t.width)){view_damage_reason(v,"retry");return ASTER_INVALID;}
     AsterDrawTarget old=v->retained_target;
     if(lost || old.pixels!=t.pixels || old.width!=t.width || old.height!=t.height || old.stride_pixels!=t.stride_pixels){
         view_damage_reason(v,"target");v->damage_reason="target";
@@ -620,7 +623,7 @@ AsterStatus aster_view_render_changes(AsterView *v,AsterDrawTarget t,bool lost,A
     AsterPixelRect clusters[VIEW_DAMAGE_LIMIT];
     unsigned nc = 0;
     if(status==ASTER_OK && region.width) {
-        if(ui_partial){
+        if(ui_partial && t.pixels){
             clusters[0]=ui_partial_clip;
             nc=1;
             status=aster_graphics_sync_target_cpu(v->graphics);
@@ -640,7 +643,7 @@ AsterStatus aster_view_render_changes(AsterView *v,AsterDrawTarget t,bool lost,A
             AsterStatus est = aster_acc2d_end_frame(v->graphics);
             if(status==ASTER_OK && est!=ASTER_OK)status=est;
             view_group_finish_frame(&v->compositor);
-            if(status==ASTER_OK && v->ui){
+            if(status==ASTER_OK && v->ui && t.pixels){
                 status=aster_graphics_sync_target_cpu(v->graphics);
                 if(status==ASTER_OK)status=view_ui_paint(v,t);
             }

@@ -58,6 +58,15 @@ AsterBounds aster_node_local_bounds(const AsterDrawNode *n)
     else if (n->kind==ASTER_NODE_BACKDROP && n->backdrop) {
         AsterRect r=n->backdrop->bounds;
         if (r.width>0 && r.height>0) b=(AsterBounds){r.x,r.y,r.x+r.width,r.y+r.height,true};
+    } else if (n->kind==ASTER_NODE_SHADOW && n->shadow) {
+        double pad=ceil(n->shadow->sigma*3.0)+1.0;
+        b=(AsterBounds){n->shadow->x-pad,n->shadow->y-pad,n->shadow->x+n->shadow->w+pad,n->shadow->y+n->shadow->h+pad,true};
+    } else if (n->kind==ASTER_NODE_GLYPHS && n->glyphs) {
+        AsterRect r=n->glyphs->bounds;
+        if (r.width>0 && r.height>0) b=(AsterBounds){r.x,r.y,r.x+r.width,r.y+r.height,true};
+    } else if (n->kind==ASTER_NODE_VIDEO && n->video) {
+        AsterRect r=n->video->dst_rect;
+        if (r.width>0 && r.height>0) b=(AsterBounds){r.x,r.y,r.x+r.width,r.y+r.height,true};
     } else if (n->kind==ASTER_NODE_PATH) {
         if (n->style.fill.kind==ASTER_BRUSH_NONE && n->style.stroke.kind==ASTER_BRUSH_NONE) {
             AsterDrawNode *mut=(AsterDrawNode *)n;

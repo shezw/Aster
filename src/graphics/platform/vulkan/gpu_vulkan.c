@@ -1078,11 +1078,19 @@ AsterStatus aster_gpu_vulkan_create(const AsterGpuConfig *cfg, AsterGpuDevice *o
     sci.magFilter = sci.minFilter = VK_FILTER_NEAREST;
     (void)v->vk.CreateSampler(v->device, &sci, NULL, &v->smp_nearest);
 
-    /* Shader modules */
+    /* Shader modules (Vertex + 6 distinct Fragment SPIR-V 1.0 modules) */
     VkShaderModuleCreateInfo vs_ci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0u, sizeof(kAsterVkVertSpv), kAsterVkVertSpv };
     if (v->vk.CreateShaderModule(v->device, &vs_ci, NULL, &v->vs_mod) != VK_SUCCESS) { vk_destroy(v); return ASTER_IO; }
+    static const struct { const uint32_t *code; size_t bytes; } kFsMods[ASTER_GPU_SHADER_COUNT] = {
+        { kAsterVkFragSolidSdfSpv,  sizeof(kAsterVkFragSolidSdfSpv) },
+        { kAsterVkFragPathSpv,      sizeof(kAsterVkFragPathSpv) },
+        { kAsterVkFragTextureSpv,   sizeof(kAsterVkFragTextureSpv) },
+        { kAsterVkFragBlurSpv,      sizeof(kAsterVkFragBlurSpv) },
+        { kAsterVkFragBlendSpv,     sizeof(kAsterVkFragBlendSpv) },
+        { kAsterVkFragYuvVideoSpv,  sizeof(kAsterVkFragYuvVideoSpv) }
+    };
     for (int s = 0; s < ASTER_GPU_SHADER_COUNT; ++s) {
-        VkShaderModuleCreateInfo fs_ci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0u, sizeof(kAsterVkFragSpv), kAsterVkFragSpv };
+        VkShaderModuleCreateInfo fs_ci = { VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO, NULL, 0u, kFsMods[s].bytes, kFsMods[s].code };
         if (v->vk.CreateShaderModule(v->device, &fs_ci, NULL, &v->fs_mods[s]) != VK_SUCCESS) { vk_destroy(v); return ASTER_IO; }
     }
 

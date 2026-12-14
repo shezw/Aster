@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-16
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "aster/view.h"
+#include "aster/gpu.h"
 #include "pages.h"
 #if ENABLE_CMD_CONSOLE
 #include "console.h"
@@ -776,7 +777,14 @@ int main(int argc,char **argv)
     AsterStatus status=ASTER_OK;
 #ifndef ASTER_MEDITATION_ONLY
     if (!headless) {
-        status=aster_sdl_open(&host,vc.width,vc.height);
+        bool use_direct_metal = (backend == ASTER_GPU && !dump && !frame_trace &&
+                                 aster_gpu_backend_compiled(ASTER_GPU_METAL));
+#if ASTER_INSPECTOR_ENABLE
+        if (inspector_endpoint) use_direct_metal = false;
+#endif
+        status = use_direct_metal
+            ? aster_sdl_open_metal(&host,vc.width,vc.height)
+            : aster_sdl_open(&host,vc.width,vc.height);
         if(status==ASTER_OK){
             config.platform.context=&host;config.platform.wake=wake_window;
             config.platform.clipboard_write_text=write_clipboard;
@@ -1111,6 +1119,11 @@ int main(int argc,char **argv)
 #endif
         }
         AsterView *view=dialogs.page->view;
+#ifndef ASTER_MEDITATION_ONLY
+        if (status==ASTER_OK && !headless && host.metal_layer) {
+            (void)aster_view_set_gpu_surface(view, host.metal_layer, host.width, host.height);
+        }
+#endif
         uint64_t after_pump=aster_now_ns(a);
 #if ASTER_INSPECTOR_ENABLE
         if (status==ASTER_OK && headless && !inspector_resize_ctx.resized) status=aster_view_resize(view,target.width,target.height);

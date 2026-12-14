@@ -231,6 +231,61 @@ AsterStatus aster_view_set_gpu_device(AsterView *view,
                                       const AsterGpuDevice *device,
                                       bool take_ownership);
 
+/* Bind an optional native presentation surface (e.g. CAMetalLayer*, EGLSurface) for
+ * zero-readback GPU presentation. Passing native_surface=NULL detaches it. */
+AsterStatus aster_graphics_set_gpu_surface(AsterGraphics *graphics,
+                                           void *native_surface,
+                                           uint32_t width, uint32_t height);
+AsterStatus aster_view_set_gpu_surface(AsterView *view,
+                                       void *native_surface,
+                                       uint32_t width, uint32_t height);
+
+/* Present the latest rendered ASTER_GPU primary render target directly to the bound native surface. */
+AsterStatus aster_graphics_gpu_present(AsterGraphics *graphics);
+AsterStatus aster_view_gpu_present(AsterView *view);
+
+/* =========================================================================
+ * GPU Video Surface (Zero-CPU-Convert YUV420P / NV12 / External DMA-BUF/IOSurface)
+ * ========================================================================= */
+
+typedef struct AsterGpuVideoSurface AsterGpuVideoSurface;
+typedef struct AsterDrawNode AsterDrawNode;
+
+typedef enum {
+    ASTER_GPU_VIDEO_YUV420P = 0, /* 3-plane: Y (R8 full), U (R8 half), V (R8 half). */
+    ASTER_GPU_VIDEO_NV12    = 1, /* 2-plane: Y (R8 full), UV (RG8 half). */
+    ASTER_GPU_VIDEO_BGRA    = 2  /* 1-plane: BGRA8/RGBA8 external surface. */
+} AsterGpuVideoFormat;
+
+AsterStatus aster_gpu_video_create(AsterGraphics *graphics,
+                                   uint32_t width, uint32_t height,
+                                   AsterGpuVideoFormat format,
+                                   bool full_range,
+                                   AsterGpuVideoSurface **out_video);
+
+AsterStatus aster_gpu_video_update_yuv420(AsterGpuVideoSurface *video,
+                                          const uint8_t *y_plane, uint32_t y_stride,
+                                          const uint8_t *u_plane, uint32_t u_stride,
+                                          const uint8_t *v_plane, uint32_t v_stride);
+
+AsterStatus aster_gpu_video_update_nv12(AsterGpuVideoSurface *video,
+                                        const uint8_t *y_plane, uint32_t y_stride,
+                                        const uint8_t *uv_plane, uint32_t uv_stride);
+
+AsterStatus aster_gpu_video_import_external(AsterGpuVideoSurface *video,
+                                            const AsterGpuExternalTextureDesc *plane0,
+                                            const AsterGpuExternalTextureDesc *plane1,
+                                            const AsterGpuExternalTextureDesc *plane2);
+
+void aster_gpu_video_destroy(AsterGpuVideoSurface *video);
+
+/* Attach a GPU video surface to the retained scene graph with optional analytical rounded corners. */
+AsterStatus aster_draw_video(AsterGraphics *graphics,
+                             AsterGpuVideoSurface *video,
+                             AsterRect dst_rect,
+                             const float radii[4],
+                             AsterDrawNode **out);
+
 #ifdef __cplusplus
 }
 #endif

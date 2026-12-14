@@ -6,6 +6,8 @@
 #include "aster/gpu.h"
 #include "aster/graphics.h"
 #include "gfx_internal.h"
+#include "../src/canvas/renderer.h"
+#include "../src/graphics/platform/vulkan/gpu_vulkan_shaders.h"
 #include "posix.h"
 #include <math.h>
 #include <stdio.h>
@@ -86,6 +88,8 @@ typedef struct {
     uint32_t rt_created;
     uint32_t rt_destroyed;
     uint32_t readback_calls;
+    uint32_t present_calls;
+    uint32_t total_vertices;
     uint32_t destroy_calls;
 } MockGpuCtx;
 
@@ -163,6 +167,14 @@ static AsterStatus mock_draw_mesh(void *ctx, const AsterGpuDrawCmd *cmd)
     }
     m->draw_calls++;
     m->shader_hits[cmd->shader]++;
+    m->total_vertices += cmd->vertex_count;
+    return ASTER_OK;
+}
+static AsterStatus mock_present(void *ctx, AsterGpuRenderTarget *rt, void *native_surface)
+{
+    (void)rt;
+    CHECK(native_surface != NULL);
+    ((MockGpuCtx *)ctx)->present_calls++;
     return ASTER_OK;
 }
 static AsterStatus mock_readback(void *ctx, AsterGpuRenderTarget *rt, AsterPixelRect rect,
@@ -204,6 +216,7 @@ static void test_mock_rhi_contract(void)
         .draw_mesh = mock_draw_mesh,
         .end_pass = mock_end_pass,
         .end_frame = mock_end_frame,
+        .present = mock_present,
         .readback = mock_readback,
     };
     OK(aster_graphics_set_gpu_device(g, &dev, true));
@@ -258,10 +271,90 @@ static void test_mock_rhi_contract(void)
     CHECK(mctx.begin_pass_calls >= 1u);
     CHECK(mctx.begin_pass_calls == mctx.end_pass_calls);
     CHECK(mctx.shader_hits[ASTER_GPU_SHADER_SOLID_SDF] >= 1u);
-    CHECK(mctx.shader_hits[ASTER_GPU_SHADER_PATH] >= 2u);
-    CHECK(mctx.shader_hits[ASTER_GPU_SHADER_TEXTURE] >= 1u);
+    CHECK(mctx.shader_hits[ASTER_GPU_SHADER_PATH] == 1u); /* fill + stroke batched into 1 draw_mesh! */
+    CHECK(mctx.shader_hits[ASTER_GPU_SHADER_TEXTURE] == 1u);
     CHECK(mctx.readback_calls == 1u);
     CHECK(fb[0] == 0xFF112233u);
+
+    /* Batching check: 6 different-colored solid triangles + 4 quads sharing 1 image */
+    aster_graphics_reset(g);
+    mctx.draw_calls = 0u;
+    memset(mctx.shader_hits, 0, sizeof(mctx.shader_hits));
+    mctx.total_vertices = 0u;
+    AsterDrawNode *broot = aster_graphics_root(g);
+    for (int t = 0; t < 6; ++t) {
+        AsterPath *tp = NULL; AsterDrawNode *tn = NULL;
+        OK(aster_path_create(g, &tp));
+        float ox = (float)(t * 16);
+        AsterPathCommand tc[] = {
+            { .op = ASTER_MOVE, .p = { ox, 10 } },
+            { .op = ASTER_LINE, .p = { ox + 12, 10 } },
+            { .op = ASTER_LINE, .p = { ox + 6, 24 } },
+            { .op = ASTER_CLOSE }
+        };
+        OK(aster_path_set(tp, tc, 4));
+        AsterPathStyle ts = { .fill = { .kind = ASTER_BRUSH_SOLID, .color = {(uint8_t)(t * 40), 128, 200, 255} }, .miter_limit = 4 };
+        OK(aster_draw_path(g, tp, &ts, &tn));
+        OK(aster_draw_append(broot, tn));
+    }
+    AsterImage *bimg = NULL;
+    OK(aster_image_create(g, 2, 2, &bimg));
+    OK(aster_image_update(bimg, img_px, 2));
+    for (int q = 0; q < 4; ++q) {
+        AsterDrawNode *qn = NULL;
+        OK(aster_draw_image(g, bimg, &qn));
+        OK(aster_draw_transform(qn, (AsterTransform){ 8, 0, 0, 8, (float)(q * 20), 40 }));
+        OK(aster_draw_append(broot, qn));
+    }
+    OK(aster_graphics_render(g, (AsterColor){0, 0, 0, 255}));
+    /* 6 triangles -> 1 batched PATH draw (18 verts); 4 same-image quads -> 1 batched TEXTURE draw (16 verts)! */
+    CHECK(mctx.shader_hits[ASTER_GPU_SHADER_PATH] == 1u);
+    CHECK(mctx.shader_hits[ASTER_GPU_SHADER_TEXTURE] == 1u);
+    CHECK(mctx.total_vertices == 34u);
+
+    /* Wave 2: Batched multi-color GPU R8 Glyph Atlas runs merge into a single TEXTURE draw call */
+    {
+        aster_graphics_reset(g);
+        uint8_t bmp[8 * 8];
+        memset(bmp, 0xFF, sizeof(bmp));
+        float u0 = 0, v0 = 0, u1 = 0, v1 = 0;
+        uint32_t gen = 0;
+        OK(aster_gpu_atlas_upload_glyph(g, 0x1122334455667788ull, 8, 8, bmp, 8, &u0, &v0, &u1, &v1, &gen));
+        /* Cache hit check: re-querying same key must return identical UVs without re-allocating */
+        float hu0 = 0, hv0 = 0, hu1 = 0, hv1 = 0;
+        uint32_t hgen = 0;
+        OK(aster_gpu_atlas_upload_glyph(g, 0x1122334455667788ull, 8, 8, bmp, 8, &hu0, &hv0, &hu1, &hv1, &hgen));
+        CHECK(hu0 == u0 && hv0 == v0 && hu1 == u1 && hv1 == v1 && hgen == gen);
+
+        AsterGlyphInstance g1[2] = {
+            { 10, 10, 8, 8, u0, v0, u1, v1, 0xFFFF0000u },
+            { 20, 10, 8, 8, u0, v0, u1, v1, 0xFF00FF00u }
+        };
+        AsterGlyphInstance g2[1] = {
+            { 30, 10, 8, 8, u0, v0, u1, v1, 0xFF0000FFu }
+        };
+        AsterDrawNode *gn1 = NULL, *gn2 = NULL;
+        OK(aster_draw_glyph_run(g, g1, 2, (AsterRect){10, 10, 18, 8}, gen, &gn1));
+        OK(aster_draw_glyph_run(g, g2, 1, (AsterRect){30, 10, 8, 8}, gen, &gn2));
+        OK(aster_draw_append(aster_graphics_root(g), gn1));
+        OK(aster_draw_append(aster_graphics_root(g), gn2));
+
+        uint32_t draws_before = mctx.draw_calls;
+        OK(aster_graphics_render(g, (AsterColor){255, 255, 255, 255}));
+        /* Both glyph nodes (3 differently colored glyphs total) must merge into ONE draw_mesh call! */
+        CHECK(mctx.draw_calls - draws_before == 1u);
+    }
+
+    /* Zero-readback direct GPU surface + present() contract */
+    mctx.readback_calls = 0u;
+    mctx.present_calls = 0u;
+    OK(aster_graphics_set_gpu_surface(g, (void *)(uintptr_t)0xCAFEu, 128, 96));
+    AsterDrawTarget direct_tgt = { .pixels = NULL, .width = 128, .height = 96, .stride_pixels = 0 };
+    OK(aster_graphics_target(g, direct_tgt));
+    OK(aster_graphics_render(g, (AsterColor){0, 0, 0, 255}));
+    CHECK(mctx.readback_calls == 0u);
+    CHECK(mctx.present_calls == 1u);
+    OK(aster_graphics_set_gpu_surface(g, NULL, 0, 0));
 
     aster_graphics_destroy(g);
     CHECK(mctx.destroy_calls == 1u);
@@ -572,11 +665,389 @@ static void run_live_gpu_suite(AsterGpuBackendKind kind, const char *label)
         CHECK(px_r(fb[25 * W + 120]) >= 250 && px_b(fb[25 * W + 120]) >= 250);
     }
 
+    /* --- Test E: Full CSS mix-blend-mode (MULTIPLY / SCREEN / OVERLAY / DARKEN / LIGHTEN) --- */
+    {
+        aster_graphics_reset(g);
+        AsterDrawNode *root = aster_graphics_root(g);
+
+        /* Backdrop color: (200, 100, 50) */
+        const AsterBlendMode modes[5] = {
+            ASTER_BLEND_MULTIPLY, ASTER_BLEND_SCREEN, ASTER_BLEND_OVERLAY,
+            ASTER_BLEND_DARKEN, ASTER_BLEND_LIGHTEN
+        };
+        /* Source color: (128, 200, 100) placed in 5 side-by-side 24x24 swatches */
+        for (int i = 0; i < 5; ++i) {
+            AsterPath *p = NULL; AsterDrawNode *n = NULL;
+            OK(aster_path_create(g, &p));
+            OK(aster_path_round_rect(p, (float)(8 + i * 28), 20, 24, 24, 0));
+            AsterPathStyle s = { .fill = { .kind = ASTER_BRUSH_SOLID, .color = {128, 200, 100, 255} }, .miter_limit = 4 };
+            OK(aster_draw_path(g, p, &s, &n));
+            OK(aster_draw_blend_mode(n, modes[i]));
+            OK(aster_draw_append(root, n));
+        }
+        OK(aster_graphics_render(g, (AsterColor){200, 100, 50, 255}));
+
+        /* MULTIPLY: (200*128/255=100, 100*200/255=78, 50*100/255=20) */
+        uint32_t pm = fb[32 * W + 20];
+        CHECK(iabs_diff(px_r(pm), 100) <= 3 && iabs_diff(px_g(pm), 78) <= 3 && iabs_diff(px_b(pm), 20) <= 3);
+        /* SCREEN: (255-55*127/255=228, 255-155*55/255=222, 255-205*155/255=130) */
+        uint32_t ps = fb[32 * W + 48];
+        CHECK(iabs_diff(px_r(ps), 228) <= 3 && iabs_diff(px_g(ps), 222) <= 3 && iabs_diff(px_b(ps), 130) <= 3);
+        /* OVERLAY: R(dc=0.784>0.5)->1-2*(0.216)*(0.498)=0.785(200), G(dc=0.392<0.5)->2*0.392*0.784=0.615(157) */
+        uint32_t po = fb[32 * W + 76];
+        CHECK(iabs_diff(px_r(po), 200) <= 4 && iabs_diff(px_g(po), 157) <= 4);
+        /* DARKEN: min((200,100,50),(128,200,100)) = (128,100,50) */
+        uint32_t pd = fb[32 * W + 104];
+        CHECK(iabs_diff(px_r(pd), 128) <= 2 && iabs_diff(px_g(pd), 100) <= 2 && iabs_diff(px_b(pd), 50) <= 2);
+        /* LIGHTEN: max((200,100,50),(128,200,100)) = (200,200,100) */
+        uint32_t pl = fb[32 * W + 132];
+        CHECK(iabs_diff(px_r(pl), 200) <= 2 && iabs_diff(px_g(pl), 200) <= 2 && iabs_diff(px_b(pl), 100) <= 2);
+    }
+
+    /* --- Test F: Homogeneous 2.5D Perspective Projection on Group --- */
+    {
+        aster_graphics_reset(g);
+        AsterDrawNode *root = aster_graphics_root(g);
+        AsterDrawNode *pgrp = NULL;
+        OK(aster_draw_group(g, &pgrp));
+        /* Local box (0,0,80,80) mapped to trapezoid: left edge x=20 (y=10..90), right edge x=100 (y=30..70) */
+        /* Homography: x' = (20 + 1.0*lx) / (1 + 0.005*lx)? Use exact projective tilt around x=0:
+         * At lx=0: w=1 -> (20, 10+ly) => y in [10, 90] (height 80)
+         * At lx=80: w=1.8 -> x'=(20+1.8*80)/1.8=91, y'=(50 + (ly-40))/w => shrinks vertically around y=50! */
+        double H[9] = {
+            1.4,  0.0, 20.0,
+            0.25, 1.0, 10.0,
+            0.005, 0.0, 1.0
+        };
+        OK(aster_draw_perspective(pgrp, H, (AsterRect){0, 0, 80, 80}));
+        OK(aster_draw_append(root, pgrp));
+
+        AsterPath *p = NULL; AsterDrawNode *n = NULL;
+        OK(aster_path_create(g, &p));
+        OK(aster_path_round_rect(p, 0, 0, 80, 80, 0));
+        AsterPathStyle s = { .fill = { .kind = ASTER_BRUSH_SOLID, .color = {20, 120, 240, 255} }, .miter_limit = 4 };
+        OK(aster_draw_path(g, p, &s, &n));
+        OK(aster_draw_append(pgrp, n));
+
+        OK(aster_graphics_render(g, (AsterColor){255, 255, 255, 255}));
+        /* Near left edge (x=25, y=15) is inside trapezoid -> blue */
+        CHECK(px_b(fb[15 * W + 25]) >= 220 && px_r(fb[15 * W + 25]) <= 35);
+        /* Near top-right above tapered edge (x=90, y=15): at lx=80 top y'=(0.25*80+10)/1.4=21.4 -> y=15 must stay white! */
+        CHECK(px_r(fb[15 * W + 90]) >= 250 && px_g(fb[15 * W + 90]) >= 250 && px_b(fb[15 * W + 90]) >= 250);
+        /* Inside right tapered middle (x=90, y=50) -> blue */
+        CHECK(px_b(fb[50 * W + 90]) >= 220 && px_r(fb[50 * W + 90]) <= 35);
+    }
+
+    /* --- Test G: Universal Complex Clips (Triangle, Intersection, Union, Nested Double Round-Clip) --- */
+    {
+        aster_graphics_reset(g);
+        AsterDrawNode *root = aster_graphics_root(g);
+
+        /* 1. Triangle clip at left */
+        AsterPath *tri = NULL;
+        OK(aster_path_create(g, &tri));
+        AsterPathCommand tcmds[] = {
+            { .op = ASTER_MOVE, .p = { 25, 5 } },
+            { .op = ASTER_LINE, .p = { 45, 45 } },
+            { .op = ASTER_LINE, .p = { 5,  45 } },
+            { .op = ASTER_CLOSE }
+        };
+        OK(aster_path_set(tri, tcmds, 4));
+        AsterPath *bg1 = NULL; AsterDrawNode *n1 = NULL;
+        OK(aster_path_create(g, &bg1));
+        OK(aster_path_round_rect(bg1, 0, 0, 50, 50, 0));
+        AsterPathStyle s1 = { .fill = { .kind = ASTER_BRUSH_SOLID, .color = {255, 0, 0, 255} }, .miter_limit = 4 };
+        OK(aster_draw_path(g, bg1, &s1, &n1));
+        OK(aster_draw_clip(n1, tri, ASTER_FILL_NONZERO));
+        OK(aster_draw_append(root, n1));
+
+        /* 2. ASTER_CLIP_INTERSECTION of two overlapping rects (60,10,40,40) ∩ (80,25,40,40) -> (80..100, 25..50) */
+        AsterPath *ra = NULL, *rb = NULL;
+        OK(aster_path_create(g, &ra)); OK(aster_path_round_rect(ra, 60, 10, 40, 40, 0));
+        OK(aster_path_create(g, &rb)); OK(aster_path_round_rect(rb, 80, 25, 40, 40, 0));
+        AsterClip *ca = NULL, *cb = NULL, *cinter = NULL;
+        OK(aster_clip_path(g, ra, ASTER_FILL_NONZERO, &ca));
+        OK(aster_clip_path(g, rb, ASTER_FILL_NONZERO, &cb));
+        AsterClip *pair[2] = { ca, cb };
+        OK(aster_clip_combine(g, ASTER_CLIP_INTERSECTION, pair, 2, &cinter));
+        AsterPath *bg2 = NULL; AsterDrawNode *n2 = NULL;
+        OK(aster_path_create(g, &bg2)); OK(aster_path_round_rect(bg2, 55, 5, 80, 70, 0));
+        AsterPathStyle s2 = { .fill = { .kind = ASTER_BRUSH_SOLID, .color = {0, 180, 0, 255} }, .miter_limit = 4 };
+        OK(aster_draw_path(g, bg2, &s2, &n2));
+        OK(aster_draw_clip_region(n2, cinter));
+        OK(aster_draw_append(root, n2));
+
+        /* 3. ASTER_CLIP_UNION of two disjoint rects (10,70,20,20) ∪ (60,70,20,20) */
+        AsterPath *ua = NULL, *ub = NULL;
+        OK(aster_path_create(g, &ua)); OK(aster_path_round_rect(ua, 10, 70, 20, 20, 0));
+        OK(aster_path_create(g, &ub)); OK(aster_path_round_rect(ub, 60, 70, 20, 20, 0));
+        AsterClip *cua = NULL, *cub = NULL, *cuni = NULL;
+        OK(aster_clip_path(g, ua, ASTER_FILL_NONZERO, &cua));
+        OK(aster_clip_path(g, ub, ASTER_FILL_NONZERO, &cub));
+        AsterClip *upair[2] = { cua, cub };
+        OK(aster_clip_combine(g, ASTER_CLIP_UNION, upair, 2, &cuni));
+        AsterPath *bg3 = NULL; AsterDrawNode *n3 = NULL;
+        OK(aster_path_create(g, &bg3)); OK(aster_path_round_rect(bg3, 0, 65, 100, 35, 0));
+        AsterPathStyle s3 = { .fill = { .kind = ASTER_BRUSH_SOLID, .color = {0, 0, 255, 255} }, .miter_limit = 4 };
+        OK(aster_draw_path(g, bg3, &s3, &n3));
+        OK(aster_draw_clip_region(n3, cuni));
+        OK(aster_draw_append(root, n3));
+
+        OK(aster_graphics_render(g, (AsterColor){255, 255, 255, 255}));
+        /* Triangle: inside (25,35) is red; outside corner (7,10) stays white */
+        CHECK(px_r(fb[35 * W + 25]) >= 245 && px_g(fb[35 * W + 25]) <= 10);
+        CHECK(px_r(fb[10 * W + 7]) >= 250 && px_g(fb[10 * W + 7]) >= 250 && px_b(fb[10 * W + 7]) >= 250);
+        /* Intersection: (90,38) is green; (70,15) and (110,55) stay white */
+        CHECK(px_g(fb[38 * W + 90]) >= 170 && px_r(fb[38 * W + 90]) <= 15);
+        CHECK(px_r(fb[15 * W + 70]) >= 250 && px_g(fb[15 * W + 70]) >= 250);
+        CHECK(px_r(fb[55 * W + 110]) >= 250 && px_g(fb[55 * W + 110]) >= 250);
+        /* Union: (20,80) and (70,80) are blue; gap (45,80) stays white */
+        CHECK(px_b(fb[80 * W + 20]) >= 245 && px_r(fb[80 * W + 20]) <= 10);
+        CHECK(px_b(fb[80 * W + 70]) >= 245 && px_r(fb[80 * W + 70]) <= 10);
+        CHECK(px_r(fb[80 * W + 45]) >= 250 && px_g(fb[80 * W + 45]) >= 250);
+    }
+
+    /* --- Test H: Analytic GPU Rounded-Rect Box-Shadow (Full & Cutout) --- */
+    {
+        aster_graphics_reset(g);
+        AsterDrawNode *root = aster_graphics_root(g);
+        float sr[4] = { 8, 8, 8, 8 };
+        AsterDrawNode *sfull = NULL, *scut = NULL;
+        OK(aster_draw_rrect_shadow(g, 20, 20, 50, 40, sr, 5.0f, (AsterColor){0, 0, 0, 255}, false, &sfull));
+        OK(aster_draw_rrect_shadow(g, 95, 20, 50, 40, sr, 5.0f, (AsterColor){0, 0, 0, 255}, true, &scut));
+        OK(aster_draw_append(root, sfull));
+        OK(aster_draw_append(root, scut));
+
+        OK(aster_graphics_render(g, (AsterColor){255, 255, 255, 255}));
+        /* Full shadow: center (45,40) is very dark, edge halo (16,40) is soft gray, far (2,2) is white */
+        CHECK(px_r(fb[40 * W + 45]) < 30);
+        CHECK(px_r(fb[40 * W + 16]) > 140 && px_r(fb[40 * W + 16]) < 245);
+        CHECK(px_r(fb[2 * W + 2]) == 255);
+        /* Cutout shadow: interior (120,40) stays pure white, outer halo (91,40) is soft gray */
+        CHECK(px_r(fb[40 * W + 120]) == 255);
+        CHECK(px_r(fb[40 * W + 91]) > 140 && px_r(fb[40 * W + 91]) < 245);
+    }
+
+    /* --- Test I: Zero-Readback GPU Element-Level CSS Filter (Blur + Grayscale) --- */
+    {
+        aster_graphics_reset(g);
+        AsterGraphics *off = NULL;
+        OK(aster_graphics_create_offscreen(g, &off));
+        AsterPath *rp = NULL; AsterDrawNode *rn = NULL;
+        OK(aster_path_create(off, &rp));
+        OK(aster_path_round_rect(rp, 10, 10, 40, 40, 0));
+        AsterPathStyle rs = { .fill = { .kind = ASTER_BRUSH_SOLID, .color = {255, 0, 0, 255} }, .miter_limit = 4 };
+        OK(aster_draw_path(off, rp, &rs, &rn));
+        OK(aster_draw_append(aster_graphics_root(off), rn));
+
+        AsterImage *out_img = NULL;
+        OK(aster_image_create(g, 80, 60, &out_img));
+        AsterFilterOp fops[2] = {
+            { .kind = ASTER_FILTER_BLUR, .amount = 3.0 },
+            { .kind = ASTER_FILTER_GRAYSCALE, .amount = 1.0 }
+        };
+        CHECK(aster_gpu_filter_scene(g, off, fops, 2, 0.0, 0.0, 1.0, out_img));
+        CHECK(out_img->gpu_rt != NULL && out_img->gpu_texture != NULL);
+
+        AsterDrawNode *in = NULL;
+        OK(aster_draw_image(g, out_img, &in));
+        OK(aster_draw_append(aster_graphics_root(g), in));
+        OK(aster_graphics_render(g, (AsterColor){255, 255, 255, 255}));
+
+        /* Inside filtered red box (30,30): grayscale turned red into neutral gray (R==G==B < 200) */
+        uint32_t ctr = fb[30 * W + 30];
+        CHECK(iabs_diff(px_r(ctr), px_g(ctr)) <= 3 && iabs_diff(px_g(ctr), px_b(ctr)) <= 3);
+        CHECK(px_r(ctr) < 160);
+        /* Outside box boundary (8,30): blur halo produced light gray < 252 */
+        CHECK(px_r(fb[30 * W + 8]) < 252);
+        aster_graphics_destroy(off);
+    }
+
+    /* --- Test J: Multi-Frame Ring Buffer Stress (12 consecutive frames, zero leaks/glitches) --- */
+    {
+        for (int f = 0; f < 12; ++f) {
+            OK(aster_graphics_render(g, (AsterColor){(uint8_t)(f * 10), 40, 80, 255}));
+        }
+        CHECK(px_r(fb[0]) == 110 && px_g(fb[0]) == 40 && px_b(fb[0]) == 80);
+    }
+
+    /* --- Test K: GPU R8 Glyph Atlas (Multi-Color Batched Text + Partial Alpha + Rounded Clip) --- */
+    {
+        aster_graphics_reset(g);
+        uint8_t solid_g[16 * 16];
+        uint8_t half_g[16 * 16];
+        memset(solid_g, 255, sizeof(solid_g));
+        memset(half_g, 128, sizeof(half_g));
+
+        float u0, v0, u1, v1, hu0, hv0, hu1, hv1;
+        uint32_t gen1 = 0, gen2 = 0;
+        OK(aster_gpu_atlas_upload_glyph(g, 0xAAAA0001ull, 16, 16, solid_g, 16, &u0, &v0, &u1, &v1, &gen1));
+        OK(aster_gpu_atlas_upload_glyph(g, 0xAAAA0002ull, 16, 16, half_g,  16, &hu0, &hv0, &hu1, &hv1, &gen2));
+        CHECK(gen1 == gen2);
+
+        AsterGlyphInstance items[3] = {
+            { 10, 10, 16, 16, u0,  v0,  u1,  v1,  0xFFFF0000u }, /* Solid red */
+            { 34, 10, 16, 16, u0,  v0,  u1,  v1,  0xFF00C000u }, /* Solid green */
+            { 58, 10, 16, 16, hu0, hv0, hu1, hv1, 0xFF0000FFu }, /* Half-alpha blue over white */
+        };
+        AsterDrawNode *gn = NULL;
+        OK(aster_draw_glyph_run(g, items, 3, (AsterRect){10, 10, 64, 16}, gen1, &gn));
+        OK(aster_draw_append(aster_graphics_root(g), gn));
+        OK(aster_graphics_render(g, (AsterColor){255, 255, 255, 255}));
+
+        /* Glyph 1: pure red at (18, 18) */
+        CHECK(px_r(fb[18 * W + 18]) >= 250 && px_g(fb[18 * W + 18]) <= 5 && px_b(fb[18 * W + 18]) <= 5);
+        /* Glyph 2: green (0, 192, 0) at (42, 18) */
+        CHECK(iabs_diff(px_g(fb[18 * W + 42]), 192) <= 4 && px_r(fb[18 * W + 42]) <= 5);
+        /* Glyph 3: 50% blue over white -> R~127, G~127, B~255 */
+        CHECK(iabs_diff(px_r(fb[18 * W + 66]), 127) <= 6 && px_b(fb[18 * W + 66]) >= 248);
+        /* Gap between glyphs stays pure white */
+        CHECK(px_r(fb[18 * W + 30]) == 255 && px_g(fb[18 * W + 30]) == 255 && px_b(fb[18 * W + 30]) == 255);
+    }
+
+    /* --- Test L: GPU Video Surface Node (YUV420P Live Frame Swap + NV12 + Rounded Corners) --- */
+    {
+        aster_graphics_reset(g);
+        const uint32_t VW = 64, VH = 48;
+        AsterGpuVideoSurface *vid = NULL;
+        OK(aster_gpu_video_create(g, VW, VH, ASTER_GPU_VIDEO_YUV420P, false, &vid));
+
+        uint8_t yp[64 * 48], up[32 * 24], vp[32 * 24];
+        /* Frame 1: BT.601 pure Red (Y=81, U=90, V=240) */
+        memset(yp, 81, sizeof(yp)); memset(up, 90, sizeof(up)); memset(vp, 240, sizeof(vp));
+        OK(aster_gpu_video_update_yuv420(vid, yp, VW, up, VW / 2, vp, VW / 2));
+
+        float vr[4] = { 12, 12, 12, 12 };
+        AsterDrawNode *vn = NULL;
+        OK(aster_draw_video(g, vid, (AsterRect){10, 10, 64, 48}, vr, &vn));
+        OK(aster_draw_append(aster_graphics_root(g), vn));
+        OK(aster_graphics_render(g, (AsterColor){255, 255, 255, 255}));
+
+        /* Video interior (42, 34) is Red; rounded corner (11, 11) stays White! */
+        CHECK(px_r(fb[34 * W + 42]) >= 225 && px_g(fb[34 * W + 42]) <= 25 && px_b(fb[34 * W + 42]) <= 25);
+        CHECK(px_r(fb[11 * W + 11]) >= 245 && px_g(fb[11 * W + 11]) >= 245 && px_b(fb[11 * W + 11]) >= 245);
+
+        /* Frame 2: Live in-place swap on same AsterGpuVideoSurface -> BT.601 Green (Y=145, U=54, V=34) */
+        memset(yp, 145, sizeof(yp)); memset(up, 54, sizeof(up)); memset(vp, 34, sizeof(vp));
+        OK(aster_gpu_video_update_yuv420(vid, yp, VW, up, VW / 2, vp, VW / 2));
+        OK(aster_graphics_render(g, (AsterColor){255, 255, 255, 255}));
+        CHECK(px_g(fb[34 * W + 42]) >= 220 && px_r(fb[34 * W + 42]) <= 25 && px_b(fb[34 * W + 42]) <= 25);
+
+        /* NV12 surface: BT.601 Blue (Y=41, UV=(240, 110)) */
+        AsterGpuVideoSurface *nv12 = NULL;
+        OK(aster_gpu_video_create(g, VW, VH, ASTER_GPU_VIDEO_NV12, false, &nv12));
+        uint8_t uvp[32 * 24 * 2];
+        memset(yp, 41, sizeof(yp));
+        for (size_t i = 0; i < sizeof(uvp); i += 2) { uvp[i] = 240; uvp[i + 1] = 110; }
+        OK(aster_gpu_video_update_nv12(nv12, yp, VW, uvp, VW));
+
+        AsterDrawNode *vn2 = NULL;
+        OK(aster_draw_video(g, nv12, (AsterRect){84, 10, 64, 48}, NULL, &vn2));
+        OK(aster_draw_append(aster_graphics_root(g), vn2));
+        OK(aster_graphics_render(g, (AsterColor){255, 255, 255, 255}));
+        CHECK(px_b(fb[34 * W + 116]) >= 220 && px_r(fb[34 * W + 116]) <= 25 && px_g(fb[34 * W + 116]) <= 25);
+
+        aster_graphics_reset(g);
+        aster_gpu_video_destroy(vid);
+        aster_gpu_video_destroy(nv12);
+    }
+
+    /* --- Test M: Canvas2D Native GPU Composite (Zero-Pixman Porter-Duff + Mask + Fractional Clip) --- */
+    {
+        const uint32_t CW = 32, CH = 32;
+        uint32_t src_px[32 * 32], dst_px[32 * 32], msk_px[32 * 32];
+        for (uint32_t y = 0; y < CH; ++y) {
+            for (uint32_t x = 0; x < CW; ++x) {
+                src_px[y * CW + x] = 0xFFC86432u; /* (200, 100, 50, 255) */
+                dst_px[y * CW + x] = 0xFF80C864u; /* (128, 200, 100, 255) */
+                msk_px[y * CW + x] = (x < 16) ? 0xFFFFFFFFu : 0x00000000u;
+            }
+        }
+        /* 1. CANVAS_SOURCE_OVER with mask (left half becomes src, right half stays dst) */
+        CanvasCompositeTile tile;
+        memset(&tile, 0, sizeof(tile));
+        tile.src = (AsterDrawTarget){ src_px, CW, CH, CW };
+        tile.dst = (AsterDrawTarget){ dst_px, CW, CH, CW };
+        tile.mask = msk_px;
+        tile.clip = (AsterRect){ 0, 0, (double)CW, (double)CH };
+        tile.op = CANVAS_SOURCE_OVER;
+        OK(g->ops->composite(g, &tile));
+        CHECK(iabs_diff(px_r(dst_px[16 * CW + 8]), 200) <= 2 && iabs_diff(px_g(dst_px[16 * CW + 8]), 100) <= 2);
+        CHECK(iabs_diff(px_r(dst_px[16 * CW + 24]), 128) <= 2 && iabs_diff(px_g(dst_px[16 * CW + 24]), 200) <= 2);
+
+        /* 2. CANVAS_MULTIPLY with clip rect (16..32, 0..32) */
+        for (uint32_t i = 0; i < CW * CH; ++i) dst_px[i] = 0xFF80C864u;
+        tile.mask = NULL;
+        tile.clip = (AsterRect){ 16.0, 0.0, 16.0, (double)CH };
+        tile.op = CANVAS_MULTIPLY;
+        OK(g->ops->composite(g, &tile));
+        /* Left half untouched dst (128,200,100); right half multiplied (200*128/255=100, 100*200/255=78, 50*100/255=20) */
+        CHECK(iabs_diff(px_r(dst_px[16 * CW + 8]), 128) <= 2 && iabs_diff(px_g(dst_px[16 * CW + 8]), 200) <= 2);
+        CHECK(iabs_diff(px_r(dst_px[16 * CW + 24]), 100) <= 3 && iabs_diff(px_g(dst_px[16 * CW + 24]), 78) <= 3);
+
+        /* 3. CANVAS_DESTINATION_OUT with opaque=false punches transparent, then opaque=true forces alpha=255 */
+        tile.clip = (AsterRect){ 0.0, 0.0, (double)CW, (double)CH };
+        tile.op = CANVAS_DESTINATION_OUT;
+        tile.opaque = false;
+        OK(g->ops->composite(g, &tile));
+        CHECK((dst_px[16 * CW + 16] >> 24) == 0u);
+
+        tile.opaque = true;
+        OK(g->ops->composite(g, &tile));
+        CHECK((dst_px[16 * CW + 16] >> 24) == 255u);
+    }
+
     aster_graphics_destroy(g);
     OK(aster_destroy(a));
     CHECK(host.live_blocks == 0 && host.live_bytes == 0);
     printf("  [PASS] Live GPU %s (%s / %s, max_tex=%u)\n",
            label, backend_copy, renderer_copy, caps.max_texture_size);
+}
+
+static void validate_spv_module(const char *name, const uint32_t *words, size_t count)
+{
+    CHECK(words != NULL && count >= 5u);
+    CHECK(words[0] == 0x07230203u); /* SPIR-V magic */
+    CHECK(words[1] == 0x00010000u); /* SPIR-V 1.0 */
+    uint32_t bound = words[3];
+    CHECK(bound > 1u && words[4] == 0u);
+    bool has_cap = false, has_ep = false, has_fn = false, has_ret = false, has_end = false;
+    size_t i = 5u;
+    while (i < count) {
+        uint32_t wc = words[i] >> 16;
+        uint32_t op = words[i] & 0xFFFFu;
+        CHECK(wc >= 1u && i + wc <= count);
+        if (op == 17u) has_cap = true;
+        else if (op == 15u) { has_ep = true; CHECK(words[i + 2] < bound); }
+        else if (op == 54u) has_fn = true;
+        else if (op == 253u) has_ret = true;
+        else if (op == 56u) has_end = true;
+        i += wc;
+    }
+    CHECK(i == count && has_cap && has_ep && has_fn && has_ret && has_end);
+    (void)name;
+}
+
+static void test_vulkan_7_spirv_modules(void)
+{
+    struct { const char *name; const uint32_t *words; size_t count; } mods[7] = {
+        { "vert",      kAsterVkVertSpv,         sizeof(kAsterVkVertSpv) / 4u },
+        { "solid_sdf", kAsterVkFragSolidSdfSpv, sizeof(kAsterVkFragSolidSdfSpv) / 4u },
+        { "path",      kAsterVkFragPathSpv,     sizeof(kAsterVkFragPathSpv) / 4u },
+        { "texture",   kAsterVkFragTextureSpv,  sizeof(kAsterVkFragTextureSpv) / 4u },
+        { "blur",      kAsterVkFragBlurSpv,     sizeof(kAsterVkFragBlurSpv) / 4u },
+        { "blend",     kAsterVkFragBlendSpv,    sizeof(kAsterVkFragBlendSpv) / 4u },
+        { "yuv_video", kAsterVkFragYuvVideoSpv, sizeof(kAsterVkFragYuvVideoSpv) / 4u }
+    };
+    for (int i = 0; i < 7; ++i) {
+        validate_spv_module(mods[i].name, mods[i].words, mods[i].count);
+        for (int j = i + 1; j < 7; ++j) {
+            bool same = (mods[i].count == mods[j].count) &&
+                        (memcmp(mods[i].words, mods[j].words, mods[i].count * 4u) == 0);
+            CHECK(!same); /* All 7 SPIR-V stages must be distinct shader binaries */
+        }
+    }
+    printf("  [PASS] Vulkan 1.0 7-module SPIR-V structural & uniqueness check\n");
 }
 
 int main(void)
@@ -586,6 +1057,7 @@ int main(void)
     CHECK(aster_gpu_backend_compiled(ASTER_GPU_CUSTOM));
 
     test_mock_rhi_contract();
+    test_vulkan_7_spirv_modules();
 
     int live_tested = 0;
 

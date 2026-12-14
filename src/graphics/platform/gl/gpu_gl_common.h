@@ -128,6 +128,7 @@ typedef struct {
     void (*DeleteBuffers)(AsterGLsizei n, const AsterGLuint *buffers);
     void (*BindBuffer)(AsterGLenum target, AsterGLuint buffer);
     void (*BufferData)(AsterGLenum target, AsterGLsizeiptr size, const void *data, AsterGLenum usage);
+    void (*BufferSubData)(AsterGLenum target, AsterGLintptr offset, AsterGLsizeiptr size, const void *data);
     void (*BindBufferBase)(AsterGLenum target, AsterGLuint index, AsterGLuint buffer);
     void (*EnableVertexAttribArray)(AsterGLuint index);
     void (*VertexAttribPointer)(AsterGLuint index, AsterGLint size, AsterGLenum type,

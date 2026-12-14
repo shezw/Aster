@@ -456,6 +456,26 @@ AsterStatus view_paint_paragraph(AsterView *v,const ViewPaintItem *item,AsterDra
         v->nodes[item->node].style->values[CSS_TEXT_SHADOW].kind!=CSS_COMPUTED_SHADOW &&
         !collect_decorations(v,item->node,deco_check));
     if(status==ASTER_OK)status=view_text_paints(v,p,item->node,active && !selected);
+    /* GPU R8 Glyph Atlas fast path: zero per-paragraph CPU raster or texture upload. */
+    if(status==ASTER_OK && !active && !selected && no_deco_shadow &&
+       v->graphics && v->graphics->backend==ASTER_GPU){
+        AsterRect clip,*limit=NULL;bool clipped=false;
+        if(view_paint_visible_clip(v,item->node,false,&clip)){clip.x-=p->x;clip.y-=p->y;limit=&clip;}
+        AsterDrawNode *gdraw=NULL;
+        AsterStatus gs=text_draw_gpu_glyphs(layout,v->graphics,v->text_paints,p->count,limit,&clipped,&gdraw);
+        if(gs==ASTER_OK){
+            if(clipped)view_raster_clipped(v,item->node);
+            if(ink.rects!=ink.local)aster_free(v->owner,ink.rects);
+            if(gdraw){
+                float inv=(float)(1.0/v->pixel_ratio);
+                status=aster_draw_transform(gdraw,(AsterTransform){inv,0,0,inv,(float)p->x,(float)p->y});
+                if(status==ASTER_OK)status=aster_draw_append(parent,gdraw);
+            }
+            if(status==ASTER_OK)status=paint_text_decorations(v,item,parent,true);
+            return status;
+        }
+        /* Fall back cleanly to standard AsterImage path if atlas full or glyph > 256px. */
+    }
     if(status==ASTER_OK){
         AsterTextMetrics lm=aster_text_metrics(layout);
         bool small_cacheable=(p->count==1 && !active && !selected && no_deco_shadow &&

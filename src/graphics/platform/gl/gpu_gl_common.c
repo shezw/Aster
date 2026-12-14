@@ -32,6 +32,11 @@ typedef struct {
     AsterGLuint         vbo;
     AsterGLuint         ibo;
     AsterGLuint         ubo;
+    AsterGLuint         dummy_tex;
+    size_t              vbo_cap;
+    size_t              ibo_cap;
+    AsterGLuint         cur_prog;
+    int                 cur_blend;
     AsterGpuRenderTarget *active_rt;
     uint32_t            max_tex_size;
     char                renderer_name[128];
@@ -67,7 +72,7 @@ static bool load_gl_procs(AsterGlProcs *p, AsterGlGetProcFn gp, void *lctx)
     LOAD(FramebufferTexture2D); LOAD(CheckFramebufferStatus); LOAD(BlitFramebuffer);
     LOAD(ReadPixels);
     LOAD(GenVertexArrays); LOAD(DeleteVertexArrays); LOAD(BindVertexArray);
-    LOAD(GenBuffers); LOAD(DeleteBuffers); LOAD(BindBuffer); LOAD(BufferData);
+    LOAD(GenBuffers); LOAD(DeleteBuffers); LOAD(BindBuffer); LOAD(BufferData); LOAD(BufferSubData);
     LOAD(BindBufferBase); LOAD(EnableVertexAttribArray); LOAD(VertexAttribPointer);
     LOAD(DrawElements);
     LOAD(CreateShader); LOAD(ShaderSource); LOAD(CompileShader); LOAD(GetShaderiv);
@@ -210,6 +215,7 @@ static void gl_destroy(void *ctx)
         for (int i = 0; i < ASTER_GPU_SHADER_COUNT; ++i) {
             if (c->programs[i]) c->gl.DeleteProgram(c->programs[i]);
         }
+        if (c->dummy_tex) c->gl.DeleteTextures(1, &c->dummy_tex);
         if (c->ubo) c->gl.DeleteBuffers(1, &c->ubo);
         if (c->ibo) c->gl.DeleteBuffers(1, &c->ibo);
         if (c->vbo) c->gl.DeleteBuffers(1, &c->vbo);
@@ -455,8 +461,15 @@ static AsterStatus gl_draw_mesh(void *ctx, const AsterGpuDrawCmd *cmd)
         c->gl.Disable(ASTER_GL_SCISSOR_TEST);
     }
 
-    apply_blend(&c->gl, cmd->blend);
-    c->gl.UseProgram(c->programs[cmd->shader]);
+    if (c->cur_blend != (int)cmd->blend) {
+        apply_blend(&c->gl, cmd->blend);
+        c->cur_blend = (int)cmd->blend;
+    }
+    AsterGLuint prog = c->programs[cmd->shader];
+    if (c->cur_prog != prog) {
+        c->gl.UseProgram(prog);
+        c->cur_prog = prog;
+    }
 
     c->gl.BindBuffer(ASTER_GL_UNIFORM_BUFFER, c->ubo);
     c->gl.BufferData(ASTER_GL_UNIFORM_BUFFER, (AsterGLsizeiptr)sizeof(AsterGpuUniforms),
@@ -474,19 +487,18 @@ static AsterStatus gl_draw_mesh(void *ctx, const AsterGpuDrawCmd *cmd)
             c->gl.TexParameteri(ASTER_GL_TEXTURE_2D, ASTER_GL_TEXTURE_WRAP_S, wrp);
             c->gl.TexParameteri(ASTER_GL_TEXTURE_2D, ASTER_GL_TEXTURE_WRAP_T, wrp);
         } else {
-            c->gl.BindTexture(ASTER_GL_TEXTURE_2D, 0u);
+            c->gl.BindTexture(ASTER_GL_TEXTURE_2D, c->dummy_tex);
         }
     }
 
+    size_t vbytes = (size_t)cmd->vertex_count * sizeof(AsterGpuVertex);
+    size_t ibytes = (size_t)cmd->index_count * sizeof(uint16_t);
     c->gl.BindVertexArray(c->vao);
     c->gl.BindBuffer(ASTER_GL_ARRAY_BUFFER, c->vbo);
-    c->gl.BufferData(ASTER_GL_ARRAY_BUFFER,
-                     (AsterGLsizeiptr)((size_t)cmd->vertex_count * sizeof(AsterGpuVertex)),
-                     cmd->vertices, ASTER_GL_STREAM_DRAW);
+    c->gl.BufferData(ASTER_GL_ARRAY_BUFFER, (AsterGLsizeiptr)vbytes, cmd->vertices, ASTER_GL_STREAM_DRAW);
+
     c->gl.BindBuffer(ASTER_GL_ELEMENT_ARRAY_BUFFER, c->ibo);
-    c->gl.BufferData(ASTER_GL_ELEMENT_ARRAY_BUFFER,
-                     (AsterGLsizeiptr)((size_t)cmd->index_count * sizeof(uint16_t)),
-                     cmd->indices, ASTER_GL_STREAM_DRAW);
+    c->gl.BufferData(ASTER_GL_ELEMENT_ARRAY_BUFFER, (AsterGLsizeiptr)ibytes, cmd->indices, ASTER_GL_STREAM_DRAW);
 
     c->gl.DrawElements(ASTER_GL_TRIANGLES, (AsterGLsizei)cmd->index_count, ASTER_GL_UNSIGNED_SHORT, NULL);
     return ASTER_OK;
@@ -609,6 +621,26 @@ AsterStatus aster_gpu_gl_common_init(AsterGpuBackendKind kind,
     c->gl.VertexAttribPointer(2u, 4, ASTER_GL_UNSIGNED_BYTE, ASTER_GL_TRUE,
                               (AsterGLsizei)sizeof(AsterGpuVertex), (const void *)offsetof(AsterGpuVertex, color));
     c->gl.BindVertexArray(0u);
+    c->gl.BindBuffer(ASTER_GL_UNIFORM_BUFFER, c->ubo);
+    c->gl.BufferData(ASTER_GL_UNIFORM_BUFFER, (AsterGLsizeiptr)sizeof(AsterGpuUniforms), NULL, ASTER_GL_STREAM_DRAW);
+    c->gl.BindBuffer(ASTER_GL_ARRAY_BUFFER, c->vbo);
+    c->vbo_cap = 262144u;
+    c->gl.BufferData(ASTER_GL_ARRAY_BUFFER, (AsterGLsizeiptr)c->vbo_cap, NULL, ASTER_GL_STREAM_DRAW);
+    c->gl.BindBuffer(ASTER_GL_ELEMENT_ARRAY_BUFFER, c->ibo);
+    c->ibo_cap = 131072u;
+    c->gl.BufferData(ASTER_GL_ELEMENT_ARRAY_BUFFER, (AsterGLsizeiptr)c->ibo_cap, NULL, ASTER_GL_STREAM_DRAW);
+    c->cur_prog = 0u;
+    c->cur_blend = -1;
+
+    uint32_t white_px = 0xFFFFFFFFu;
+    c->gl.GenTextures(1, &c->dummy_tex);
+    c->gl.BindTexture(ASTER_GL_TEXTURE_2D, c->dummy_tex);
+    c->gl.TexParameteri(ASTER_GL_TEXTURE_2D, ASTER_GL_TEXTURE_MIN_FILTER, ASTER_GL_NEAREST);
+    c->gl.TexParameteri(ASTER_GL_TEXTURE_2D, ASTER_GL_TEXTURE_MAG_FILTER, ASTER_GL_NEAREST);
+    c->gl.TexParameteri(ASTER_GL_TEXTURE_2D, ASTER_GL_TEXTURE_WRAP_S, ASTER_GL_CLAMP_TO_EDGE);
+    c->gl.TexParameteri(ASTER_GL_TEXTURE_2D, ASTER_GL_TEXTURE_WRAP_T, ASTER_GL_CLAMP_TO_EDGE);
+    c->gl.TexImage2D(ASTER_GL_TEXTURE_2D, 0, ASTER_GL_RGBA8, 1, 1, 0, ASTER_GL_RGBA, ASTER_GL_UNSIGNED_BYTE, &white_px);
+    c->gl.BindTexture(ASTER_GL_TEXTURE_2D, 0u);
 
     out_dev->abi_version = ASTER_GPU_ABI_VERSION;
     out_dev->struct_size = sizeof(*out_dev);

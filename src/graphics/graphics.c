@@ -65,6 +65,57 @@ AsterStatus aster_graphics_set_gpu_device(AsterGraphics *graphics,
     (void)take_ownership;
     return ASTER_UNSUPPORTED;
 }
+AsterStatus aster_graphics_set_gpu_surface(AsterGraphics *graphics,
+                                           void *native_surface,
+                                           uint32_t width, uint32_t height)
+{
+    (void)graphics; (void)native_surface; (void)width; (void)height;
+    return ASTER_UNSUPPORTED;
+}
+AsterStatus aster_graphics_gpu_present(AsterGraphics *graphics)
+{
+    (void)graphics;
+    return ASTER_UNSUPPORTED;
+}
+bool aster_gpu_filter_scene(AsterGraphics *dst_gfx, AsterGraphics *source,
+                            const AsterFilterOp *ops, size_t count,
+                            double box_x, double box_y, double scale, AsterImage *output)
+{
+    (void)dst_gfx; (void)source; (void)ops; (void)count;
+    (void)box_x; (void)box_y; (void)scale; (void)output;
+    return false;
+}
+AsterStatus aster_gpu_atlas_upload_glyph(AsterGraphics *g, uint64_t key, uint32_t w, uint32_t h,
+                                         const uint8_t *alpha, int32_t stride,
+                                         float *u0, float *v0, float *u1, float *v1, uint32_t *out_gen)
+{
+    (void)g; (void)key; (void)w; (void)h; (void)alpha; (void)stride;
+    (void)u0; (void)v0; (void)u1; (void)v1; (void)out_gen;
+    return ASTER_UNSUPPORTED;
+}
+AsterStatus aster_gpu_video_create(AsterGraphics *g, uint32_t w, uint32_t h,
+                                   AsterGpuVideoFormat fmt, bool full_range,
+                                   AsterGpuVideoSurface **out_video)
+{
+    (void)g; (void)w; (void)h; (void)fmt; (void)full_range;
+    if (out_video) *out_video = NULL;
+    return ASTER_UNSUPPORTED;
+}
+AsterStatus aster_gpu_video_update_yuv420(AsterGpuVideoSurface *v,
+                                          const uint8_t *y, uint32_t ys,
+                                          const uint8_t *u, uint32_t us,
+                                          const uint8_t *vp, uint32_t vs)
+{ (void)v; (void)y; (void)ys; (void)u; (void)us; (void)vp; (void)vs; return ASTER_UNSUPPORTED; }
+AsterStatus aster_gpu_video_update_nv12(AsterGpuVideoSurface *v,
+                                        const uint8_t *y, uint32_t ys,
+                                        const uint8_t *uv, uint32_t uvs)
+{ (void)v; (void)y; (void)ys; (void)uv; (void)uvs; return ASTER_UNSUPPORTED; }
+AsterStatus aster_gpu_video_import_external(AsterGpuVideoSurface *v,
+                                            const AsterGpuExternalTextureDesc *p0,
+                                            const AsterGpuExternalTextureDesc *p1,
+                                            const AsterGpuExternalTextureDesc *p2)
+{ (void)v; (void)p0; (void)p1; (void)p2; return ASTER_UNSUPPORTED; }
+void aster_gpu_video_destroy(AsterGpuVideoSurface *v) { (void)v; }
 #endif
 static AsterStatus new_node(AsterGraphics *g, AsterNodeKind kind, AsterDrawNode **out)
 {
@@ -155,7 +206,10 @@ static void clear_graph(AsterGraphics *g, bool keep_root)
     while (n) {
         AsterDrawNode *next = n->next_all;
         aster_free(g->owner, n->kind==ASTER_NODE_RASTER?(void *)n->raster:
-                             n->kind==ASTER_NODE_BACKDROP?(void *)n->backdrop:(void *)n->stops);
+                             n->kind==ASTER_NODE_BACKDROP?(void *)n->backdrop:
+                             n->kind==ASTER_NODE_SHADOW?(void *)n->shadow:
+                             n->kind==ASTER_NODE_GLYPHS?(void *)n->glyphs:
+                             n->kind==ASTER_NODE_VIDEO?(void *)n->video:(void *)n->stops);
         aster_free(g->owner, n->persp);
         if (!keep_root || n != g->root) aster_free(g->owner, n);
         else { n->stops=NULL; n->persp=NULL; }
@@ -238,10 +292,12 @@ void aster_graphics_destroy(AsterGraphics *g)
 AsterDrawNode *aster_graphics_root(AsterGraphics *g) { return g ? g->root : NULL; }
 AsterStatus aster_graphics_target(AsterGraphics *g, AsterDrawTarget t)
 {
-    if (!g || !t.pixels || !t.width || !t.height || t.stride_pixels < t.width ||
-        t.width > INT32_MAX / 4 || t.height > INT32_MAX ||
-        t.stride_pixels > INT32_MAX / 4 || (uintptr_t)t.pixels % _Alignof(uint32_t) ||
-        (uint64_t)t.stride_pixels * t.height > SIZE_MAX / sizeof(uint32_t)) return ASTER_INVALID;
+    bool gpu_direct = (g && g->backend == ASTER_GPU && !t.pixels && g->domain && g->domain->gpu_surface);
+    if (!g || (!t.pixels && !gpu_direct) || !t.width || !t.height ||
+        (!gpu_direct && (t.stride_pixels < t.width || t.stride_pixels > INT32_MAX / 4 ||
+                         (uintptr_t)t.pixels % _Alignof(uint32_t) ||
+                         (uint64_t)t.stride_pixels * t.height > SIZE_MAX / sizeof(uint32_t))) ||
+        t.width > INT32_MAX / 4 || t.height > INT32_MAX) return ASTER_INVALID;
     if (g->owner->closed) return ASTER_CLOSED;
     if(g->target.pixels==t.pixels && g->target.width==t.width && g->target.height==t.height && g->target.stride_pixels==t.stride_pixels)return ASTER_OK;
     g->target = t;
@@ -250,7 +306,8 @@ AsterStatus aster_graphics_target(AsterGraphics *g, AsterDrawTarget t)
 }
 static AsterStatus render(AsterGraphics *g,AsterColor clear,bool clear_target)
 {
-    if (!g || !g->target.pixels) return ASTER_INVALID;
+    bool gpu_direct = (g && g->backend == ASTER_GPU && !g->target.pixels && g->domain && g->domain->gpu_surface && g->target.width && g->target.height);
+    if (!g || (!g->target.pixels && !gpu_direct)) return ASTER_INVALID;
     if (g->owner->closed) return ASTER_CLOSED;
     if(g->rendering)return ASTER_BUSY;
     if(g->domain->render_depth>=4)return ASTER_LIMIT;
@@ -453,6 +510,51 @@ AsterStatus aster_draw_backdrop(AsterGraphics *g,AsterRect bounds,AsterPath *cli
     if(clip_path){(*out)->clip=clip_path;(*out)->clip_rule=ASTER_FILL_NONZERO;++clip_path->users;}
     return ASTER_OK;
 }
+AsterStatus aster_draw_rrect_shadow(AsterGraphics *g,float x,float y,float w,float h,
+                                    const float radii[4],float sigma,AsterColor color,
+                                    bool cutout,AsterDrawNode **out)
+{
+    if(!out)return ASTER_INVALID;*out=NULL;
+    if(!g || w<=0.0f || h<=0.0f || sigma<0.0f)return ASTER_INVALID;
+    AsterShadowPayload *sp=aster_allocate(g->owner,sizeof(*sp));
+    if(!sp)return ASTER_NOMEM;
+    *sp=(AsterShadowPayload){.x=x,.y=y,.w=w,.h=h,.sigma=sigma,.color=color,.cutout=cutout};
+    if(radii)memcpy(sp->radii,radii,sizeof(sp->radii));
+    AsterStatus status=new_node(g,ASTER_NODE_SHADOW,out);
+    if(status!=ASTER_OK){aster_free(g->owner,sp);return status;}
+    (*out)->shadow=sp;
+    return ASTER_OK;
+}
+AsterStatus aster_draw_glyph_run(AsterGraphics *g,const AsterGlyphInstance *items,size_t count,
+                                 AsterRect bounds,uint32_t atlas_gen,AsterDrawNode **out)
+{
+    if(!out)return ASTER_INVALID;*out=NULL;
+    if(!g || !items || !count || count>65535u)return ASTER_INVALID;
+    size_t sz=sizeof(AsterGlyphRunPayload)+(count>1u?(count-1u)*sizeof(AsterGlyphInstance):0u);
+    AsterGlyphRunPayload *gp=aster_allocate(g->owner,sz);
+    if(!gp)return ASTER_NOMEM;
+    gp->bounds=bounds;gp->atlas_gen=atlas_gen;gp->count=(uint32_t)count;
+    memcpy(gp->items,items,count*sizeof(AsterGlyphInstance));
+    AsterStatus status=new_node(g,ASTER_NODE_GLYPHS,out);
+    if(status!=ASTER_OK){aster_free(g->owner,gp);return status;}
+    (*out)->glyphs=gp;
+    return ASTER_OK;
+}
+AsterStatus aster_draw_video(AsterGraphics *g,AsterGpuVideoSurface *video,
+                             AsterRect dst_rect,const float radii[4],AsterDrawNode **out)
+{
+    if(!out)return ASTER_INVALID;*out=NULL;
+    if(!g || !video || dst_rect.width<=0.0 || dst_rect.height<=0.0)return ASTER_INVALID;
+    AsterVideoPayload *vp=aster_allocate(g->owner,sizeof(*vp));
+    if(!vp)return ASTER_NOMEM;
+    memset(vp,0,sizeof(*vp));
+    vp->surface=video;vp->dst_rect=dst_rect;
+    if(radii)memcpy(vp->radii,radii,sizeof(vp->radii));
+    AsterStatus status=new_node(g,ASTER_NODE_VIDEO,out);
+    if(status!=ASTER_OK){aster_free(g->owner,vp);return status;}
+    (*out)->video=vp;
+    return ASTER_OK;
+}
 AsterStatus aster_draw_blend_mode(AsterDrawNode *n,AsterBlendMode mode)
 {
     if(!n || (unsigned)mode>ASTER_BLEND_DEST_OUT)return ASTER_INVALID;
@@ -555,7 +657,10 @@ static void destroy_node(AsterDrawNode *n)
     if (n->clip_region) n->clip_region->users--;
     if (n->image) n->image->users--;
     aster_free(g->owner, n->kind==ASTER_NODE_RASTER?(void *)n->raster:
-                         n->kind==ASTER_NODE_BACKDROP?(void *)n->backdrop:(void *)n->stops);
+                         n->kind==ASTER_NODE_BACKDROP?(void *)n->backdrop:
+                         n->kind==ASTER_NODE_SHADOW?(void *)n->shadow:
+                         n->kind==ASTER_NODE_GLYPHS?(void *)n->glyphs:
+                         n->kind==ASTER_NODE_VIDEO?(void *)n->video:(void *)n->stops);
     aster_free(g->owner, n->persp);
     aster_free(g->owner, n);
 }

@@ -248,7 +248,9 @@ AsterStatus view_filter_composite(AsterView *v,uint32_t i,AsterGraphics *source,
             fmax(ink.y2,(box.y+box.height)/scale)-top});
         AsterImage *output=NULL;AsterDrawNode *draw=NULL;
         status=aster_image_create(v->graphics,box.width,box.height,&output);
-        if (status==ASTER_OK && !try_hw_filter_composite(v,source,ops,list->count,&box,output)) {
+        if (status==ASTER_OK &&
+            !aster_gpu_filter_scene(v->graphics,source,ops,list->count,box.x,box.y,box.scale,output) &&
+            !try_hw_filter_composite(v,source,ops,list->count,&box,output)) {
             TileSource tile={.scene=source,.scale=scale,.ink={ink.x1*scale-1,ink.y1*scale-1,ink.x2*scale+1,ink.y2*scale+1,true}};
             status=view_filter_tiles(v->owner,ops,list->count,read_scene,NULL,&tile,box.x,box.y,output);
             release_target(&tile);

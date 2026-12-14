@@ -433,6 +433,125 @@ AsterStatus text_refresh_image(AsterTextLayout *layout,AsterImage *image,const A
     AsterImage *unused=NULL;
     return text_image_into(layout,image->graphics,(AsterColor){0},NULL,1,clip,paint,&unused,&x,&y,clipped,NULL,image,done,NULL);
 }
+static uint64_t gpu_glyph_atlas_key(const AsterFont *af,uint32_t glyph_id,uint32_t size_26_6,bool bold)
+{
+    uint64_t h=UINT64_C(14695981039346656037);
+    uint64_t fptr=(uint64_t)(uintptr_t)(af->astf.header?(const void *)af->astf.header:(const void *)af->face);
+    uint64_t parts[4]={ fptr, (uint64_t)glyph_id, (uint64_t)size_26_6, (uint64_t)(bold?1u:0u) };
+    for(size_t i=0;i<4;++i){
+        h^=parts[i];
+        h*=UINT64_C(1099511628211);
+    }
+    return h ? h : UINT64_C(1);
+}
+static uint32_t pack_premul_argb(AsterColor c)
+{
+    uint32_t a=c.a;
+    uint32_t r=((uint32_t)c.r*a+127u)/255u;
+    uint32_t g=((uint32_t)c.g*a+127u)/255u;
+    uint32_t b=((uint32_t)c.b*a+127u)/255u;
+    return (a<<24)|(r<<16)|(g<<8)|b;
+}
+AsterStatus text_draw_gpu_glyphs(AsterTextLayout *l,AsterGraphics *g,const AsterTextPaint *paints,size_t color_count,
+    const AsterRect *clip,bool *clipped,AsterDrawNode **out)
+{
+    if(out)*out=NULL;
+    if(clipped)*clipped=false;
+    if(!l || !g || !paints || !color_count || !out || g->backend!=ASTER_GPU)return ASTER_UNSUPPORTED;
+    if(l->text->owner!=g->owner)return ASTER_INVALID;
+    if(l->text->owner->closed)return ASTER_CLOSED;
+    if(l->metrics.glyphs==0u)return ASTER_OK;
+
+    double scale=g->text_raster_scale>0?g->text_raster_scale:1.0;
+    AsterRect device_clip={0};
+    if(clip && scale!=1.0){
+        device_clip=(AsterRect){clip->x*scale,clip->y*scale,clip->width*scale,clip->height*scale};
+        clip=&device_clip;
+    }
+    float cl=0,ct=0,cr=0,cb=0;
+    if(clip){
+        if(!isfinite(clip->x)||!isfinite(clip->y)||!isfinite(clip->width)||!isfinite(clip->height)||clip->width<0||clip->height<0)
+            return ASTER_INVALID;
+        cl=(float)floor(clip->x); ct=(float)floor(clip->y);
+        cr=(float)ceil(clip->x+clip->width); cb=(float)ceil(clip->y+clip->height);
+    }
+
+    AsterText *t=l->text; t->scope.failed=false;
+    for(size_t i=0;i<ASTER_MAX_FONTS;++i)t->fonts[i].io_status=ASTER_OK;
+    AsterVendorScope *previous=aster_vendor_enter(&t->scope);
+
+    AsterGlyphInstance stack_items[64];
+    AsterGlyphInstance *items=stack_items;
+    size_t max_n=l->metrics.glyphs;
+    if(max_n>64u){
+        items=aster_allocate(t->owner,max_n*sizeof(*items));
+        if(!items){ aster_vendor_leave(previous); return ASTER_NOMEM; }
+    }
+
+    size_t emitted=0u;
+    uint32_t atlas_gen=0u;
+    float min_x=0,min_y=0,max_x=0,max_y=0;
+    AsterStatus s=ASTER_OK;
+
+    for(size_t i=0;i<l->metrics.glyphs;++i){
+        AsterGlyph shifted=l->glyphs[i];
+        if(shifted.invisible)continue;
+        if(shifted.span>=color_count){ s=ASTER_INVALID; break; }
+        const AsterTextPaint *p=&paints[shifted.span];
+        if(!p->color.a)continue;
+        if(!isfinite(p->x)||!isfinite(p->y)){ s=ASTER_INVALID; break; }
+        shifted.x+=p->x; shifted.y+=p->y;
+        if(!scale_glyph(&shifted,scale)){ s=ASTER_LIMIT; break; }
+        if(outside(l,&shifted,clip)){ if(clipped)*clipped=true; continue; }
+
+        GlyphBitmap b;
+        s=bitmap(l,&shifted,&b);
+        if(s!=ASTER_OK)break;
+        if(!b.width || !b.height || !b.pixels)continue;
+
+        const AsterFont *af=aster_font(t,shifted.font);
+        if(!af){ s=ASTER_INVALID; break; }
+        uint64_t key=gpu_glyph_atlas_key(af,shifted.glyph,shifted.size_26_6,shifted.bold);
+        float u0=0,v0=0,u1=0,v1=0;
+        s=aster_gpu_atlas_upload_glyph(g,key,b.width,b.height,b.pixels,b.stride,&u0,&v0,&u1,&v1,&atlas_gen);
+        if(s!=ASTER_OK)break;
+
+        float gx=(float)lroundf(shifted.x)+(float)b.left;
+        float gy=(float)lroundf(shifted.y)-(float)b.top;
+        float gw=(float)b.width, gh=(float)b.height;
+        if(clip){
+            float x0=gx, y0=gy, x1=gx+gw, y1=gy+gh;
+            if(x0<cl || y0<ct || x1>cr || y1>cb){
+                if(clipped)*clipped=true;
+                float nx0=x0<cl?cl:x0, ny0=y0<ct?ct:y0;
+                float nx1=x1>cr?cr:x1, ny1=y1>cb?cb:y1;
+                if(nx0>=nx1 || ny0>=ny1)continue;
+                float du=(u1-u0)/gw, dv=(v1-v0)/gh;
+                u0+=(nx0-x0)*du; u1-=(x1-nx1)*du;
+                v0+=(ny0-y0)*dv; v1-=(y1-ny1)*dv;
+                gx=nx0; gy=ny0; gw=nx1-nx0; gh=ny1-ny0;
+            }
+        }
+        if(emitted==0u){ min_x=gx; min_y=gy; max_x=gx+gw; max_y=gy+gh; }
+        else{
+            if(gx<min_x)min_x=gx; if(gy<min_y)min_y=gy;
+            if(gx+gw>max_x)max_x=gx+gw; if(gy+gh>max_y)max_y=gy+gh;
+        }
+        items[emitted++]=(AsterGlyphInstance){
+            .x=gx,.y=gy,.w=gw,.h=gh,.u0=u0,.v0=v0,.u1=u1,.v1=v1,
+            .color=pack_premul_argb(p->color)
+        };
+    }
+
+    if(s==ASTER_OK && emitted>0u){
+        AsterRect bounds={ min_x, min_y, max_x-min_x, max_y-min_y };
+        s=aster_draw_glyph_run(g,items,emitted,bounds,atlas_gen,out);
+    }
+    if(items!=stack_items)aster_free(t->owner,items);
+    s=aster_text_error(t,s);
+    aster_vendor_leave(previous);
+    return s;
+}
 AsterStatus aster_text_image(AsterTextLayout *l,AsterGraphics *g,AsterColor color,AsterImage **out,float *x,float *y)
 { return text_image(l,g,color,NULL,0,NULL,NULL,out,x,y,NULL,NULL); }
 AsterStatus aster_text_image_styled(AsterTextLayout *l,AsterGraphics *g,const AsterColor *colors,size_t count,AsterImage **out,float *x,float *y)

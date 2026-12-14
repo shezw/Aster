@@ -11,6 +11,8 @@
 typedef struct {
     SDL_Window *window;
     SDL_Surface *surface;
+    void *metal_view;
+    void *metal_layer;
     Aster *owner;
     uint32_t *pixels, width, height;
     uint32_t logical_width,logical_height;
@@ -25,6 +27,7 @@ typedef struct {
 } AsterSDL;
 /* Query native backing metrics before constructing the runtime. */
 AsterStatus aster_sdl_open(AsterSDL *,uint32_t width,uint32_t height);
+AsterStatus aster_sdl_open_metal(AsterSDL *,uint32_t width,uint32_t height);
 AsterStatus aster_sdl_open_secondary(AsterSDL *,const char *title,int x,int y,uint32_t width,uint32_t height);
 AsterStatus aster_sdl_create(AsterSDL *host, Aster *owner, uint32_t width, uint32_t height);
 void aster_sdl_destroy(AsterSDL *host);
