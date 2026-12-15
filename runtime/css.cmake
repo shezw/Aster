@@ -22,7 +22,9 @@ target_include_directories(aster_css SYSTEM PRIVATE "${aster_root}/src/css/vendo
 target_link_libraries(aster_css PUBLIC aster_html PRIVATE m)
 target_compile_definitions(aster_css PRIVATE WOFF2_ENABLE=$<BOOL:${WOFF2_ENABLE}>
   ASTER_CSS_TEXT_RENDERING=$<BOOL:${ASTER_BUILD_GRAPHICS}>)
-target_sources(aster_css PRIVATE "${aster_root}/src/css/computed_store.c")
+target_sources(aster_css PRIVATE "${aster_root}/src/css/computed_store.c"
+  "${aster_root}/src/a11y/a11y_roles.c" "${aster_root}/src/a11y/a11y_name.c"
+  "${aster_root}/src/a11y/a11y_util.c" "${aster_root}/src/a11y/a11y_tree.c")
 if(NOT CMAKE_CROSSCOMPILING)
   add_executable(aster-compile-css "${aster_root}/tools/compile_css.c")
   target_include_directories(aster-compile-css PRIVATE "${aster_root}/src/css" "${aster_root}/src/html" "${aster_root}/src/dom" "${aster_root}/src/core")
@@ -66,7 +68,7 @@ target_compile_options(aster_css_shadow_test PRIVATE -Wall -Wextra -Wpedantic -W
 add_test(NAME aster_css_shadow COMMAND aster_css_shadow_test)
 add_test(NAME aster_css_text_shadow_cssom COMMAND "${Python3_EXECUTABLE}" "${aster_root}/tests/cssom.py"
   "$<TARGET_FILE:aster_document>" "${CMAKE_CURRENT_BINARY_DIR}/css-text-shadow-results.json" --suite css_text_shadow)
-target_include_directories(aster_css PRIVATE "${aster_root}/src/html" "${aster_root}/src/dom" "${aster_root}/src/core")
+target_include_directories(aster_css PRIVATE "${aster_root}/src/css" "${aster_root}/src/a11y" "${aster_root}/src/html" "${aster_root}/src/dom" "${aster_root}/src/core")
 target_compile_options(aster_css PRIVATE -Wall -Wextra -Wpedantic -Werror)
 set_target_properties(aster_css PROPERTIES C_EXTENSIONS OFF)
 if(SVG_ENABLE AND ASTER_BUILD_GRAPHICS)
@@ -240,3 +242,11 @@ add_test(NAME aster_css_font_face_descriptors COMMAND aster_css_font_face_test)
 
 add_test(NAME aster_generated_content_cssom COMMAND "${Python3_EXECUTABLE}" "${aster_root}/tests/cssom.py"
   "$<TARGET_FILE:aster_document>" "${CMAKE_CURRENT_BINARY_DIR}/generated-content-cssom.json" --suite generated_content)
+
+add_executable(aster_a11y_test "${aster_root}/tests/accessibility_test.c")
+target_link_libraries(aster_a11y_test PRIVATE aster_script aster_css aster_posix)
+target_include_directories(aster_a11y_test PRIVATE "${aster_root}/src/css" "${aster_root}/src/dom" "${aster_root}/src/html" "${aster_root}/src/core")
+target_compile_definitions(aster_a11y_test PRIVATE ASTER_TEST_STACK_LIMIT=$<IF:$<BOOL:${ASTER_SANITIZE}>,4194304,1048576>)
+target_compile_options(aster_a11y_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+set_target_properties(aster_a11y_test PROPERTIES C_EXTENSIONS OFF)
+add_test(NAME aster_accessibility_tree COMMAND aster_a11y_test)

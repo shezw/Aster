@@ -346,7 +346,7 @@ struct AsterDocument {
     bool (*view_pseudo_used_value)(void *,AsterNode *,unsigned pseudo,unsigned property,double *);
     DomEventOffset view_image_position;
     bool (*view_used_value)(void *,AsterNode *,unsigned property,double *);
-    bool updating_controls,controls_pending,has_explicit_form;
+    bool updating_controls,controls_pending,has_explicit_form,a11y_busy;
 };
 static inline void dom_sync_style_attr(const AsterNode *n)
 {
