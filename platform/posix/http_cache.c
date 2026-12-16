@@ -99,7 +99,7 @@ static sqlite3 *database(PosixNetwork *n,const char *directory,bool create)
     options|=SQLITE_OPEN_NOFOLLOW;
 #endif
     int rc=sqlite3_open_v2(path,&db,options,NULL);
-    if(rc==SQLITE_OK)rc=sqlite3_exec(db,"PRAGMA cache_size=-192;PRAGMA synchronous=NORMAL;",NULL,NULL,NULL);
+    if(rc==SQLITE_OK)rc=sqlite3_exec(db,"PRAGMA cache_size=-192;PRAGMA synchronous=NORMAL;PRAGMA temp_store=MEMORY;PRAGMA busy_timeout=50;",NULL,NULL,NULL);
     if(rc==SQLITE_OK)rc=sqlite3_exec(db,cache_schema,NULL,NULL,NULL);
     if(rc!=SQLITE_OK && (!db || !recover_cache(db,rc))){sqlite3_close(db);return NULL;}
     n->file_cache=db;return db;
