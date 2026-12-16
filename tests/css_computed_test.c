@@ -235,10 +235,53 @@ static void keyword_ordinals(void)
     check_kw(CSS_Z_INDEX,0,"auto");
     check_kw(CSS_LINE_HEIGHT,0,"normal");
 }
+static void color_math(Aster *a)
+{
+    CssComputeEnvironment env={.width=800,.height=480,.initial_font_size=16,.font_metrics=metrics};
+    CssComputed *initial; OK(css_computed_create(a,NULL,NULL,NULL,&env,&initial));
+    /* Primer-style dark label contrast: --lightness-switch clamps to 1 -> white text, zero-alpha border. */
+    CssComputed *dark=compute(a,"*{"
+        "--label-r:182;--label-g:2;--label-b:5;--label-h:359;--label-s:97;--label-l:36;"
+        "--perceived-lightness:calc(((var(--label-r) * 0.2126) + (var(--label-g) * 0.7152) + (var(--label-b) * 0.0722)) / 255);"
+        "--lightness-switch:max(0,min(calc((var(--perceived-lightness) - 0.453)*-1000),1));"
+        "background-color:rgb(var(--label-r),var(--label-g),var(--label-b));"
+        "color:hsl(0deg,0%,calc(var(--lightness-switch)*100%));"
+        "border-top-color:hsla(var(--label-h),calc(var(--label-s)*1%),calc((var(--label-l) - 25)*1%),calc(0.5 - 0.5));}",NULL,initial,&env);
+    color(dark,CSS_COLOR,1.0,1.0,1.0);
+    CHECK(fabs(dark->values[CSS_BACKGROUND_COLOR].data.color[0]-182.0/255.0)<1e-6);
+    CHECK(dark->values[CSS_BORDER_TOP_COLOR].kind==CSS_COMPUTED_COLOR && fabs(dark->values[CSS_BORDER_TOP_COLOR].data.color[3]-0.0)<1e-6);
+    serialized(dark,"color","rgb(255, 255, 255)");
+    css_computed_destroy(dark);
+    /* Light label contrast: --lightness-switch clamps to 0 -> black text; modern space-separated rgb/hwb/oklch calc. */
+    CssComputed *light=compute(a,"*{"
+        "--switch:clamp(0,calc(0.453 - 0.85),1);"
+        "color:hsl(0 0% calc(var(--switch) * 100%));"
+        "background-color:rgb(calc(100 + 27.5) calc(50% * 1) min(255, 300) / calc(25% + 25%));"
+        "border-top-color:hwb(calc(120deg) calc(0% + 0%) clamp(0%, 0%, 100%) / max(0.25, 0.75));"
+        "border-right-color:oklch(calc(50% + 50%) calc(0 * 1) calc(0deg + 0deg));"
+        "border-bottom-color:rgb(1, 2, 3);border-bottom-color:rgb(calc(10px + 20px), 0, 0);}",NULL,initial,&env);
+    color(light,CSS_COLOR,0.0,0.0,0.0);
+    CHECK(fabs(light->values[CSS_BACKGROUND_COLOR].data.color[0]-127.5/255.0)<1e-6 &&
+          fabs(light->values[CSS_BACKGROUND_COLOR].data.color[1]-0.5)<1e-6 &&
+          fabs(light->values[CSS_BACKGROUND_COLOR].data.color[2]-1.0)<1e-6 &&
+          fabs(light->values[CSS_BACKGROUND_COLOR].data.color[3]-0.5)<1e-6);
+    CHECK(fabs(light->values[CSS_BORDER_TOP_COLOR].data.color[1]-1.0)<1e-6 &&
+          fabs(light->values[CSS_BORDER_TOP_COLOR].data.color[3]-0.75)<1e-6);
+    CHECK(light->values[CSS_BORDER_RIGHT_COLOR].kind==CSS_COMPUTED_COLOR &&
+          light->values[CSS_BORDER_RIGHT_COLOR].keyword==CSS_OKLCH &&
+          fabs(light->values[CSS_BORDER_RIGHT_COLOR].data.color[0]-1.0)<1e-6 &&
+          fabs(light->values[CSS_BORDER_RIGHT_COLOR].data.color[1])<1e-6 &&
+          fabs(light->values[CSS_BORDER_RIGHT_COLOR].data.color[2])<1e-6);
+    serialized(light,"border-right-color","oklch(1 0 0)");
+    /* Invalid length expression inside rgb() must be rejected (preserves earlier valid color). */
+    color(light,CSS_BORDER_BOTTOM_COLOR,1.0/255.0,2.0/255.0,3.0/255.0);
+    css_computed_destroy(light);
+    css_computed_destroy(initial);
+}
 int main(void)
 {
     TestMemory memory={0}; Aster *a=test_instance(&memory); size_t baseline=memory.bytes;
     keyword_ordinals();
-    behavior(a); CHECK(memory.bytes==baseline); serialization(a,&memory); CHECK(memory.bytes==baseline); failures(a,&memory); CHECK(memory.bytes==baseline);
+    behavior(a); CHECK(memory.bytes==baseline); color_math(a); CHECK(memory.bytes==baseline); serialization(a,&memory); CHECK(memory.bytes==baseline); failures(a,&memory); CHECK(memory.bytes==baseline);
     OK(aster_destroy(a)); CHECK(!memory.bytes && !memory.blocks); return 0;
 }

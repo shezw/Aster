@@ -75,6 +75,29 @@ static void concurrent(const AsterTlsConfig *ca,const char *url)
     printf("TLS four connections: peak=%zu base=%zu\n",aster_memory_stats(a).peak_bytes,base);
     OK(aster_destroy(a));CHECK(!m.blocks && !m.bytes);
 }
+#if !(defined(MCU_OPTIMIZE) && MCU_OPTIMIZE)
+/* Desktop hosts allow 16 simultaneous HTTPS requests. Ensure TLS 1.3 PSA key
+ * slots handle 16 concurrent handshakes and active sessions without -141. */
+static void concurrent_desktop(const AsterTlsConfig *ca,const char *url)
+{
+    TestMemory m={0};AsterConfig cfg;aster_config_init(&cfg);cfg.memory_limit=SIZE_MAX;
+    cfg.platform=aster_posix_platform();cfg.platform.context=&m;cfg.platform.allocate=test_allocate;cfg.platform.deallocate=test_free;
+    Aster *a=NULL;OK(aster_create(&cfg,&a));
+    AsterNetLimits limits;aster_net_limits_init(&limits);limits.requests=16;
+    OK(aster_posix_network_install(a,&limits,NULL));OK(aster_tls_configure(a,ca));
+    size_t base=aster_memory_stats(a).live_bytes;Result r[16]={{0}};
+    for(unsigned i=0;i<16;++i)start(a,url,&r[i]);
+    for(unsigned i=0;i<16;++i){
+        if(!r[i].calls)run(a,&r[i]);
+        if(r[i].calls!=1 || r[i].status!=ASTER_OK || r[i].bytes!=5)
+            fprintf(stderr,"desktop tls[%u]: calls=%u status=%d tls_error=%d bytes=%zu\n",i,r[i].calls,r[i].status,r[i].tls_error,r[i].bytes);
+        CHECK(r[i].calls==1 && r[i].status==ASTER_OK && r[i].bytes==5);
+    }
+    CHECK(aster_memory_stats(a).live_bytes==base);
+    printf("TLS sixteen desktop connections: peak=%zu base=%zu\n",aster_memory_stats(a).peak_bytes,base);
+    OK(aster_destroy(a));CHECK(!m.blocks && !m.bytes);
+}
+#endif
 static int64_t invalid_clock(void *unused){(void)unused;return -1;}
 static int64_t future_clock(void *unused){(void)unused;return INT64_C(2524608000000);}
 static int64_t past_clock(void *unused){(void)unused;return INT64_C(946684800000);}
@@ -121,7 +144,11 @@ int main(int argc,char **argv)
     CHECK(argc==5);unsigned char pem[8192],der[8192];FILE *file=fopen(argv[1],"rb");CHECK(file);
     size_t pn=fread(pem,1,sizeof(pem),file);CHECK(feof(file));fclose(file);
     file=fopen(argv[2],"rb");CHECK(file);size_t dn=fread(der,1,sizeof(der),file);CHECK(feof(file));fclose(file);
-    AsterTlsConfig ca={pem,pn,ASTER_TLS_CA_PEM};sparse_pumps(&ca,argv[3]);replace_trust_while_idle(&ca,argv[3]);isolated(&ca,argv[3],argv[4]);concurrent(&ca,argv[4]);prerequisites(&ca,argv[3]);allocation_failures(&ca,argv[3]);
+    AsterTlsConfig ca={pem,pn,ASTER_TLS_CA_PEM};sparse_pumps(&ca,argv[3]);replace_trust_while_idle(&ca,argv[3]);isolated(&ca,argv[3],argv[4]);concurrent(&ca,argv[4]);
+#if !(defined(MCU_OPTIMIZE) && MCU_OPTIMIZE)
+    concurrent_desktop(&ca,argv[4]);
+#endif
+    prerequisites(&ca,argv[3]);allocation_failures(&ca,argv[3]);
     ca=(AsterTlsConfig){der,dn,ASTER_TLS_CA_DER};TestMemory m={0};Aster *a=instance(&m,&ca);Result r={0};start(a,argv[3],&r);run(a,&r);CHECK(r.status==ASTER_OK);
     r=(Result){0};start(a,argv[4],&r);for(unsigned i=0;i<10;++i){OK(aster_pump(a,64,NULL));pause_tick();}
     aster_close(a);CHECK(!r.calls);CHECK(aster_tls_configure(a,&ca)==ASTER_CLOSED);OK(aster_destroy(a));CHECK(!m.blocks && !m.bytes);

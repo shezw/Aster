@@ -354,7 +354,7 @@ static void drive(ScriptModuleGraph *g)
             if(g->retry || g->active>=module_downloads(a))continue;
             uint64_t now=aster_now_ns(a);
             if(!m->retry_deadline){
-                uint64_t span=UINT64_C(15000000000);
+                uint64_t span=aster_budget_tier(a)==ASTER_BUDGET_TIER_DESKTOP ? UINT64_C(30000000000) : UINT64_C(15000000000);
                 m->retry_deadline=UINT64_MAX-now<span?UINT64_MAX:now+span;
             }
             if(now>=m->retry_deadline){fetch_failed(m,ASTER_TIMEOUT);continue;}
