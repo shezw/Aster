@@ -48,13 +48,29 @@ static void insert_region(ViewRegions *set,AsterPixelRect rect)
         }else ++i;
     }
     if(set->count==VIEW_DAMAGE_LIMIT){
-        unsigned closest=0;uint64_t least=UINT64_MAX;
-        for(unsigned i=0;i<set->count;++i){
-            uint64_t cost=area(combine(set->rects[i],rect))-area(set->rects[i]);
-            if(cost<least){least=cost;closest=i;}
+        /* Pick the minimum-waste pair across all VIEW_DAMAGE_LIMIT+1 rects so
+         * an isolated new rect does not get forced into merging with a distant cluster. */
+        AsterPixelRect all[VIEW_DAMAGE_LIMIT+1];
+        for(unsigned i=0;i<VIEW_DAMAGE_LIMIT;++i)all[i]=set->rects[i];
+        all[VIEW_DAMAGE_LIMIT]=rect;
+        unsigned ba=0,bb=VIEW_DAMAGE_LIMIT;
+        uint64_t least=UINT64_MAX;
+        for(unsigned i=0;i<=VIEW_DAMAGE_LIMIT;++i){
+            for(unsigned j=i+1;j<=VIEW_DAMAGE_LIMIT;++j){
+                uint64_t comb=area(combine(all[i],all[j]));
+                uint64_t both=area(all[i])+area(all[j]);
+                uint64_t waste=comb>both?comb-both:0;
+                if(waste<least){least=waste;ba=i;bb=j;}
+            }
         }
-        rect=combine(set->rects[closest],rect);set->rects[closest]=set->rects[--set->count];
-        insert_region(set,rect);return;
+        AsterPixelRect merged=combine(all[ba],all[bb]);
+        if(bb==VIEW_DAMAGE_LIMIT){
+            set->rects[ba]=set->rects[--set->count];
+        }else{
+            set->rects[bb]=rect;
+            set->rects[ba]=set->rects[--set->count];
+        }
+        insert_region(set,merged);return;
     }
     set->rects[set->count++]=rect;
 }
@@ -518,38 +534,28 @@ static unsigned cluster_regions(const ViewRegions *in,AsterPixelRect out[VIEW_DA
 {
     unsigned n=in->count;
     for(unsigned i=0;i<n;++i)out[i]=in->rects[i];
-    for(unsigned i=0;i<n;++i){
-        for(unsigned j=i+1;j<n;){
-            if(overlaps(out[i],out[j])){
-                out[i]=combine(out[i],out[j]);
-                out[j]=out[--n];
-                j=i+1;
-            }else ++j;
-        }
-    }
+    /* Never merge crossing thin strips merely because they overlap, and avoid
+     * collapsing disjoint small blocks via an absolute pixel slack threshold.
+     * Merge only when the bounding box adds zero waste or negligible relative
+     * overhead between closely spaced large regions. */
     while(n>1){
-        unsigned ba=0,bb=1;
-        uint64_t best_ov=UINT64_MAX,best_both=0;
+        unsigned ba=0,bb=0;
+        uint64_t best_ov=UINT64_MAX;
+        bool found=false;
         for(unsigned i=0;i<n;++i){
             for(unsigned j=i+1;j<n;++j){
                 uint64_t comb=area(combine(out[i],out[j]));
                 uint64_t both=area(out[i])+area(out[j]);
                 uint64_t ov=comb>both?comb-both:0;
-                if(ov<best_ov){best_ov=ov;best_both=both;ba=i;bb=j;}
+                bool cheap=(ov==0u) || (ov<=4096u && ov*16u<=both);
+                if(cheap && ov<best_ov){
+                    best_ov=ov;ba=i;bb=j;found=true;
+                }
             }
         }
-        bool cheap=best_ov<=4096u || (best_ov<=32000u && best_ov*3<=best_both);
-        if(n<=VIEW_DAMAGE_LIMIT && !cheap)break;
+        if(!found)break;
         out[ba]=combine(out[ba],out[bb]);
         out[bb]=out[--n];
-        for(unsigned k=0;k<n;){
-            if(k!=ba && overlaps(out[ba],out[k])){
-                out[ba]=combine(out[ba],out[k]);
-                out[k]=out[--n];
-                if(ba==n)ba=k;
-                k=0;
-            }else ++k;
-        }
     }
     return n;
 }

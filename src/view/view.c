@@ -453,6 +453,7 @@ AsterStatus aster_view_set_display(AsterView *v,uint32_t width,uint32_t height,d
     v->document->view_pixel_ratio=v->pixel_ratio=ratio;
     v->width=width; v->height=height; v->pixel_width=pw; v->pixel_height=ph;cache_limits(v);
     v->retained_target=(AsterDrawTarget){0};
+    v->awaiting_present=(AsterPixelRect){0}; v->present_regions.count=0;
     if (v->ui) v->ui->dirty=true;
     v->paint_dirty=true; view_damage_full(v); configure(v);aster_wake(v->owner);
     return ASTER_OK;
