@@ -5,6 +5,7 @@
 #include "visibility.h"
 #include <stdatomic.h>
 #include <limits.h>
+#include <math.h>
 #include <string.h>
 /* HarfBuzz has process-global lazy caches. Alpha admits one text owner,
  * and runs its registered finalizers at that owner's destruction. */
@@ -190,9 +191,57 @@ AsterStatus text_slice_ink(const AsterTextLayout *source,const TextGlyphSlice *s
             memcpy(ink->glyphs+ink->metrics.glyphs,source->glyphs+slices[i].first,slices[i].count*sizeof(*ink->glyphs));
             ink->metrics.glyphs+=slices[i].count;
         }
+        text_layout_build_span_ranges(ink);
     }
     *out=ink;
     return ASTER_OK;
+}
+void text_layout_build_span_ranges(AsterTextLayout *l)
+{
+    if (!l || l->span_ranges || l->metrics.glyphs <= 32u || !l->glyphs) return;
+    uint32_t max_span = 0;
+    for (size_t i = 0; i < l->metrics.glyphs; ++i) {
+        if (l->glyphs[i].span > max_span) max_span = l->glyphs[i].span;
+    }
+    if (max_span == 0u || max_span >= UINT32_MAX / 2u) return;
+    uint32_t count = max_span + 1u;
+    if ((size_t)count > SIZE_MAX / sizeof(TextSpanGlyphRange)) return;
+    TextSpanGlyphRange *ranges = aster_allocate(l->text->owner, (size_t)count * sizeof(*ranges));
+    if (!ranges) return; /* Best-effort acceleration: fall back cleanly on OOM. */
+    for (uint32_t s = 0; s < count; ++s) {
+        ranges[s].first = UINT32_MAX; ranges[s].end = 0u;
+        ranges[s].min_y = INFINITY; ranges[s].max_y = -INFINITY;
+    }
+    for (size_t i = 0; i < l->metrics.glyphs; ++i) {
+        const AsterGlyph *g = &l->glyphs[i];
+        uint32_t s = g->span;
+        if (ranges[s].first == UINT32_MAX) ranges[s].first = (uint32_t)i;
+        ranges[s].end = (uint32_t)i + 1u;
+        if (g->invisible) continue;
+        const AsterFont *af = aster_font(l->text, g->font);
+        int upem = 0, xmin = 0, ymin = 0, xmax = 0, ymax = 0;
+        if (af) {
+            if (af->astf.header) {
+                const AstfHeader *h = af->astf.header;
+                upem = h->units_per_em; xmin = h->bbox_xmin; ymin = h->bbox_ymin; xmax = h->bbox_xmax; ymax = h->bbox_ymax;
+            } else if (af->face) {
+                FT_Face face = af->face;
+                upem = face->units_per_EM; xmin = (int)face->bbox.xMin; ymin = (int)face->bbox.yMin; xmax = (int)face->bbox.xMax; ymax = (int)face->bbox.yMax;
+            }
+        }
+        if (!af || !upem || xmax <= xmin || ymax <= ymin) {
+            ranges[s].min_y = -INFINITY; ranges[s].max_y = INFINITY;
+        } else {
+            double scale = (double)g->size_26_6 / (64.0 * upem);
+            double pad = 2.0 + (g->bold ? ceil((double)g->size_26_6 / (64.0 * 24.0)) : 0.0);
+            float gy0 = (float)(g->y - ymax * scale - pad);
+            float gy1 = (float)(g->y - ymin * scale + pad);
+            if (gy0 < ranges[s].min_y) ranges[s].min_y = gy0;
+            if (gy1 > ranges[s].max_y) ranges[s].max_y = gy1;
+        }
+    }
+    l->span_ranges = ranges;
+    l->span_range_count = count;
 }
 void text_layout_retain(AsterTextLayout *l)
 {
@@ -204,7 +253,7 @@ void aster_text_layout_destroy(AsterTextLayout *l)
     if(--l->references)return;
     if (l->prev) l->prev->next=l->next; else l->text->layouts=l->next;
     if (l->next) l->next->prev=l->prev;
-    aster_free(l->text->owner,l->vertical); aster_free(l->text->owner,l->carets); aster_free(l->text->owner,l->glyphs); aster_free(l->text->owner,l->lines); aster_free(l->text->owner,l);
+    aster_free(l->text->owner,l->span_ranges); aster_free(l->text->owner,l->vertical); aster_free(l->text->owner,l->carets); aster_free(l->text->owner,l->glyphs); aster_free(l->text->owner,l->lines); aster_free(l->text->owner,l);
 }
 AsterTextMetrics aster_text_metrics(const AsterTextLayout *l)
 { return l ? l->metrics : (AsterTextMetrics){0}; }

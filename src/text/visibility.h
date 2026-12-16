@@ -19,6 +19,12 @@ typedef struct {
 } TextHighlight;
 AsterStatus text_highlight_image(AsterTextLayout *,AsterGraphics *,const AsterTextPaint *,size_t,
     const AsterRect *clip,const TextHighlight *,AsterImage **,float *,float *,bool *clipped);
+AsterStatus text_highlight_spans_image(AsterTextLayout *,AsterGraphics *,const AsterTextPaint *,size_t,
+    uint32_t span_begin,uint32_t span_end,const AsterRect *clip,const TextHighlight *,
+    AsterImage **,float *,float *,bool *clipped);
+AsterStatus text_image_spans_clipped(AsterTextLayout *,AsterGraphics *,const AsterTextPaint *,size_t,
+    uint32_t span_begin,uint32_t span_end,const AsterRect *clip,
+    AsterImage **,float *,float *,bool *clipped);
 typedef struct {size_t first,count;} TextGlyphSlice;
 /* A paint-only projection. Its glyph positions remain in the source paragraph's coordinates. */
 AsterStatus text_slice_ink(const AsterTextLayout *,const TextGlyphSlice *,size_t,AsterTextLayout **);
@@ -26,6 +32,8 @@ AsterStatus text_refresh_image(AsterTextLayout *,AsterImage *,const AsterTextPai
 /* GPU R8 Glyph Atlas fast path: uploads each unique glyph once and emits a batched ASTER_NODE_GLYPHS. */
 AsterStatus text_draw_gpu_glyphs(AsterTextLayout *,AsterGraphics *,const AsterTextPaint *,size_t,
     const AsterRect *clip,bool *clipped,AsterDrawNode **out);
+AsterStatus text_draw_gpu_glyphs_spans(AsterTextLayout *,AsterGraphics *,const AsterTextPaint *,size_t,
+    uint32_t span_begin,uint32_t span_end,const AsterRect *clip,bool *clipped,AsterDrawNode **out);
 bool text_span_bounds(const AsterTextLayout *,uint32_t,AsterRect *);
 /* Paragraph-local groups are one-based indexes into this span array. A root
  * carries the stable box key used by the view when building inline fragments. */

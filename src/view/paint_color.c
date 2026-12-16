@@ -33,17 +33,33 @@ struct ViewTextDraw {
 
 static size_t text_img_cache_budget(const AsterView *v)
 {
-    if (!MCU_OPTIMIZE && (!v->graphics || !v->graphics->domain || !v->graphics->domain->acc2d_active))
+    if (!v || !v->graphics) return 0u;
+    if (!MCU_OPTIMIZE && v->graphics->backend == ASTER_GPU) return 0u;
+    if (!MCU_OPTIMIZE && v->compositor.configured_limit == 0u &&
+        (!v->graphics->domain || !v->graphics->domain->acc2d_active))
         return 0u;
     size_t mem = aster_memory_stats(v->owner).limit_bytes;
-    size_t cap = MCU_OPTIMIZE ? (size_t)160u * 1024u : (size_t)512u * 1024u;
+    size_t cap = MCU_OPTIMIZE ? (size_t)160u * 1024u : (size_t)2u * 1024u * 1024u;
+    if (!MCU_OPTIMIZE && v->compositor.configured_limit > 0u &&
+        v->compositor.configured_limit != ASTER_VIEW_CACHE_AUTO &&
+        v->compositor.configured_limit != ASTER_VIEW_CACHE_UNLIMITED &&
+        cap > v->compositor.limit / 2u) {
+        cap = v->compositor.limit / 2u;
+    }
     if (mem > 0 && cap > mem / 16u) cap = mem / 16u;
     return cap >= 8192u ? cap : 0u;
 }
 
 static unsigned text_img_cache_max_entries(void)
 {
-    return MCU_OPTIMIZE ? 36u : 64u;
+    return MCU_OPTIMIZE ? 36u : 256u;
+}
+
+static inline size_t text_img_hash(const AsterTextLayout *layout, uint32_t rgba, size_t buckets)
+{
+    uint64_t h = ((uint64_t)(uintptr_t)layout >> 4) * UINT64_C(11400714819323198485);
+    h ^= (uint64_t)rgba * UINT64_C(2654435761);
+    return (size_t)(h ^ (h >> 32)) & (buckets - 1u);
 }
 
 static void text_img_unlink(AsterView *v, ViewTextImageEntry *e)
@@ -51,12 +67,24 @@ static void text_img_unlink(AsterView *v, ViewTextImageEntry *e)
     if (e->prev) e->prev->next = e->next; else v->text_img_first = e->next;
     if (e->next) e->next->prev = e->prev; else v->text_img_last = e->prev;
     e->prev = e->next = NULL;
+    if (v->text_img_buckets && v->text_img_bucket_count) {
+        size_t b = text_img_hash(e->layout, e->rgba, v->text_img_bucket_count);
+        for (ViewTextImageEntry **link = &v->text_img_buckets[b]; *link; link = &(*link)->hash_next) {
+            if (*link == e) {
+                *link = e->hash_next;
+                break;
+            }
+        }
+        e->hash_next = NULL;
+    }
 }
 
 static void text_img_touch(AsterView *v, ViewTextImageEntry *e)
 {
     if (v->text_img_first == e) return;
-    text_img_unlink(v, e);
+    if (e->prev) e->prev->next = e->next; else v->text_img_first = e->next;
+    if (e->next) e->next->prev = e->prev; else v->text_img_last = e->prev;
+    e->prev = NULL;
     e->next = v->text_img_first;
     if (v->text_img_first) v->text_img_first->prev = e; else v->text_img_last = e;
     v->text_img_first = e;
@@ -80,6 +108,11 @@ void view_text_image_cache_clear(AsterView *v)
 {
     if (!v) return;
     while (v->text_img_first) text_img_release_entry(v, v->text_img_first);
+    if (v->text_img_buckets) {
+        aster_free(v->owner, v->text_img_buckets);
+        v->text_img_buckets = NULL;
+        v->text_img_bucket_count = 0;
+    }
 }
 
 static inline uint32_t pack_rgba(AsterColor c)
@@ -90,9 +123,10 @@ static inline uint32_t pack_rgba(AsterColor c)
 static ViewTextImageEntry *text_img_cache_get(AsterView *v, const AsterTextLayout *layout,
                                               AsterColor color, float scale)
 {
-    if (!v->text_img_first) return NULL;
+    if (!v->text_img_first || !v->text_img_buckets || !v->text_img_bucket_count) return NULL;
     uint32_t rgba = pack_rgba(color);
-    for (ViewTextImageEntry *e = v->text_img_first; e; e = e->next) {
+    size_t b = text_img_hash(layout, rgba, v->text_img_bucket_count);
+    for (ViewTextImageEntry *e = v->text_img_buckets[b]; e; e = e->hash_next) {
         if (e->layout == layout && e->rgba == rgba && e->scale == scale &&
             e->image && e->image->graphics == v->graphics) {
             text_img_touch(v, e);
@@ -108,7 +142,15 @@ static void text_img_cache_put(AsterView *v, AsterTextLayout *layout, AsterImage
     size_t budget = text_img_cache_budget(v);
     if (!budget || !layout || !image || image->graphics != v->graphics) return;
     size_t bytes = (size_t)image->width * (size_t)image->height * 4u + sizeof(ViewTextImageEntry);
-    if (bytes > budget / 2u) return;
+    if (bytes > budget / 2u || bytes > (size_t)256u * 1024u) return;
+    if (!v->text_img_buckets) {
+        size_t nb = MCU_OPTIMIZE ? 64u : 256u;
+        ViewTextImageEntry **bk = (ViewTextImageEntry **)aster_allocate(v->owner, nb * sizeof(*bk));
+        if (!bk) return;
+        memset(bk, 0, nb * sizeof(*bk));
+        v->text_img_buckets = bk;
+        v->text_img_bucket_count = nb;
+    }
     unsigned max_entries = text_img_cache_max_entries();
     while (v->text_img_last && (v->text_img_bytes + bytes > budget || v->text_img_count >= max_entries)) {
         ViewTextImageEntry *victim = v->text_img_last;
@@ -118,13 +160,16 @@ static void text_img_cache_put(AsterView *v, AsterTextLayout *layout, AsterImage
     }
     ViewTextImageEntry *e = (ViewTextImageEntry *)aster_allocate(v->owner, sizeof(*e));
     if (!e) return;
+    uint32_t rgba = pack_rgba(color);
+    size_t b = text_img_hash(layout, rgba, v->text_img_bucket_count);
     image->persistent = true;
     text_layout_retain(layout);
     *e = (ViewTextImageEntry){
-        .prev = NULL, .next = v->text_img_first,
-        .layout = layout, .image = image, .rgba = pack_rgba(color),
+        .prev = NULL, .next = v->text_img_first, .hash_next = v->text_img_buckets[b],
+        .layout = layout, .image = image, .rgba = rgba,
         .scale = scale, .x = x, .y = y, .bytes = bytes
     };
+    v->text_img_buckets[b] = e;
     if (v->text_img_first) v->text_img_first->prev = e; else v->text_img_last = e;
     v->text_img_first = e;
     v->text_img_bytes += bytes;
@@ -196,15 +241,23 @@ void view_paint_colors_clear(AsterView *v)
 {
     while(v->color_draws){ViewColorDraw *r=v->color_draws;v->color_draws=r->next;aster_free(v->owner,r);}
     while(v->text_draws){ViewTextDraw *r=v->text_draws;v->text_draws=r->next;if(r->owned)aster_text_layout_destroy(r->layout);aster_free(v->owner,r);}
-    aster_free(v->owner,v->text_paints);v->text_paints=NULL;v->text_paint_capacity=0;v->paint_canvas=UINT32_MAX;
+    aster_free(v->owner,v->text_paints);v->text_paints=NULL;v->text_paint_capacity=0;v->text_paints_dirty=false;v->paint_canvas=UINT32_MAX;
+}
+static AsterStatus ensure_text_paints_cap(AsterView *v,size_t count)
+{
+    if(count>v->text_paint_capacity){
+        if(count>SIZE_MAX/sizeof(*v->text_paints))return ASTER_LIMIT;
+        AsterTextPaint *next=aster_reallocate(v->owner,v->text_paints,count*sizeof(*next));if(!next)return ASTER_NOMEM;
+        memset(next+v->text_paint_capacity,0,(count-v->text_paint_capacity)*sizeof(*next));
+        v->text_paints=next;v->text_paint_capacity=count;
+    }
+    return ASTER_OK;
 }
 AsterStatus view_text_paints(AsterView *v,ViewParagraph *p,uint32_t node,bool opaque)
 {
-    if(p->count>v->text_paint_capacity){
-        if(p->count>SIZE_MAX/sizeof(*v->text_paints))return ASTER_LIMIT;
-        AsterTextPaint *next=aster_reallocate(v->owner,v->text_paints,p->count*sizeof(*next));if(!next)return ASTER_NOMEM;
-        v->text_paints=next;v->text_paint_capacity=p->count;
-    }
+    AsterStatus st=ensure_text_paints_cap(v,p->count);
+    if(st!=ASTER_OK)return st;
+    v->text_paints_dirty=true;
     for(size_t i=0;i<p->count;++i){
         uint32_t index=p->runs[i].node;const CssComputed *s=v->nodes[index].style;double dx,dy;
         view_inline_shift(v,index,p->parent,&dx,&dy);
@@ -213,6 +266,35 @@ AsterStatus view_text_paints(AsterView *v,ViewParagraph *p,uint32_t node,bool op
         v->text_paints[i]=(AsterTextPaint){color,(float)dx,(float)dy};
     }
     return ASTER_OK;
+}
+static AsterStatus view_text_paints_range(AsterView *v,ViewParagraph *p,uint32_t node,bool opaque,size_t r0,size_t r1)
+{
+    AsterStatus st=ensure_text_paints_cap(v,p->count);
+    if(st!=ASTER_OK)return st;
+    if(v->text_paints_dirty){
+        memset(v->text_paints,0,v->text_paint_capacity*sizeof(*v->text_paints));
+        v->text_paints_dirty=false;
+    }
+    const CssComputed *ns=v->nodes[node].style;
+    AsterColor ncolor=view_paint_color(ns,CSS_COLOR);
+    if(opaque)ncolor.a=255;
+    if(!css_computed_keyword(ns,CSS_VISIBILITY,"visible"))ncolor.a=0;
+    double ndx=0,ndy=0;
+    view_inline_shift(v,node,p->parent,&ndx,&ndy);
+    for(size_t i=r0;i<r1;++i){
+        if(p->runs[i].node==node){
+            v->text_paints[i]=(AsterTextPaint){ncolor,(float)ndx,(float)ndy};
+        }else{
+            v->text_paints[i]=(AsterTextPaint){0};
+        }
+    }
+    return ASTER_OK;
+}
+static void view_text_paints_zero_range(AsterView *v,size_t r0,size_t r1)
+{
+    if(v->text_paints && r0<r1 && r1<=v->text_paint_capacity){
+        memset(v->text_paints+r0,0,(r1-r0)*sizeof(*v->text_paints));
+    }
 }
 static AsterStatus bind_text(AsterView *v,AsterDrawNode *draw,AsterImage *image,AsterTextLayout *layout,ViewParagraph *p,uint32_t node,float x,float y,bool owned,bool cached)
 {
@@ -248,8 +330,13 @@ void view_raster_clipped(AsterView *v,uint32_t node)
     bool external=true;
     for(uint32_t i=node;i!=UINT32_MAX;i=view_effect_parent(v,i)){
         if(i==space)external=false;
-        if(external)v->nodes[i].clip_dependent=true;
-        else v->nodes[i].linear_clip_dependent=true;
+        if(external){
+            if(!v->has_raster_ports && v->nodes[i].clip_dependent)break;
+            v->nodes[i].clip_dependent=true;
+        }else{
+            if(v->nodes[i].linear_clip_dependent)break;
+            v->nodes[i].linear_clip_dependent=true;
+        }
     }
 }
 static bool visible_clip(const AsterView *v,uint32_t node,uint32_t space,bool fringe,AsterRect *out)
@@ -292,19 +379,75 @@ bool view_paint_screen_clip(const AsterView *v,uint32_t node,bool fringe,AsterRe
 {
     return visible_clip(v,node,UINT32_MAX,fringe,out);
 }
+static inline uint32_t fast_effect_parent(const AsterView *v,uint32_t i)
+{
+    const ViewNode *n=&v->nodes[i];
+    if(n->style && n->style->values[CSS_POSITION].keyword<CSS_POSITION_ABSOLUTE)return n->parent;
+    return view_effect_parent(v,i);
+}
+static inline bool fast_node_no_clip(const ViewNode *kn)
+{
+    if(kn->kind==VIEW_INLINE || kn->kind==VIEW_TEXT)return true;
+    if(kn->control || !kn->style)return false;
+    return kn->style->values[CSS_OVERFLOW_X].keyword==CSS_OVERFLOW_VISIBLE &&
+           kn->style->values[CSS_OVERFLOW_Y].keyword==CSS_OVERFLOW_VISIBLE &&
+           kn->style->values[CSS_CONTENT_VISIBILITY].keyword==CSS_CONTENT_VISIBLE &&
+           !kn->style->sparse;
+}
 bool view_paint_visible_clip(const AsterView *v,uint32_t node,bool fringe,AsterRect *out)
 {
+    if(v->clip_cache && !v->filter_root && !v->has_raster_ports && node < v->count){
+        const ViewNode *n=&v->nodes[node];
+        if(!n->transform && !n->sticky_slot){
+            uint32_t key=fast_effect_parent(v,node);
+            for(unsigned hops=0;hops<8 && key && key!=UINT32_MAX;++hops){
+                const ViewNode *kn=&v->nodes[key];
+                if(kn->transform || kn->sticky_slot || kn->scroll ||
+                   (v->building_overscan && key==v->overscan_node))break;
+                if(!fast_node_no_clip(kn) && (view_clips(v,key,0) || view_clips(v,key,1)))break;
+                key=fast_effect_parent(v,key);
+            }
+            if(key!=UINT32_MAX){
+                size_t slot=((size_t)key*2654435761u ^ (fringe?1u:0u)) & 63u;
+                ViewClipCacheEntry *e=&v->clip_cache->entries[slot];
+                if(e->valid && e->key==key && e->fringe==(uint8_t)fringe){
+                    if(e->has_clip)*out=e->rect;
+                    return e->has_clip;
+                }
+                bool has=visible_clip(v,node,UINT32_MAX,fringe,out);
+                e->key=key;e->fringe=(uint8_t)fringe;e->valid=true;e->has_clip=has;
+                if(has)e->rect=*out;
+                return has;
+            }
+        }
+    }
     return visible_clip(v,node,raster_space(v,node),fringe,out);
 }
 bool view_paint_text_visible(const AsterView *v,const ViewPaintItem *item)
 {
     const ViewParagraph *p=item->paragraph;AsterRect clip;
     if(!view_paint_visible_clip(v,item->node,true,&clip))return true;
-    for(size_t i=0;i<p->count;++i)if(p->runs[i].node==item->node){
-        double x,y;view_inline_shift(v,item->node,p->parent,&x,&y);
-        AsterRect local=clip;local.x-=p->x+x;local.y-=p->y+y;
+    const ViewNode *tn=&v->nodes[item->node];
+    double x=0,y=0;
+    if(tn->kind==VIEW_TEXT && tn->parent==p->parent){
+        /* Direct text child of the paragraph block has no inline ancestor shift. */
+    }else if(tn->kind==VIEW_TEXT && tn->parent!=UINT32_MAX && v->nodes[tn->parent].parent==p->parent){
+        if(v->nodes[tn->parent].kind==VIEW_INLINE){
+            x=v->nodes[tn->parent].relative_x;
+            y=v->nodes[tn->parent].relative_y;
+        }
+    }else{
+        view_inline_shift(v,item->node,p->parent,&x,&y);
+    }
+    AsterRect local=clip;local.x-=p->x+x;local.y-=p->y+y;
+    size_t r0=0,r1=p->count;
+    if(tn->text_run_first<=tn->text_run_last && tn->text_run_last<p->count){
+        r0=tn->text_run_first;r1=(size_t)tn->text_run_last+1u;
+    }
+    for(size_t i=r0;i<r1;++i)if(p->runs[i].node==item->node){
         if(aster_text_span_may_intersect(p->layout,(uint32_t)i,local))return true;
     }
+    if(!tn->style || tn->style->values[CSS_TEXT_SHADOW].kind!=CSS_COMPUTED_SHADOW)return false;
     return view_text_shadow_visible(v,item,clip);
 }
 static bool span_of_item(void *context,uint32_t span)
@@ -445,25 +588,35 @@ AsterStatus view_paint_paragraph(AsterView *v,const ViewPaintItem *item,AsterDra
     ViewParagraph *p=item->paragraph;bool active=view_paint_color_active(v->nodes[item->node].style,CSS_COLOR);
     ViewSelectionInk ink;
     AsterTextLayout *layout=view_ink_layout(p);
+    uint32_t deco_check[8];
+    bool has_deco=(collect_decorations(v,item->node,deco_check)!=0);
     AsterStatus status=view_selection_background(v,item,parent,&ink);
-    if(status==ASTER_OK)status=view_text_shadow_paragraph(v,item,parent);
-    if(status==ASTER_OK)status=paint_text_decorations(v,item,parent,false);
+    if(status==ASTER_OK && v->nodes[item->node].style->values[CSS_TEXT_SHADOW].kind==CSS_COMPUTED_SHADOW)
+        status=view_text_shadow_paragraph(v,item,parent);
+    if(status==ASTER_OK && has_deco)status=paint_text_decorations(v,item,parent,false);
     AsterImage *image=NULL;float x=0,y=0;
     bool selected=ink.count!=0;
     bool from_cache=false;
-    uint32_t deco_check[8];
     bool no_deco_shadow=(!v->filter_root &&
         v->nodes[item->node].style->values[CSS_TEXT_SHADOW].kind!=CSS_COMPUTED_SHADOW &&
-        !collect_decorations(v,item->node,deco_check));
-    if(status==ASTER_OK)status=view_text_paints(v,p,item->node,active && !selected);
+        !has_deco);
+    const ViewNode *tn=&v->nodes[item->node];
+    bool use_span_range=(p->count>1u && !active && tn->text_run_first<=tn->text_run_last && tn->text_run_last<p->count);
+    uint32_t span_r0=use_span_range ? tn->text_run_first : 0u;
+    uint32_t span_r1=use_span_range ? (tn->text_run_last+1u) : 0u;
+    if(status==ASTER_OK){
+        status=use_span_range ? view_text_paints_range(v,p,item->node,false,span_r0,span_r1)
+                              : view_text_paints(v,p,item->node,active && !selected);
+    }
     /* GPU R8 Glyph Atlas fast path: zero per-paragraph CPU raster or texture upload. */
     if(status==ASTER_OK && !active && !selected && no_deco_shadow &&
        v->graphics && v->graphics->backend==ASTER_GPU){
         AsterRect clip,*limit=NULL;bool clipped=false;
         if(view_paint_visible_clip(v,item->node,false,&clip)){clip.x-=p->x;clip.y-=p->y;limit=&clip;}
         AsterDrawNode *gdraw=NULL;
-        AsterStatus gs=text_draw_gpu_glyphs(layout,v->graphics,v->text_paints,p->count,limit,&clipped,&gdraw);
+        AsterStatus gs=text_draw_gpu_glyphs_spans(layout,v->graphics,v->text_paints,p->count,span_r0,span_r1,limit,&clipped,&gdraw);
         if(gs==ASTER_OK){
+            if(use_span_range)view_text_paints_zero_range(v,span_r0,span_r1);
             if(clipped)view_raster_clipped(v,item->node);
             if(ink.rects!=ink.local)aster_free(v->owner,ink.rects);
             if(gdraw){
@@ -471,7 +624,7 @@ AsterStatus view_paint_paragraph(AsterView *v,const ViewPaintItem *item,AsterDra
                 status=aster_draw_transform(gdraw,(AsterTransform){inv,0,0,inv,(float)p->x,(float)p->y});
                 if(status==ASTER_OK)status=aster_draw_append(parent,gdraw);
             }
-            if(status==ASTER_OK)status=paint_text_decorations(v,item,parent,true);
+            if(status==ASTER_OK && has_deco)status=paint_text_decorations(v,item,parent,true);
             return status;
         }
         /* Fall back cleanly to standard AsterImage path if atlas full or glyph > 256px. */
@@ -480,7 +633,7 @@ AsterStatus view_paint_paragraph(AsterView *v,const ViewPaintItem *item,AsterDra
         AsterTextMetrics lm=aster_text_metrics(layout);
         bool small_cacheable=(p->count==1 && !active && !selected && no_deco_shadow &&
             v->text_paints[0].color.a!=0 && v->text_paints[0].x==0.0f && v->text_paints[0].y==0.0f &&
-            lm.lines<=2u && lm.width*lm.height<=32768.0f && text_img_cache_budget(v)>0u);
+            lm.lines<=3u && lm.width*lm.height<=65536.0f && text_img_cache_budget(v)>0u);
         if(small_cacheable){
             ViewTextImageEntry *hit=text_img_cache_get(v,layout,v->text_paints[0].color,(float)v->pixel_ratio);
             if(hit){
@@ -497,14 +650,16 @@ AsterStatus view_paint_paragraph(AsterView *v,const ViewPaintItem *item,AsterDra
             if(view_paint_visible_clip(v,item->node,false,&clip)){clip.x-=p->x;clip.y-=p->y;limit=&clip;}
             if(selected){
                 TextHighlight high={ink.rects,ink.count,ink.foreground,span_of_item,(void *)item};
-                status=text_highlight_image(layout,v->graphics,v->text_paints,p->count,limit,&high,&image,&x,&y,&clipped);
-            }else if(limit)status=aster_text_image_positioned_clipped(layout,v->graphics,v->text_paints,p->count,clip,&image,&x,&y,&clipped);
+                status=text_highlight_spans_image(layout,v->graphics,v->text_paints,p->count,span_r0,span_r1,limit,&high,&image,&x,&y,&clipped);
+            }else if(limit)status=text_image_spans_clipped(layout,v->graphics,v->text_paints,p->count,span_r0,span_r1,&clip,&image,&x,&y,&clipped);
+            else if(use_span_range)status=text_image_spans_clipped(layout,v->graphics,v->text_paints,p->count,span_r0,span_r1,NULL,&image,&x,&y,&clipped);
             else status=aster_text_image_positioned(layout,v->graphics,v->text_paints,p->count,&image,&x,&y);
             if(clipped)view_raster_clipped(v,item->node);
         }
     }
+    if(use_span_range)view_text_paints_zero_range(v,span_r0,span_r1);
     if(ink.rects!=ink.local)aster_free(v->owner,ink.rects);
-    if(status==ASTER_OK && !image)return paint_text_decorations(v,item,parent,true);
+    if(status==ASTER_OK && !image)return has_deco?paint_text_decorations(v,item,parent,true):ASTER_OK;
     AsterDrawNode *draw=NULL;
     if(status==ASTER_OK)status=image_draw(v,parent,image,p->x+x/v->pixel_ratio,p->y+y/v->pixel_ratio,&draw);
     if(status==ASTER_OK && active && !selected){
@@ -518,7 +673,7 @@ AsterStatus view_paint_paragraph(AsterView *v,const ViewPaintItem *item,AsterDra
         }
         status=bind_text(v,draw,image,layout,p,item->node,x,y,false,from_cache);
     }
-    if(status==ASTER_OK)status=paint_text_decorations(v,item,parent,true);
+    if(status==ASTER_OK && has_deco)status=paint_text_decorations(v,item,parent,true);
     return status;
 }
 AsterStatus view_repaint_paragraph(AsterView *v,ViewParagraph *old,ViewParagraph *next,bool *done)
@@ -533,7 +688,7 @@ AsterStatus view_repaint_paragraph(AsterView *v,ViewParagraph *old,ViewParagraph
     if(old->paint_image->persistent){
         if(!old->paint_draw || old->paint_draw->graphics!=v->graphics)return ASTER_OK;
         AsterTextMetrics lm=aster_text_metrics(next->layout);
-        if(lm.lines>2u || lm.width*lm.height>32768.0f || v->text_paints[0].x!=0.0f || v->text_paints[0].y!=0.0f || !v->text_paints[0].color.a)
+        if(lm.lines>3u || lm.width*lm.height>65536.0f || v->text_paints[0].x!=0.0f || v->text_paints[0].y!=0.0f || !v->text_paints[0].color.a)
             return ASTER_OK;
         v->graphics->text_raster_scale=v->pixel_ratio;
         AsterImage *img=NULL; float nx=0,ny=0;

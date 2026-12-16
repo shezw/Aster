@@ -47,6 +47,7 @@ static bool image_size_depends_on_resource(const ViewNode *box)
 void view_image_changed(void *opaque,AsterNode *node)
 {
     AsterView *v=opaque;
+    ++v->image_change_gen;
     if(!node->view_slot || node->view_slot>v->count)return;
     uint32_t idx=node->view_slot-1;
     ViewNode *box=&v->nodes[idx];

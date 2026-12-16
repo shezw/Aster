@@ -194,10 +194,35 @@ static bool outside(const AsterTextLayout *l,const AsterGlyph *glyph,const Aster
     return glyph->x+xmax*scale+pad<floor(clip->x)||glyph->x+xmin*scale-pad>ceil(clip->x+clip->width)||
         glyph->y-ymin*scale+pad<floor(clip->y)||glyph->y-ymax*scale-pad>ceil(clip->y+clip->height);
 }
+static void glyph_range_for_spans(const AsterTextLayout *layout, uint32_t span_begin, uint32_t span_end,
+                                  size_t *out_begin, size_t *out_end)
+{
+    if (!layout || !layout->metrics.glyphs) { *out_begin = 0; *out_end = 0; return; }
+    if (!layout->span_ranges || span_begin >= span_end) {
+        *out_begin = 0;
+        *out_end = layout->metrics.glyphs;
+        return;
+    }
+    if (span_begin >= layout->span_range_count) { *out_begin = 0; *out_end = 0; return; }
+    uint32_t lim = span_end < layout->span_range_count ? span_end : layout->span_range_count;
+    uint32_t first = UINT32_MAX, end = 0u;
+    for (uint32_t s = span_begin; s < lim; ++s) {
+        TextSpanGlyphRange r = layout->span_ranges[s];
+        if (r.first < r.end) {
+            if (r.first < first) first = r.first;
+            if (r.end > end) end = r.end;
+        }
+    }
+    if (first >= end) { *out_begin = 0; *out_end = 0; return; }
+    *out_begin = first;
+    *out_end = end <= layout->metrics.glyphs ? end : layout->metrics.glyphs;
+}
 bool text_span_bounds(const AsterTextLayout *layout,uint32_t span,AsterRect *bounds)
 {
     double left=INFINITY,top=INFINITY,right=-INFINITY,bottom=-INFINITY;
-    for(size_t i=0;i<layout->metrics.glyphs;++i) {
+    size_t g0 = 0, g1 = layout ? layout->metrics.glyphs : 0;
+    if (layout && layout->span_ranges) glyph_range_for_spans(layout, span, span + 1u, &g0, &g1);
+    for(size_t i=g0;i<g1;++i) {
         const AsterGlyph *g=&layout->glyphs[i];
         /* Inline objects and formatting boundaries occupy advances without ink. */
         if(g->invisible || !g->size_26_6 || g->span!=span)continue;
@@ -224,7 +249,16 @@ bool aster_text_span_may_intersect(const AsterTextLayout *layout,uint32_t span,A
 {
     if(!layout || !isfinite(clip.x) || !isfinite(clip.y) || !isfinite(clip.width) || !isfinite(clip.height) || clip.width<0 || clip.height<0)return true;
     if(!clip.width || !clip.height)return false;
-    for(size_t i=0;i<layout->metrics.glyphs;++i){const AsterGlyph *g=&layout->glyphs[i];
+    size_t g0 = 0, g1 = layout->metrics.glyphs;
+    if (layout->span_ranges) {
+        if (span >= layout->span_range_count) return false;
+        TextSpanGlyphRange r = layout->span_ranges[span];
+        if (r.first >= r.end) return false;
+        if (r.max_y < (float)floor(clip.y) || r.min_y > (float)ceil(clip.y + clip.height)) return false;
+        g0 = r.first;
+        g1 = r.end <= layout->metrics.glyphs ? r.end : layout->metrics.glyphs;
+    }
+    for(size_t i=g0;i<g1;++i){const AsterGlyph *g=&layout->glyphs[i];
         if(!g->invisible && g->span==span && !outside(layout,g,&clip))return true;
     }
     return false;
@@ -262,10 +296,10 @@ static bool scale_glyph(AsterGlyph *glyph,double scale)
 }
 static AsterStatus raster_active(AsterTextLayout *l,RasterTarget target,int left,int top,AsterColor color,
                           const AsterColor *colors,size_t color_count,const AsterRect *clip,const AsterTextPaint *paints,double scale,
-                          const GlyphBitmap *cached_bms,const uint8_t *cached_valid,size_t cached_count)
+                          size_t g0,size_t g1,const GlyphBitmap *cached_bms,const uint8_t *cached_valid,size_t cached_count)
 {
     AsterStatus s=ASTER_OK;
-    for (size_t i=0;i<l->metrics.glyphs;++i) {
+    for (size_t i=g0;i<g1;++i) {
         AsterGlyph shifted=l->glyphs[i]; const AsterGlyph *glyph=&shifted; GlyphBitmap b;
         if(glyph->invisible)continue;
         if(paints) {
@@ -278,8 +312,9 @@ static AsterStatus raster_active(AsterTextLayout *l,RasterTarget target,int left
         if(colors && glyph->span>=color_count)return ASTER_INVALID;
         if(!isfinite(glyph->x)||!isfinite(glyph->y)||fabsf(glyph->x)>(float)(INT_MAX/4)||fabsf(glyph->y)>(float)(INT_MAX/4))return ASTER_LIMIT;
         if(outside(l,glyph,clip))continue;
-        if(cached_bms && i<cached_count && cached_valid[i]){
-            b=cached_bms[i];
+        size_t ci = i - g0;
+        if(cached_bms && ci<cached_count && cached_valid[ci]){
+            b=cached_bms[ci];
         }else{
             s=bitmap(l,glyph,&b); if (s!=ASTER_OK) return s;
         }
@@ -322,17 +357,18 @@ static AsterStatus raster_active(AsterTextLayout *l,RasterTarget target,int left
 }
 static AsterStatus raster(AsterTextLayout *l,RasterTarget target,int left,int top,AsterColor color,
                           const AsterColor *colors,size_t count,const AsterRect *clip,const AsterTextPaint *paints,double scale,
-                          const GlyphBitmap *cached_bms,const uint8_t *cached_valid,size_t cached_count)
+                          size_t g0,size_t g1,const GlyphBitmap *cached_bms,const uint8_t *cached_valid,size_t cached_count)
 {
     if(!target.highlight && target.pixels && !target.coverage) {
-        return raster_active(l,target,left,top,color,colors,count,clip,paints,scale,cached_bms,cached_valid,cached_count);
+        return raster_active(l,target,left,top,color,colors,count,clip,paints,scale,g0,g1,cached_bms,cached_valid,cached_count);
     }
     AsterPixelScope scope;
     AsterStatus status=aster_pixel_scope_open(&scope,l->text->owner);
-    if(status==ASTER_OK)status=raster_active(l,target,left,top,color,colors,count,clip,paints,scale,cached_bms,cached_valid,cached_count);
+    if(status==ASTER_OK)status=raster_active(l,target,left,top,color,colors,count,clip,paints,scale,g0,g1,cached_bms,cached_valid,cached_count);
     return aster_pixel_scope_close(&scope,status);
 }
 static AsterStatus text_image_into(AsterTextLayout *l,AsterGraphics *g,AsterColor color,const AsterColor *colors,size_t color_count,
+                            uint32_t span_begin,uint32_t span_end,
                             const AsterRect *clip,const AsterTextPaint *paints,AsterImage **out,float *origin_x,float *origin_y,bool *clipped,TextCoverage *coverage,AsterImage *reuse,bool *updated,const TextHighlight *highlight)
 {
     if (!l || !out || (!coverage && (!g || l->text->owner!=g->owner))) return ASTER_INVALID;
@@ -351,6 +387,10 @@ static AsterStatus text_image_into(AsterTextLayout *l,AsterGraphics *g,AsterColo
         clip_left=(int)floor(clip->x);clip_top=(int)floor(clip->y);clip_right=(int)ceil(clip->x+clip->width);clip_bottom=(int)ceil(clip->y+clip->height);
         if(!clip->width)clip_right=clip_left;if(!clip->height)clip_bottom=clip_top;
     }
+    size_t g0 = 0, g1 = l->metrics.glyphs;
+    if (span_begin < span_end && l->span_ranges) {
+        glyph_range_for_spans(l, span_begin, span_end, &g0, &g1);
+    }
     AsterText *t=l->text; t->scope.failed=false;
     for (size_t i=0;i<ASTER_MAX_FONTS;++i) t->fonts[i].io_status=ASTER_OK;
     AsterVendorScope *previous=aster_vendor_enter(&t->scope);
@@ -359,9 +399,10 @@ static AsterStatus text_image_into(AsterTextLayout *l,AsterGraphics *g,AsterColo
     enum { RASTER_STACK_GLYPHS = 64 };
     GlyphBitmap stack_bms[RASTER_STACK_GLYPHS];
     uint8_t stack_valid[RASTER_STACK_GLYPHS];
-    size_t cached_count=l->metrics.glyphs<=RASTER_STACK_GLYPHS ? l->metrics.glyphs : 0;
+    size_t range_len = g1 > g0 ? (g1 - g0) : 0;
+    size_t cached_count = range_len <= RASTER_STACK_GLYPHS ? range_len : 0;
     if (cached_count) memset(stack_valid,0,cached_count);
-    for (size_t i=0;i<l->metrics.glyphs;++i) {
+    for (size_t i=g0;i<g1;++i) {
         AsterGlyph shifted=l->glyphs[i]; const AsterGlyph *glyph=&shifted; GlyphBitmap b;
         if(glyph->invisible)continue;
         if(paints) {
@@ -374,8 +415,9 @@ static AsterStatus text_image_into(AsterTextLayout *l,AsterGraphics *g,AsterColo
         if (colors && glyph->span>=color_count) { s=ASTER_INVALID; goto done; }
         if(outside(l,glyph,clip)){if(clipped)*clipped=true;continue;}
         s=bitmap(l,glyph,&b); if (s!=ASTER_OK) goto done;
-        if (i<cached_count && (b.immutable || !b.width || !b.height)) {
-            stack_bms[i]=b; stack_valid[i]=1;
+        size_t ci = i - g0;
+        if (ci<cached_count && (b.immutable || !b.width || !b.height)) {
+            stack_bms[ci]=b; stack_valid[ci]=1;
         }
         if (!b.width || !b.height) continue;
         if (fabsf(glyph->x)>(float)(INT_MAX/4) || fabsf(glyph->y)>(float)(INT_MAX/4)) { s=ASTER_LIMIT; goto done; }
@@ -395,7 +437,7 @@ static AsterStatus text_image_into(AsterTextLayout *l,AsterGraphics *g,AsterColo
         if(empty || left!=x || top!=y || right!=(int64_t)x+reuse->width || bottom!=(int64_t)y+reuse->height)goto done;
         memset(reuse->pixels,0,(size_t)reuse->width*reuse->height*4);
         ++reuse->revision;
-        if(!empty)s=raster(l,(RasterTarget){reuse->width,reuse->height,reuse->pixels,NULL,NULL},x,y,color,colors,color_count,clip,paints,scale,stack_bms,stack_valid,cached_count);
+        if(!empty)s=raster(l,(RasterTarget){reuse->width,reuse->height,reuse->pixels,NULL,NULL},x,y,color,colors,color_count,clip,paints,scale,g0,g1,stack_bms,stack_valid,cached_count);
         *updated=s==ASTER_OK;
         goto done;
     }
@@ -409,7 +451,7 @@ static AsterStatus text_image_into(AsterTextLayout *l,AsterGraphics *g,AsterColo
     }else{
         s=aster_image_create_cpu(g,target.width,target.height,out);if(s!=ASTER_OK)goto done;target.pixels=(*out)->pixels;
     }
-    if(!empty)s=raster(l,target,left,top,color,colors,color_count,clip,paints,scale,stack_bms,stack_valid,cached_count);
+    if(!empty)s=raster(l,target,left,top,color,colors,color_count,clip,paints,scale,g0,g1,stack_bms,stack_valid,cached_count);
     if (origin_x) *origin_x=(float)left;
     if (origin_y) *origin_y=(float)top;
 done:
@@ -421,17 +463,31 @@ done:
 static AsterStatus text_image(AsterTextLayout *l,AsterGraphics *g,AsterColor color,const AsterColor *colors,size_t count,
     const AsterRect *clip,const AsterTextPaint *paints,AsterImage **out,float *x,float *y,bool *clipped,TextCoverage *coverage)
 {
-    return text_image_into(l,g,color,colors,count,clip,paints,out,x,y,clipped,coverage,NULL,NULL,NULL);
+    return text_image_into(l,g,color,colors,count,0u,0u,clip,paints,out,x,y,clipped,coverage,NULL,NULL,NULL);
+}
+AsterStatus text_image_spans_clipped(AsterTextLayout *l,AsterGraphics *g,const AsterTextPaint *paints,size_t count,
+    uint32_t span_begin,uint32_t span_end,const AsterRect *clip,AsterImage **out,float *x,float *y,bool *clipped)
+{
+    if(!paints || !count)return ASTER_INVALID;
+    bool discarded=false;
+    AsterStatus status=text_image_into(l,g,(AsterColor){0},NULL,count,span_begin,span_end,clip,paints,out,x,y,&discarded,NULL,NULL,NULL,NULL);
+    if(clipped)*clipped=discarded;
+    return status;
 }
 AsterStatus text_highlight_image(AsterTextLayout *l,AsterGraphics *g,const AsterTextPaint *paints,size_t count,
     const AsterRect *clip,const TextHighlight *highlight,AsterImage **out,float *x,float *y,bool *clipped)
 {
-    return text_image_into(l,g,(AsterColor){0},NULL,count,clip,paints,out,x,y,clipped,NULL,NULL,NULL,highlight);
+    return text_image_into(l,g,(AsterColor){0},NULL,count,0u,0u,clip,paints,out,x,y,clipped,NULL,NULL,NULL,highlight);
+}
+AsterStatus text_highlight_spans_image(AsterTextLayout *l,AsterGraphics *g,const AsterTextPaint *paints,size_t count,
+    uint32_t span_begin,uint32_t span_end,const AsterRect *clip,const TextHighlight *highlight,AsterImage **out,float *x,float *y,bool *clipped)
+{
+    return text_image_into(l,g,(AsterColor){0},NULL,count,span_begin,span_end,clip,paints,out,x,y,clipped,NULL,NULL,NULL,highlight);
 }
 AsterStatus text_refresh_image(AsterTextLayout *layout,AsterImage *image,const AsterTextPaint *paint,const AsterRect *clip,float x,float y,bool *done,bool *clipped)
 {
     AsterImage *unused=NULL;
-    return text_image_into(layout,image->graphics,(AsterColor){0},NULL,1,clip,paint,&unused,&x,&y,clipped,NULL,image,done,NULL);
+    return text_image_into(layout,image->graphics,(AsterColor){0},NULL,1,0u,0u,clip,paint,&unused,&x,&y,clipped,NULL,image,done,NULL);
 }
 static uint64_t gpu_glyph_atlas_key(const AsterFont *af,uint32_t glyph_id,uint32_t size_26_6,bool bold)
 {
@@ -452,8 +508,8 @@ static uint32_t pack_premul_argb(AsterColor c)
     uint32_t b=((uint32_t)c.b*a+127u)/255u;
     return (a<<24)|(r<<16)|(g<<8)|b;
 }
-AsterStatus text_draw_gpu_glyphs(AsterTextLayout *l,AsterGraphics *g,const AsterTextPaint *paints,size_t color_count,
-    const AsterRect *clip,bool *clipped,AsterDrawNode **out)
+AsterStatus text_draw_gpu_glyphs_spans(AsterTextLayout *l,AsterGraphics *g,const AsterTextPaint *paints,size_t color_count,
+    uint32_t span_begin,uint32_t span_end,const AsterRect *clip,bool *clipped,AsterDrawNode **out)
 {
     if(out)*out=NULL;
     if(clipped)*clipped=false;
@@ -461,6 +517,10 @@ AsterStatus text_draw_gpu_glyphs(AsterTextLayout *l,AsterGraphics *g,const Aster
     if(l->text->owner!=g->owner)return ASTER_INVALID;
     if(l->text->owner->closed)return ASTER_CLOSED;
     if(l->metrics.glyphs==0u)return ASTER_OK;
+
+    size_t g0=0, g1=l->metrics.glyphs;
+    if(span_begin<span_end && l->span_ranges)glyph_range_for_spans(l,span_begin,span_end,&g0,&g1);
+    if(g0>=g1)return ASTER_OK;
 
     double scale=g->text_raster_scale>0?g->text_raster_scale:1.0;
     AsterRect device_clip={0};
@@ -482,7 +542,7 @@ AsterStatus text_draw_gpu_glyphs(AsterTextLayout *l,AsterGraphics *g,const Aster
 
     AsterGlyphInstance stack_items[64];
     AsterGlyphInstance *items=stack_items;
-    size_t max_n=l->metrics.glyphs;
+    size_t max_n=g1-g0;
     if(max_n>64u){
         items=aster_allocate(t->owner,max_n*sizeof(*items));
         if(!items){ aster_vendor_leave(previous); return ASTER_NOMEM; }
@@ -493,7 +553,7 @@ AsterStatus text_draw_gpu_glyphs(AsterTextLayout *l,AsterGraphics *g,const Aster
     float min_x=0,min_y=0,max_x=0,max_y=0;
     AsterStatus s=ASTER_OK;
 
-    for(size_t i=0;i<l->metrics.glyphs;++i){
+    for(size_t i=g0;i<g1;++i){
         AsterGlyph shifted=l->glyphs[i];
         if(shifted.invisible)continue;
         if(shifted.span>=color_count){ s=ASTER_INVALID; break; }
@@ -552,6 +612,11 @@ AsterStatus text_draw_gpu_glyphs(AsterTextLayout *l,AsterGraphics *g,const Aster
     aster_vendor_leave(previous);
     return s;
 }
+AsterStatus text_draw_gpu_glyphs(AsterTextLayout *l,AsterGraphics *g,const AsterTextPaint *paints,size_t color_count,
+    const AsterRect *clip,bool *clipped,AsterDrawNode **out)
+{
+    return text_draw_gpu_glyphs_spans(l,g,paints,color_count,0u,0u,clip,clipped,out);
+}
 AsterStatus aster_text_image(AsterTextLayout *l,AsterGraphics *g,AsterColor color,AsterImage **out,float *x,float *y)
 { return text_image(l,g,color,NULL,0,NULL,NULL,out,x,y,NULL,NULL); }
 AsterStatus aster_text_image_styled(AsterTextLayout *l,AsterGraphics *g,const AsterColor *colors,size_t count,AsterImage **out,float *x,float *y)
@@ -590,7 +655,7 @@ static AsterStatus repaint(AsterTextLayout *l,AsterImage *image,AsterColor color
     memset(image->pixels,0,(size_t)image->width*image->height*4);
     ++image->revision; /* Even a failed partial repaint invalidates backend data. */
     AsterRect clip={x,y,image->width,image->height};
-    AsterStatus status=raster(l,(RasterTarget){image->width,image->height,image->pixels,NULL,NULL},(int)x,(int)y,color,NULL,count,&clip,paints,image->graphics->text_raster_scale>0?image->graphics->text_raster_scale:1,NULL,NULL,0);
+    AsterStatus status=raster(l,(RasterTarget){image->width,image->height,image->pixels,NULL,NULL},(int)x,(int)y,color,NULL,count,&clip,paints,image->graphics->text_raster_scale>0?image->graphics->text_raster_scale:1,0u,l->metrics.glyphs,NULL,NULL,0);
     status=aster_text_error(t,status);aster_vendor_leave(previous);return status;
 }
 AsterStatus aster_text_image_repaint(AsterTextLayout *l,AsterImage *image,AsterColor color,float x,float y)

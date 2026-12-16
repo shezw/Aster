@@ -145,7 +145,19 @@ void view_scroll_detach(void *opaque,AsterNode *root)
 }
 void view_scroll_offset(const AsterView *v,uint32_t index,double *x,double *y)
 {
-    const ViewScroll *s=v->nodes[index].scroll; *x=s ? clamp(v,index,0,s->x) : 0; *y=s ? clamp(v,index,1,s->y) : 0;
+    const ViewScroll *s=v->nodes[index].scroll;
+    if(!s){*x=0;*y=0;return;}
+    if(!v->scroll_layout_dirty && s->clamp_valid && s->clamp_gen==v->scroll_clamp_gen &&
+       s->clamp_node==index && s->clamp_raw_x==s->x && s->clamp_raw_y==s->y){
+        *x=s->clamp_x;*y=s->clamp_y;return;
+    }
+    double cx=clamp(v,index,0,s->x),cy=clamp(v,index,1,s->y);
+    ViewScroll *ms=(ViewScroll *)s;
+    ms->clamp_raw_x=s->x;ms->clamp_raw_y=s->y;
+    ms->clamp_x=cx;ms->clamp_y=cy;
+    ms->clamp_node=index;ms->clamp_gen=v->scroll_clamp_gen;
+    ms->clamp_valid=!v->scroll_layout_dirty;
+    *x=cx;*y=cy;
 }
 enum {
     SCROLL_F_ORDERS=1u<<0,
@@ -170,6 +182,7 @@ static void content_flagged(AsterView *v,uint32_t index,AsterRect r,uint8_t fl)
 AsterStatus view_scroll_layout(AsterView *v)
 {
     v->scroll_layout_dirty=false;
+    ++v->scroll_clamp_gen;
     v->overflow_source=UINT32_MAX;
     for (uint32_t i=1;i<v->count;++i) if (is_root(v,i)) {
         v->overflow_source=i;
@@ -305,6 +318,10 @@ AsterStatus view_scroll_layout(AsterView *v)
 static uint32_t find(const AsterView *v,const AsterNode *element)
 {
     if (!element) return 0;
+    if (element->view_slot && element->view_slot<=v->count) {
+        uint32_t slot=element->view_slot-1;
+        if (view_node_real(&v->nodes[slot]) && v->nodes[slot].node==element) return slot;
+    }
     for (uint32_t i=1;i<v->count;++i) if (view_node_real(&v->nodes[i]) && v->nodes[i].node==element) return i;
     return UINT32_MAX;
 }

@@ -727,17 +727,27 @@ static bool intersects(AsterRect a,AsterRect b)
 }
 static bool box_visible(const AsterView *v,const ViewPaintItem *item,uint32_t canvas,bool *clipped)
 {
-    const ViewNode *n=&v->nodes[item->node];AsterRect clip;*clipped=false;
-    bool ink=view_shadow_present(n) || (item->node!=canvas && (view_paint_color(n->style,CSS_BACKGROUND_COLOR).a || view_background_dynamic(n) || view_background_images(n->style)));
-    for(unsigned side=0;side<4;++side)ink|=n->box.border[side]>0;
+    const ViewNode *n=&v->nodes[item->node];const CssComputed *s=n->style;AsterRect clip;*clipped=false;
+    bool ink=(n->box.border[0]>0 || n->box.border[1]>0 || n->box.border[2]>0 || n->box.border[3]>0) ||
+        (s->values[CSS_BOX_SHADOW].kind==CSS_COMPUTED_SHADOW && view_shadow_present(n));
+    if(!ink && item->node!=canvas){
+        const CssComputedValue *bg=&s->values[CSS_BACKGROUND_COLOR];
+        bool bg_a=(bg->kind==CSS_COMPUTED_COLOR)?(bg->data.color[3]>0.0f):(view_paint_color(s,CSS_BACKGROUND_COLOR).a!=0);
+        ink=bg_a ||
+            (s->values[CSS_BACKGROUND_IMAGE].kind==CSS_COMPUTED_BACKGROUND && view_background_images(s)) ||
+            view_background_dynamic(n);
+    }
     if(!ink)return false;
     if(!view_paint_visible_clip(v,item->node,true,&clip))return true;
     if(n->kind!=VIEW_INLINE){
-        bool visible=intersects(view_shadow_bounds(n,(AsterRect){n->x,n->y,view_box_border_width(&n->box),view_box_border_height(&n->box)}),clip);
+        AsterRect rect={n->x,n->y,view_box_border_width(&n->box),view_box_border_height(&n->box)};
+        if(s->values[CSS_BOX_SHADOW].kind==CSS_COMPUTED_SHADOW)rect=view_shadow_bounds(n,rect);
+        bool visible=intersects(rect,clip);
         *clipped=!visible;return visible;
     }
+    bool has_sh=(s->values[CSS_BOX_SHADOW].kind==CSS_COMPUTED_SHADOW);
     for(uint32_t f=n->fragment_first;f!=UINT32_MAX;f=v->fragments[f].next)
-        if(v->fragments[f].line && intersects(view_shadow_bounds(n,v->fragments[f].rect),clip))return true;
+        if(v->fragments[f].line && intersects(has_sh?view_shadow_bounds(n,v->fragments[f].rect):v->fragments[f].rect,clip))return true;
     *clipped=true;return false;
 }
 static bool card_eligible(const AsterView *v,uint32_t index)
@@ -864,7 +874,7 @@ static AsterStatus visible_group(AsterView *v,uint32_t index,uint32_t canvas,uns
             item->visible=(!item->node || css_computed_keyword(n->style,CSS_VISIBILITY,"visible")) &&
                 (item->scrollbar_range[0]>=0 || item->scrollbar_range[1]>=0);
         }
-        else if(!css_computed_keyword(n->style,CSS_VISIBILITY,"visible"))item->visible=false;
+        else if(n->style->values[CSS_VISIBILITY].keyword!=0)item->visible=false;
         else if(item->kind==VIEW_PAINT_ELLIPSIS)item->visible=item->paragraph->ellipsis!=NULL;
         else if(item->kind==VIEW_PAINT_OUTLINE){
             AsterRect clip;
@@ -1202,17 +1212,19 @@ static uint32_t canvas_source(AsterView *v)
 }
 static void prepare_raster_spaces(AsterView *v)
 {
-    for(uint32_t i=0;i<v->count;++i){
+    for(uint32_t i=1;i<v->count;++i){
         ViewNode *n=&v->nodes[i];
-        if(card_eligible(v,i)){
+        if(!n->style)continue;
+        if(n->style->aster.item==ASTER_ITEM_CARD && card_eligible(v,i)){
             n->raster_port=v->has_raster_ports=true;
             continue;
         }
+        if(!n->transform)continue;
         if(view_layer_candidate(v,i)){
             n->raster_port=v->has_raster_ports=true;
             continue;
         }
-        if(!n->transform || !(n->style->animation_active&CSS_MOTION_TRANSFORM_MASK) ||
+        if(!(n->style->animation_active&CSS_MOTION_TRANSFORM_MASK) ||
            !view_clips(v,i,0) || !view_clips(v,i,1))continue;
         double w=view_box_border_width(&n->box),h=view_box_border_height(&n->box);
         if(w<=0 || h<=0 || w>v->width || h>v->height)continue;
@@ -1231,6 +1243,10 @@ AsterStatus view_paint(AsterView *v,bool cull)
         status=view_ellipsis_prepare(v);
         if(status!=ASTER_OK)return status;
     }
+    ViewClipCache clip_cache;
+    memset(&clip_cache,0,sizeof(clip_cache));
+    ViewClipCache *prev_clip_cache=v->clip_cache;
+    v->clip_cache=&clip_cache;
     if(cull)status=visible_group(v,0,canvas,0,&visible);
     else for(size_t i=0;i<v->paint_count;++i)v->paint_items[i].visible=true;
     if(status==ASTER_OK)status=aster_draw_transform(aster_graphics_root(v->graphics),
@@ -1238,6 +1254,7 @@ AsterStatus view_paint(AsterView *v,bool cull)
     aster_media_video_begin_paint(v->owner);
     if(status==ASTER_OK && visible)status=paint_group(v,0,aster_graphics_root(v->graphics),canvas,0,aster_graphics_root(v->graphics));
     aster_media_video_end_paint(v->owner);
+    v->clip_cache=prev_clip_cache;
     return status==ASTER_OK ? view_select_overlay(v) : status;
 }
 /* Both an overscan margin and a complete moving port are optional retained
@@ -1252,6 +1269,7 @@ static AsterStatus paint_viewport_only(AsterView *v)
 }
 void view_canvas_changed(AsterView *v,AsterNode *node)
 {
+    ++v->image_change_gen;
     if(!v->paint_dirty && node && node->view_slot && node->view_slot<=v->count && node->document==v->document){
         uint32_t index=node->view_slot-1;
         for(struct ViewCanvasDraw *cd=v->canvas_draws;cd;cd=cd->next){
