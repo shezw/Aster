@@ -36,7 +36,9 @@ globalThis.rootMeta=import.meta.url;globalThis.imports.push(import('./dynamic.mj
  'throw.mjs': "globalThis.throwRuns=(globalThis.throwRuns||0)+1;throw Error('cached evaluation failure')",
  'syntax.mjs': 'export const = ;',
  'missing-export.mjs': "import {absent} from './shared.mjs';export const result=absent;",
- 'attr.mjs': "import x from './data.json' with {type:'json'};",
+ 'attr.mjs': "import x from './data.json' with {type:'unsupported'};",
+ 'json-import.mjs': "import cfg from './config.json' with {type:'json'};export const version=cfg.version;export const ok=cfg.features.includes('json');",
+ 'config.json': '{"version":2,"features":["esm","json"]}',
  'tla.mjs': "await new Promise(r=>setTimeout(r,30));export const answer=42;globalThis.tlaRuns=(globalThis.tlaRuns||0)+1;",
  'tla-events.mjs': "trace.push('start');await new Promise(r=>setTimeout(r,30));trace.push('end');finishEvents();",
  'wide.mjs': '\n'.join("import {v as v%d} from './leaf%d.mjs';"%(i,i) for i in range(24))+'\nexport const total='+ '+'.join('v%d'%i for i in range(24))+';',
@@ -79,7 +81,12 @@ var base=BASE;
  }
  check(throwRuns===1,'failed module evaluated twice');
  var good=await import(base+'pkg/shared.mjs');check(good.token===modules[0].token,'link error poisoned valid dependency');
- try{await import(base+'pkg/shared.mjs',{with:{type:'json'}});throw Error('attributes accepted')}catch(e){check(e.message!=='attributes accepted','attributes rejection')}
+ var jstat=await import(base+'pkg/json-import.mjs');check(jstat.version===2 && jstat.ok,'static json module');
+ var jdyn=await import(base+'pkg/config.json',{with:{type:'json'}});check(jdyn.default.version===2,'dynamic json module');
+ var jdata=await import('data:application/json,%7B%22n%22%3A7%7D',{with:{type:'json'}});check(jdata.default.n===7,'data url json module');
+ try{await import(base+'pkg/wrong.mjs',{with:{type:'json'}});throw Error('wrong json mime accepted')}catch(e){check(e.message!=='wrong json mime accepted','json mime rejection')}
+ try{await import(base+'pkg/shared.mjs',{with:{type:'unsupported'}});throw Error('attributes accepted')}catch(e){check(e.message!=='attributes accepted','attributes rejection')}
+ try{await import(base+'pkg/shared.mjs',{with:{unknown:'1'}});throw Error('unknown attribute accepted')}catch(e){check(e.message!=='unknown attribute accepted','unknown attribute rejection')}
  finish('concurrent import wide graph TLA cached errors');
 })().catch(failed);
 </script>'''.replace('BASE',json.dumps(base)))
@@ -328,10 +335,11 @@ class Handler(http.server.BaseHTTPRequestHandler):
         elif name=='release':order_gate.set();body=''
         elif name=='hold.mjs':time.sleep(.2);body='export const held=true'
         elif name=='wrong.mjs':body='export const x=1';kind='text/plain'
+        elif name=='config.json':body=sources[name];kind='application/json; charset=utf-8'
         elif name in sources:body=sources[name]
         else:self.send_error(404);return
         data=body.encode();self.send_response(200)
-        if name.endswith('.mjs') or name=='signed.js':self.send_header('Access-Control-Allow-Origin','*')
+        if name.endswith('.mjs') or name.endswith('.json') or name=='signed.js':self.send_header('Access-Control-Allow-Origin','*')
         self.send_header('Content-Type',kind);self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
 
 server=http.server.ThreadingHTTPServer(('127.0.0.1',0),Handler)

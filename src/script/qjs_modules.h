@@ -64,6 +64,8 @@ void aster_qjs_set_dynamic_import(JSRuntime *,AsterQJSDynamicImport *,void *);
 int aster_qjs_enable_regexp_captures(JSContext *);
 int aster_qjs_module_request_count(JSValueConst);
 JSValue aster_qjs_module_request(JSContext *,JSValueConst,unsigned index);
+JSValue aster_qjs_module_request_attributes(JSContext *,JSValueConst,unsigned index);
+JSValue aster_qjs_new_json_module(JSContext *,const char *name,JSValue val);
 int aster_qjs_module_bind(JSValueConst module,unsigned index,JSValueConst dependency);
 int aster_qjs_module_ready(JSValueConst);
 JSValue aster_qjs_module_namespace_promise(JSContext *,JSValueConst module,JSValueConst evaluation);

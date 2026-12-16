@@ -4,8 +4,15 @@
 #include "script_internal.h"
 #include "../resource/data_url.h"
 #include "qjs_modules.h"
-enum { MODULE_LIMIT=256, MODULE_DOWNLOADS=2 };
+enum {
+    MODULE_LIMIT_CONSTRAINED = 256,
+    MODULE_LIMIT_DESKTOP = 4096,
+    MODULE_DOWNLOADS_CONSTRAINED = 2,
+    MODULE_DOWNLOADS_DESKTOP = 8,
+    MODULE_BUCKETS = 64
+};
 typedef enum { MODULE_NEW,MODULE_FETCHING,MODULE_COMPILED,MODULE_FAILED } ModuleState;
+typedef struct { char *name; ScriptModuleType type; } PreloadEntry;
 typedef struct ModuleJob {
     struct ModuleJob *next;
     ScriptModule *root;
@@ -18,14 +25,15 @@ typedef struct ModuleLink {
     ScriptModule *module;
 } ModuleLink;
 struct ScriptModule {
-    ScriptModule *next,*referring;
+    ScriptModule *next,*hash_next,*referring;
     ScriptModuleGraph *graph;
     ModuleLink *waiting; /* Tail of a FIFO ring of link elements waiting on this response. */
     AsterReferrerPolicy referrer_policy;
+    ScriptModuleType type;
     bool credentials,preloaded,preload_only;
     HtmlBuffer key,base,integrity;
     ScriptModule **dependencies;
-    char **preload_names; /* Resolved imports of a hinted module, until its first real import. */
+    PreloadEntry *preload_entries; /* Resolved imports of a hinted module, until its first real import. */
     size_t count,users;
     JSValue compiled,error;
     AsterResourceLoad *download;
@@ -37,6 +45,7 @@ struct ScriptModule {
 struct ScriptModuleGraph {
     AsterScript *script;
     ScriptModule *first,*last;
+    ScriptModule *buckets[MODULE_BUCKETS];
     ModuleJob *jobs;
     ModuleLink *ready;
     AsterDeferred link_delivery;
@@ -46,18 +55,42 @@ struct ScriptModuleGraph {
 };
 static void drive(ScriptModuleGraph *);
 static void settle(ScriptModuleGraph *);
+static size_t module_limit(const Aster *a)
+{return (!MCU_OPTIMIZE && a->config.memory_limit==SIZE_MAX)?MODULE_LIMIT_DESKTOP:MODULE_LIMIT_CONSTRAINED;}
+static size_t module_downloads(const Aster *a)
+{return (!MCU_OPTIMIZE && a->config.memory_limit==SIZE_MAX)?MODULE_DOWNLOADS_DESKTOP:MODULE_DOWNLOADS_CONSTRAINED;}
+static size_t bucket_index(const char *key,ScriptModuleType type)
+{
+    uint32_t h=2166136261u^(uint32_t)type;
+    for(const unsigned char *p=(const unsigned char *)key;*p;++p)h=(h^*p)*16777619u;
+    return h&(MODULE_BUCKETS-1u);
+}
+static void bucket_unlink(ScriptModuleGraph *g,ScriptModule *m)
+{
+    ScriptModule **slot=&g->buckets[bucket_index(html_string(&m->key),m->type)];
+    while(*slot){if(*slot==m){*slot=m->hash_next;m->hash_next=NULL;return;}slot=&(*slot)->hash_next;}
+}
 static bool remote(const char *name)
 {return !strncmp(name,"http://",7) || !strncmp(name,"https://",8);}
+static ScriptModule *find_typed(AsterScript *s,const char *key,ScriptModuleType type)
+{
+    if(!s->module_graph)return NULL;
+    for(ScriptModule *m=s->module_graph->buckets[bucket_index(key,type)];m;m=m->hash_next)
+        if(!m->fetch_failed && m->type==type && !strcmp(html_string(&m->key),key))return m;
+    return NULL;
+}
 static ScriptModule *find(AsterScript *s,const char *key)
-{for(ScriptModule *m=s->module_graph?s->module_graph->first:NULL;m;m=m->next)if(!m->fetch_failed && !strcmp(html_string(&m->key),key))return m;return NULL;}
+{return find_typed(s,key,SCRIPT_MODULE_JS);}
 const char *script_module_base(AsterScript *s,const char *name)
 {ScriptModule *m=find(s,name);return m?html_string(&m->base):name;}
-JSModuleDef *script_module_cached(AsterScript *s,const char *name)
+JSModuleDef *script_module_cached_typed(AsterScript *s,const char *name,ScriptModuleType type)
 {
-    ScriptModule *m=find(s,name);
+    ScriptModule *m=find_typed(s,name,type);
     if(m && m->state==MODULE_COMPILED)return JS_VALUE_GET_PTR(m->compiled);
     JS_ThrowTypeError(s->context,"Module graph is not prepared: %s",name);return NULL;
 }
+JSModuleDef *script_module_cached(AsterScript *s,const char *name)
+{return script_module_cached_typed(s,name,SCRIPT_MODULE_JS);}
 static ScriptModuleGraph *graph(AsterScript *s)
 {
     if(!s->module_graph){
@@ -74,10 +107,10 @@ void script_module_release(ScriptModule *m)
 }
 static void clear_preload_names(ScriptModule *m)
 {
-    if(!m->preload_names)return;
+    if(!m->preload_entries)return;
     Aster *a=m->graph->script->owner;
-    for(size_t i=0;i<m->count;++i)aster_free(a,m->preload_names[i]);
-    aster_free(a,m->preload_names);m->preload_names=NULL;
+    for(size_t i=0;i<m->count;++i)aster_free(a,m->preload_entries[i].name);
+    aster_free(a,m->preload_entries);m->preload_entries=NULL;
 }
 static void free_module(ScriptModuleGraph *g,ScriptModule *m)
 {
@@ -95,6 +128,7 @@ static void collect_failed(ScriptModuleGraph *g)
     while(*slot){
         ScriptModule *m=*slot;
         if(m->fetch_failed && !m->users){
+            bucket_unlink(g,m);
             *slot=m->next;--g->count;free_module(g,m);
         }else{g->last=m;slot=&m->next;}
     }
@@ -156,11 +190,12 @@ static void discard_links(Aster *owner,ModuleLink **tail)
 {
     while(*tail){ModuleLink *link=take_link(tail);script_module_release(link->module);aster_node_release(link->node);aster_free(owner,link);}
 }
-static AsterStatus new_module(ScriptModuleGraph *g,const char *key,const char *base,bool external,ScriptModuleFetch options,ScriptModule *referring,ScriptModule **out)
+static AsterStatus new_module(ScriptModuleGraph *g,const char *key,const char *base,bool external,ScriptModuleType type,ScriptModuleFetch options,ScriptModule *referring,ScriptModule **out)
 {
-    if(g->count==MODULE_LIMIT)return ASTER_LIMIT;
-    Aster *a=g->script->owner;ScriptModule *m=aster_allocate(a,sizeof(*m));if(!m)return ASTER_NOMEM;
-    *m=(ScriptModule){.graph=g,.compiled=JS_UNDEFINED,.error=JS_UNDEFINED,.referring=referring,
+    Aster *a=g->script->owner;
+    if(g->count>=module_limit(a))return ASTER_LIMIT;
+    ScriptModule *m=aster_allocate(a,sizeof(*m));if(!m)return ASTER_NOMEM;
+    *m=(ScriptModule){.graph=g,.compiled=JS_UNDEFINED,.error=JS_UNDEFINED,.referring=referring,.type=type,
         .credentials=options.credentials,.referrer_policy=options.referrer_policy,.preloaded=options.preload,.preload_only=options.preload};
     if(!html_buffer_append(a,&m->key,key,strlen(key)) || !html_buffer_append(a,&m->base,base,strlen(base))){
         html_buffer_free(a,&m->key);html_buffer_free(a,&m->base);aster_free(a,m);return ASTER_NOMEM;
@@ -175,6 +210,8 @@ static AsterStatus new_module(ScriptModuleGraph *g,const char *key,const char *b
         html_buffer_free(a,&m->integrity);html_buffer_free(a,&m->key);html_buffer_free(a,&m->base);
         aster_free(a,m);return status;
     }
+    size_t h=bucket_index(html_string(&m->key),m->type);
+    m->hash_next=g->buckets[h];g->buckets[h]=m;
     if(g->last)g->last->next=m;else g->first=m;g->last=m;++g->count;*out=m;return ASTER_OK;
 }
 static void fail(ScriptModule *m,AsterStatus status,bool exception)
@@ -189,12 +226,12 @@ static void fetch_failed(ScriptModule *m,AsterStatus status)
 static AsterStatus exception_status(AsterScript *s,uint64_t failures)
 {return s->owner->memory.allocation_failures!=failures?ASTER_NOMEM:s->interrupted?ASTER_LIMIT:ASTER_INVALID;}
 static void demand(ScriptModule *);
-static AsterStatus bind_request(ScriptModule *m,size_t index,const char *name)
+static AsterStatus bind_request(ScriptModule *m,size_t index,const char *name,ScriptModuleType type)
 {
-    ScriptModule *child=find(m->graph->script,name);
+    ScriptModule *child=find_typed(m->graph->script,name,type);
     if(!child){
         ScriptModuleFetch options={.credentials=m->credentials,.referrer_policy=m->referrer_policy};
-        AsterStatus status=new_module(m->graph,name,name,true,options,m,&child);
+        AsterStatus status=new_module(m->graph,name,name,true,type,options,m,&child);
         if(status!=ASTER_OK)return status;
     }
     m->dependencies[index]=child;++child->users;demand(child);
@@ -206,11 +243,11 @@ static void demand(ScriptModule *m)
 {
     if(!m->preload_only)return;
     m->preload_only=false;
-    if(m->state!=MODULE_COMPILED || !m->preload_names)return;
+    if(m->state!=MODULE_COMPILED || !m->preload_entries)return;
     m->dependencies=aster_allocate(m->graph->script->owner,m->count*sizeof(*m->dependencies));
     if(!m->dependencies){fail(m,ASTER_NOMEM,false);clear_preload_names(m);return;}
     for(size_t i=0;i<m->count;++i){
-        AsterStatus status=bind_request(m,i,m->preload_names[i]);
+        AsterStatus status=bind_request(m,i,m->preload_entries[i].name,m->preload_entries[i].type);
         if(status!=ASTER_OK){fail(m,status,false);break;}
     }
     clear_preload_names(m);
@@ -226,6 +263,13 @@ static void compile(ScriptModule *m,const char *source,size_t length)
     }
     if(length>=3 && !memcmp(source,"\xef\xbb\xbf",3)){source+=3;length-=3;}
     uint64_t failures=a->memory.allocation_failures;script_enter(s);
+    if(m->type==SCRIPT_MODULE_JSON){
+        JSValue parsed=JS_ParseJSON(ctx,source,length,html_string(&m->key));
+        if(JS_IsException(parsed)){fail(m,exception_status(s,failures),true);goto done;}
+        m->compiled=aster_qjs_new_json_module(ctx,html_string(&m->key),parsed);
+        if(JS_IsException(m->compiled)){m->compiled=JS_UNDEFINED;fail(m,exception_status(s,failures),true);goto done;}
+        m->state=MODULE_COMPILED;complete_links(m);goto done;
+    }
     m->compiled=JS_Eval(ctx,source,length,html_string(&m->key),
         JS_EVAL_TYPE_MODULE|JS_EVAL_FLAG_COMPILE_ONLY|ASTER_QJS_MODULE_UNRESOLVED);
     if(JS_IsException(m->compiled)){m->compiled=JS_UNDEFINED;fail(m,exception_status(s,failures),true);goto done;}
@@ -234,20 +278,24 @@ static void compile(ScriptModule *m,const char *source,size_t length)
     JS_FreeValue(ctx,meta);if(status<0){fail(m,exception_status(s,failures),true);goto done;}
     int count=aster_qjs_module_request_count(m->compiled);m->count=(size_t)count;
     if(count && m->preload_only){
-        m->preload_names=aster_allocate(a,(size_t)count*sizeof(*m->preload_names));
-        if(!m->preload_names){fail(m,ASTER_NOMEM,false);goto done;}
-        memset(m->preload_names,0,(size_t)count*sizeof(*m->preload_names));
+        m->preload_entries=aster_allocate(a,(size_t)count*sizeof(*m->preload_entries));
+        if(!m->preload_entries){fail(m,ASTER_NOMEM,false);goto done;}
+        memset(m->preload_entries,0,(size_t)count*sizeof(*m->preload_entries));
     }else if(count){
         m->dependencies=aster_allocate(a,(size_t)count*sizeof(*m->dependencies));
         if(!m->dependencies){fail(m,ASTER_NOMEM,false);goto done;}
     }
     for(int i=0;i<count;++i){
+        JSValue attrs=aster_qjs_module_request_attributes(ctx,m->compiled,(unsigned)i);
+        int req_type=JS_IsException(attrs)?-1:script_parse_module_type(ctx,attrs);
+        JS_FreeValue(ctx,attrs);
+        if(req_type<0){fail(m,exception_status(s,failures),true);goto done;}
         JSValue value=aster_qjs_module_request(ctx,m->compiled,(unsigned)i);const char *request=JS_IsException(value)?NULL:JS_ToCString(ctx,value);
         HtmlBuffer name={0};AsterStatus result=request?script_module_url(s,html_string(&m->base),request,&name):ASTER_NOMEM;
         JS_FreeCString(ctx,request);JS_FreeValue(ctx,value);
         if(result==ASTER_OK){
-            if(m->preload_only){m->preload_names[i]=name.data;name=(HtmlBuffer){0};}
-            else result=bind_request(m,(size_t)i,html_string(&name));
+            if(m->preload_only){m->preload_entries[i]=(PreloadEntry){.name=name.data,.type=(ScriptModuleType)req_type};name=(HtmlBuffer){0};}
+            else result=bind_request(m,(size_t)i,html_string(&name),(ScriptModuleType)req_type);
         }
         html_buffer_free(a,&name);
         if(result!=ASTER_OK){fail(m,result,false);goto done;}
@@ -280,8 +328,10 @@ static void downloaded(Aster *a,const AsterResourceLoadResult *result,void *cont
     aster_resource_load_release(m->download);m->download=NULL;--g->active;
     if(result->status==ASTER_BUSY){m->state=MODULE_NEW;queue_retry(g);return;}
     const char *type=result->content_type;
+    AsterStringView mime=type?web_mime_essence(type,strlen(type)):(AsterStringView){0};
+    bool mime_ok=type && (m->type==SCRIPT_MODULE_JSON?script_json_mime(mime):script_javascript_mime(mime));
     if(result->status!=ASTER_OK)fetch_failed(m,result->status);
-    else if(!type || !script_javascript_mime(web_mime_essence(type,strlen(type))))fetch_failed(m,ASTER_UNSUPPORTED);
+    else if(!mime_ok)fetch_failed(m,ASTER_UNSUPPORTED);
     else {
         HtmlBuffer base={0};bool ok=html_buffer_append(a,&base,result->url,strlen(result->url));
         const char *fragment=strchr(html_string(&m->key),'#');
@@ -301,7 +351,7 @@ static void drive(ScriptModuleGraph *g)
         if(m->state!=MODULE_NEW)continue;
         const char *name=html_string(&m->key);
         if(remote(name)){
-            if(g->retry || g->active>=MODULE_DOWNLOADS)continue;
+            if(g->retry || g->active>=module_downloads(a))continue;
             uint64_t now=aster_now_ns(a);
             if(!m->retry_deadline){
                 uint64_t span=UINT64_C(15000000000);
@@ -319,7 +369,8 @@ static void drive(ScriptModuleGraph *g)
         }else if(!strncmp(name,"data:",5)){
             HtmlBuffer code={0};AsterStringView type={0};
             AsterStatus status=web_data_url_decode(a,name,&code,&type);
-            if(status==ASTER_OK && !script_javascript_mime(type))status=ASTER_UNSUPPORTED;
+            bool mime_ok=m->type==SCRIPT_MODULE_JSON?script_json_mime(type):script_javascript_mime(type);
+            if(status==ASTER_OK && !mime_ok)status=ASTER_UNSUPPORTED;
             if(status==ASTER_OK)compile(m,html_string(&code),code.length);
             else fetch_failed(m,status);
             html_buffer_free(a,&code);
@@ -375,15 +426,15 @@ static JSValue evaluate(ScriptModule *root,bool namespace)
 JSValue script_module_evaluate(ScriptModule *root)
 {return evaluate(root,false);}
 static AsterStatus prepare_module(AsterScript *s,const char *name,const char *source,size_t size,bool external,
-                                  ScriptModuleFetch options,ScriptModule *referring,ScriptModule **out)
+                                  ScriptModuleType type,ScriptModuleFetch options,ScriptModule *referring,ScriptModule **out)
 {
     *out=NULL;ScriptModuleGraph *g=graph(s);if(!g)return ASTER_NOMEM;
     collect_failed(g);
-    ScriptModule *m=external?find(s,name):NULL;AsterStatus status=ASTER_OK;
+    ScriptModule *m=external?find_typed(s,name,type):NULL;AsterStatus status=ASTER_OK;
     if(!m){
         char key[64];const char *identity=name;
         if(!external){snprintf(key,sizeof(key),"aster:inline-module:%llu",(unsigned long long)++g->serial);identity=key;}
-        status=new_module(g,identity,name,external,options,referring,&m);if(status!=ASTER_OK)return status;
+        status=new_module(g,identity,name,external,type,options,referring,&m);if(status!=ASTER_OK)return status;
         if(!external)compile_bytes(m,source,size);
     }
     ++m->users;if(!options.preload)demand(m);
@@ -392,7 +443,7 @@ static AsterStatus prepare_module(AsterScript *s,const char *name,const char *so
 AsterStatus script_module_prepare_element(AsterScript *s,const char *name,const char *source,size_t size,bool external,
                                           ScriptModuleFetch options,ScriptModule **out)
 {
-    return prepare_module(s,name,source,size,external,options,NULL,out);
+    return prepare_module(s,name,source,size,external,SCRIPT_MODULE_JS,options,NULL,out);
 }
 AsterStatus script_module_prepare(AsterScript *s,const char *name,const char *source,size_t size,bool external,ScriptModule **out)
 {
@@ -433,12 +484,18 @@ AsterStatus script_module_submit(AsterScript *s,const char *name,const char *sou
 }
 static void dynamic_import(JSContext *ctx,const char *base,const char *request,JSValueConst attrs,JSValueConst functions[2],void *context)
 {
-    (void)attrs;AsterScript *s=context;HtmlBuffer name={0};ScriptModule *root=NULL;
+    AsterScript *s=context;HtmlBuffer name={0};ScriptModule *root=NULL;
+    int req_type=script_parse_module_type(ctx,attrs);
+    if(req_type<0){
+        JSValue error=JS_GetException(ctx);
+        JSValue result=JS_Call(ctx,functions[1],JS_UNDEFINED,1,(JSValueConst *)&error);
+        JS_FreeValue(ctx,result);JS_FreeValue(ctx,error);return;
+    }
     ScriptModule *referring=find(s,base);
     ScriptModuleFetch options={.credentials=referring && referring->credentials,
         .referrer_policy=referring?referring->referrer_policy:s->document->outgoing_policy};
     AsterStatus status=script_module_url(s,referring?html_string(&referring->base):base,request,&name);
-    if(status==ASTER_OK)status=prepare_module(s,html_string(&name),NULL,0,true,options,referring,&root);
+    if(status==ASTER_OK)status=prepare_module(s,html_string(&name),NULL,0,true,(ScriptModuleType)req_type,options,referring,&root);
     html_buffer_free(s->owner,&name);ModuleJob *job=NULL;
     if(status==ASTER_OK){job=aster_allocate(s->owner,sizeof(*job));if(!job)status=ASTER_NOMEM;}
     if(status!=ASTER_OK){script_module_release(root);script_status(ctx,status);JSValue error=JS_GetException(ctx);
