@@ -35,7 +35,9 @@ static size_t text_img_cache_budget(const AsterView *v)
 {
     if (!v || !v->graphics) return 0u;
     if (!MCU_OPTIMIZE && v->graphics->backend == ASTER_GPU) return 0u;
-    if (!MCU_OPTIMIZE && v->compositor.configured_limit == 0u &&
+    if (!MCU_OPTIMIZE &&
+        (v->compositor.configured_limit == 0u ||
+         aster_budget_tier(v->owner) != ASTER_BUDGET_TIER_DESKTOP) &&
         (!v->graphics->domain || !v->graphics->domain->acc2d_active))
         return 0u;
     size_t mem = aster_memory_stats(v->owner).limit_bytes;

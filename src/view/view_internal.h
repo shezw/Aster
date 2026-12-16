@@ -62,7 +62,7 @@ typedef struct {
     AsterNode *node;
     const CssComputed *style;
     uint32_t parent,first,last,next;
-    uint32_t positioning_parent,changed_next,sticky_slot;
+    uint32_t positioning_parent,changed_next,sticky_slot,classic_defer_slot;
     double relative_x,relative_y;
     uint32_t subtree_end;
     uint32_t paint_first,paint_next; /* Order-modified DOM traversal; layout owns these links. */
@@ -70,8 +70,10 @@ typedef struct {
     uint32_t fragment_first,fragment_last;
     uint32_t geometry_content;
     uint32_t text_run_first,text_run_last;
-    ViewNodeKind kind;
-    CssPseudo pseudo;
+    uint8_t kind,pseudo,lc_ov_flags;
+    bool ellipsis_hidden:1,raster_port:1,clip_dependent:1,linear_clip_dependent:1,document_selected:1;
+    bool disclosure_marker:1,moved_damage:1,svg_dirty:1,paragraph_updated:1,has_bounds:1,intrinsics_valid:1,through:1,has_baseline:1,inline_metrics:1,inline_box:1,laid_out:1,hit_seen:1,needs_clear:1;
+    bool lc_valid:1,lc_inner_valid:1,lc_inner_hdef:1,lc_inner_fc:1,classic_deferred:1,coords_global:1,hidden_layout_dirty:1,hidden_tree_dirty:1,deferred_card_layout:1;
     ViewBox box;
     struct ViewGridUsed *grid_used;
     double x,y,min_content,max_content,baseline,first_baseline;
@@ -86,11 +88,6 @@ typedef struct {
     CssComputed *owned_style; /* Anonymous boxes own inherited-only styles. */
     AsterDrawNode *z_draw; /* Wrapper draw node for in-place z-index reorder. */
     AsterDrawNode *static_draw; /* Wrapper draw node for --aster-item: static own box. */
-    bool ellipsis_hidden,raster_port,clip_dependent,linear_clip_dependent,document_selected;
-    bool disclosure_marker,moved_damage,svg_dirty,paragraph_updated,has_bounds,intrinsics_valid,through,has_baseline,inline_metrics,inline_box,laid_out,hit_seen,needs_clear;
-    bool lc_valid,lc_inner_valid,lc_inner_hdef,lc_inner_fc,classic_deferred,coords_global,hidden_layout_dirty,hidden_tree_dirty,deferred_card_layout;
-    uint8_t lc_ov_flags;
-    uint32_t classic_defer_slot;
     double local_x,local_y;
     double lc_width,lc_height,lc_ov_w,lc_ov_h,lc_inner_w,lc_inner_h;
 } ViewNode;
@@ -143,12 +140,12 @@ struct ViewParagraph {
     size_t anchor_count;
     size_t count;
     uint32_t parent;
+    bool empty,float_aware,vertical,coords_global;
     double x,y;
     AsterImage *paint_image;
     AsterDrawNode *paint_draw;
     uint64_t paint_generation;
     float image_x,image_y;
-    bool empty,float_aware,vertical,coords_global;
     double local_x,local_y;
 };
 enum { VIEW_DAMAGE_LIMIT=ASTER_VIEW_MAX_PRESENT_REGIONS };

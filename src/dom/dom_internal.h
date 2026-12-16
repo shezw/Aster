@@ -89,17 +89,15 @@ struct AsterNode {
     uint32_t slot_id; /* 1-based Kernel SLOT runtime index, zero when absent. */
     AsterNodeType type;
     AsterNamespace ns;
-    bool marked, selected, selection_dirty, controls_pending, attributes_initializing;
-    bool checked, checked_dirty, indeterminate, firing_submission;
     unsigned char custom_status;
     uint8_t related_input_reads; /* CSS states read here by relational or pseudo-element selectors. */
-    bool in_mutation_args; /* Temporary membership during a synchronous sibling scan. */
     uint8_t script_flags; /* Includes a conservative subtree bit for post-connection steps. */
     uint8_t subtree_flags; /* Conservative subtree bits to skip empty mutation scans. */
     uint16_t dom_flags; /* Pre-classified HTML tag flags computed once in dom_new. */
     uint16_t attr_present_mask; /* Presence bitmask for hot unprefixed lowercase attribute names. */
-    bool parser_stylesheet; /* Created as an enabled style source by the full-document parser. */
-    bool media_playing, user_interacted, internals_attached, popover_open, style_attr_dirty, slot_managed;
+    bool marked:1, selected:1, selection_dirty:1, controls_pending:1, attributes_initializing:1;
+    bool checked:1, checked_dirty:1, indeterminate:1, firing_submission:1, in_mutation_args:1;
+    bool parser_stylesheet:1, media_playing:1, user_interacted:1, internals_attached:1, popover_open:1, style_attr_dirty:1, slot_managed:1;
     AsterNode *form_owner; /* Attr: ownerElement; other nodes: Native association, including parser-only ancestors. */
     struct DomImage *image; /* Sparse image request/current decoded resource. */
     struct CanvasPaint *canvas; /* Sparse owned 2D context, independent of JS wrappers. */

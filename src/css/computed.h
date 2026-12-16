@@ -178,15 +178,15 @@ struct CssComputed {
     CssFontMetrics metrics;
     double used_line_height;
     int32_t animation_name_context;
-    bool inline_before_blockification,blockifies_children,inherits_noninherited;
-    bool inherits_visibility,inherits_pointer_events,uses_variables;
     CssMotionMask animation_inherited,animation_currentcolor,animation_active;
     CssMotionMask animation_effective_currentcolor; /* Current frame, after own/inherited effects. */
     CssMotionMask animation_important; /* Local winners, not inherited importance. */
-    CssAsterHints aster; /* Non-inherited own-element --aster-* acceleration hints. */
+    bool inline_before_blockification:1,blockifies_children:1,inherits_noninherited:1;
+    bool inherits_visibility:1,inherits_pointer_events:1,uses_variables:1;
 #if SVG_ENABLE
-    bool svg_transform_specified; /* Explicit none also overrides a template attribute. */
+    bool svg_transform_specified:1; /* Explicit none also overrides a template attribute. */
 #endif
+    CssAsterHints aster; /* Non-inherited own-element --aster-* acceleration hints. */
 };
 /* Pass NULL cascade/parent/initial to create reusable UA initial values. These
  * do not borrow stylesheet memory. Each style owns a value-table reference;
