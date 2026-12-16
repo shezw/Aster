@@ -894,6 +894,9 @@ foreach(backend cairo thorvg)
       add_test(NAME aster_numeric_form_feedback_${backend} COMMAND "${Python3_EXECUTABLE}"
         "${aster_root}/tests/modern_web/numeric_form_feedback.py" "$<TARGET_FILE:aster_view_demo>" "${aster_text_fixtures}/app" "${backend}")
       set_tests_properties(aster_numeric_form_feedback_${backend} PROPERTIES LABELS "budget-8")
+      add_test(NAME aster_web_forms_integration_${backend} COMMAND "${Python3_EXECUTABLE}"
+        "${aster_root}/tests/modern_web/web_forms_integration.py" "$<TARGET_FILE:aster_view_demo>" "${aster_text_fixtures}/app" "${backend}")
+      set_tests_properties(aster_web_forms_integration_${backend} PROPERTIES LABELS "budget-8")
       add_test(NAME aster_number_edit_wpt_${backend} COMMAND "${Python3_EXECUTABLE}"
         "${aster_root}/tests/modern_web/number_edit_wpt.py" "$<TARGET_FILE:aster_view_demo>" "${aster_text_fixtures}/app" "${backend}" "${aster_wpt_number_edit}")
       add_test(NAME aster_validity_selectors_${backend} COMMAND "${Python3_EXECUTABLE}"
