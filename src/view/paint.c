@@ -545,7 +545,12 @@ static AsterStatus video_content(AsterView *v,ViewNode *n,AsterDrawNode *parent)
     uint32_t vw=0,vh=0;
     bool hole_punch=false;
     bool attached=aster_media_video_query(v->owner,n->node,&vw,&vh,&hole_punch);
-    if(!attached)return view_media_video_controls(n->node)?view_media_video_controls_paint(v,n,parent,false):ASTER_OK;
+    if(!attached){
+        AsterStatus status=dom_image_has_content(n->node)?image_pixels(v,n,parent,dom_image_bitmap(n->node),false):ASTER_OK;
+        if(status==ASTER_OK && view_media_video_controls(n->node))
+            status=view_media_video_controls_paint(v,n,parent,false);
+        return status;
+    }
 
     double x=n->x+n->box.border[VIEW_LEFT]+n->box.padding[VIEW_LEFT];
     double y=n->y+n->box.border[VIEW_TOP]+n->box.padding[VIEW_TOP];
@@ -707,7 +712,10 @@ static AsterStatus video_content(AsterView *v,ViewNode *n,AsterDrawNode *parent)
             status=view_media_video_controls_paint(v,n,parent,true);
         return status;
     }
-    return view_media_video_controls(n->node)?view_media_video_controls_paint(v,n,parent,false):ASTER_OK;
+    AsterStatus status=dom_image_has_content(n->node)?image_pixels(v,n,parent,dom_image_bitmap(n->node),false):ASTER_OK;
+    if(status==ASTER_OK && view_media_video_controls(n->node))
+        status=view_media_video_controls_paint(v,n,parent,false);
+    return status;
 }
 static AsterStatus image_content(AsterView *v,ViewNode *n,AsterDrawNode *parent)
 {

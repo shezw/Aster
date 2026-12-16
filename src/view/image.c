@@ -68,7 +68,13 @@ static AsterStatus natural_size(AsterView *v,ViewNode *n,double basis,double *w,
     if(dom_is(n->node,"video")){
         uint32_t vw=0,vh=0;
         if(aster_media_video_query(v->owner,n->node,&vw,&vh,NULL) && vw && vh){*w=vw;*h=vh;}
-        else {*w=300;*h=150;}
+        else if(dom_image_has_content(n->node)){
+            AsterImageSize psize=aster_bitmap_natural_size(dom_image_bitmap(n->node));
+            if(psize.width && psize.height){
+                *w=dom_image_css_length(n->node,psize.width);
+                *h=dom_image_css_length(n->node,psize.height);
+            }else{*w=300;*h=150;}
+        }else {*w=300;*h=150;}
         *ratio=*h>0?*w / *h:0;
         return ASTER_OK;
     }

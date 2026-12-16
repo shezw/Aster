@@ -186,7 +186,9 @@ static AsterStatus commit(AsterNode *n,size_t i,DomAttribute replacement)
     attr_refresh_mask(n);
     const char *rname=html_string(&replacement.name);
     if(df & DOM_TAG_INPUT)status=dom_edit_attribute(n,replacement.ns,rname,type);
-    if(status==ASTER_OK && ((df & (DOM_TAG_IMG | DOM_TAG_INPUT)) || (n->ns==ASTER_NS_HTML && n->name.length==6 && !memcmp(html_string(&n->name),"source",6))))
+    if(status==ASTER_OK && ((df & (DOM_TAG_IMG | DOM_TAG_INPUT)) ||
+        (n->ns==ASTER_NS_HTML && ((n->name.length==6 && !memcmp(html_string(&n->name),"source",6)) ||
+                                  (n->name.length==5 && !memcmp(html_string(&n->name),"video",5))))))
         status=dom_image_attribute(n,replacement.ns,rname,type==DOM_INPUT_IMAGE);
     if(status==ASTER_OK && added && (df & DOM_TAG_DETAILS))status=details_toggle(n,&replacement,true);
     if(status!=ASTER_OK){n->attributes[i]=previous;if(added)--n->attribute_count;attr_refresh_mask(n);return status;}
