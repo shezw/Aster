@@ -32,7 +32,7 @@ static bool propagated(const AsterView *v,uint32_t i)
 bool view_clips(const AsterView *v,uint32_t i,unsigned axis)
 {
     return i && v->nodes[i].kind!=VIEW_INLINE && v->nodes[i].kind!=VIEW_TEXT &&
-        !propagated(v,i) && (v->nodes[i].control || view_contains_paint(&v->nodes[i]) || !keyword(&v->nodes[i],axis,"visible"));
+        !propagated(v,i) && ((v->nodes[i].control && !view_range(v->nodes[i].node)) || view_contains_paint(&v->nodes[i]) || !keyword(&v->nodes[i],axis,"visible"));
 }
 bool view_user_scrollable(const AsterView *v,uint32_t i,unsigned axis)
 {

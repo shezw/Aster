@@ -54,6 +54,7 @@ AsterStatus view_number_step(AsterView *,AsterNode *,int,bool);
 enum { VIEW_RANGE_THUMB_SIZE = 16 };
 bool view_range(const AsterNode *);
 bool view_range_usable(AsterView *,AsterNode *);
+AsterRect view_range_bounds(const ViewNode *,AsterRect);
 AsterStatus view_range_paint(AsterView *,ViewNode *,AsterDrawNode *);
 AsterStatus view_range_point(AsterView *,AsterNode *,const AsterInput *,bool begin);
 AsterStatus view_range_key(AsterView *,AsterNode *,const AsterInput *);
