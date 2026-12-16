@@ -470,7 +470,8 @@ int script_window_init(AsterScript *s)
         JS_NewCFunction(ctx,fill_random,"fillRandom",1),script_timing_bindings(s),
         JS_NewCFunction(ctx,open_target,"openTarget",3),
         JS_NewCFunction(ctx,window_relation,"windowRelation",2),JS_NewCFunction(ctx,bind_screen,"bindScreen",2),
-        JS_NewCFunction(ctx,bind_visual_viewport,"bindViewport",2)};
+        JS_NewCFunction(ctx,bind_visual_viewport,"bindViewport",2),
+        JS_NewCFunction(ctx,script_task_bridge,"taskBridge",4)};
     int count=(int)(sizeof(args)/sizeof(args[0]));bool failed=JS_IsException(init);
     for(int i=0;i<count;++i)failed|=JS_IsException(args[i]);
     JSValue result=failed?JS_EXCEPTION:JS_Call(ctx,init,JS_UNDEFINED,count,args);

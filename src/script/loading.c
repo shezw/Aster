@@ -85,7 +85,7 @@ static void free_source(ScriptSource *source)
 static void report(Aster *,AsterStatus);
 static bool ready_to_complete(AsterScript *s)
 {
-    return s->document_finished && !s->async_scripts && !s->executing_async && !s->ordered &&
+    return s->document_finished && !s->pending_script_finish && !s->async_scripts && !s->executing_async && !s->ordered &&
         !s->draining_ordered && !s->document->pending_images && !s->playback_delays &&
         !css_document_resources_pending(s->document,false) && s->document->ready_state!=2;
 }
@@ -138,8 +138,9 @@ static void log_source_failure(ScriptSource *source,const char *resource)
                        (int)(length>240?240:length),path,status);
     if(count>0)script_log(source->script,true,text,strlen(text));
 }
-static AsterStatus execute(ScriptSource *source,AsterHTMLParser *parser)
+static AsterStatus execute_ex(ScriptSource *source,AsterHTMLParser *parser,bool *out_yielded)
 {
+    if (out_yielded) *out_yielded=false;
     AsterScript *s=source->script;
     /* HTML: abort when the node left its preparation-time document. */
     if (source->node->document!=s->document) return ASTER_OK;
@@ -173,8 +174,17 @@ static AsterStatus execute(ScriptSource *source,AsterHTMLParser *parser)
                     html_string(&source->name),source->bytecode,source->muted,source->line_offset,source->column_offset);
     s->document->current_script=previous_node; s->parser=previous_parser;
     if (!s->executing && !s->owner->closed) {
-        AsterStatus jobs=aster_script_checkpoint(s);
+        AsterStatus jobs=(!parser && out_yielded && s->owner->turn_ctx)
+            ? script_checkpoint_turn(s) : aster_script_checkpoint(s);
         if (jobs!=ASTER_OK && jobs!=ASTER_INVALID) status=jobs;
+        if (!parser && out_yielded && aster_turn_yielded(s->owner)) {
+            /* Microtask checkpoint yielded mid-turn: hold the source so its
+             * load/error event fires strictly after microtasks finish. */
+            s->pending_script_finish=source;
+            s->pending_script_failed=status!=ASTER_OK && status!=ASTER_INVALID;
+            *out_yielded=true;
+            return ASTER_OK;
+        }
     }
     if (!s->owner->closed) {
         /* Script syntax/link/runtime errors are reported execution errors,
@@ -189,36 +199,71 @@ static AsterStatus execute(ScriptSource *source,AsterHTMLParser *parser)
     /* JS exceptions are reported and do not abort document construction. */
     return status==ASTER_INVALID ? ASTER_OK : status;
 }
+static AsterStatus execute(ScriptSource *source,AsterHTMLParser *parser)
+{
+    return execute_ex(source,parser,NULL);
+}
 static void report(Aster *a,AsterStatus status)
 {if(a->task_error==ASTER_OK && status!=ASTER_OK && status!=ASTER_CLOSED && status!=ASTER_CANCELLED)a->task_error=status;}
 static void unlink_source(ScriptSource **slot,ScriptSource *source)
 {while(*slot && *slot!=source)slot=&(*slot)->next;if(*slot)*slot=source->next;}
 static AsterStatus drain_deferred(AsterScript *s);
 static AsterStatus resource_progress(void *opaque);
+static void resume_loading(Aster *owner,void *opaque)
+{
+    AsterScript *s=opaque;
+    if (!owner->closed) report(owner,resource_progress(s));
+}
+static void schedule_loading_resume(AsterScript *s)
+{
+    if (!s->owner->closed && !s->loading_resume.queued_in)
+        (void)aster_defer(s->owner,&s->loading_resume,resume_loading,s);
+}
+static AsterStatus flush_pending_finish(AsterScript *s)
+{
+    ScriptSource *source=s->pending_script_finish;
+    if (!source) return ASTER_OK;
+    bool failed=s->pending_script_failed;
+    s->pending_script_finish=NULL;
+    s->pending_script_failed=false;
+    if (!s->owner->closed) {
+        if (failed && (source->external || source->module))
+            aster_script_dispatch_event(s,source->node,"error",false,false,NULL);
+        else if (source->external)
+            aster_script_dispatch_event(s,source->node,"load",false,false,NULL);
+    }
+    free_source(source);
+    return s->owner->closed ? ASTER_CLOSED : ASTER_OK;
+}
 static void async_ready(Aster *a,void *opaque)
 {
     ScriptSource *source=opaque; AsterScript *s=source->script;source->task=0;
     unlink_source(&s->async_scripts,source);
     bool previous=s->executing_async;s->executing_async=true;
-    report(a,execute(source,NULL));free_source(source);
+    bool yielded=false;
+    report(a,execute_ex(source,NULL,&yielded));
+    if (!yielded) free_source(source);
     s->executing_async=previous;
-    if (!s->owner->closed) report(a,complete(s));
+    if (!s->owner->closed && !yielded) report(a,complete(s));
 }
 static AsterStatus schedule_ordered(AsterScript *s);
 static void run_ordered(Aster *owner,void *context)
 {
     ScriptSource *source=context;AsterScript *s=source->script;
     source->task=0;s->draining_ordered=true;
-    /* Drain already-ready entries in this task. Detach before user code so
-     * closing the document cannot cancel the entry currently executing. */
-    while (!owner->closed && s->ordered && s->ordered->ready) {
+    /* Drain already-ready entries in this task, yielding between scripts when
+     * a host turn budget is exhausted so input and rendering stay responsive. */
+    while (!owner->closed && !s->pending_script_finish && s->ordered && s->ordered->ready) {
         source=s->ordered;s->ordered=source->next;
         if(!s->ordered)s->ordered_tail=NULL;
-        AsterStatus status=execute(source,NULL);free_source(source);report(owner,status);
-        if(status!=ASTER_OK)break;
+        bool yielded=false;
+        AsterStatus status=execute_ex(source,NULL,&yielded);
+        if (!yielded) free_source(source);
+        report(owner,status);
+        if(status!=ASTER_OK || yielded || aster_turn_budget_exhausted(owner))break;
     }
     s->draining_ordered=false;
-    if(!owner->closed){report(owner,schedule_ordered(s));report(owner,complete(s));}
+    if(!owner->closed && !s->pending_script_finish){report(owner,schedule_ordered(s));report(owner,complete(s));}
 }
 static AsterStatus schedule_ordered(AsterScript *s)
 {
@@ -447,25 +492,43 @@ static AsterStatus prepare(void *opaque,AsterHTMLParser *parser,AsterNode *node)
 }
 static AsterStatus drain_deferred(AsterScript *s)
 {
-    if(!s->parsing_finished || s->draining_scripts || s->document_finished)return ASTER_OK;
+    if(!s->parsing_finished || s->draining_scripts || s->document_finished || s->pending_script_finish)return ASTER_OK;
     s->draining_scripts=true;AsterStatus status=ASTER_OK;
+    bool ran_any=false;
     while (s->deferred && s->deferred->ready && !css_document_resources_pending(s->document,true) && status==ASTER_OK) {
         ScriptSource *source=s->deferred; s->deferred=source->next;
         if (!s->deferred) s->deferred_tail=NULL;
-        status=execute(source,NULL); free_source(source);
+        bool yielded=false;
+        status=execute_ex(source,NULL,&yielded);
+        ran_any=true;
+        if (yielded) {
+            s->draining_scripts=false;
+            return ASTER_OK;
+        }
+        free_source(source);
+        if (status==ASTER_OK && s->deferred && s->deferred->ready && aster_turn_budget_exhausted(s->owner)) {
+            schedule_loading_resume(s);
+            s->draining_scripts=false;
+            return ASTER_OK;
+        }
     }
     if (status!=ASTER_OK || s->deferred){s->draining_scripts=false;return status;}
+    if (ran_any && aster_turn_budget_exhausted(s->owner)) {
+        schedule_loading_resume(s);
+        s->draining_scripts=false;
+        return ASTER_OK;
+    }
     script_navigation_phase(s,NAV_DCL_START);
     status=aster_script_dispatch_event(s,s->document->root,"DOMContentLoaded",true,false,NULL);
     script_navigation_phase(s,NAV_DCL_END);
     s->document_finished=true;
     if (status==ASTER_OK) {
-        AsterStatus jobs=aster_script_checkpoint(s);
+        AsterStatus jobs=s->owner->turn_ctx ? script_checkpoint_turn(s) : aster_script_checkpoint(s);
         if (jobs!=ASTER_OK && jobs!=ASTER_INVALID) status=jobs;
     }
     /* Give already queued script tasks their turn before attempting load.
      * If any resources still delay it, their completion wakes the same path. */
-    if (status==ASTER_OK) status=schedule_complete(s);
+    if (status==ASTER_OK && !aster_turn_yielded(s->owner)) status=schedule_complete(s);
     s->draining_scripts=false;
     return status;
 }
@@ -481,6 +544,8 @@ static AsterStatus finish(void *opaque,AsterHTMLParser *parser)
 static void cancel_sources(void *opaque)
 {
     AsterScript *s=opaque;aster_timer_cancel(s->owner,s->load_task);s->load_task=0;
+    aster_deferred_cancel(s->owner,&s->loading_resume);
+    if (s->pending_script_finish) { free_source(s->pending_script_finish); s->pending_script_finish=NULL; s->pending_script_failed=false; }
     while(s->blocking_scripts)html_parser_abort_script(s->blocking_scripts->parser);
     while(s->deferred){ScriptSource *source=s->deferred;s->deferred=source->next;free_source(source);}
     s->deferred_tail=NULL;
@@ -499,17 +564,33 @@ static void refresh_modules(ScriptSource *source)
 static AsterStatus resource_progress(void *opaque)
 {
     AsterScript *s=opaque;AsterStatus status=css_document_resources_update(s->document);
-    if(status!=ASTER_OK || s->executing || s->loading_progress)return status;
+    if(status!=ASTER_OK || s->executing || s->loading_progress || s->checkpoint_pending)return status;
     s->loading_progress=true;
+    if (s->pending_script_finish) {
+        status=flush_pending_finish(s);
+        if (status!=ASTER_OK) { s->loading_progress=false; return status; }
+        if (aster_turn_budget_exhausted(s->owner)) {
+            schedule_loading_resume(s);
+            s->loading_progress=false;
+            return ASTER_OK;
+        }
+    }
     refresh_modules(s->deferred);refresh_modules(s->async_scripts);refresh_modules(s->ordered);
     status=schedule_ordered(s);
-    while(status==ASTER_OK){ScriptSource *source=s->async_scripts;
+    while(status==ASTER_OK && !s->pending_script_finish){ScriptSource *source=s->async_scripts;
         while(source && (!source->module_record || !source->ready || source->task))source=source->next;
-        if(!source || s->owner->closed)break;async_ready(s->owner,source);}
-    while(status==ASTER_OK && s->blocking_scripts && s->blocking_scripts->ready && !css_document_resources_pending(s->document,true))
+        if(!source || s->owner->closed)break;
+        if (aster_turn_budget_exhausted(s->owner)) { schedule_loading_resume(s); break; }
+        async_ready(s->owner,source);
+        if (aster_turn_budget_exhausted(s->owner)) { schedule_loading_resume(s); break; }
+    }
+    while(status==ASTER_OK && !s->pending_script_finish && s->blocking_scripts && s->blocking_scripts->ready && !css_document_resources_pending(s->document,true)){
+        if (aster_turn_budget_exhausted(s->owner)) { schedule_loading_resume(s); break; }
         status=html_parser_resume_script(s->blocking_scripts->parser);
-    if(status==ASTER_OK)status=drain_deferred(s);
-    if(status==ASTER_OK)status=complete(s);
+    }
+    if(status==ASTER_OK && !s->pending_script_finish && !aster_turn_budget_exhausted(s->owner))status=drain_deferred(s);
+    else if(status==ASTER_OK && !s->pending_script_finish && s->parsing_finished && !s->document_finished)schedule_loading_resume(s);
+    if(status==ASTER_OK && !s->pending_script_finish)status=complete(s);
     s->loading_progress=false;return status;
 }
 /* Unsupported typed modules must not occupy the JavaScript module-map entry.

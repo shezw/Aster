@@ -159,6 +159,17 @@ struct AsterScript {
     bool hotpath_enabled;
     AsterHotpathStats hotpath;
     struct AsterSlotRuntime *slot;
+    /* Unthrottled MessagePort/BroadcastChannel macrotasks & C11 idle queue. */
+    struct ScriptPortTask *port_tasks, *port_tasks_tail;
+    AsterDeferred port_deferred;
+    struct ScriptIdleTask *idle_tasks, *idle_tasks_tail;
+    uint32_t next_idle_id, active_idle_token;
+    uint64_t active_idle_deadline_ns;
+    bool in_idle_callback;
+    /* Yieldable script queue continuation & deferred post-microtask load event. */
+    ScriptSource *pending_script_finish;
+    bool pending_script_failed;
+    AsterDeferred loading_resume;
 };
 JSValue script_wrap(AsterScript *, AsterNode *);
 JSValue script_wrap_pending(AsterScript *,AsterNode *);
@@ -195,6 +206,9 @@ AsterStatus script_resize_deliver(AsterScript *,size_t *,bool *);
 uint64_t script_resize_delay(AsterScript *);
 AsterStatus script_drain_jobs(AsterScript *);
 AsterStatus script_checkpoint_turn(AsterScript *);
+AsterStatus script_idle_pump(void *, size_t *, uint64_t, bool);
+uint64_t script_idle_delay(void *, bool *);
+JSValue script_task_bridge(JSContext *, JSValueConst, int, JSValueConst *);
 AsterStatus script_sync(AsterScript *);
 void script_binding_changed(void *);
 void script_safepoint(AsterScript *);

@@ -197,7 +197,7 @@ static void close_script(void *opaque) { aster_script_destroy(opaque); }
 static bool checkpoint_pending(void *opaque)
 {
     AsterScript *s=opaque;
-    return s && (s->checkpoint_pending || JS_IsJobPending(s->runtime) ||
+    return s && (s->checkpoint_pending || s->pending_script_finish || JS_IsJobPending(s->runtime) ||
                  s->custom_head || s->widgets_ready || s->scroll_ready);
 }
 static AsterStatus checkpoint(void *opaque)
@@ -294,6 +294,7 @@ AsterStatus aster_script_create(AsterDocument *d,const AsterScriptConfig *config
     d->selection_changed=script_selection_changed;
     script_loading_init(s);
     a->script_checkpoint=checkpoint;a->script_checkpoint_pending=checkpoint_pending;a->script_frame=script_frame_pump;a->script_frame_delay=script_frame_delay;a->script_activity=script_frame_activity;
+    a->script_idle=script_idle_pump;a->script_idle_delay=script_idle_delay;
     d->script_secure_context=script_secure_context;d->script_resource_timing=script_record_resource;
     d->script_navigation_timing=script_record_navigation;
     *out=s; return ASTER_OK;
@@ -687,6 +688,7 @@ AsterStatus aster_script_destroy(AsterScript *s)
     d->script_navigation_timing=NULL;d->script_resource_timing=NULL;d->script_secure_context=NULL;d->script=NULL; d->script_element=NULL; d->script_finish=NULL;d->script_abort=NULL; a->script=NULL; a->script_close=NULL; a->script_regexp_guard=NULL;
     css_document_scripting_changed(d);
     a->script_checkpoint=NULL;a->script_checkpoint_pending=NULL;a->script_frame=NULL;a->script_frame_delay=NULL;a->script_activity=NULL;
+    a->script_idle=NULL;a->script_idle_delay=NULL;
     a->rendering=false;a->render_phase=0;
     aster_free(a,s); aster_document_collect(d);
     return ASTER_OK;
