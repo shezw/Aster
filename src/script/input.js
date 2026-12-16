@@ -97,13 +97,17 @@
     for(const [ctor,constants] of [[KeyboardEvent,{DOM_KEY_LOCATION_STANDARD:0,DOM_KEY_LOCATION_LEFT:1,DOM_KEY_LOCATION_RIGHT:2,DOM_KEY_LOCATION_NUMPAD:3}],
         [WheelEvent,{DOM_DELTA_PIXEL:0,DOM_DELTA_LINE:1,DOM_DELTA_PAGE:2}]])for(const [key,value] of Object.entries(constants))
         for(const object of [ctor,ctor.prototype])Object.defineProperty(object,key,{value,enumerable:true});
-    Object.defineProperty(NativeHTML.prototype,'focus',{configurable:true,writable:true,enumerable:true,value:({focus(options={}){
+    const focusFn=({focus(options={}){
         focus(this,-1);if(options!=null&&typeof options!=='object'&&typeof options!=='function')throw new TypeError('FocusOptions required');
         const visible=options==null?undefined:options.focusVisible,prevent=options==null?false:options.preventScroll;
         focus(this,0,!!prevent,visible===undefined?-1:!!visible?1:0);
-    }}).focus});
-    Object.defineProperty(NativeHTML.prototype,'blur',{configurable:true,writable:true,enumerable:true,value:({blur(){focus(this,1);}}).blur});
-    Object.defineProperty(NativeHTML.prototype,'tabIndex',{configurable:true,enumerable:true,get(){return focus(this,4);},set(value){focus(this,5,long(value));}});
+    }}).focus;
+    const blurFn=({blur(){focus(this,1);}}).blur;
+    for(const proto of [NativeHTML.prototype,SVGElement.prototype]){
+        Object.defineProperty(proto,'focus',{configurable:true,writable:true,enumerable:true,value:focusFn});
+        Object.defineProperty(proto,'blur',{configurable:true,writable:true,enumerable:true,value:blurFn});
+        Object.defineProperty(proto,'tabIndex',{configurable:true,enumerable:true,get(){return focus(this,4);},set(value){focus(this,5,long(value));}});
+    }
     for(const prototype of [NativeDocument.prototype,ShadowRoot.prototype]) Object.defineProperty(prototype,'activeElement',{configurable:true,enumerable:true,get(){return focus(this,2);}});
     Object.defineProperty(NativeDocument.prototype,'hasFocus',{configurable:true,writable:true,enumerable:true,value:({hasFocus(){return focus(this,3);}}).hasFocus});
     Object.defineProperty(NativeDocument.prototype,'createEvent',{configurable:true,writable:true,enumerable:true,value:({createEvent(interfaceName){
@@ -129,7 +133,7 @@
     }}).createEvent});
     for(const all of [false,true]){const name=all?'elementsFromPoint':'elementFromPoint';const method=({[name](x,y){
         focus(this,-2);if(arguments.length<2)throw new TypeError('Two coordinates required');return hit(this,number(x),number(y),all);
-    }})[name];Object.defineProperty(NativeDocument.prototype,name,{value:method,writable:true,configurable:true,enumerable:true});}
+    }})[name];for(const proto of [NativeDocument.prototype,ShadowRoot.prototype])Object.defineProperty(proto,name,{value:method,writable:true,configurable:true,enumerable:true});}
     for(const [name,mode] of [['hasPointerCapture',0],['setPointerCapture',1],['releasePointerCapture',2]]){
         const method=({[name](id){capture(this,0,3);if(!arguments.length)throw new TypeError('Pointer id required');return capture(this,long(id),mode);}})[name];
         Object.defineProperty(NativeElement.prototype,name,{value:method,writable:true,configurable:true,enumerable:true});

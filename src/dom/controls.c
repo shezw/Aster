@@ -58,7 +58,7 @@ AsterStatus dom_controls_flush(AsterDocument *d)
     d->updating_controls=true; AsterStatus status=ASTER_OK;
     for (AsterNode *select=d->nodes;select;select=select->all_next) if (dom_is(select,"select") && select->controls_pending) {
         select->controls_pending=false; AsterNode *option=dom_select_item(select,(uint32_t)dom_select_index(select));
-        AsterNode *root=select; while (root->parent) root=root->parent;
+        AsterNode *root=dom_tree_root(select,true);
         if (has(select,"multiple") || root!=d->root) continue;
         for (AsterNode *n=select->first;n;n=next(n,select)) if (dom_is(n,"selectedcontent") && content_select(n)==select) {
             status=update_content(n,option);
@@ -121,4 +121,4 @@ bool dom_default_focus(const AsterNode *n)
     return false;
 }
 int32_t dom_tab_index(const AsterNode *n)
-{ int32_t result;if(dom_tab_attribute(n,&result))return result;return dom_default_focus(n)?0:-1; }
+{ int32_t result;if(dom_tab_attribute(n,&result))return result;return dom_default_focus(n)||dom_editing_host(n)?0:-1; }

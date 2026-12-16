@@ -1237,6 +1237,7 @@ done:
     if(status==ASTER_OK && v->fragment_geometry_changed)status=view_fragment_adjust(v);
     if(status!=ASTER_OK)v->dirty=true;
     v->busy=false; --a->callback_depth; if (a->closed) aster_close(a);
+    else if (status==ASTER_OK && v->focus) view_focus_fixup(v);
     return status;
 }
 AsterStatus aster_view_render(AsterView *v,AsterDrawTarget target)

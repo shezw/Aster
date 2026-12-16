@@ -157,7 +157,7 @@ AsterStatus view_ui_event(AsterView *v,AsterNode *node,const char *type,const Do
     if(cancelled)*cancelled=false;if(v->owner->closed)return ASTER_CLOSED;
     if(!v->document->script_ui_event){
         if(!node||strcmp(type,"click"))return ASTER_OK;
-        for(AsterNode *p=node;p;p=p->parent)if(dom_activation_kind(p)){
+        for(AsterNode *p=node;p;p=dom_flat_parent(p))if(dom_activation_kind(p)){
             if(dom_is(p,"label")){AsterNode *control=dom_label_control(p);if(control){AsterStatus status=view_focus(v,control,false,-1);if(status!=ASTER_OK)return status;}}
             break;
         }
@@ -259,14 +259,14 @@ static AsterStatus boundary(AsterView *v,ViewPointer *p,AsterNode *node,const As
     }
     if(p->hover==node)return ASTER_OK;
     AsterNode *old[258],*next[258];size_t a=0,b=0;AsterStatus status=ASTER_OK;
-    for(AsterNode *n=p->hover;n&&n->type==ASTER_NODE_ELEMENT;n=n->parent){if(a==258){status=ASTER_LIMIT;break;}(void)aster_node_retain(n);old[a++]=n;}
-    for(AsterNode *n=node;n&&n->type==ASTER_NODE_ELEMENT;n=n->parent){if(b==258){status=ASTER_LIMIT;break;}(void)aster_node_retain(n);next[b++]=n;}
+    for(AsterNode *n=p->hover;n;n=n->parent?n->parent:dom_shadow_host(n)){if(n->type!=ASTER_NODE_ELEMENT)continue;if(a==258){status=ASTER_LIMIT;break;}(void)aster_node_retain(n);old[a++]=n;}
+    for(AsterNode *n=node;n;n=n->parent?n->parent:dom_shadow_host(n)){if(n->type!=ASTER_NODE_ELEMENT)continue;if(b==258){status=ASTER_LIMIT;break;}(void)aster_node_retain(n);next[b++]=n;}
     if(status==ASTER_OK){view_state_assign(v,&p->hover,node,ASTER_STATE_HOVER);status=boundary_kind(v,p,old,a,next,b,e,false);}
     if(status==ASTER_OK&&p->primary)status=boundary_kind(v,p,old,a,next,b,e,true);
     for(size_t i=0;i<a;++i)aster_node_release(old[i]);for(size_t i=0;i<b;++i)aster_node_release(next[i]);return status;
 }
 static AsterNode *common(AsterNode *a,AsterNode *b)
-{ for(AsterNode *n=a;n;n=n->parent)if(view_ancestor(n,b))return n;return NULL; }
+{ for(AsterNode *n=a;n;n=n->parent?n->parent:dom_shadow_host(n))if(view_ancestor(n,b))return n;return NULL; }
 void view_hit_geometry_changed(AsterView *v)
 {
     ++v->document->intersection_generation;
@@ -293,7 +293,7 @@ AsterStatus view_refresh_hover(AsterView *v,bool *changed)
     return boundary(v,p,target,&event);
 }
 static bool disabled_target(AsterNode *node)
-{ for(;node;node=node->parent)if(view_disabled(node))return true;return false; }
+{ for(;node;node=dom_flat_parent(node))if(view_disabled(node))return true;return false; }
 static AsterStatus begin_pan(AsterView *v,ViewPointer *p,AsterNode *target,AsterNode *container,const AsterInput *e)
 {
     p->pan.claimed=true;
@@ -467,7 +467,16 @@ static AsterStatus pointer(AsterView *v,const AsterInput *e)
         if(status==ASTER_OK&&target&&p->primary&&!p->suppress_mouse&&!disabled_target(target)){
             cancelled=false;status=emit(v,p,target,NULL,e,"mousedown",DOM_UI_MOUSE,true,true,&cancelled);
             if(status==ASTER_OK&&!cancelled&&e->button==0){
-                status=aster_view_update(v);AsterNode *focus=target;while(focus&&!view_focusable(v,focus))focus=focus->parent;
+                status=aster_view_update(v);
+                AsterNode *focus=target;
+                while(focus){
+                    if(focus->shadow && focus->shadow->delegates_focus && !dom_shadow_host(focus)){
+                        AsterNode *delegated=view_focus_delegate(v,focus);
+                        if(delegated){focus=delegated;break;}
+                    }
+                    if(view_focusable(v,focus))break;
+                    focus=dom_flat_parent(focus);
+                }
                 if(status==ASTER_OK)status=view_focus(v,focus,true,-1);
                 if(status==ASTER_OK&&focus==target&&v->focus==target&&dom_edit_text_field(target)){
                     int spin=p->type==ASTER_POINTER_MOUSE && !previous_buttons?view_spin_hit(v,target,e->x,e->y):0;
@@ -548,25 +557,20 @@ static AsterStatus pointer(AsterView *v,const AsterInput *e)
             if(status==ASTER_OK&&!cancelled&&!p->select_blocked&&(was_open||view_select_popup_target(v)!=click)&&(p->primary||view_select_list(click)))status=view_select_click(v,click,e);
             if(status==ASTER_OK&&!cancelled&&!had_media_drag&&p->primary&&(view_media_audio(click)||view_media_video_controls(click)))status=view_media_control_click(v,click,e);
             if(status==ASTER_OK&&!cancelled){
-                AsterNode *invoker=NULL;
-                for(AsterNode *c=click;c;c=c->parent){
+                AsterNode *invoker=NULL,*ptarget=NULL;
+                for(AsterNode *c=click;c;c=dom_flat_parent(c)){
                     if(dom_is(c,"button") || (dom_is(c,"input") && dom_input_type(c)>=DOM_INPUT_SUBMIT && dom_input_type(c)<=DOM_INPUT_BUTTON)){
-                        if(aster_node_attribute(c,"popovertarget",NULL).length){invoker=c;break;}
+                        ptarget=dom_popover_target_get(c,true);
+                        if(ptarget){invoker=c;break;}
                     }
                 }
                 if(invoker){
-                    AsterStringView id=aster_node_attribute(invoker,"popovertarget",NULL);
-                    AsterNode *scope=dom_tree_root(invoker,false),*ptarget=NULL;
-                    for(AsterNode *n=scope;n;n=dom_subtree_next(n,scope)){
-                        AsterStringView nid=aster_node_attribute(n,"id",NULL);
-                        if(nid.length==id.length && !memcmp(nid.data,id.data,id.length)){ptarget=n;break;}
-                    }
-                    if(ptarget && dom_popover_state(ptarget)!=DOM_POPOVER_NONE){
+                    if(dom_popover_state(ptarget)!=DOM_POPOVER_NONE){
                         AsterStringView act=aster_node_attribute(invoker,"popovertargetaction",NULL);
                         int force=-1;
                         if(act.length==4 && !memcmp(act.data,"show",4))force=1;
                         else if(act.length==4 && !memcmp(act.data,"hide",4))force=0;
-                        status=dom_popover_toggle(ptarget,force,NULL);
+                        status=dom_popover_toggle_source(ptarget,force,invoker,NULL);
                     }
                 }else if(v->document->popovers){
                     status=dom_popover_light_dismiss(v->document,click);

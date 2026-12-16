@@ -61,7 +61,7 @@ static bool contains(AsterView *v,uint32_t index,uint32_t target,double client_x
     if(!hits_fragment(v,index,client_x,client_y))return false;
     if(!css_computed_keyword(item->style,CSS_VISIBILITY,"visible") ||
        css_computed_keyword(item->style,CSS_POINTER_EVENTS,"none") || !clips(v,index,client_x,client_y))return false;
-    for(const AsterNode *p=element->node;p;p=p->parent){
+    for(const AsterNode *p=element->node;p;p=p->parent?p->parent:dom_shadow_host(p)){
         bool inert=false;
         if(p->ns==ASTER_NS_HTML)aster_node_attribute(p,"inert",&inert);
         if(inert)return false;

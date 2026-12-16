@@ -159,7 +159,6 @@
         Object.defineProperty(proto,name,{configurable:true,enumerable:true,get(){native(this,kind,-1);return boolean?has.call(this,attribute):get.call(this,attribute)||'';},set(v){native(this,kind,-1);if(boolean){if(v)set.call(this,attribute,'');else remove.call(this,attribute);}else set.call(this,attribute,str(v));}});
     }
     Object.defineProperty(HTMLButtonElement.prototype,'type',{configurable:true,enumerable:true,get(){return native(this,4,23);},set(v){native(this,4,-1);set.call(this,'type',str(v));}});
-    const popoverTargetRefs = new WeakMap();
     for (const [kind, proto] of [[4, HTMLButtonElement.prototype], [0, HTMLInputElement.prototype]]) {
         Object.defineProperty(proto, 'popoverTargetAction', {
             configurable: true, enumerable: true,
@@ -173,19 +172,13 @@
         Object.defineProperty(proto, 'popoverTargetElement', {
             configurable: true, enumerable: true,
             get() {
-                native(this, kind, -1);
-                const explicit = popoverTargetRefs.get(this);
-                if (explicit !== undefined) return explicit;
-                const id = get.call(this, 'popovertarget');
-                if (!id) return null;
-                const root = this.getRootNode();
-                return root && typeof root.getElementById === 'function' ? root.getElementById(id) : null;
+                return native(this, kind, 40);
             },
             set(v) {
                 native(this, kind, -1);
-                if (v === null) { popoverTargetRefs.delete(this); remove.call(this, 'popovertarget'); return; }
+                if (v === null) { native(this, kind, 41, null); remove.call(this, 'popovertarget'); return; }
                 if (!(v instanceof Element)) throw new TypeError('Expected an Element or null');
-                popoverTargetRefs.set(this, v);
+                native(this, kind, 41, v);
                 if (v.id) set.call(this, 'popovertarget', v.id);
             }
         });

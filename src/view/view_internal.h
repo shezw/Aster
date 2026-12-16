@@ -372,6 +372,8 @@ AsterStatus view_fragment_adjust(AsterView *);
 void view_fragment_cancel(AsterView *);
 AsterStatus view_dialog_focus(void *,AsterNode *);
 AsterStatus view_focus(void *,AsterNode *,bool,int);
+AsterNode *view_focus_delegate(AsterView *,AsterNode *);
+void view_focus_fixup(AsterView *);
 AsterStatus view_focus_move(AsterView *,bool backwards);
 AsterStatus view_focus_spatial(AsterView *,AsterFocusDirection dir,bool *moved);
 void view_ime_notify(AsterView *);

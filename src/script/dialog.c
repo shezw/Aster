@@ -62,11 +62,33 @@ static JSValue popover_set(JSContext *ctx,JSValueConst self,JSValueConst value)
     AsterStatus status=aster_node_set_attribute(n,"popover",s,len);
     JS_FreeCString(ctx,s);return script_status(ctx,status);
 }
+static int read_popover_source(JSContext *ctx,JSValueConst opts,AsterNode **out)
+{
+    *out=NULL;
+    if(!JS_IsObject(opts))return 0;
+    JSValue s=JS_GetPropertyStr(ctx,opts,"source");
+    if(JS_IsException(s))return -1;
+    if(!JS_IsUndefined(s) && !JS_IsNull(s)){
+        AsterNode *src=script_node(ctx,s);
+        JS_FreeValue(ctx,s);
+        if(!src)return -1;
+        if(src->type!=ASTER_NODE_ELEMENT || src->ns!=ASTER_NS_HTML){
+            JS_ThrowTypeError(ctx,"source must be an HTMLElement");
+            return -1;
+        }
+        *out=src;
+        return 0;
+    }
+    JS_FreeValue(ctx,s);
+    return 0;
+}
 static JSValue popover_method(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv,int op)
 {
     AsterNode *n=html_receiver(ctx,self);if(!n)return JS_EXCEPTION;
     if(op==0){
-        AsterStatus status=dom_popover_show(n);
+        AsterNode *source=NULL;
+        if(argc && !JS_IsUndefined(argv[0]) && read_popover_source(ctx,argv[0],&source)<0)return JS_EXCEPTION;
+        AsterStatus status=dom_popover_show_source(n,source);
         if(status==ASTER_INVALID)return script_dom_error(ctx,"NotSupportedError","Element does not have a valid popover attribute");
         if(status==ASTER_BUSY)return script_dom_error(ctx,"InvalidStateError","Popover cannot be shown in this state");
         return script_status(ctx,status);
@@ -77,16 +99,18 @@ static JSValue popover_method(JSContext *ctx,JSValueConst self,int argc,JSValueC
         return script_status(ctx,status);
     }
     int force=-1;
+    AsterNode *source=NULL;
     if(argc && !JS_IsUndefined(argv[0])){
         if(JS_IsObject(argv[0])){
             JSValue f=JS_GetPropertyStr(ctx,argv[0],"force");
             if(JS_IsException(f))return f;
             if(!JS_IsUndefined(f))force=JS_ToBool(ctx,f)?1:0;
             JS_FreeValue(ctx,f);
+            if(read_popover_source(ctx,argv[0],&source)<0)return JS_EXCEPTION;
         }else force=JS_ToBool(ctx,argv[0])?1:0;
     }
     bool open=false;
-    AsterStatus status=dom_popover_toggle(n,force,&open);
+    AsterStatus status=dom_popover_toggle_source(n,force,source,&open);
     if(status==ASTER_INVALID)return script_dom_error(ctx,"NotSupportedError","Element does not have a valid popover attribute");
     if(status==ASTER_BUSY)return script_dom_error(ctx,"InvalidStateError","Popover cannot be toggled in this state");
     return status==ASTER_OK?JS_NewBool(ctx,open):script_status(ctx,status);
