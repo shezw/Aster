@@ -1257,14 +1257,20 @@ static bool try_fast_linear_gradient(Aster *owner, const CairoState *state, cair
     double x1 = fmax(drc.ox1, cx1), x2 = fmin(drc.ox2, cx2);
     double y1 = fmax(drc.oy1, cy1), y2 = fmin(drc.oy2, cy2);
     if (x2 <= x1 || y2 <= y1) return true;
-    int ix0 = (int)floor(x1), ix1 = (int)ceil(x2);
-    int iy0 = (int)floor(y1), iy1 = (int)ceil(y2);
+    /* Fall back to Cairo for fractional device edges so straight edges and
+     * clips receive exact analytical antialiasing instead of integer snapping. */
+    if (fabs(x1 - round(x1)) > 1e-3 || fabs(x2 - round(x2)) > 1e-3 ||
+        fabs(y1 - round(y1)) > 1e-3 || fabs(y2 - round(y2)) > 1e-3)
+        { g_lin_skip_reason = "frac"; return false; }
+    if ((drc.rx > 0.5 || drc.ry > 0.5) &&
+        (fabs(drc.ox1 - round(drc.ox1)) > 1e-3 || fabs(drc.ox2 - round(drc.ox2)) > 1e-3 ||
+         fabs(drc.oy1 - round(drc.oy1)) > 1e-3 || fabs(drc.oy2 - round(drc.oy2)) > 1e-3))
+        { g_lin_skip_reason = "frac_round"; return false; }
+    int ix0 = (int)llround(x1), ix1 = (int)llround(x2);
+    int iy0 = (int)llround(y1), iy1 = (int)llround(y2);
     if (ix0 < 0) ix0 = 0; if (ix1 > sw) ix1 = sw;
     if (iy0 < 0) iy0 = 0; if (iy1 > sh) iy1 = sh;
     if (ix0 >= ix1 || iy0 >= iy1) return true;
-    bool frac_edge =
-        fabs(drc.ox1 - round(drc.ox1)) > 1e-2 || fabs(drc.ox2 - round(drc.ox2)) > 1e-2 ||
-        fabs(drc.oy1 - round(drc.oy1)) > 1e-2 || fabs(drc.oy2 - round(drc.oy2)) > 1e-2;
 
     double dt_dx = (M.xx * gx + M.yx * gy) / len2;
     double dt_dy = (M.xy * gx + M.yy * gy) / len2;
@@ -1316,16 +1322,10 @@ static bool try_fast_linear_gradient(Aster *owner, const CairoState *state, cair
     int rx_ceil = (int)ceil(rx) + 1;
     int ry_ceil = (int)ceil(ry) + 1;
     bool has_corner = (rx > 0.5 || ry > 0.5);
-    int c_top = has_corner ? ((int)floor(drc.oy1) + ry_ceil) : (frac_edge ? (iy0 + 1) : iy0);
-    int c_bot = has_corner ? ((int)ceil(drc.oy2) - ry_ceil) : (frac_edge ? (iy1 - 1) : iy1);
-    int c_left = has_corner ? ((int)floor(drc.ox1) + rx_ceil) : (frac_edge ? (ix0 + 1) : ix0);
-    int c_right = has_corner ? ((int)ceil(drc.ox2) - rx_ceil) : (frac_edge ? (ix1 - 1) : ix1);
-    if (frac_edge) {
-        if (c_top < iy0 + 1) c_top = iy0 + 1;
-        if (c_bot > iy1 - 1) c_bot = iy1 - 1;
-        if (c_left < ix0 + 1) c_left = ix0 + 1;
-        if (c_right > ix1 - 1) c_right = ix1 - 1;
-    }
+    int c_top = has_corner ? ((int)floor(drc.oy1) + ry_ceil) : iy0;
+    int c_bot = has_corner ? ((int)ceil(drc.oy2) - ry_ceil) : iy1;
+    int c_left = has_corner ? ((int)floor(drc.ox1) + rx_ceil) : ix0;
+    int c_right = has_corner ? ((int)ceil(drc.ox2) - rx_ceil) : ix1;
 
     cairo_surface_flush(surf);
     FastLinearJob job = {

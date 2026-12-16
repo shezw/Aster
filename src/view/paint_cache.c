@@ -445,6 +445,11 @@ static ViewPaintCacheEntry *lookup_entry(ViewCompositor *c, uint64_t hash, uint3
 static bool try_cache_node(AsterView *v, AsterDrawNode *orig, AsterTransform world, AsterPixelRect dirty)
 {
     if (active_splices.count >= PAINT_CACHE_MAX_SPLICES || !orig->parent || !orig->opacity) return false;
+    /* Only cache axis-aligned positive-scale transforms so rotated/skewed
+     * geometry stays vector-sharp and CSS scale/scroll uses exact device scale. */
+    if (fabsf(world.b) > 1e-4f || fabsf(world.c) > 1e-4f ||
+        !(world.a > 1e-4f) || !(world.d > 1e-4f))
+        return false;
     AsterBounds b = aster_node_local_bounds(orig);
     if (!b.valid) return false;
     if (!world_intersects_region(b, world, dirty)) return false;
@@ -462,10 +467,12 @@ static bool try_cache_node(AsterView *v, AsterDrawNode *orig, AsterTransform wor
 
     ViewCompositor *c = &v->compositor;
     AsterGraphics *g = v->graphics;
-    double ratio = v->pixel_ratio;
+    double eff_sx = (double)world.a;
+    double eff_sy = (double)world.d;
     double fringe = (downsample < 1.0) ? 0.0 : 2.0;
 
-    /* Compute local origin & raster dimensions. */
+    /* Compute local origin & raster dimensions in effective device space
+     * (pixel_ratio * CSS scale) and align subpixel phase so blits stay 1:1. */
     double local_x, local_y, local_w, local_h;
     double scale_x, scale_y;
     uint32_t rw, rh;
@@ -475,40 +482,45 @@ static bool try_cache_node(AsterView *v, AsterDrawNode *orig, AsterTransform wor
         local_y = b.y1;
         local_w = b.x2 - b.x1;
         local_h = b.y2 - b.y1;
-        double target_w = ceil(local_w * ratio * downsample);
-        double target_h = ceil(local_h * ratio * downsample);
-        if (target_w < 24.0) target_w = fmin(ceil(local_w * ratio), 24.0);
-        if (target_h < 24.0) target_h = fmin(ceil(local_h * ratio), 24.0);
+        double target_w = ceil(local_w * eff_sx * downsample);
+        double target_h = ceil(local_h * eff_sy * downsample);
+        if (target_w < 24.0) target_w = fmin(ceil(local_w * eff_sx), 24.0);
+        if (target_h < 24.0) target_h = fmin(ceil(local_h * eff_sy), 24.0);
         if (!(target_w >= 1.0 && target_h >= 1.0 && target_w <= 2048.0 && target_h <= 2048.0)) return false;
         rw = (uint32_t)target_w;
         rh = (uint32_t)target_h;
         scale_x = (double)rw / local_w;
         scale_y = (double)rh / local_h;
     } else {
-        double dx1 = floor(b.x1 * ratio) - fringe;
-        double dy1 = floor(b.y1 * ratio) - fringe;
-        double dx2 = ceil(b.x2 * ratio) + fringe;
-        double dy2 = ceil(b.y2 * ratio) + fringe;
+        double dx1 = floor(b.x1 * eff_sx + (double)world.e) - fringe;
+        double dy1 = floor(b.y1 * eff_sy + (double)world.f) - fringe;
+        double dx2 = ceil(b.x2 * eff_sx + (double)world.e) + fringe;
+        double dy2 = ceil(b.y2 * eff_sy + (double)world.f) + fringe;
         double dw = dx2 - dx1, dh = dy2 - dy1;
-        if (!(dw >= 1.0 && dh >= 1.0 && dw <= 2048.0 && dh <= 2048.0)) return false;
+        if (!(dw >= 1.0 && dh >= 1.0 && dw <= 2048.0 && dh <= 2048.0) ||
+            fabs(dx1) > 0x1p20 || fabs(dy1) > 0x1p20)
+            return false;
         rw = (uint32_t)dw;
         rh = (uint32_t)dh;
-        local_x = dx1 / ratio;
-        local_y = dy1 / ratio;
-        local_w = dw / ratio;
-        local_h = dh / ratio;
-        scale_x = ratio;
-        scale_y = ratio;
+        local_x = (dx1 - (double)world.e) / eff_sx;
+        local_y = (dy1 - (double)world.f) / eff_sy;
+        local_w = dw / eff_sx;
+        local_h = dh / eff_sy;
+        scale_x = eff_sx;
+        scale_y = eff_sy;
     }
 
     /* Hash content relative to (local_x, local_y) so identical shapes/gradients
-     * at different positions share a single cached bitmap. */
+     * at different integer-phase positions share a single cached bitmap while
+     * distinct effective scales and subpixel phases never collide. */
     uint64_t h = 14695981039346656037ULL;
     h = fnv_u32(h, clip_wrap ? 3u : is_path ? 1u : 2u);
     h = fnv_u32(h, rw);
     h = fnv_u32(h, rh);
-    h = fnv_q(h, scale_x);
-    h = fnv_q(h, scale_y);
+    h = fnv_q(h, scale_x * 4.0);
+    h = fnv_q(h, scale_y * 4.0);
+    h = fnv_q(h, (b.x1 - local_x) * scale_x);
+    h = fnv_q(h, (b.y1 - local_y) * scale_y);
     h = fnv_q(h, local_w);
     h = fnv_q(h, local_h);
     if (clip_wrap) h = hash_brush_rel(h, &orig->style.fill, local_x, local_y);
@@ -623,12 +635,8 @@ static bool try_cache_node(AsterView *v, AsterDrawNode *orig, AsterTransform wor
         (float)local_x, (float)local_y
     };
 
-    /* Use nearest sampling only when exact 1:1 integer-translated device alignment holds. */
-    bool exact_1x = (downsample >= 1.0) &&
-        fabsf(world.a - (float)ratio) < 1e-4f && fabsf(world.d - (float)ratio) < 1e-4f &&
-        fabsf(world.b) < 1e-4f && fabsf(world.c) < 1e-4f &&
-        fabsf(world.e - roundf(world.e)) < 1e-3f && fabsf(world.f - roundf(world.f)) < 1e-3f;
-    pic->image_sampling = exact_1x ? ASTER_IMAGE_NEAREST : ASTER_IMAGE_BILINEAR;
+    /* Exact 1:1 integer-aligned device blit whenever captured at effective world scale. */
+    pic->image_sampling = (downsample >= 1.0) ? ASTER_IMAGE_NEAREST : ASTER_IMAGE_BILINEAR;
 
     AsterDrawNode *replacement = pic;
     if (clip_wrap) {

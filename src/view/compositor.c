@@ -93,12 +93,18 @@ void view_compositor_source(ViewCompositor *c,ViewBackgroundSample *source,CssGr
     oldest->gradient=gradient;oldest->geometry=source->geometry;
     memcpy(oldest->current,current,sizeof(oldest->current));oldest->version=++c->serial;source->version=oldest->version;
 }
+static bool same_double(double a,double b,double ref)
+{
+    double tol=fmax(1e-9*fabs(ref),1e-12);
+    return fabs(a-b)<=tol;
+}
 static ViewRasterTile *tile(ViewCompositor *c,uint64_t version,int32_t x,int32_t y,unsigned width,
                             const AsterRasterSpan *span,double phase_x,double phase_y)
 {
     for(ViewRasterTile *t=c->first;t;t=t->next){
         if(t->version!=version || t->left!=x || t->top!=y || t->width!=width ||
-           t->dx!=span->dx || t->ey!=span->ey || t->phase_x!=phase_x || t->phase_y!=phase_y)continue;
+           !same_double(t->dx,span->dx,span->dx) || !same_double(t->ey,span->ey,span->ey) ||
+           !same_double(t->phase_x,phase_x,span->dx) || !same_double(t->phase_y,phase_y,span->ey))continue;
         if(c->first!=t){unlink_tile(c,t);touch(c,t);}return t;
     }
     size_t bytes=sizeof(ViewRasterTile)+(width==1?64:16)*width*sizeof(uint32_t);
@@ -128,10 +134,13 @@ bool view_compositor_span(const ViewBackgroundSample *s,const AsterRasterSpan *s
 {
     ViewCompositor *c=s->compositor;
     if(!s->version || !span->count || !(span->dx>0) || span->dy!=0 || span->ex!=0 || !(span->ey>0))return false;
-    double x=floor(span->x/span->dx),y=floor(span->y/span->ey);
+    double qx=span->x/span->dx,qy=span->y/span->ey;
+    double x=floor(qx+1e-9),y=floor(qy+1e-9);
     if(!(fabs(x)<0x1p28 && fabs(y)<0x1p28) || span->count>=0x1p28)return false;
     bool strip=uniform_row(s,span);
     double phase_x=strip?0:span->x-x*span->dx,phase_y=span->y-y*span->ey;
+    if(phase_x<0 || phase_x<=1e-9*span->dx)phase_x=0;
+    if(phase_y<0 || phase_y<=1e-9*span->ey)phase_y=0;
     int32_t iy=(int32_t)y,ix=(int32_t)x;
     unsigned width=strip?1:64,height=strip?64:16;
     int32_t top=iy-(int32_t)((uint32_t)iy%(uint32_t)height);
@@ -153,7 +162,10 @@ bool view_compositor_span(const ViewBackgroundSample *s,const AsterRasterSpan *s
         uint32_t *pixels=t->pixels+row*width;
         if(!(t->rows&(UINT64_C(1)<<row))){
             AsterRasterSpan run=*span;
-            run.x=strip?span->x:(double)left*span->dx+phase_x;run.count=width;
+            run.x=strip?span->x:(double)left*t->dx+t->phase_x;
+            run.y=(top==INT32_MIN)?span->y:(double)iy*t->ey+t->phase_y;
+            run.dx=t->dx;run.ey=t->ey;
+            run.count=width;
             if(!view_background_minify_span(s,&run,pixels,status)){
                 for(unsigned j=0;j<width && *status==ASTER_OK;++j)
                     pixels[j]=view_background_pixel(s,&run,run.x+j*run.dx,run.y,status);

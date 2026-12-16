@@ -50,6 +50,8 @@ static AsterStatus shape(AsterView *v,const ViewNode *n,double radius[4][2],uint
 }
 static bool transformed(const AsterView *v,uint32_t index)
 {for(uint32_t i=index;i && i!=UINT32_MAX;i=v->nodes[i].parent)if(v->nodes[i].transform)return true;return false;}
+static bool ancestor_scrollable(const AsterView *v,uint32_t index,unsigned axis)
+{for(uint32_t i=v->nodes[index].parent;i!=UINT32_MAX;i=v->nodes[i].parent)if(view_user_scrollable(v,i,axis))return true;return false;}
 static AsterStatus placement(AsterView *v,const ViewNode *n,uint32_t index,AsterDrawNode **parent,double radius[4][2],bool canvas,size_t layer,ViewNode *box,uint8_t *clip,bool *scrolling)
 {
     const CssComputed *style=v->nodes[index].style;*box=*n;*clip=item(style,CSS_BACKGROUND_CLIP,layer).keyword;*scrolling=false;
@@ -585,43 +587,47 @@ static AsterStatus image(AsterView *v,const ViewNode *n,uint32_t index,AsterDraw
         }
         return status;
     }
-    /* Fast path for small tiled native gradients (e.g. default background-repeat
-     * on a box with a 1px border where clip=border-box exceeds origin=padding-box).
-     * Emit exact clipped native gradient tiles instead of falling back to software
-     * per-pixel AsterVectorTexture + view_background_sample rasterization. */
-    if(status==ASTER_OK && !r->fixed && !r->canvas && !r->gradient && brush && !r->source.gradient.conic &&
+    /* Fast path for small border-spill native gradients (e.g. default
+     * background-repeat on a box with a 1px border where clip=border-box
+     * exceeds origin=padding-box by at most 1 tile per side: <=3 tiles/axis).
+     * Repeating multi-tile patterns (>3 tiles/axis) and any fractional
+     * device-space tile boundaries fall through to view_background_sample +
+     * ViewRasterTile cache so tile seams never bleed or snap. */
+    if(status==ASTER_OK && !r->fixed && !r->canvas && !r->gradient && !scrolling &&
+       !transformed(v,index) && brush && !r->source.gradient.conic &&
        (!geometry.repeat[0] || geometry.step[0]==geometry.size[0]) &&
        (!geometry.repeat[1] || geometry.step[1]==geometry.size[1])){
         AsterRect clip_rect=area(n,clip,insets);
         double clip_off[2]={clip_rect.x,clip_rect.y},clip_ext[2]={clip_rect.width,clip_rect.height};
         double base_pos[2]={r->origin[0]+geometry.origin[0],r->origin[1]+geometry.origin[1]};
+        CssAffine cm=view_client_matrix(v,index);
+        double pr=v->pixel_ratio>0?v->pixel_ratio:1.0;
         bool inv_axis[2]={false,false};
         if(!r->source.gradient.radial){
             if(r->source.gradient.dx==0 && geometry.repeat[0])inv_axis[0]=true;
             if(r->source.gradient.dy==0 && geometry.repeat[1])inv_axis[1]=true;
         }
-        bool opaque_grad=!r->source.gradient.radial && r->source.gradient.count>0;
-        if(opaque_grad){
-            for(size_t si=0;si<r->source.gradient.count;++si){
-                if(stop_color(r->source.gradient.stops[si].color).a!=255){opaque_grad=false;break;}
-            }
-        }
         double fk[2]={0,0},lk[2]={0,0};
         size_t ntiles[2]={1,1};
-        bool frac_seam[2]={false,false};
-        bool tiled_ok=clip_rect.width>0 && clip_rect.height>0;
+        bool tiled_ok=clip_rect.width>0 && clip_rect.height>0 &&
+            fabs(cm.b)<=1e-5 && fabs(cm.c)<=1e-5 && cm.a>0 && cm.d>0;
         for(unsigned a=0;a<2 && tiled_ok;++a){
             if(inv_axis[a]){ntiles[a]=1;continue;}
             if(geometry.repeat[a] && geometry.step[a]>0){
                 fk[a]=floor((clip_off[a]-base_pos[a])/geometry.step[a]);
                 lk[a]=floor((clip_off[a]+clip_ext[a]-1e-9-base_pos[a])/geometry.step[a]);
-                if(!isfinite(fk[a]) || !isfinite(lk[a]) || lk[a]<fk[a] || lk[a]-fk[a]>8){tiled_ok=false;break;}
+                if(!isfinite(fk[a]) || !isfinite(lk[a]) || lk[a]<fk[a] || lk[a]-fk[a]>2){tiled_ok=false;break;}
                 ntiles[a]=(size_t)(lk[a]-fk[a]+1);
-                /* Non-opaque gradients require integer tile edges to avoid AA seams.
-                 * Opaque linear gradients overlap under the next opaque tile by 1px. */
-                if(ntiles[a]>1 && (fabs(base_pos[a]-round(base_pos[a]))>1e-5 || fabs(geometry.size[a]-round(geometry.size[a]))>1e-5)){
-                    if(opaque_grad)frac_seam[a]=true;
-                    else tiled_ok=false;
+                /* Multi-tile native paths require exact integer device-pixel tile
+                 * seams so adjacent tiles never produce Porter-Duff AA bleed. */
+                if(ntiles[a]>1){
+                    double scale_a=(a==0?cm.a:cm.d)*pr;
+                    double trans_a=(a==0?cm.e:cm.f)*pr;
+                    double dpos=base_pos[a]*scale_a+trans_a;
+                    double dsize=geometry.size[a]*scale_a;
+                    if(fabs(dpos-round(dpos))>1e-4 || fabs(dsize-round(dsize))>1e-4 ||
+                       (ancestor_scrollable(v,index,a) && fabs(scale_a-round(scale_a))>1e-4))
+                        tiled_ok=false;
                 }
             }
         }
@@ -636,11 +642,9 @@ static AsterStatus image(AsterView *v,const ViewNode *n,uint32_t index,AsterDraw
                     double ty=inv_axis[1]?clip_rect.y:(base_pos[1]+(fk[1]+(double)iy)*geometry.step[1]);
                     double tw=inv_axis[0]?clip_rect.width:geometry.size[0];
                     double th=inv_axis[1]?clip_rect.height:geometry.size[1];
-                    double pw=tw+(frac_seam[0] && ix+1<ntiles[0]?1.0:0.0);
-                    double ph=th+(frac_seam[1] && iy+1<ntiles[1]?1.0:0.0);
                     AsterPath *tp=NULL;AsterDrawNode *td=NULL;
                     status=aster_path_create(v->graphics,&tp);
-                    if(status==ASTER_OK)status=aster_path_round_rect(tp,tx,ty,pw,ph,0);
+                    if(status==ASTER_OK)status=aster_path_round_rect(tp,tx,ty,tw,th,0);
                     if(status==ASTER_OK)status=gradient_tile(r,v->graphics,tp,tx,ty,&td);
                     if(status==ASTER_OK)status=aster_draw_append(group,td);
                 }
