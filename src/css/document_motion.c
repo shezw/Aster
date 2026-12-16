@@ -238,9 +238,16 @@ static bool unchanged_static(CssComputed *s,const CssComputed *parent)
 AsterStatus css_motion_sample_node(CssDocumentStyle *d,NodeStyle *n,uint64_t now,CssMotionMask *changed,bool *structural,bool *active)
 {
     AsterStatus status=ASTER_OK;
-    CssComputed *s=n->computed;if(!s || !n->rendered)return ASTER_OK;
+    CssComputed *s=n->computed;
+#if SVG_ENABLE
+    bool svg_def_inherit=!n->rendered && !n->pseudo && n->node && n->node->ns==ASTER_NS_SVG;
+    if(!s || (!n->rendered && !svg_def_inherit))return ASTER_OK;
+#else
+    bool svg_def_inherit=false;
+    if(!s || !n->rendered)return ASTER_OK;
+#endif
     CssComputed *parent=n->style_parent?n->style_parent->computed:NULL;
-    if(!n->motion && unchanged_static(s,parent)){css_computed_intern(s,&d->value_pool);geometry(d,n,s,structural);return ASTER_OK;}
+    if((!n->motion || svg_def_inherit) && unchanged_static(s,parent)){css_computed_intern(s,&d->value_pool);if(!svg_def_inherit)geometry(d,n,s,structural);return ASTER_OK;}
     status=css_computed_make_writable(s);if(status!=ASTER_OK)return status;
     CssComputedValue *values=css_computed_mutable_values(s);
     CssComputedValue old_width=values[CSS_WIDTH],old_height=values[CSS_HEIGHT];
@@ -273,14 +280,15 @@ AsterStatus css_motion_sample_node(CssDocumentStyle *d,NodeStyle *n,uint64_t now
          n->node->ns==ASTER_NS_HTML &&
          !dom_name_in(n->node,"input textarea select")));
     CssMotionMask old_active=s->animation_active;s->animation_active=0;s->animation_effective_currentcolor=0;
-    CssNodeAnimations *animations=n->motion?n->motion->animations:NULL;
-    CssMotionMask covered=css_document_animations_mask(animations,now);
-    css_document_animations_restore(animations,s);
-    bool ticking=false;status=css_document_animations_prepare(d,n,animations,&ticking);*active|=ticking;
+    CssNodeAnimations *animations=(!svg_def_inherit && n->motion)?n->motion->animations:NULL;
+    CssMotionMask covered=animations?css_document_animations_mask(animations,now):0;
+    if(animations)css_document_animations_restore(animations,s);
+    bool ticking=false;
+    if(animations){status=css_document_animations_prepare(d,n,animations,&ticking);*active|=ticking;}
     CssComputedValue sampled[CSS_MOTION_VALUE_COUNT]={0};CssMotionMask own=0;
     /* Sample in event order, then apply in dependency order (color before
      * currentColor). Completed values restore the base, not a fill layer. */
-    for(unsigned k=0;k<CSS_MOTION_VALUE_COUNT && status==ASTER_OK;++k){unsigned i=order[k];
+    if(!svg_def_inherit)for(unsigned k=0;k<CSS_MOTION_VALUE_COUNT && status==ASTER_OK;++k){unsigned i=order[k];
         CssTransition *t=n->motion?n->motion->values[i]:NULL;if(!t)continue;
         CssComputedValue base;css_transition_base(t,&base);assign(&values[css_motion_property(i)],base);css_transition_value_release(&base);
         if(css_transition_running(t)){CssTransitionChanges events;status=css_transition_sample(t,now,&sampled[i],&events);
@@ -294,7 +302,7 @@ AsterStatus css_motion_sample_node(CssDocumentStyle *d,NodeStyle *n,uint64_t now
                 assign(v,s->values[CSS_COLOR]);s->animation_effective_currentcolor|=bit;if(s->animation_active&(1u<<2))s->animation_active|=bit;
             }else{assign(v,parent->values[p]);s->animation_active|=parent->animation_active&bit;}
         }else if(s->animation_currentcolor&bit){assign(v,s->values[CSS_COLOR]);s->animation_effective_currentcolor|=bit;if(s->animation_active&(1u<<2))s->animation_active|=bit;}
-        if(status==ASTER_OK)status=css_document_animations_sample(animations,s,i,n->motion?n->motion->width:0,n->motion?n->motion->height:0);
+        if(status==ASTER_OK && animations)status=css_document_animations_sample(animations,s,i,n->motion?n->motion->width:0,n->motion?n->motion->height:0);
         if((own&bit) && !(covered&bit)){assign(v,sampled[i]);s->animation_active|=bit;s->animation_effective_currentcolor&=(CssMotionMask)~bit;}
         css_transition_value_release(&sampled[i]);
     }
@@ -353,11 +361,13 @@ AsterStatus css_motion_sample_node(CssDocumentStyle *d,NodeStyle *n,uint64_t now
     }
     if(!hidden_anc)*changed|=affected;
     *active|=own!=0;
-    bool geom_structural=false;
-    geometry(d,n,s,&geom_structural);
-    if(geom_structural){*structural=true;++d->non_topo_geometry_revision;}
+    if(!svg_def_inherit){
+        bool geom_structural=false;
+        geometry(d,n,s,&geom_structural);
+        if(geom_structural){*structural=true;++d->non_topo_geometry_revision;}
+    }
     if(status==ASTER_OK && !n->motion && !s->animation_active)css_computed_intern(s,&d->value_pool);
-    if(n->motion || s->animation_active)css_document_motion_track(d,n);
+    if(!svg_def_inherit && (n->motion || s->animation_active))css_document_motion_track(d,n);
     return status;
 }
 static AsterNode *motion_subtree_next(AsterNode *n,AsterNode *root,bool descend)
@@ -400,11 +410,32 @@ static AsterStatus motion_propagate_subtree(CssDocumentStyle *d,NodeStyle *origi
             if(!sd || sd->generation!=d->generation || !sd->computed){
                 descend=false;
             }else if(!sd->rendered){
+#if SVG_ENABLE
+                if(sub->ns==ASTER_NS_SVG && sd->motion_sample_tick!=tick &&
+                   (sd->computed->animation_active ||
+                    (sd->style_parent && sd->style_parent->computed &&
+                     (sd->style_parent->computed->animation_active & sd->computed->animation_inherited)))){
+                    CssMotionMask old_s=sd->computed->animation_active;
+                    status=css_motion_sample_node(d,sd,now,changed,structural,active);
+                    sd->motion_sample_tick=tick;
+                    sd->motion_sync_needed=false;
+                    CssMotionMask new_s=sd->computed?sd->computed->animation_active:0;
+                    if(!sd->motion && !new_s)css_document_motion_untrack(d,sd);
+                    descend=(((old_s|new_s) & d->inherited_motion_bits)!=0);
+                }else{
+                    if(!sd->motion && !sd->computed->animation_active){
+                        sd->motion_sync_needed=false;
+                        css_document_motion_untrack(d,sd);
+                    }
+                    descend=false;
+                }
+#else
                 if(!sd->motion && !sd->computed->animation_active){
                     sd->motion_sync_needed=false;
                     css_document_motion_untrack(d,sd);
                 }
                 descend=false;
+#endif
             }else if(sd->motion_sample_tick!=tick){
                 CssMotionMask old_s=sd->computed->animation_active;
                 status=css_motion_sample_node(d,sd,now,changed,structural,active);

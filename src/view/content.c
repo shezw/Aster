@@ -12,6 +12,9 @@
 #include "scrollbar.h"
 #include "../css/transition.h"
 #include "../graphics/gfx_internal.h"
+#if SVG_ENABLE
+#include "../svg/element.h"
+#endif
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -175,6 +178,41 @@ bool view_record_dirty_boundary(AsterView *v,uint32_t boundary_idx,uint8_t flags
     return true;
 }
 
+#if SVG_ENABLE
+static bool svg_subtree_has_reference(AsterNode *root)
+{
+    for(AsterNode *p=root;p;p=dom_subtree_next(p,root)){
+        if(p->ns!=ASTER_NS_SVG || p->type!=ASTER_NODE_ELEMENT)continue;
+        if(aster_node_attribute(p,"id",NULL).length || svg_definition(p))return true;
+    }
+    return false;
+}
+static bool dom_subtree_has_svg(AsterNode *root)
+{
+    for(AsterNode *p=root;p;p=dom_subtree_next(p,root)){
+        if(p->type==ASTER_NODE_ELEMENT && p->ns==ASTER_NS_SVG)return true;
+    }
+    return false;
+}
+static bool other_view_svg_exists(const AsterView *v,const AsterNode *container)
+{
+    uint32_t lo=UINT32_MAX,hi=0;
+    if(container && container->view_slot && container->view_slot<=v->count){
+        lo=container->view_slot-1;
+        hi=v->nodes[lo].subtree_end;
+    }
+    for(size_t i=1;i<v->count;++i){
+        if(i>=lo && i<hi)continue;
+        if(view_svg(&v->nodes[i]))return true;
+    }
+    return false;
+}
+static void damage_all_view_svgs(AsterView *v)
+{
+    v->svg_dirty=v->svg_dirty_all=true;
+    for(size_t i=1;i<v->count;++i)if(view_svg(v->nodes+i))view_damage_box(v,(uint32_t)i);
+}
+#endif
 void view_tree_change(void *opaque,AsterNode *parent,AsterNode *child,bool inserted,bool connected)
 {
     AsterView *v=opaque;
@@ -182,16 +220,12 @@ void view_tree_change(void *opaque,AsterNode *parent,AsterNode *child,bool inser
 #if SVG_ENABLE
     if(connected && parent && parent->ns==ASTER_NS_SVG){
         view_svg_changed(v,parent);
-        if(child && child->ns==ASTER_NS_SVG &&
-           (aster_node_attribute(child,"id",NULL).length || !strcmp(html_string(&child->name),"clipPath") ||
-            !strcmp(html_string(&child->name),"defs") || !strcmp(html_string(&child->name),"symbol") ||
-            !strcmp(html_string(&child->name),"linearGradient") || !strcmp(html_string(&child->name),"radialGradient") ||
-            !strcmp(html_string(&child->name),"mask") || !strcmp(html_string(&child->name),"pattern"))){
-            v->svg_dirty=v->svg_dirty_all=true;
-            for(size_t i=1;i<v->count;++i)if(view_svg(v->nodes+i))view_damage_box(v,(uint32_t)i);
-        }
+        if(child && svg_subtree_has_reference(child))damage_all_view_svgs(v);
         v->tree_op_overflow=true;
         return;
+    }
+    if(connected && v->has_svg && child && dom_subtree_has_svg(child) && other_view_svg_exists(v,parent)){
+        damage_all_view_svgs(v);
     }
 #endif
     if(v->covered_revision+1!=v->document->revision)return;
@@ -1224,8 +1258,14 @@ static AsterStatus overlay_insert_node(AsterView *v,uint32_t p,AsterNode *child,
     }
     uint32_t end=v->nodes[pos].subtree_end;
 #if SVG_ENABLE
+    bool inserted_svg=false;
     for(uint32_t j=pos;j<end;++j){
-        if(view_svg(&v->nodes[j])){v->nodes[j].svg_dirty=true;v->svg_dirty=true;v->has_svg=true;}
+        if(view_svg(&v->nodes[j])){v->nodes[j].svg_dirty=true;v->svg_dirty=true;v->has_svg=true;inserted_svg=true;}
+    }
+    if(inserted_svg){
+        for(size_t i=1;i<v->count;++i){
+            if((i<pos || i>=end) && view_svg(&v->nodes[i])){damage_all_view_svgs(v);break;}
+        }
     }
 #endif
     /* Lay out overlay root AND any nested position:absolute descendants (e.g. .modal-close). */
@@ -1322,8 +1362,14 @@ static AsterStatus rebuild_dirty_boundary(AsterView *v,AsterNode *b_node,uint8_t
             if(npf!=UINT32_MAX)v->nodes[b].paint_first=(uint32_t)((int32_t)npf+shift);
 #if SVG_ENABLE
             uint32_t new_end=v->nodes[b].subtree_end;
+            bool inserted_svg=false;
             for(uint32_t j=b+1;j<new_end;++j){
-                if(view_svg(&v->nodes[j])){v->nodes[j].svg_dirty=true;v->svg_dirty=true;v->has_svg=true;}
+                if(view_svg(&v->nodes[j])){v->nodes[j].svg_dirty=true;v->svg_dirty=true;v->has_svg=true;inserted_svg=true;}
+            }
+            if(inserted_svg){
+                for(size_t i=1;i<v->count;++i){
+                    if((i<b+1 || i>=new_end) && view_svg(&v->nodes[i])){damage_all_view_svgs(v);break;}
+                }
             }
 #endif
         }
@@ -1542,6 +1588,7 @@ static AsterStatus finish_local_paint(AsterView *v,
     }
     if(status!=ASTER_OK)return status;
 #if SVG_ENABLE
+    bool svg_all_dirty=v->svg_dirty_all;
     if(v->svg_dirty){
         status=view_svg_update(v);
         if(status!=ASTER_OK)return status;
@@ -1584,6 +1631,11 @@ static AsterStatus finish_local_paint(AsterView *v,
             status=view_mount_z_group(v,idx,&mounted);
             if(status==ASTER_OK && !mounted)v->paint_dirty=true;
         }
+#if SVG_ENABLE
+        if(status==ASTER_OK && !v->paint_dirty && svg_all_dirty){
+            if(!view_svg_repaint_in_place(v,&status))v->paint_dirty=true;
+        }
+#endif
     }
     if(out_repaint_ns)*out_repaint_ns=aster_now_ns(v->owner)-t_rep;
     if(status!=ASTER_OK)return status;
@@ -1631,6 +1683,9 @@ AsterStatus view_apply_dirty_boundaries(AsterView *v,bool *handled)
        v->layout_environment!=css_document_environment_revision(v->styles) ||
        v->styles->defaults_dirty || v->styles->web_effects || v->styles->animation_dirty)
         return ASTER_OK;
+#if SVG_ENABLE
+    if(v->svg_dirty && v->svg_dirty_all)return ASTER_OK;
+#endif
     if(v->revision!=v->document->revision && v->covered_revision!=v->document->revision)
         return ASTER_OK;
 

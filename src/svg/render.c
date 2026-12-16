@@ -8,7 +8,13 @@
 static AsterTransform transform(SvgMatrix m)
 {return (AsterTransform){(float)m.a,(float)m.b,(float)m.c,(float)m.d,(float)m.e,(float)m.f};}
 static AsterStatus group(Render *r,AsterDrawNode *parent,AsterDrawNode **out)
-{if(!r->graphics){*out=NULL;return ASTER_OK;}AsterStatus s=aster_draw_group(r->graphics,out);return s==ASTER_OK?aster_draw_append(parent,*out):s;}
+{
+    if(!r->graphics){*out=NULL;return ASTER_OK;}
+    AsterStatus s=aster_draw_group(r->graphics,out);
+    if(s==ASTER_OK)s=aster_draw_append(parent,*out);
+    if(s!=ASTER_OK && *out){aster_draw_destroy_detached(*out);*out=NULL;}
+    return s;
+}
 static AsterStatus path(Render *r,const SvgGeometry *g,AsterPath **out)
 {
     AsterStatus s=aster_path_create(r->graphics,out);
@@ -29,7 +35,9 @@ static AsterStatus apply_clip(Render *r,const CssComputed *style,Viewport vp,Svg
 static AsterStatus paint_path(Render *r,AsterPath *path,const AsterPathStyle *style,AsterDrawNode *parent,AsterDrawNode **leaf)
 {
     AsterStatus status=aster_draw_path(r->graphics,path,style,leaf);
-    return status==ASTER_OK?aster_draw_append(parent,*leaf):status;
+    if(status==ASTER_OK)status=aster_draw_append(parent,*leaf);
+    if(status!=ASTER_OK && *leaf){aster_draw_destroy_detached(*leaf);*leaf=NULL;}
+    return status;
 }
 static AsterStatus average_halfplane(Render *r,AsterPath *path,AsterPathStyle style,const SvgPaint *paint,bool stroke,SvgBounds bounds,AsterDrawNode *parent)
 {
@@ -84,7 +92,7 @@ static AsterStatus draw_shape(Render *r,const CssComputed *s,Viewport vp,SvgBoun
         if(status==ASTER_OK && css_computed_keyword(s,CSS_VISIBILITY,"visible")){
             status=path(r,geometry,&p);
             if(status==ASTER_OK)status=paint_shape(r,p,&style,&fill,&stroke,bounds,draw);
-            if(status!=ASTER_OK && p && !p->users)(void)aster_path_destroy(p);
+            if(p && !p->users)(void)aster_path_destroy(p);
         }
         svg_paint_server_destroy(&fill);svg_paint_server_destroy(&stroke);
     return status;

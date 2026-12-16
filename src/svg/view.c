@@ -218,7 +218,8 @@ AsterStatus view_svg_paint(AsterView *v,ViewNode *n,AsterDrawNode *parent)
     if(n->box.content_width<=0 || n->box.content_height<=0)return ASTER_OK;
     AsterDrawNode *group=NULL;AsterStatus status=aster_draw_group(v->graphics,&group);
     if(status==ASTER_OK){group->cache_subtree=true;status=aster_draw_append(parent,group);}
-    if(status==ASTER_OK)status=aster_draw_transform(group,(AsterTransform){1,0,0,1,
+    if(status!=ASTER_OK){if(group)aster_draw_destroy_detached(group);return status;}
+    status=aster_draw_transform(group,(AsterTransform){1,0,0,1,
         (float)(n->x+n->box.border[VIEW_LEFT]+n->box.padding[VIEW_LEFT]),(float)(n->y+n->box.border[VIEW_TOP]+n->box.padding[VIEW_TOP])});
     if(status!=ASTER_OK)return status;
     if(!v->filter_root && !v->layer_root && group->graphics==v->graphics){
@@ -263,30 +264,47 @@ void view_svg_remap_nodes(AsterView *v,uint32_t pos,int32_t delta)
 }
 void view_svg_remove_range(AsterView *v,uint32_t first,uint32_t end)
 {
-    view_svg_unlink_range(v,first,end);
-    if(!v->svg_scene || !v->svg_scene->count)return;
-    SvgScene *scene=v->svg_scene;
-    size_t write=0;
-    for(size_t read=0;read<scene->count;){
-        SvgSceneNode *root=&scene->nodes[read];
-        size_t se=root->end;
-        if(root->view_index>=first && root->view_index<end){
-            for(size_t i=read;i<se;++i){
-                svg_geometry_free(&scene->nodes[i].geometry);
-                aster_node_release(scene->nodes[i].node);
-            }
-        }else{
-            uint32_t delta=(uint32_t)(read-write);
-            for(size_t i=read;i<se;++i){
-                SvgSceneNode n=scene->nodes[i];
-                if(n.parent!=UINT32_MAX)n.parent-=delta;
-                n.end-=delta;
-                scene->nodes[write++]=n;
-            }
-        }
-        read=se;
+    bool removed_svg=false,remaining_svg=false;
+    for(size_t i=1;i<v->count;++i){
+        if(!view_svg(&v->nodes[i]))continue;
+        if(i>=first && i<end)removed_svg=true;
+        else remaining_svg=true;
     }
-    scene->count=write;
+    view_svg_unlink_range(v,first,end);
+    if(v->svg_scene && v->svg_scene->count){
+        SvgScene *scene=v->svg_scene;
+        size_t write=0;
+        for(size_t read=0;read<scene->count;){
+            SvgSceneNode *root=&scene->nodes[read];
+            size_t se=root->end;
+            if(root->view_index>=first && root->view_index<end){
+                removed_svg=true;
+                for(size_t i=read;i<se;++i){
+                    svg_geometry_free(&scene->nodes[i].geometry);
+                    aster_node_release(scene->nodes[i].node);
+                }
+            }else{
+                uint32_t delta=(uint32_t)(read-write);
+                for(size_t i=read;i<se;++i){
+                    SvgSceneNode n=scene->nodes[i];
+                    if(n.parent!=UINT32_MAX)n.parent-=delta;
+                    n.end-=delta;
+                    scene->nodes[write++]=n;
+                }
+            }
+            read=se;
+        }
+        scene->count=write;
+    }
+    if(removed_svg && remaining_svg){
+        v->svg_dirty=v->svg_dirty_all=true;
+        for(size_t i=1;i<v->count;++i){
+            if((i<first || i>=end) && view_svg(&v->nodes[i]))view_damage_box(v,(uint32_t)i);
+        }
+    }else if(!remaining_svg && (!v->svg_scene || !v->svg_scene->count)){
+        view_svg_clear(v);
+        v->has_svg=false;
+    }
 }
 void view_svg_unlink_range(AsterView *v,uint32_t first,uint32_t end)
 {

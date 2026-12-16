@@ -364,6 +364,7 @@ static void attribute_changed(void *context,AsterNode *node,const char *name,con
     if(!d->generation || d->busy)return;
     uint64_t previous=d->document->revision-1;
     bool is_style=!strcmp(name,"style"),is_class=!strcmp(name,"class"),is_disabled=!strcmp(name,"disabled");
+    if(is_class)++d->class_generation;
     if(is_disabled && d->document->view_style_damage &&
        dom_tree_root(node,false)==d->document->root && dom_name_in(node,"input fieldset"))
         d->document->view_style_damage(d->document->view,node,0,DOM_DAMAGE_PAINT_REBUILD);
@@ -1514,11 +1515,11 @@ bool css_document_container_update(CssDocumentStyle *d,AsterNode *node,double wi
 }
 static void seed_descendant_classes(const CssDocumentStyle *d,NodeStyle *data,const AsterNode *n)
 {
-    if(data->descendant_classes_gen==d->generation)return;
+    if(data->descendant_classes_gen==d->class_generation)return;
     const AsterNode *lp=n->parent;
     if(!lp || lp->type!=ASTER_NODE_ELEMENT){
         memset(data->descendant_classes,0,sizeof(data->descendant_classes));
-    }else if(lp->style_data && ((NodeStyle *)lp->style_data)->descendant_classes_gen==d->generation){
+    }else if(lp->style_data && ((NodeStyle *)lp->style_data)->descendant_classes_gen==d->class_generation){
         memcpy(data->descendant_classes,((NodeStyle *)lp->style_data)->descendant_classes,sizeof(data->descendant_classes));
     }else{
         return;
@@ -1534,7 +1535,7 @@ static void seed_descendant_classes(const CssDocumentStyle *d,NodeStyle *data,co
             data->descendant_classes[bit/64]|=UINT64_C(1)<<(bit%64);
         }
     }
-    data->descendant_classes_gen=d->generation;
+    data->descendant_classes_gen=d->class_generation;
 }
 static inline AsterStatus apply_rule_at(CssSheet *sheet,ApplySheet *request,size_t i,
                                         unsigned pseudo_bit,bool indexed,CssInputReads *reads)
@@ -1633,7 +1634,7 @@ static AsterStatus apply_one(CssSheet *sheet,void *context)
         if(!lp || lp->type!=ASTER_NODE_ELEMENT){
             memset(request->ancestors.classes,0,sizeof(request->ancestors.classes));
             request->ancestors.ready=true;
-        }else if(lp->style_data && ((NodeStyle *)lp->style_data)->descendant_classes_gen==d->generation){
+        }else if(lp->style_data && ((NodeStyle *)lp->style_data)->descendant_classes_gen==d->class_generation){
             memcpy(request->ancestors.classes,((NodeStyle *)lp->style_data)->descendant_classes,sizeof(request->ancestors.classes));
             request->ancestors.ready=true;
         }
@@ -3294,7 +3295,7 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
         }
         d->paint_fast_only=false;
     }
-    uint64_t previous=d->generation; ++d->generation;
+    uint64_t previous=d->generation; ++d->generation; ++d->class_generation;
     bool scope_active=scope_count>0 || tree_scoped_active;
     unsigned full_res=0,full_reu=0,full_unaff=0;
     ScopeMatcher sm={0};

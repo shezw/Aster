@@ -137,7 +137,7 @@ struct CssDocumentStyle {
     bool sheet_cache_probed;
     NodeStyle *motion_nodes_head,*motion_nodes_tail;
     size_t motion_count;
-    uint32_t order_counter;
+    uint32_t order_counter,class_generation;
     uint64_t motion_sample_tick;
     CssMotionMask inherited_motion_bits;
     bool motion_prev_inherited;
