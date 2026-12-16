@@ -24,6 +24,7 @@ def command(*args):
 
 class Server(http.server.ThreadingHTTPServer):
     daemon_threads=True
+    request_queue_size=32
     def get_request(self):
         conn, address = self.socket.accept()
         conn.settimeout(3)
