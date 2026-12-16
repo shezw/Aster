@@ -4,7 +4,7 @@
 #include "script_internal.h"
 #include "../resource/data_url.h"
 #include "qjs_modules.h"
-enum { MODULE_LIMIT=256, MODULE_DOWNLOADS=2 };
+enum { MODULE_LIMIT=256, MODULE_DOWNLOADS=2, MODULE_DESKTOP_LIMIT=4096, MODULE_DESKTOP_DOWNLOADS=12 };
 typedef enum { MODULE_NEW,MODULE_FETCHING,MODULE_COMPILED,MODULE_FAILED } ModuleState;
 typedef struct ModuleJob {
     struct ModuleJob *next;
@@ -44,6 +44,30 @@ struct ScriptModuleGraph {
     uint64_t serial,visit,retry;
     bool driving,settling,unused_failures;
 };
+static size_t module_limit(const ScriptModuleGraph *g)
+{
+#if defined(MCU_OPTIMIZE) && MCU_OPTIMIZE
+    (void)g;return MODULE_LIMIT;
+#else
+    return g->script->owner->memory.limit_bytes>16u*1024u*1024u?MODULE_DESKTOP_LIMIT:MODULE_LIMIT;
+#endif
+}
+static size_t module_downloads(const ScriptModuleGraph *g)
+{
+#if defined(MCU_OPTIMIZE) && MCU_OPTIMIZE
+    (void)g;return MODULE_DOWNLOADS;
+#else
+    return g->script->owner->memory.limit_bytes>16u*1024u*1024u?MODULE_DESKTOP_DOWNLOADS:MODULE_DOWNLOADS;
+#endif
+}
+static uint64_t module_retry_span(const ScriptModuleGraph *g)
+{
+#if defined(MCU_OPTIMIZE) && MCU_OPTIMIZE
+    (void)g;return UINT64_C(15000000000);
+#else
+    return g->script->owner->memory.limit_bytes>16u*1024u*1024u?UINT64_C(30000000000):UINT64_C(15000000000);
+#endif
+}
 static void drive(ScriptModuleGraph *);
 static void settle(ScriptModuleGraph *);
 static bool remote(const char *name)
@@ -158,7 +182,7 @@ static void discard_links(Aster *owner,ModuleLink **tail)
 }
 static AsterStatus new_module(ScriptModuleGraph *g,const char *key,const char *base,bool external,ScriptModuleFetch options,ScriptModule *referring,ScriptModule **out)
 {
-    if(g->count==MODULE_LIMIT)return ASTER_LIMIT;
+    if(g->count>=module_limit(g))return ASTER_LIMIT;
     Aster *a=g->script->owner;ScriptModule *m=aster_allocate(a,sizeof(*m));if(!m)return ASTER_NOMEM;
     *m=(ScriptModule){.graph=g,.compiled=JS_UNDEFINED,.error=JS_UNDEFINED,.referring=referring,
         .credentials=options.credentials,.referrer_policy=options.referrer_policy,.preloaded=options.preload,.preload_only=options.preload};
@@ -301,10 +325,10 @@ static void drive(ScriptModuleGraph *g)
         if(m->state!=MODULE_NEW)continue;
         const char *name=html_string(&m->key);
         if(remote(name)){
-            if(g->retry || g->active>=MODULE_DOWNLOADS)continue;
+            if(g->retry || g->active>=module_downloads(g))continue;
             uint64_t now=aster_now_ns(a);
             if(!m->retry_deadline){
-                uint64_t span=UINT64_C(15000000000);
+                uint64_t span=module_retry_span(g);
                 m->retry_deadline=UINT64_MAX-now<span?UINT64_MAX:now+span;
             }
             if(now>=m->retry_deadline){fetch_failed(m,ASTER_TIMEOUT);continue;}

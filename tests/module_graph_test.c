@@ -67,6 +67,19 @@ static void graph_limit(const char *path)
     CHECK(script_module_prepare(s,"test.mjs",code,strlen(code),false,&m)==ASTER_LIMIT && !m);
     clean(a,&memory);
 }
+#if !(defined(MCU_OPTIMIZE) && MCU_OPTIMIZE)
+static void graph_limit_desktop(const char *path)
+{
+    TestMemory memory={0};AsterConfig cfg;aster_config_init(&cfg);cfg.memory_limit=SIZE_MAX;
+    cfg.platform=aster_posix_platform();cfg.platform.context=&memory;cfg.platform.allocate=test_allocate;cfg.platform.deallocate=test_free;
+    Aster *a=NULL;OK(aster_create(&cfg,&a));OK(aster_mount(a,path));OK(aster_posix_network_install(a,NULL,NULL));
+    AsterDocument *d;OK(aster_document_create(a,&d));AsterScript *s;AsterScriptConfig config={.stack_limit=4194304,.log=quiet};
+    OK(aster_script_create(d,&config,&s));
+    ScriptModule *m;const char *code="export const value=42";
+    for(unsigned i=0;i<320;++i)OK(script_module_prepare(s,"test.mjs",code,strlen(code),false,&m));
+    clean(a,&memory);
+}
+#endif
 static void failed_preload_retries(const char *path)
 {
     TestMemory memory={0};AsterScript *s;Aster *a=create(&memory,path,&s);
@@ -88,7 +101,11 @@ static void failed_preload_retries(const char *path)
 }
 int main(int argc,char **argv)
 {
-    CHECK(argc==3);saturation(argv[1],argv[2]);graph_limit(argv[1]);failed_preload_retries(argv[1]);char url[512];snprintf(url,sizeof(url),"%spkg/dynamic.mjs",argv[2]);
+    CHECK(argc==3);saturation(argv[1],argv[2]);graph_limit(argv[1]);
+#if !(defined(MCU_OPTIMIZE) && MCU_OPTIMIZE)
+    graph_limit_desktop(argv[1]);
+#endif
+    failed_preload_retries(argv[1]);char url[512];snprintf(url,sizeof(url),"%spkg/dynamic.mjs",argv[2]);
     for(unsigned i=0;i<100;++i){
         TestMemory memory={0};AsterScript *s;Aster *a=create(&memory,argv[1],&s);ScriptModule *m;
         OK(script_module_prepare(s,url,NULL,0,true,&m));CHECK(a->resource_loads);
