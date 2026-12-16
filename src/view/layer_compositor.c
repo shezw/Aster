@@ -138,11 +138,14 @@ static size_t layer_budget_bytes(const ViewCompositor *c)
     if (c->configured_limit == 0) return 0;
     if (c->configured_limit == ASTER_VIEW_CACHE_AUTO ||
         c->configured_limit == ASTER_VIEW_CACHE_UNLIMITED) {
-        size_t b = c->limit * 5u;
+        size_t b = (c->limit > SIZE_MAX / 5u) ? SIZE_MAX : (c->limit * 5u);
         size_t floor_b = 20u * 1024u * 1024u;
         if (b < floor_b) b = floor_b;
         size_t mem_lim = aster_memory_stats(c->owner).limit_bytes;
-        if (mem_lim > 0 && b > (mem_lim * 3u) / 8u) b = (mem_lim * 3u) / 8u;
+        if (mem_lim > 0 && mem_lim != SIZE_MAX) {
+            size_t cap = (mem_lim / 8u) * 3u;
+            if (b > cap) b = cap;
+        }
         return b;
     }
     return c->limit;

@@ -206,10 +206,14 @@ static void emb_unbind_name(Aster *owner, bool *bound_flag, const char *name)
     }
 }
 static void emb_bind_umbrella(MediaCore *mc);
+#if ASTER_AUDIO_SOLUTION != ASTER_MEDIA_TIER_NONE
 static void emb_bind_audio_out(MediaCore *mc);
 static void emb_bind_audio_in(MediaCore *mc);
+#endif
+#if ASTER_VIDEO_SOLUTION != ASTER_MEDIA_TIER_NONE
 static void emb_bind_video_out(MediaCore *mc);
 static void emb_bind_camera(MediaCore *mc);
+#endif
 static void emb_bind_tts(MediaCore *mc);
 static void emb_bind_asr(MediaCore *mc);
 #endif
@@ -1294,6 +1298,7 @@ static AsterStatus emb_media_call(void *ctx, AsterEmbHandle *handle, const char 
     return ASTER_UNSUPPORTED;
 }
 
+#if ASTER_AUDIO_SOLUTION != ASTER_MEDIA_TIER_NONE
 /* --- 2. "media.audioOut" custom domain --- */
 static AsterStatus emb_audio_out_call(void *ctx, AsterEmbHandle *handle, const char *method,
                                       const AsterEmbValue *args, AsterEmbValue *out_res,
@@ -1349,7 +1354,9 @@ static AsterStatus emb_audio_in_call(void *ctx, AsterEmbHandle *handle, const ch
     aster_emb_error_set(err, ASTER_EMB_ERR_UNSUPPORTED, 0, "unknown media.audioIn method");
     return ASTER_UNSUPPORTED;
 }
+#endif /* ASTER_AUDIO_SOLUTION != ASTER_MEDIA_TIER_NONE */
 
+#if ASTER_VIDEO_SOLUTION != ASTER_MEDIA_TIER_NONE
 /* --- 4. "media.videoOut" custom domain --- */
 static AsterStatus emb_video_out_call(void *ctx, AsterEmbHandle *handle, const char *method,
                                       const AsterEmbValue *args, AsterEmbValue *out_res,
@@ -1419,6 +1426,7 @@ static AsterStatus emb_camera_call(void *ctx, AsterEmbHandle *handle, const char
     aster_emb_error_set(err, ASTER_EMB_ERR_UNSUPPORTED, 0, "unknown media.camera method");
     return ASTER_UNSUPPORTED;
 }
+#endif /* ASTER_VIDEO_SOLUTION != ASTER_MEDIA_TIER_NONE */
 
 /* --- 6. "media.tts" custom domain --- */
 static AsterStatus emb_tts_call(void *ctx, AsterEmbHandle *handle, const char *method,
@@ -1550,10 +1558,14 @@ static void bind_custom_domain(MediaCore *mc, const char *name, bool *flag,
 }
 
 static void emb_bind_umbrella(MediaCore *mc)  { bind_custom_domain(mc, "media",          &mc->emb_umbrella_bound,  emb_media_call); }
+#if ASTER_AUDIO_SOLUTION != ASTER_MEDIA_TIER_NONE
 static void emb_bind_audio_out(MediaCore *mc) { bind_custom_domain(mc, "media.audioOut", &mc->emb_audio_out_bound, emb_audio_out_call); }
 static void emb_bind_audio_in(MediaCore *mc)  { bind_custom_domain(mc, "media.audioIn",  &mc->emb_audio_in_bound,  emb_audio_in_call); }
+#endif
+#if ASTER_VIDEO_SOLUTION != ASTER_MEDIA_TIER_NONE
 static void emb_bind_video_out(MediaCore *mc) { bind_custom_domain(mc, "media.videoOut", &mc->emb_video_out_bound, emb_video_out_call); }
 static void emb_bind_camera(MediaCore *mc)    { bind_custom_domain(mc, "media.camera",   &mc->emb_camera_bound,    emb_camera_call); }
+#endif
 static void emb_bind_tts(MediaCore *mc)       { bind_custom_domain(mc, "media.tts",      &mc->emb_tts_bound,       emb_tts_call); }
 static void emb_bind_asr(MediaCore *mc)       { bind_custom_domain(mc, "media.asr",      &mc->emb_asr_bound,       emb_asr_call); }
 
