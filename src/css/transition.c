@@ -61,6 +61,7 @@ static bool transitionable(CssProperty p,const CssComputedValue *from,const CssC
 {
     if(p==CSS_OPACITY)return from->kind==CSS_COMPUTED_NUMBER && to->kind==CSS_COMPUTED_NUMBER;
     if(p==CSS_WIDTH || p==CSS_HEIGHT)return css_size_interpolable(from) && css_size_interpolable(to);
+    if(p==CSS_FILTER)return css_filter_interpolable(from,to);
     if(p!=CSS_TRANSLATE && css_motion_slot(p)>=2)return from->kind==CSS_COMPUTED_COLOR && to->kind==CSS_COMPUTED_COLOR;
     if(p!=CSS_TRANSFORM && p!=CSS_TRANSLATE)return false;
     if((from->kind!=CSS_COMPUTED_TRANSFORM && from->kind!=CSS_COMPUTED_KEYWORD) ||
@@ -97,6 +98,7 @@ static AsterStatus sample_value(const CssTransition *t,CssAnimationSample s,CssC
 {
     TransitionRun *r=t->run;double p=progress(r,s);
     if(r->property==CSS_WIDTH || r->property==CSS_HEIGHT)return css_size_interpolate(t->owner,&r->from,&t->end,p,out);
+    if(r->property==CSS_FILTER)return css_filter_interpolate(t->owner,&r->from,&t->end,p,out);
     if(r->live){css_transform_live_progress(r->live,p);*out=(CssComputedValue){.kind=CSS_COMPUTED_TRANSFORM,.data.transform=r->live};}
     else {bool valid=css_motion_interpolate(&r->from,&t->end,p,out);assert(valid);(void)valid;}
     css_transition_value_retain(out);return ASTER_OK;

@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-17
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "interpolation.h"
+#include "filter.h"
 #include "ok_color.h"
 #include "computed_value.h"
 #include <math.h>
@@ -78,5 +79,77 @@ AsterStatus css_size_interpolate(Aster *owner,const CssComputedValue *from,const
     default:*out=(CssComputedValue){.kind=sample.kind==CSS_LENGTH_PERCENT?CSS_COMPUTED_PERCENT:CSS_COMPUTED_NUMBER,
         .data.number=fmax(0,sample.data.number)};break;
     }
+    return ASTER_OK;
+}
+
+static AsterFilterOp filter_identity(AsterFilterKind kind)
+{
+    AsterFilterOp op={.kind=kind};
+    if(kind==ASTER_FILTER_BRIGHTNESS || kind==ASTER_FILTER_CONTRAST ||
+       kind==ASTER_FILTER_OPACITY || kind==ASTER_FILTER_SATURATE)op.amount=1;
+    return op;
+}
+static bool filter_bounded(AsterFilterKind kind)
+{
+    return kind==ASTER_FILTER_OPACITY || kind==ASTER_FILTER_SEPIA ||
+           kind==ASTER_FILTER_INVERT || kind==ASTER_FILTER_GRAYSCALE;
+}
+static bool filter_lists_compatible(const CssFilterList *a,const CssFilterList *b)
+{
+    size_t na=a?a->count:0,nb=b?b->count:0,common=na<nb?na:nb;
+    for(size_t i=0;i<common;++i){
+        if(a->ops[i].kind!=b->ops[i].kind)return false;
+        if(a->ops[i].kind==ASTER_FILTER_DROP_SHADOW && a->ops[i].current_color!=b->ops[i].current_color)return false;
+    }
+    return true;
+}
+bool css_filter_interpolable(const CssComputedValue *from,const CssComputedValue *to)
+{
+    if(!from || !to)return false;
+    bool a_ok=from->kind==CSS_COMPUTED_FILTER || from->kind==CSS_COMPUTED_KEYWORD;
+    bool b_ok=to->kind==CSS_COMPUTED_FILTER || to->kind==CSS_COMPUTED_KEYWORD;
+    if(!a_ok || !b_ok)return false;
+    const CssFilterList *a=from->kind==CSS_COMPUTED_FILTER?from->data.filter:NULL;
+    const CssFilterList *b=to->kind==CSS_COMPUTED_FILTER?to->data.filter:NULL;
+    return filter_lists_compatible(a,b);
+}
+AsterStatus css_filter_interpolate(Aster *owner,const CssComputedValue *from,const CssComputedValue *to,
+    double progress,CssComputedValue *out)
+{
+    if(!owner || !from || !to || !out || !isfinite(progress))return ASTER_INVALID;
+    if(!css_filter_interpolable(from,to)){
+        *out=progress<0.5?*from:*to;css_value_retain(out);return ASTER_OK;
+    }
+    if(progress<=0 && from->kind==CSS_COMPUTED_KEYWORD){*out=*from;return ASTER_OK;}
+    if(progress>=1 && to->kind==CSS_COMPUTED_KEYWORD){*out=*to;return ASTER_OK;}
+    const CssFilterList *a=from->kind==CSS_COMPUTED_FILTER?from->data.filter:NULL;
+    const CssFilterList *b=to->kind==CSS_COMPUTED_FILTER?to->data.filter:NULL;
+    size_t na=a?a->count:0,nb=b?b->count:0,count=na>nb?na:nb;
+    if(!count){*out=*to;return ASTER_OK;}
+    if(count>256 || count>(SIZE_MAX-sizeof(CssFilterList))/sizeof(AsterFilterOp))return ASTER_LIMIT;
+    CssFilterList *list=aster_allocate(owner,sizeof(*list)+count*sizeof(*list->ops));
+    if(!list)return ASTER_NOMEM;
+    *list=(CssFilterList){.owner=owner,.references=1,.count=count};
+    for(size_t i=0;i<count;++i){
+        AsterFilterKind kind=i<na?a->ops[i].kind:b->ops[i].kind;
+        AsterFilterOp fa=i<na?a->ops[i]:filter_identity(kind);
+        AsterFilterOp fb=i<nb?b->ops[i]:filter_identity(kind);
+        AsterFilterOp op={.kind=kind};
+        double amount=fa.amount+(fb.amount-fa.amount)*progress;
+        if(kind!=ASTER_FILTER_HUE_ROTATE)amount=fmax(0,amount);
+        if(filter_bounded(kind))amount=fmin(1,amount);
+        op.amount=amount;
+        if(kind==ASTER_FILTER_DROP_SHADOW){
+            op.offset_x=fa.offset_x+(fb.offset_x-fa.offset_x)*progress;
+            op.offset_y=fa.offset_y+(fb.offset_y-fa.offset_y)*progress;
+            op.current_color=fa.current_color && fb.current_color;
+            for(unsigned c=0;c<4;++c){
+                double v=fa.color[c]+(fb.color[c]-fa.color[c])*progress;
+                op.color[c]=(float)fmax(0,fmin(1,v));
+            }
+        }
+        list->ops[i]=op;
+    }
+    *out=(CssComputedValue){.kind=CSS_COMPUTED_FILTER,.data.filter=list};
     return ASTER_OK;
 }

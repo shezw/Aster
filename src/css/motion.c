@@ -9,7 +9,7 @@ _Static_assert(CSS_UNKNOWN_PROPERTY<=UINT16_MAX,"motion property ID storage");
 struct CssMotionList { Aster *owner;size_t references;uint32_t count;uint8_t kind;_Alignas(double) unsigned char data[]; };
 enum { NAMES,NUMBERS,EASINGS,KEYWORDS };
 static const CssProperty animated[CSS_MOTION_VALUE_COUNT]={CSS_OPACITY,CSS_TRANSFORM,CSS_COLOR,CSS_BACKGROUND_COLOR,
-    CSS_BORDER_TOP_COLOR,CSS_BORDER_RIGHT_COLOR,CSS_BORDER_BOTTOM_COLOR,CSS_BORDER_LEFT_COLOR,CSS_WIDTH,CSS_HEIGHT,CSS_TRANSLATE};
+    CSS_BORDER_TOP_COLOR,CSS_BORDER_RIGHT_COLOR,CSS_BORDER_BOTTOM_COLOR,CSS_BORDER_LEFT_COLOR,CSS_WIDTH,CSS_HEIGHT,CSS_TRANSLATE,CSS_FILTER};
 int css_motion_slot(CssProperty p)
 { for(int i=0;i<CSS_MOTION_VALUE_COUNT;++i)if(animated[i]==p)return i;return -1; }
 CssProperty css_motion_property(unsigned slot)

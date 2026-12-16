@@ -8,7 +8,7 @@
 typedef struct CssMotionList CssMotionList;
 typedef struct { CssMotionList *values[CSS_MOTION_PROPERTY_COUNT]; } CssMotionStyle;
 typedef uint16_t CssMotionMask;
-enum { CSS_MOTION_WIDTH_SLOT=8, CSS_MOTION_HEIGHT_SLOT, CSS_MOTION_TRANSLATE_SLOT, CSS_MOTION_VALUE_COUNT,
+enum { CSS_MOTION_WIDTH_SLOT=8, CSS_MOTION_HEIGHT_SLOT, CSS_MOTION_TRANSLATE_SLOT, CSS_MOTION_FILTER_SLOT, CSS_MOTION_VALUE_COUNT,
        CSS_MOTION_COLOR_MASK=0xfc, CSS_MOTION_TRANSFORM_MASK=2|(1u<<CSS_MOTION_TRANSLATE_SLOT) };
 /* Alpha animatable properties share compact per-effect masks. */
 int css_motion_slot(CssProperty);

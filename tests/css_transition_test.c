@@ -2,6 +2,7 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "transition.h"
 #include "computed_value.h"
+#include "filter.h"
 #include "test_memory.h"
 #include <math.h>
 static CssComputed *compute(Aster *a,const char *text)
@@ -220,10 +221,27 @@ static void sequence(Aster *a,char **v)
     else{CssAffine m=css_transform_matrix(value.kind==CSS_COMPUTED_TRANSFORM?value.data.transform:NULL,100,50);printf("[%.17g,%.17g,%.17g,%.17g,%.17g,%.17g]",m.a,m.b,m.c,m.d,m.e,m.f);}
     puts("}");css_transition_value_release(&value);css_transition_destroy(t);css_computed_destroy(from);css_computed_destroy(to);css_computed_destroy(end);
 }
+static void filters(Aster *a,TestMemory *memory)
+{
+    size_t baseline=memory->bytes;
+    CssComputed *from=compute(a,"filter:blur(20px)");
+    CssComputed *to=compute(a,"filter:none");
+    CssTransition *t=NULL;CssTransitionParameters p={.duration=1000,.easing={.kind=CSS_EASE_LINEAR}};CssTransitionChanges c;
+    OK(css_transition_reconcile(a,&t,CSS_FILTER,&from->values[CSS_FILTER],&to->values[CSS_FILTER],&p,0,100,50,&c));CHECK(t);
+    CssComputedValue v=take(t,500,0);
+    CHECK(v.kind==CSS_COMPUTED_FILTER && v.data.filter && v.data.filter->count==1 && v.data.filter->ops[0].kind==ASTER_FILTER_BLUR && fabs(v.data.filter->ops[0].amount-10.0)<1e-6);
+    css_transition_value_release(&v);
+    v=take(t,1000,CSS_TRANSITION_END);
+    CHECK(v.kind==CSS_COMPUTED_KEYWORD && v.keyword==to->values[CSS_FILTER].keyword);
+    css_transition_value_release(&v);
+    css_transition_destroy(t);css_computed_destroy(from);css_computed_destroy(to);
+    CHECK(memory->bytes==baseline);
+    puts("PASS: CSS_FILTER transition interpolation to none without leaks");
+}
 int main(int argc,char **argv)
 {
     TestMemory memory={0};Aster *a=test_instance(&memory);
     if(argc==13)sequence(a,argv+1);
-    else{CHECK(argc==1);parameters(a);sizes(a,&memory);colors(a,&memory);lifecycle(a,&memory);transforms(a,&memory);failures(a,&memory);repeated_interruptions(a,&memory);}
+    else{CHECK(argc==1);parameters(a);sizes(a,&memory);colors(a,&memory);filters(a,&memory);lifecycle(a,&memory);transforms(a,&memory);failures(a,&memory);repeated_interruptions(a,&memory);}
     OK(aster_destroy(a));CHECK(!memory.bytes && !memory.blocks);return 0;
 }
