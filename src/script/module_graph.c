@@ -8,7 +8,7 @@ enum {
     MODULE_LIMIT_CONSTRAINED = 256,
     MODULE_LIMIT_DESKTOP = 4096,
     MODULE_DOWNLOADS_CONSTRAINED = 2,
-    MODULE_DOWNLOADS_DESKTOP = 8,
+    MODULE_DOWNLOADS_DESKTOP = 16,
     MODULE_BUCKETS = 64
 };
 typedef enum { MODULE_NEW,MODULE_FETCHING,MODULE_COMPILED,MODULE_FAILED } ModuleState;
@@ -56,9 +56,9 @@ struct ScriptModuleGraph {
 static void drive(ScriptModuleGraph *);
 static void settle(ScriptModuleGraph *);
 static size_t module_limit(const Aster *a)
-{return (!MCU_OPTIMIZE && a->config.memory_limit==SIZE_MAX)?MODULE_LIMIT_DESKTOP:MODULE_LIMIT_CONSTRAINED;}
+{return (!MCU_OPTIMIZE && a->config.memory_limit>(size_t)(16u*1024u*1024u))?MODULE_LIMIT_DESKTOP:MODULE_LIMIT_CONSTRAINED;}
 static size_t module_downloads(const Aster *a)
-{return (!MCU_OPTIMIZE && a->config.memory_limit==SIZE_MAX)?MODULE_DOWNLOADS_DESKTOP:MODULE_DOWNLOADS_CONSTRAINED;}
+{return (!MCU_OPTIMIZE && a->config.memory_limit>(size_t)(16u*1024u*1024u))?MODULE_DOWNLOADS_DESKTOP:MODULE_DOWNLOADS_CONSTRAINED;}
 static size_t bucket_index(const char *key,ScriptModuleType type)
 {
     uint32_t h=2166136261u^(uint32_t)type;

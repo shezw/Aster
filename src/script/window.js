@@ -121,6 +121,31 @@
         if(this!==navigator)throw new TypeError('Illegal Navigator receiver');
         return activation;
     }});
+    Object.defineProperty(Navigator.prototype,'hardwareConcurrency',{enumerable:true,configurable:true,get(){
+        if(this!==navigator)throw new TypeError('Illegal Navigator receiver');
+        return 4;
+    }});
+    Object.defineProperty(Navigator.prototype,'sendBeacon',{enumerable:true,configurable:true,writable:true,
+        value:function sendBeacon(url,data=null){
+            if(this!==navigator)throw new TypeError('Illegal Navigator receiver');
+            if(!arguments.length)throw new TypeError('URL required');
+            const target=usv(url);
+            const net=helpers.network;
+            const resolved=net?net.resolve(target):new URL(target,location.href).href;
+            if(!/^https?:/i.test(resolved))throw new TypeError('sendBeacon requires an http(s) URL');
+            let body=null,type=null;
+            if(data!==null && data!==undefined && net){
+                const extracted=net.extract(data);
+                body=extracted.bytes;type=extracted.type;
+                if(body && body.length>65536)return false;
+            }
+            if(typeof global.fetch==='function'){
+                const init={method:'POST',credentials:'include',mode:'no-cors'};
+                if(body!==null){init.body=body;if(type)init.headers={'content-type':type};}
+                try{global.fetch(resolved,init).catch(()=>{});}catch{return false;}
+            }
+            return true;
+        }});
     Object.defineProperty(Navigator.prototype,Symbol.toStringTag,{value:'Navigator',configurable:true});
     Object.defineProperty(global,'Navigator',{value:Navigator,writable:true,configurable:true});
     const checkWindow=receiver=>{
@@ -226,6 +251,26 @@
     }});
     Object.defineProperty(global,'originAgentCluster',{configurable:true,enumerable:true,
         get(){if(this!=null && this!==global)throw new TypeError('Window receiver required');return true;}});
+    Object.defineProperty(global,'crossOriginIsolated',{configurable:true,enumerable:true,
+        get(){if(this!=null && this!==global)throw new TypeError('Window receiver required');return false;}});
+    if(typeof Error.captureStackTrace!=='function'){
+        Object.defineProperty(Error,'captureStackTrace',{
+            value:function captureStackTrace(target,constructorOpt){
+                if(target===null || (typeof target!=='object' && typeof target!=='function'))
+                    throw new TypeError('invalid_argument');
+                const raw=new Error().stack||'';
+                const lines=raw.split('\n');
+                let drop=1;
+                if(typeof constructorOpt==='function' && constructorOpt.name){
+                    const marker='at '+constructorOpt.name+' ';
+                    const idx=lines.findIndex((l,i)=>i>=1 && l.includes(marker));
+                    if(idx>=0)drop=idx+1;
+                }
+                Object.defineProperty(target,'stack',{value:lines.slice(drop).join('\n'),writable:true,enumerable:false,configurable:true});
+            },
+            writable:true,enumerable:false,configurable:true
+        });
+    }
     for(const [metric,key] of ['innerWidth','innerHeight','devicePixelRatio'].entries()){
         Object.defineProperty(global,key,{
             configurable:true,enumerable:true,

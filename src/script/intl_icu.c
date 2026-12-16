@@ -18,6 +18,8 @@
 #include <unicode/udatpg.h>
 #include <unicode/uloc.h>
 #include <unicode/unumberformatter.h>
+#include <unicode/upluralrules.h>
+#include <unicode/ureldatefmt.h>
 #include <unicode/ustring.h>
 
 int32_t aster_icu_canonical_tag(const char *, int32_t, char *, int32_t, UErrorCode *);
@@ -371,6 +373,111 @@ finish:
     return result;
 }
 
+static JSValue plural_select(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)self;
+    if (argc < 3) return JS_ThrowTypeError(ctx, "Missing PluralRules arguments");
+    const char *locale = JS_ToCString(ctx, argv[0]);
+    if (!locale) return JS_EXCEPTION;
+    int ordinal = JS_ToBool(ctx, argv[1]);
+    double value = 0;
+    if (ordinal < 0 || JS_ToFloat64(ctx, &value, argv[2]) < 0) {
+        JS_FreeCString(ctx, locale);
+        return JS_EXCEPTION;
+    }
+    UErrorCode err = U_ZERO_ERROR;
+    UPluralRules *rules = uplrules_openForType(locale, ordinal ? UPLURAL_TYPE_ORDINAL : UPLURAL_TYPE_CARDINAL, &err);
+    JS_FreeCString(ctx, locale);
+    if (U_FAILURE(err)) return icu_error(ctx, err);
+    UChar buf[32];
+    int32_t len = uplrules_select(rules, value, buf, 32, &err);
+    uplrules_close(rules);
+    if (U_FAILURE(err)) return icu_error(ctx, err);
+    return script_intl_text(ctx, buf, len);
+}
+
+static JSValue plural_keywords(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)self;
+    if (argc < 2) return JS_ThrowTypeError(ctx, "Missing PluralRules arguments");
+    const char *locale = JS_ToCString(ctx, argv[0]);
+    if (!locale) return JS_EXCEPTION;
+    int ordinal = JS_ToBool(ctx, argv[1]);
+    if (ordinal < 0) { JS_FreeCString(ctx, locale); return JS_EXCEPTION; }
+    UErrorCode err = U_ZERO_ERROR;
+    UPluralRules *rules = uplrules_openForType(locale, ordinal ? UPLURAL_TYPE_ORDINAL : UPLURAL_TYPE_CARDINAL, &err);
+    JS_FreeCString(ctx, locale);
+    if (U_FAILURE(err)) return icu_error(ctx, err);
+    UEnumeration *en = uplrules_getKeywords(rules, &err);
+    if (U_FAILURE(err)) { uplrules_close(rules); return icu_error(ctx, err); }
+    JSValue arr = JS_NewArray(ctx);
+    uint32_t idx = 0;
+    if (!JS_IsException(arr)) {
+        const char *kw;
+        int32_t len = 0;
+        while ((kw = uenum_next(en, &len, &err)) != NULL && U_SUCCESS(err)) {
+            if (JS_SetPropertyUint32(ctx, arr, idx++, JS_NewStringLen(ctx, kw, (size_t)len)) < 0) {
+                JS_FreeValue(ctx, arr);
+                arr = JS_EXCEPTION;
+                break;
+            }
+        }
+    }
+    uenum_close(en);
+    uplrules_close(rules);
+    if (U_FAILURE(err)) { JS_FreeValue(ctx, arr); return icu_error(ctx, err); }
+    return arr;
+}
+
+static JSValue format_relative_time(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)self;
+    if (argc < 5) return JS_ThrowTypeError(ctx, "Missing RelativeTimeFormat arguments");
+    const char *locale = JS_ToCString(ctx, argv[0]);
+    if (!locale) return JS_EXCEPTION;
+    int32_t style_id = 0, numeric_auto = 0, unit_id = 0;
+    double value = 0;
+    if (JS_ToInt32(ctx, &style_id, argv[1]) < 0 ||
+        JS_ToInt32(ctx, &numeric_auto, argv[2]) < 0 ||
+        JS_ToFloat64(ctx, &value, argv[3]) < 0 ||
+        JS_ToInt32(ctx, &unit_id, argv[4]) < 0) {
+        JS_FreeCString(ctx, locale);
+        return JS_EXCEPTION;
+    }
+    static const UDateRelativeDateTimeFormatterStyle styles[] = {
+        UDAT_STYLE_LONG, UDAT_STYLE_SHORT, UDAT_STYLE_NARROW
+    };
+    static const URelativeDateTimeUnit units[] = {
+        UDAT_REL_UNIT_YEAR, UDAT_REL_UNIT_QUARTER, UDAT_REL_UNIT_MONTH, UDAT_REL_UNIT_WEEK,
+        UDAT_REL_UNIT_DAY, UDAT_REL_UNIT_HOUR, UDAT_REL_UNIT_MINUTE, UDAT_REL_UNIT_SECOND
+    };
+    if (style_id < 0 || style_id > 2 || unit_id < 0 || unit_id > 7) {
+        JS_FreeCString(ctx, locale);
+        return JS_ThrowRangeError(ctx, "Invalid relative time option");
+    }
+    UErrorCode err = U_ZERO_ERROR;
+    URelativeDateTimeFormatter *fmt = ureldatefmt_open(locale, NULL, styles[style_id], UDISPCTX_CAPITALIZATION_NONE, &err);
+    JS_FreeCString(ctx, locale);
+    if (U_FAILURE(err)) return icu_error(ctx, err);
+    UChar local[128], *buf = local;
+    int32_t cap = 128;
+    int32_t n = numeric_auto
+        ? ureldatefmt_format(fmt, value, units[unit_id], buf, cap, &err)
+        : ureldatefmt_formatNumeric(fmt, value, units[unit_id], buf, cap, &err);
+    if (err == U_BUFFER_OVERFLOW_ERROR) {
+        buf = js_malloc(ctx, (size_t)(n + 1) * sizeof(*buf));
+        if (!buf) { ureldatefmt_close(fmt); return JS_EXCEPTION; }
+        err = U_ZERO_ERROR;
+        n = numeric_auto
+            ? ureldatefmt_format(fmt, value, units[unit_id], buf, n + 1, &err)
+            : ureldatefmt_formatNumeric(fmt, value, units[unit_id], buf, n + 1, &err);
+    }
+    JSValue result = U_FAILURE(err) ? icu_error(ctx, err) : script_intl_text(ctx, buf, n);
+    if (buf != local) js_free(ctx, buf);
+    ureldatefmt_close(fmt);
+    return result;
+}
+
 int script_intl_context_init(JSContext *ctx, const char *preferred)
 {
     JSRuntime *rt=JS_GetRuntime(ctx);
@@ -391,7 +498,10 @@ int script_intl_context_init(JSContext *ctx, const char *preferred)
         JS_NewCFunction(ctx,script_intl_list_format,"formatList",4),
         JS_NewCFunction(ctx,script_intl_list_options,"listOptions",1),
         JS_NewCFunction(ctx,script_intl_locale_register,"registerLocale",0),
-        JS_NewCFunction(ctx,script_intl_locale_tag,"localeTag",1)};
+        JS_NewCFunction(ctx,script_intl_locale_tag,"localeTag",1),
+        JS_NewCFunction(ctx,plural_select,"pluralSelect",3),
+        JS_NewCFunction(ctx,plural_keywords,"pluralKeywords",2),
+        JS_NewCFunction(ctx,format_relative_time,"formatRelativeTime",5)};
     int status=-1;
     for (size_t i=0;i<sizeof(args)/sizeof(*args);++i) if (JS_IsException(args[i])) goto done;
     JSValue init=script_eval_builtin(ctx,intl_bytecode,sizeof(intl_bytecode));

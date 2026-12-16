@@ -312,7 +312,8 @@ enum {
     PARSE_OFFSET,
     SERIALIZE_VALUE,
     REPLACE_STATE,
-    PERSIST
+    PERSIST,
+    SET_START_TIME
 };
 static uint64_t timeline_now(AsterScript *s)
 {
@@ -449,6 +450,17 @@ static JSValue command(JSContext *ctx, JSValueConst self, int argc, JSValueConst
         return JS_NewFloat64(
             ctx, ((double)effect->clock.anchor_ns - s->time_origin - effect->clock.held_time / effect->rate) /
                      1e6);
+    case SET_START_TIME:
+        if (JS_IsNull(argv[3])) {
+            css_web_effect_set_start_time(effect, now, 0, true);
+        } else {
+            if (JS_ToFloat64(ctx, &value, argv[3]) < 0)
+                return JS_EXCEPTION;
+            if (!isfinite(value))
+                return JS_ThrowTypeError(ctx, "Expected finite startTime");
+            css_web_effect_set_start_time(effect, now, (double)s->time_origin + value * 1e6, false);
+        }
+        break;
     case REPLACE_STATE:
         return JS_NewString(ctx, effect->replace_state == CSS_WEB_REPLACE_REMOVED     ? "removed"
                                  : effect->replace_state == CSS_WEB_REPLACE_PERSISTED ? "persisted"
