@@ -498,7 +498,7 @@ typedef struct {
     AsterRect box_rect;
     CssAffine matrix;
     AsterPixelRect screen_rect;
-    bool has_bounds, anim_active, is_svg_unclipped, is_root_canvas, force_damage, matched;
+    bool has_bounds, anim_active, is_svg, is_svg_unclipped, is_root_canvas, force_damage, matched;
 } ViewDiffSnap;
 
 static inline uint64_t diff_fnv_u64(uint64_t h, uint64_t v)
@@ -560,6 +560,7 @@ static uint64_t diff_content_sig(const AsterView *v, uint32_t i, bool *force_dam
 #if SVG_ENABLE
         if (view_svg(n)) {
             for (AsterNode *s = dom->first; s;) {
+                h = diff_fnv_u64(h, (uintptr_t)s);
                 h = diff_fnv_u64(h, s->attribute_revision);
                 const NodeStyle *sns = (const NodeStyle *)s->style_data;
                 h = diff_fnv_u64(h, sns ? sns->computed_version : 0);
@@ -708,7 +709,8 @@ static bool diff_snap_capture(AsterView *v, ViewDiffSnap **out_snaps, size_t *ou
         s->pseudo = (uint8_t)vn->pseudo;
         s->has_bounds = vn->has_bounds;
         s->anim_active = vn->style && vn->style->animation_active != 0;
-        s->is_svg_unclipped = view_svg(vn) && !(view_clips(v, (uint32_t)i, 0) && view_clips(v, (uint32_t)i, 1));
+        s->is_svg = view_svg(vn);
+        s->is_svg_unclipped = s->is_svg && !(view_clips(v, (uint32_t)i, 0) && view_clips(v, (uint32_t)i, 1));
         s->is_root_canvas = !vn->pseudo && vn->node && dom_name_in(vn->node, "html body");
         s->style_ver = diff_style_ver(v, (uint32_t)i);
         s->content_sig = diff_content_sig(v, (uint32_t)i, &s->force_damage);
@@ -745,7 +747,7 @@ static bool diff_same_matrix(CssAffine a, CssAffine b)
 }
 
 static void diff_snap_apply_damage(AsterView *v, ViewDiffSnap *snaps, size_t old_count,
-                                   const uint32_t *ht, size_t mask)
+                                   const uint32_t *ht, size_t mask, bool svg_dirty_all_before)
 {
     CssAffine *mats = aster_allocate(v->owner, v->count * sizeof(*mats));
     AsterRect *clips = aster_allocate(v->owner, v->count * sizeof(*clips));
@@ -754,6 +756,11 @@ static void diff_snap_apply_damage(AsterView *v, ViewDiffSnap *snaps, size_t old
         view_damage_full(v); return;
     }
     diff_compute_transforms_and_clips(v, mats, clips);
+#if SVG_ENABLE
+    bool svg_changed = svg_dirty_all_before || v->svg_dirty_all;
+#else
+    (void)svg_dirty_all_before;
+#endif
     for (size_t j = 1; j < v->count && !v->damage_all; ++j) {
         const ViewNode *vn = &v->nodes[j];
         AsterNode *dom = vn->node;
@@ -766,6 +773,9 @@ static void diff_snap_apply_damage(AsterView *v, ViewDiffSnap *snaps, size_t old
         }
         if (found == UINT32_MAX) {
             if (!pseudo && dom && dom_name_in(dom, "html body")) { view_damage_full(v); break; }
+#if SVG_ENABLE
+            if (view_svg(vn)) svg_changed = true;
+#endif
             view_damage_box(v, (uint32_t)j);
             continue;
         }
@@ -794,6 +804,9 @@ static void diff_snap_apply_damage(AsterView *v, ViewDiffSnap *snaps, size_t old
         if (changed) {
             if (s->is_root_canvas) { view_damage_full(v); break; }
             if (s->is_svg_unclipped) { view_damage_reason(v, "svg"); break; }
+#if SVG_ENABLE
+            if (s->is_svg || view_svg(vn)) svg_changed = true;
+#endif
             view_damage_pixel_rect(v, s->screen_rect);
             view_damage_box(v, (uint32_t)j);
         }
@@ -802,8 +815,20 @@ static void diff_snap_apply_damage(AsterView *v, ViewDiffSnap *snaps, size_t old
         if (snaps[i].matched) continue;
         if (snaps[i].is_root_canvas) { view_damage_full(v); break; }
         if (snaps[i].is_svg_unclipped) { view_damage_reason(v, "svg"); break; }
+#if SVG_ENABLE
+        if (snaps[i].is_svg) svg_changed = true;
+#endif
         view_damage_pixel_rect(v, snaps[i].screen_rect);
     }
+#if SVG_ENABLE
+    if (svg_changed && !v->damage_all) {
+        /* A changed, added, or removed SVG may define or drop a fragment
+         * (clipPath, gradient, symbol) referenced by another SVG viewport. */
+        for (size_t j = 1; j < v->count && !v->damage_all; ++j) {
+            if (view_svg(&v->nodes[j])) view_damage_box(v, (uint32_t)j);
+        }
+    }
+#endif
     /* If any damaged rect overlaps a backdrop-filter node, damage that backdrop
      * node too so frosted glass stays consistent without forcing full-screen
      * repaints when unrelated regions change. */
@@ -1143,6 +1168,11 @@ AsterStatus aster_view_update(AsterView *v)
         !v->filters && !v->ui && !v->document_highlight &&
         !v->has_sticky && !v->has_windows;
     if(can_diff) can_diff=diff_snap_capture(v,&diff_snaps,&diff_count,&diff_ht,&diff_mask);
+#if SVG_ENABLE
+    bool svg_dirty_all_before=v->svg_dirty_all;
+#else
+    bool svg_dirty_all_before=false;
+#endif
     v->dirty=true;v->paint_dirty=true;
     if(can_diff)view_tree_clear_preserve_damage(v);
     else view_tree_clear(v);
@@ -1199,7 +1229,7 @@ AsterStatus aster_view_update(AsterView *v)
             v->ui || v->has_sticky || v->has_windows || view_web_fonts_revision(v->web_fonts)!=diff_fonts) {
             view_damage_full(v);
         } else {
-            diff_snap_apply_damage(v,diff_snaps,diff_count,diff_ht,diff_mask);
+            diff_snap_apply_damage(v,diff_snaps,diff_count,diff_ht,diff_mask,svg_dirty_all_before);
         }
         diff_snap_free(v->owner,diff_snaps,diff_count,diff_ht);
     }

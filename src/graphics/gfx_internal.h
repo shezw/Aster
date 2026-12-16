@@ -192,6 +192,7 @@ AsterStatus aster_image_set_bitmap(AsterImage *,AsterBitmap *);
 void aster_draw_replace_image(AsterDrawNode *,AsterImage *);
 void aster_graphics_clear_scene(AsterGraphics *);
 void aster_draw_clear_children(AsterDrawNode *);
+void aster_clip_release_tree(AsterClip *);
 void aster_pixels_close(AsterGraphicsDomain *);
 AsterStatus aster_pixels_composite(AsterGraphics *,const struct CanvasCompositeTile *);
 struct AsterGraphics {

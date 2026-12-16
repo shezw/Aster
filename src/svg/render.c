@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-18
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "walk.h"
+#include "../graphics/gfx_internal.h"
 #include "paint_server.h"
 #include "clip.h"
 #include <math.h>
@@ -9,13 +10,21 @@ static AsterTransform transform(SvgMatrix m)
 static AsterStatus group(Render *r,AsterDrawNode *parent,AsterDrawNode **out)
 {if(!r->graphics){*out=NULL;return ASTER_OK;}AsterStatus s=aster_draw_group(r->graphics,out);return s==ASTER_OK?aster_draw_append(parent,*out):s;}
 static AsterStatus path(Render *r,const SvgGeometry *g,AsterPath **out)
-{AsterStatus s=aster_path_create(r->graphics,out);return s==ASTER_OK?aster_path_set(*out,g->commands,g->count):s;}
+{
+    AsterStatus s=aster_path_create(r->graphics,out);
+    if(s==ASTER_OK)s=aster_path_set(*out,g->commands,g->count);
+    if(s!=ASTER_OK && *out){(void)aster_path_destroy(*out);*out=NULL;}
+    return s;
+}
 static AsterStatus apply_clip(Render *r,const CssComputed *style,Viewport vp,SvgBounds bounds,AsterDrawNode *draw)
 {
     if(!r->graphics)return ASTER_OK;
     SvgClipContext context={{r->owner,r->root_style,r->css_width,r->css_height},r->styles,&r->references,r->graphics,r->viewport,r->viewport_context};
     AsterClip *clip=NULL;AsterStatus status=svg_clip_resolve(&context,style,vp,bounds,&clip);
-    return status==ASTER_OK && clip?aster_draw_clip_region(draw,clip):status;
+    if(status!=ASTER_OK || !clip)return status;
+    status=aster_draw_clip_region(draw,clip);
+    if(status!=ASTER_OK)aster_clip_release_tree(clip);
+    return status;
 }
 static AsterStatus paint_path(Render *r,AsterPath *path,const AsterPathStyle *style,AsterDrawNode *parent,AsterDrawNode **leaf)
 {
@@ -45,7 +54,9 @@ static AsterStatus average_halfplane(Render *r,AsterPath *path,AsterPathStyle st
     AsterBrush solid={.kind=ASTER_BRUSH_SOLID,.color=paint->average};
     if(stroke)style.stroke=solid;else style.fill=solid;
     AsterDrawNode *leaf=NULL;if(status==ASTER_OK)status=paint_path(r,path,&style,parent,&leaf);
-    return status==ASTER_OK?aster_draw_clip(leaf,clip,ASTER_FILL_NONZERO):status;
+    if(status==ASTER_OK)status=aster_draw_clip(leaf,clip,ASTER_FILL_NONZERO);
+    if(status!=ASTER_OK && clip && !clip->users)(void)aster_path_destroy(clip);
+    return status;
 }
 static AsterStatus paint_shape(Render *r,AsterPath *path,const AsterPathStyle *style,const SvgPaint *fill,const SvgPaint *stroke,SvgBounds bounds,AsterDrawNode *parent)
 {
@@ -73,6 +84,7 @@ static AsterStatus draw_shape(Render *r,const CssComputed *s,Viewport vp,SvgBoun
         if(status==ASTER_OK && css_computed_keyword(s,CSS_VISIBILITY,"visible")){
             status=path(r,geometry,&p);
             if(status==ASTER_OK)status=paint_shape(r,p,&style,&fill,&stroke,bounds,draw);
+            if(status!=ASTER_OK && p && !p->users)(void)aster_path_destroy(p);
         }
         svg_paint_server_destroy(&fill);svg_paint_server_destroy(&stroke);
     return status;
@@ -81,7 +93,9 @@ static AsterStatus viewport_clip(Render *r,AsterDrawNode *draw,double w,double h
 {
     AsterPath *path=NULL;AsterStatus status=aster_path_create(r->graphics,&path);
     if(status==ASTER_OK)status=aster_path_round_rect(path,0,0,(float)w,(float)h,0);
-    return status==ASTER_OK?aster_draw_clip(draw,path,ASTER_FILL_NONZERO):status;
+    if(status==ASTER_OK)status=aster_draw_clip(draw,path,ASTER_FILL_NONZERO);
+    if(status!=ASTER_OK && path && !path->users)(void)aster_path_destroy(path);
+    return status;
 }
 static AsterStatus draw_transform(AsterDrawNode *draw,SvgMatrix m)
 {return aster_draw_transform(draw,transform(m));}

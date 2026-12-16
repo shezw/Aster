@@ -684,10 +684,14 @@ static void destroy_subtree_resources(AsterDrawNode *n)
 {
     while (n->first) destroy_subtree_resources(n->first);
     AsterPath *p = n->path, *c = n->clip;
+    AsterClip *r = n->clip_region;
     AsterImage *img = n->image;
+    if (p) p->users++;
+    if (c) c->users++;
     destroy_node(n);
-    if (p && !p->users) (void)aster_path_destroy(p);
-    if (c && c != p && !c->users) (void)aster_path_destroy(c);
+    if (r && !r->users) aster_clip_release_tree(r);
+    if (p && !--p->users) (void)aster_path_destroy(p);
+    if (c && !--c->users) (void)aster_path_destroy(c);
     if (img && !img->users && !img->persistent) (void)aster_image_destroy(img);
 }
 /* Replace a retained group's children in place without tearing down the rest

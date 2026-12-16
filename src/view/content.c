@@ -63,9 +63,11 @@ void view_content_change(void *opaque,AsterNode *parent,bool attribute)
 {
     AsterView *v=opaque;
 #if SVG_ENABLE
-    if(attribute && parent && parent->ns==ASTER_NS_SVG && !v->busy && v->covered_revision+1==v->document->revision){
+    if(attribute && parent && parent->ns==ASTER_NS_SVG && !v->busy){
         view_svg_changed(v,parent);
-        v->attribute_change=true;v->covered_revision=v->document->revision;
+        if(v->covered_revision+1==v->document->revision){
+            v->attribute_change=true;v->covered_revision=v->document->revision;
+        }
         return;
     }
 #endif
@@ -176,7 +178,23 @@ bool view_record_dirty_boundary(AsterView *v,uint32_t boundary_idx,uint8_t flags
 void view_tree_change(void *opaque,AsterNode *parent,AsterNode *child,bool inserted,bool connected)
 {
     AsterView *v=opaque;
-    if(v->busy || !v->count || v->covered_revision+1!=v->document->revision)return;
+    if(v->busy || !v->count)return;
+#if SVG_ENABLE
+    if(connected && parent && parent->ns==ASTER_NS_SVG){
+        view_svg_changed(v,parent);
+        if(child && child->ns==ASTER_NS_SVG &&
+           (aster_node_attribute(child,"id",NULL).length || !strcmp(html_string(&child->name),"clipPath") ||
+            !strcmp(html_string(&child->name),"defs") || !strcmp(html_string(&child->name),"symbol") ||
+            !strcmp(html_string(&child->name),"linearGradient") || !strcmp(html_string(&child->name),"radialGradient") ||
+            !strcmp(html_string(&child->name),"mask") || !strcmp(html_string(&child->name),"pattern"))){
+            v->svg_dirty=v->svg_dirty_all=true;
+            for(size_t i=1;i<v->count;++i)if(view_svg(v->nodes+i))view_damage_box(v,(uint32_t)i);
+        }
+        v->tree_op_overflow=true;
+        return;
+    }
+#endif
+    if(v->covered_revision+1!=v->document->revision)return;
     if(!connected){
         v->covered_revision=v->document->revision;
         return;

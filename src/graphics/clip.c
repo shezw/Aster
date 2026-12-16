@@ -52,6 +52,24 @@ AsterStatus aster_clip_destroy(AsterClip *clip)
     if(clip->path)clip->path->users--;for(size_t i=0;i<clip->count;++i)clip->children[i]->users--;
     aster_free(g->owner,clip->children);aster_free(g->owner,clip);return ASTER_OK;
 }
+void aster_clip_release_tree(AsterClip *clip)
+{
+    if(!clip || clip->users)return;
+    AsterGraphics *g=clip->graphics;
+    AsterPath *path=clip->path;
+    AsterClip **children=clip->children;
+    size_t count=clip->count;
+    AsterClip **link=&g->clips;
+    while(*link!=clip)link=&(*link)->next;
+    *link=clip->next;
+    if(path)path->users--;
+    aster_free(g->owner,clip);
+    if(path && !path->users)(void)aster_path_destroy(path);
+    for(size_t i=0;i<count;++i){
+        if(!--children[i]->users)aster_clip_release_tree(children[i]);
+    }
+    aster_free(g->owner,children);
+}
 AsterStatus aster_draw_clip_region(AsterDrawNode *n,AsterClip *clip)
 {
     if(!n || (clip && clip->graphics!=n->graphics))return ASTER_INVALID;

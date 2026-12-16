@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-18
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "clip.h"
+#include "../graphics/gfx_internal.h"
 #include "instance.h"
 #include "style.h"
 #include "length.h"
@@ -14,13 +15,23 @@ static bool basic(AsterNode *n)
 static AsterStatus transform(AsterClip **clip,SvgMatrix m)
 {
     if(!*clip || (m.a==1 && !m.b && !m.c && m.d==1 && !m.e && !m.f))return ASTER_OK;
-    return aster_clip_transform(*clip,(AsterTransform){(float)m.a,(float)m.b,(float)m.c,(float)m.d,(float)m.e,(float)m.f},clip);
+    AsterClip *next=NULL;
+    AsterStatus status=aster_clip_transform(*clip,(AsterTransform){(float)m.a,(float)m.b,(float)m.c,(float)m.d,(float)m.e,(float)m.f},&next);
+    if(status!=ASTER_OK){aster_clip_release_tree(*clip);*clip=NULL;return status;}
+    *clip=next;return ASTER_OK;
 }
 static AsterStatus intersect(Builder *b,AsterClip **clip,const CssComputed *style,SvgViewport vp,SvgBounds bounds,unsigned depth)
 {
     AsterClip *other=NULL;AsterStatus status=resolve(b,style,vp,bounds,depth+1,&other);
     if(b->cycle && b->chain && b->chain->node==b->cycle)b->cycle=NULL;
-    if(status==ASTER_OK && other){AsterClip *parts[]={*clip,other};status=aster_clip_combine(b->context->graphics,ASTER_CLIP_INTERSECTION,parts,2,clip);}
+    if(status==ASTER_OK && other){
+        AsterClip *parts[]={*clip,other},*next=NULL;
+        status=aster_clip_combine(b->context->graphics,ASTER_CLIP_INTERSECTION,parts,2,&next);
+        if(status!=ASTER_OK){aster_clip_release_tree(*clip);aster_clip_release_tree(other);*clip=NULL;return status;}
+        *clip=next;
+    }else if(status!=ASTER_OK){
+        aster_clip_release_tree(*clip);aster_clip_release_tree(other);*clip=NULL;
+    }
     return status;
 }
 static AsterStatus child(Builder *b,AsterNode *node,const CssComputed *parent,const CssSelectorTree *tree,SvgViewport vp,unsigned depth,AsterClip **out,SvgBounds *bounds)
@@ -50,11 +61,13 @@ static AsterStatus child(Builder *b,AsterNode *node,const CssComputed *parent,co
         if(status==ASTER_OK)status=aster_path_create(c->graphics,&path);
         if(status==ASTER_OK)status=aster_path_set(path,geometry.commands,geometry.count);
         if(status==ASTER_OK)status=aster_clip_path(c->graphics,path,css_computed_keyword(style,CSS_CLIP_RULE,"evenodd")?ASTER_FILL_EVENODD:ASTER_FILL_NONZERO,out);
+        if(status!=ASTER_OK && path && !path->users)(void)aster_path_destroy(path);
         svg_geometry_free(&geometry);
     }
     if(status==ASTER_OK && *out)status=intersect(b,out,style,vp,*bounds,depth);
     SvgMatrix matrix=svg_matrix_multiply(svg_style_matrix(style,vp,*bounds),placement);
     if(status==ASTER_OK)status=transform(out,matrix);*bounds=svg_bounds_transform(*bounds,matrix);
+    if(status!=ASTER_OK){aster_clip_release_tree(*out);*out=NULL;}
     css_computed_destroy(owned);return status;
 }
 static AsterStatus contents(Builder *b,AsterNode *target,const CssComputed *style,SvgViewport vp,unsigned depth,AsterClip **out,SvgBounds *bounds)
@@ -63,13 +76,14 @@ static AsterStatus contents(Builder *b,AsterNode *target,const CssComputed *styl
     *bounds=(SvgBounds){0};
     for(AsterNode *n=target->first;n && status==ASTER_OK;n=n->next){
         AsterClip *part=NULL;SvgBounds box;status=child(b,n,style,NULL,vp,depth+1,&part,&box);
-        if(status!=ASTER_OK || !part)continue;
-        if(count==4096){status=ASTER_LIMIT;break;}
+        if(status!=ASTER_OK || !part){if(part)aster_clip_release_tree(part);continue;}
+        if(count==4096){aster_clip_release_tree(part);status=ASTER_LIMIT;break;}
         if(count==capacity){size_t next=capacity?capacity*2:8;AsterClip **memory=aster_reallocate(owner,parts,next*sizeof(*parts));
-            if(!memory){status=ASTER_NOMEM;break;}parts=memory;capacity=next;}
+            if(!memory){aster_clip_release_tree(part);status=ASTER_NOMEM;break;}parts=memory;capacity=next;}
         parts[count++]=part;*bounds=svg_bounds_union(*bounds,box);
     }
     if(status==ASTER_OK)status=aster_clip_combine(b->context->graphics,ASTER_CLIP_UNION,parts,count,out);
+    if(status!=ASTER_OK)for(size_t i=0;i<count;++i)aster_clip_release_tree(parts[i]);
     aster_free(owner,parts);return status;
 }
 static AsterStatus resolve(Builder *b,const CssComputed *source,SvgViewport vp,SvgBounds bounds,unsigned depth,AsterClip **out)
@@ -109,10 +123,12 @@ static AsterStatus resolve(Builder *b,const CssComputed *source,SvgViewport vp,S
     b->chain=chain.parent;
     /* Ignore the recursive dependency, including intervening references,
      * while preserving the first clip's own non-recursive silhouette. */
-    if(b->cycle){if(b->cycle==target)b->cycle=NULL;else *out=NULL;}
+    if(b->cycle){if(b->cycle==target)b->cycle=NULL;else{aster_clip_release_tree(*out);*out=NULL;}}
     /* CSS Masking: indirect use targets violate the clipPath content model;
      * ignore this clip reference rather than treating it as an empty region. */
-    if(status==ASTER_UNSUPPORTED){*out=NULL;return ASTER_OK;}return status;
+    if(status==ASTER_UNSUPPORTED){aster_clip_release_tree(*out);*out=NULL;return ASTER_OK;}
+    if(status!=ASTER_OK){aster_clip_release_tree(*out);*out=NULL;}
+    return status;
 }
 AsterStatus svg_clip_resolve(const SvgClipContext *c,const CssComputed *style,SvgViewport vp,SvgBounds bounds,AsterClip **out)
 {

@@ -37,7 +37,7 @@ void view_svg_changed(AsterView *v,AsterNode *node)
     if(!v->has_svg)return;
     bool referenced=false;
     for(AsterNode *p=node;p && p->ns==ASTER_NS_SVG;p=p->parent){
-        if(aster_node_attribute(p,"id",NULL).length)referenced=true;
+        if(aster_node_attribute(p,"id",NULL).length || svg_definition(p))referenced=true;
         if(p->view_slot){
             v->nodes[p->view_slot-1].svg_dirty=true;
             v->svg_dirty=true;v->svg_dirty_all|=referenced;
@@ -398,7 +398,12 @@ bool view_svg_repaint_in_place(AsterView *v, AsterStatus *out_status)
             v->graphics->topology_changed = prev_topo;
             ++rec->group->revision;
         }
-        if (st != ASTER_OK) { *out_status = st; return true; }
+        if (st != ASTER_OK) {
+            aster_draw_clear_children(rec->group);
+            for (size_t i = scene_root; i < end; ++i) v->svg_scene->nodes[i].draw = NULL;
+            *out_status = st;
+            return true;
+        }
         n->svg_dirty = false;
         rec->dirty = false;
         rec->color = cur_color;

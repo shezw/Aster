@@ -66,6 +66,8 @@ static void text_changed_impl(AsterDocument *d,AsterNode *parent,AsterNode *chil
             if (d->style_tree_changed) d->style_tree_changed(d->style,parent,child,inserted,false);
             return;
         }
+        if (parent && parent->ns == ASTER_NS_SVG && d->view_tree_change)
+            d->view_tree_change(d->view, parent, child, inserted, true);
         if (style_parent || !child || (child->subtree_flags & DOM_SUBTREE_SPECIAL_TREE))
             dom_changed(d);
         else
@@ -138,6 +140,8 @@ void dom_attribute_changed_old(AsterNode *n,const char *name,const AsterStringVi
          strncmp(name,"data-",5) && strncmp(name,"aria-",5) && strcmp(name,"class") &&
          strcmp(name,"style") && strcmp(name,"tabindex") && strcmp(name,"role") &&
          strcmp(name,"title") && strcmp(name,"draggable"))) {
+        if (n->ns==ASTER_NS_SVG && n->document->view_content_change)
+            n->document->view_content_change(n->document->view,n,true);
         if (node_is_style_owner(n)) dom_changed(n->document);
         else dom_changed_dom(n->document);
         return;
