@@ -16,6 +16,8 @@ typedef struct {
 struct DarwinResolver {
     FamilyQuery families[2];
     uint64_t deadline;
+    uint32_t min_ttl;
+    bool has_ttl;
 };
 
 static AsterStatus dns_status(DNSServiceErrorType error)
@@ -67,7 +69,7 @@ static void update_candidate(PosixConnection *c,const PosixAddress *address,bool
 static void DNSSD_API address_reply(DNSServiceRef service,DNSServiceFlags flags,uint32_t interface,
     DNSServiceErrorType error,const char *name,const struct sockaddr *sa,uint32_t ttl,void *context)
 {
-    (void)service;(void)name;(void)ttl;
+    (void)service;(void)name;
     FamilyQuery *q=context;
     q->status=dns_status(error);
     q->done=error!=kDNSServiceErr_NoError || !(flags & kDNSServiceFlagsMoreComing);
@@ -82,6 +84,10 @@ static void DNSSD_API address_reply(DNSServiceRef service,DNSServiceFlags flags,
         address.scope=ipv6->sin6_scope_id;
         if(!address.scope && IN6_IS_ADDR_LINKLOCAL(&ipv6->sin6_addr))address.scope=interface;
     }else return;
+    if((flags & kDNSServiceFlagsAdd) && ttl && q->connection->darwin){
+        DarwinResolver *d=q->connection->darwin;
+        if(!d->has_ttl || ttl<d->min_ttl){d->min_ttl=ttl;d->has_ttl=true;}
+    }
     update_candidate(q->connection,&address,(flags & kDNSServiceFlagsAdd)!=0);
 }
 
@@ -95,8 +101,28 @@ static AsterStatus lookup_status(const DarwinResolver *d)
     return ASTER_NOT_FOUND;
 }
 
-AsterStatus posix_darwin_start(PosixConnection *c,const char *host)
+static bool set_darwin_name(PosixConnection *c,const char *host)
 {
+    if(!c->network->system_dns || !host)return true;
+    size_t length=strlen(host);
+    if(length && host[length-1]=='.')--length;
+    if(!length || length>=254)return true;
+    char *copy=aster_allocate(c->owner,length+1);
+    if(!copy)return false;
+    for(size_t i=0;i<length;++i){
+        char ch=host[i];
+        copy[i]=ch>='A' && ch<='Z'?(char)(ch+'a'-'A'):ch;
+    }
+    copy[length]=0;
+    aster_free(c->owner,c->dns_name);
+    c->dns_name=copy;
+    c->query_type=0;
+    return true;
+}
+
+static AsterStatus posix_darwin_start_live(PosixConnection *c,const char *host)
+{
+    if(!set_darwin_name(c,host))return ASTER_NOMEM;
     DarwinResolver *d=aster_allocate(c->owner,sizeof(*d));
     if(!d)return ASTER_NOMEM;
     *d=(DarwinResolver){.deadline=UINT64_MAX};
@@ -114,6 +140,21 @@ AsterStatus posix_darwin_start(PosixConnection *c,const char *host)
     }
     AsterStatus st=lookup_status(d);
     return st==ASTER_BUSY?ASTER_OK:st;
+}
+
+AsterStatus posix_darwin_start(PosixConnection *c,const char *host)
+{
+    if(c->network->system_dns){
+        if(!set_darwin_name(c,host))return ASTER_NOMEM;
+        if(c->dns_name && posix_dns_cached(c)){
+            c->next_address=0;
+            AsterStatus st=posix_connect_next(c);
+            if(st==ASTER_OK)return ASTER_OK;
+            posix_dns_remember(c,0);
+            c->count=c->next_address=0;
+        }
+    }
+    return posix_darwin_start_live(c,host);
 }
 
 static void poll_family(FamilyQuery *q,bool expired)
@@ -159,7 +200,18 @@ AsterStatus posix_darwin_poll(PosixConnection *c)
         return st==ASTER_NOT_FOUND && c->count?ASTER_IO:st;
     }
     AsterStatus st=posix_connect_poll(c);
-    if(st==ASTER_OK)posix_darwin_close(c);
+    if(st==ASTER_OK){
+        if(c->network->system_dns && c->dns_name && c->count){
+            uint32_t ttl=d->has_ttl?d->min_ttl:60u;
+            if(ttl>300u)ttl=300u;
+            if(ttl<5u)ttl=5u;
+            uint64_t now=aster_now_ns(c->owner),dur=(uint64_t)ttl*UINT64_C(1000000000);
+            posix_dns_remember(c,dur>UINT64_MAX-now?UINT64_MAX:now+dur);
+        }
+        posix_darwin_close(c);
+        aster_free(c->owner,c->dns_name);
+        c->dns_name=NULL;
+    }
     else if(st!=ASTER_BUSY && lookup_status(d)==ASTER_BUSY)return ASTER_BUSY;
     return st;
 }

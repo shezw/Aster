@@ -133,6 +133,16 @@ static AsterStatus poll_direct(PosixConnection *c)
     AsterStatus st=posix_connect_poll(c);
     if(st==ASTER_OK){posix_dns_close(c);return ASTER_OK;}
     if(st==ASTER_BUSY)return st;
+#ifdef __APPLE__
+    if(c->network->system_dns && c->dns_name && c->query_type==0){
+        posix_dns_remember(c,0);
+        char *host=c->dns_name;c->dns_name=NULL;
+        c->count=c->next_address=0;
+        st=posix_darwin_start(c,host);
+        aster_free(c->owner,host);
+        return st==ASTER_OK?ASTER_BUSY:st;
+    }
+#endif
     if(c->dns_name)st=posix_dns_fallback(c);return st==ASTER_OK?ASTER_BUSY:st;
 }
 static AsterStatus polled(void *context,void *opaque)

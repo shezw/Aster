@@ -45,7 +45,16 @@ static void urls(void)
     url(a,"http://[::1]:8080/a/b","?q=1","http://[::1]:8080/a/b?q=1",ASTER_OK);
     url(a,"http://host/a?x=1","#fragment","http://host/a?x=1",ASTER_OK);
     url(a,NULL,"file://localhost/a/./b/../c/","file:///a/c/",ASTER_OK);
-    url(a,NULL,"http://host/a//b///","http://host/a//b///",ASTER_OK);
+    url(a,"http://host/a//b///","http://host/a//b///","http://host/a//b///",ASTER_OK);
+    url(a,NULL,"https://example.com:/a/b","https://example.com/a/b",ASTER_OK);
+    url(a,NULL,"http://[::1]:/x","http://[::1]/x",ASTER_OK);
+    {
+        char long_url[5200];
+        memcpy(long_url,"https://example.test/signed?sig=",32);
+        memset(long_url+32,'a',5000);
+        long_url[5032]=0;
+        url(a,NULL,long_url,long_url,ASTER_OK);
+    }
     url(a,NULL,"file:///../secret",NULL,ASTER_DENIED);
     url(a,NULL,"file://server/file",NULL,ASTER_DENIED);
     url(a,NULL,"http://user:pass@host/",NULL,ASTER_INVALID);

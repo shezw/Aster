@@ -4,7 +4,25 @@
 #include "script_internal.h"
 #include "../resource/data_url.h"
 #include "qjs_modules.h"
-enum { MODULE_LIMIT=256, MODULE_DOWNLOADS=2 };
+enum { MODULE_LIMIT=256, MODULE_LIMIT_DESKTOP=4096, MODULE_DOWNLOADS=2, MODULE_DOWNLOADS_DESKTOP=16 };
+static size_t module_limit(const Aster *a)
+{
+#if MCU_OPTIMIZE
+    (void)a;
+    return MODULE_LIMIT;
+#else
+    return aster_memory_stats(a).limit_bytes>16u*1024u*1024u?MODULE_LIMIT_DESKTOP:MODULE_LIMIT;
+#endif
+}
+static size_t module_download_limit(const Aster *a)
+{
+#if MCU_OPTIMIZE
+    (void)a;
+    return MODULE_DOWNLOADS;
+#else
+    return aster_memory_stats(a).limit_bytes>16u*1024u*1024u?MODULE_DOWNLOADS_DESKTOP:MODULE_DOWNLOADS;
+#endif
+}
 typedef enum { MODULE_NEW,MODULE_FETCHING,MODULE_COMPILED,MODULE_FAILED } ModuleState;
 typedef struct ModuleJob {
     struct ModuleJob *next;
@@ -158,8 +176,9 @@ static void discard_links(Aster *owner,ModuleLink **tail)
 }
 static AsterStatus new_module(ScriptModuleGraph *g,const char *key,const char *base,bool external,ScriptModuleFetch options,ScriptModule *referring,ScriptModule **out)
 {
-    if(g->count==MODULE_LIMIT)return ASTER_LIMIT;
-    Aster *a=g->script->owner;ScriptModule *m=aster_allocate(a,sizeof(*m));if(!m)return ASTER_NOMEM;
+    Aster *a=g->script->owner;
+    if(g->count>=module_limit(a))return ASTER_LIMIT;
+    ScriptModule *m=aster_allocate(a,sizeof(*m));if(!m)return ASTER_NOMEM;
     *m=(ScriptModule){.graph=g,.compiled=JS_UNDEFINED,.error=JS_UNDEFINED,.referring=referring,
         .credentials=options.credentials,.referrer_policy=options.referrer_policy,.preloaded=options.preload,.preload_only=options.preload};
     if(!html_buffer_append(a,&m->key,key,strlen(key)) || !html_buffer_append(a,&m->base,base,strlen(base))){
@@ -301,7 +320,7 @@ static void drive(ScriptModuleGraph *g)
         if(m->state!=MODULE_NEW)continue;
         const char *name=html_string(&m->key);
         if(remote(name)){
-            if(g->retry || g->active>=MODULE_DOWNLOADS)continue;
+            if(g->retry || g->active>=module_download_limit(a))continue;
             uint64_t now=aster_now_ns(a);
             if(!m->retry_deadline){
                 uint64_t span=UINT64_C(15000000000);

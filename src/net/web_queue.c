@@ -7,7 +7,8 @@
 AsterStatus web_http_submit(Aster *a,WebHttpWait *w,uint64_t deadline,void *context,
                            AsterStatus (*admit)(void *),void (*rejected)(void *,AsterStatus))
 {
-    if (!a->http_wait_head) {
+    NetSystem *s=a->network;
+    if (!a->http_wait_head || (s && s->stats.requests<s->limits.requests)) {
         AsterStatus st=admit(context);
         if (st!=ASTER_BUSY) return st;
     }
@@ -47,10 +48,12 @@ void web_http_admit_waiters(Aster *a,size_t available)
             } else if (w->deadline<a->http_wait_deadline) a->http_wait_deadline=w->deadline;
         }
     }
-    while (available && a->http_wait_head && !a->closed) {
-        WebHttpWait *w=a->http_wait_head;
+    NetSystem *s=a->network;
+    for (WebHttpWait *w=a->http_wait_head,*next;available && w && !a->closed;w=next) {
+        next=w->next;
+        if (s && s->stats.requests>=s->limits.requests) break;
         AsterStatus st=w->admit(w->context);
-        if (st==ASTER_BUSY) break;
+        if (st==ASTER_BUSY) continue;
         web_http_unqueue(a,w);
         if (st==ASTER_OK) --available;
         else w->rejected(w->context,st);

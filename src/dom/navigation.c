@@ -420,7 +420,8 @@ static void traverse(Aster *owner,void *context)
     if(dest->group!=h->current->group){
         char *url=NULL;
         if(entry_url(d,dest,&url)!=ASTER_OK)return;
-        AsterStatus st=request_navigation(d,url,strncmp(url,"file:",5)!=0,(AsterStringView){0},NULL,dest->group,false);
+        bool is_remote=!strncmp(url,"http://",7) || !strncmp(url,"https://",8);
+        AsterStatus st=request_navigation(d,url,is_remote,(AsterStringView){0},NULL,dest->group,false);
         aster_free(owner,url);
         if(st==ASTER_OK)h->requested=dest;
         return;
