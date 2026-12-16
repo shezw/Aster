@@ -600,6 +600,25 @@ static void local_include_paragraphs(const ViewNode *cur,double off_x,double off
         }
     }
 }
+static CssAffine local_node_transform(const ViewNode *cn,double bx,double by,double bw,double bh)
+{
+    bool content=css_computed_keyword(cn->style,CSS_TRANSFORM_BOX,"content-box") || css_computed_keyword(cn->style,CSS_TRANSFORM_BOX,"fill-box");
+    AsterRect ref=content
+        ? (AsterRect){bx+cn->box.border[VIEW_LEFT]+cn->box.padding[VIEW_LEFT],by+cn->box.border[VIEW_TOP]+cn->box.padding[VIEW_TOP],cn->box.content_width,cn->box.content_height}
+        : (AsterRect){bx,by,bw,bh};
+    double origin[3];
+    css_transform_origin(cn->style->values[CSS_TRANSFORM_ORIGIN].data.transform,ref.width,ref.height,origin);
+    CssAffine m=css_transform_matrix(cn->style->values[CSS_TRANSFORM].data.transform,ref.width,ref.height);
+    CssAffine scale=css_transform_matrix(cn->style->values[CSS_SCALE].data.transform,ref.width,ref.height);
+    CssAffine rotate=css_transform_matrix(cn->style->values[CSS_ROTATE].data.transform,ref.width,ref.height);
+    CssAffine translate=css_transform_matrix(cn->style->values[CSS_TRANSLATE].data.transform,ref.width,ref.height);
+    m=css_affine_multiply(scale,m);
+    m=css_affine_multiply(rotate,m);
+    m=css_affine_multiply(translate,m);
+    double ox=ref.x+origin[0],oy=ref.y+origin[1];
+    m.e+=ox-m.a*ox-m.c*oy;m.f+=oy-m.b*ox-m.d*oy;
+    return m;
+}
 static void local_walk_children(const AsterView *v,uint32_t root_idx,uint32_t parent_idx,double off_x,double off_y,
     bool clip_x,double cx0,double cx1,bool clip_y,double cy0,double cy1,unsigned depth,LocalOverflow *o)
 {
@@ -624,7 +643,20 @@ static void local_walk_children(const AsterView *v,uint32_t root_idx,uint32_t pa
         double by=off_y+(cn->coords_global ? cn->local_y : cn->y)+ry;
         double bw=view_box_border_width(&cn->box),bh=view_box_border_height(&cn->box);
         AsterRect border={bx,by,bw,bh};
-        if (bw>0.0 && bh>0.0) local_include_rect(o,border,false,clip_x,cx0,cx1,clip_y,cy0,cy1);
+        bool has_tf=view_has_transform(cn);
+        CssAffine tm=CSS_AFFINE_IDENTITY;
+        AsterRect visual=border;
+        if (has_tf) {
+            tm=local_node_transform(cn,bx,by,bw,bh);
+            visual=view_matrix_rect(tm,border);
+            AsterRect inflow={bx-rx,by-ry,bw,bh};
+            if (bw>0.0 && bh>0.0) {
+                local_include_rect(o,inflow,false,clip_x,cx0,cx1,clip_y,cy0,cy1);
+                local_include_rect(o,visual,false,clip_x,cx0,cx1,clip_y,cy0,cy1);
+            }
+        } else if (bw>0.0 && bh>0.0) {
+            local_include_rect(o,border,false,clip_x,cx0,cx1,clip_y,cy0,cy1);
+        }
         if (direct && cn->positioning_parent==root_idx) {
             double m[4];
             memcpy(m,cn->box.margin,sizeof(m));
@@ -635,20 +667,26 @@ static void local_walk_children(const AsterView *v,uint32_t root_idx,uint32_t pa
                     if (isnan(m[side])) m[side]=0.0;
                 }
             }
-            AsterRect mbox={bx-m[VIEW_LEFT],by-m[VIEW_TOP],
+            double mx=has_tf ? (bx-rx) : bx, my=has_tf ? (by-ry) : by;
+            AsterRect mbox={mx-m[VIEW_LEFT],my-m[VIEW_TOP],
                 fmax(0.0,bw+m[VIEW_LEFT]+m[VIEW_RIGHT]),fmax(0.0,bh+m[VIEW_TOP]+m[VIEW_BOTTOM])};
             if (view_orders_items(root)) local_include_rect(o,mbox,false,clip_x,cx0,cx1,clip_y,cy0,cy1);
-            if (o->port_x || o->port_y) local_include_rect(o,mbox,true,clip_x,cx0,cx1,clip_y,cy0,cy1);
+            if (o->port_x || o->port_y) {
+                local_include_rect(o,mbox,true,clip_x,cx0,cx1,clip_y,cy0,cy1);
+                if (has_tf) local_include_rect(o,visual,true,clip_x,cx0,cx1,clip_y,cy0,cy1);
+            }
         }
         bool ccx=local_node_clips(cn,0),ccy=local_node_clips(cn,1);
         if (ccx && ccy) continue;
+        double child_x=has_tf ? visual.x : bx;
+        double child_y=has_tf ? visual.y : by;
         bool ncx=clip_x || ccx,ncy=clip_y || ccy;
-        double ncx0=clip_x ? (ccx ? fmax(cx0,bx) : cx0) : bx;
-        double ncx1=clip_x ? (ccx ? fmin(cx1,bx+bw) : cx1) : bx+bw;
-        double ncy0=clip_y ? (ccy ? fmax(cy0,by) : cy0) : by;
-        double ncy1=clip_y ? (ccy ? fmin(cy1,by+bh) : cy1) : by+bh;
-        local_include_paragraphs(cn,bx,by,false,ncx,ncx0,ncx1,ncy,ncy0,ncy1,o);
-        local_walk_children(v,root_idx,c,bx,by,ncx,ncx0,ncx1,ncy,ncy0,ncy1,depth+1,o);
+        double ncx0=clip_x ? (ccx ? fmax(cx0,visual.x) : cx0) : visual.x;
+        double ncx1=clip_x ? (ccx ? fmin(cx1,visual.x+visual.width) : cx1) : visual.x+visual.width;
+        double ncy0=clip_y ? (ccy ? fmax(cy0,visual.y) : cy0) : visual.y;
+        double ncy1=clip_y ? (ccy ? fmin(cy1,visual.y+visual.height) : cy1) : visual.y+visual.height;
+        local_include_paragraphs(cn,child_x,child_y,false,ncx,ncx0,ncx1,ncy,ncy0,ncy1,o);
+        local_walk_children(v,root_idx,c,child_x,child_y,ncx,ncx0,ncx1,ncy,ncy0,ncy1,depth+1,o);
     }
 }
 static void measure_local_overflow(const AsterView *v,uint32_t index,bool *over_x,bool *over_y)

@@ -194,7 +194,7 @@ AsterStatus view_scroll_layout(AsterView *v)
         }else if(n->kind!=VIEW_TEXT && n->kind!=VIEW_INLINE){
             if(view_orders_items(n))fl|=SCROLL_F_ORDERS;
             if(!propagated(v,(uint32_t)i)){
-                bool base=n->control!=NULL || view_contains_contents(n);
+                bool base=n->control!=NULL || view_contains_paint(n);
                 bool vis_x=keyword(n,0,"visible"),vis_y=keyword(n,1,"visible");
                 if(base || !vis_x){
                     fl|=SCROLL_F_CLIP_X;
@@ -246,7 +246,6 @@ AsterStatus view_scroll_layout(AsterView *v)
         ViewNode *container=&v->nodes[parent];
         uint8_t pfl=flags[parent];
         AsterRect border={n->x,n->y,view_box_border_width(&n->box),view_box_border_height(&n->box)},o=n->overflow;
-        if (border.width && border.height) include(&container->overflow,border);
         /* Margin areas and descendant overflow are separate union members.
          * In particular, neither margins nor end padding may be added again
          * beyond overflow belonging to a descendant's own content. */
@@ -256,15 +255,32 @@ AsterStatus view_scroll_layout(AsterView *v)
                 css_computed_length(n->style,(CssProperty)(CSS_MARGIN_TOP+side),container->box.content_width,0);
         AsterRect margin={border.x-m[VIEW_LEFT],border.y-m[VIEW_TOP],
             fmax(0,border.width+m[VIEW_LEFT]+m[VIEW_RIGHT]),fmax(0,border.height+m[VIEW_TOP]+m[VIEW_BOTTOM])};
-        if ((pfl&SCROLL_F_ORDERS) || !parent) include(&container->overflow,margin);
-        if (pfl&(SCROLL_F_PORT_X|SCROLL_F_PORT_Y)) content_flagged(v,parent,margin,pfl);
         if (nfl&SCROLL_F_CLIP_X) { o.x=border.x; o.width=border.width; }
         if (nfl&SCROLL_F_CLIP_Y) { o.y=border.y; o.height=border.height; }
-        include(&container->overflow,o);
-        if(n->transform){
-            include(&container->overflow,view_matrix_rect(*n->transform,border));
-            include(&container->overflow,view_matrix_rect(*n->transform,o));
-            if((pfl&SCROLL_F_ORDERS) || !parent)include(&container->overflow,view_matrix_rect(*n->transform,margin));
+        if (n->transform) {
+            /* Per CSS Overflow 3 §2.2, a transformed box contributes its
+             * transformed visual bounds (plus its pre-relative in-flow layout
+             * box if in-flow), not the intermediate post-relative pre-transform
+             * rect (e.g. left:50%; transform:translateX(-50%)). */
+            if (!view_out_of_flow(n)) {
+                AsterRect inflow={border.x-n->relative_x,border.y-n->relative_y,border.width,border.height};
+                AsterRect inflow_m={margin.x-n->relative_x,margin.y-n->relative_y,margin.width,margin.height};
+                if (inflow.width && inflow.height) include(&container->overflow,inflow);
+                if ((pfl&SCROLL_F_ORDERS) || !parent) include(&container->overflow,inflow_m);
+                if (pfl&(SCROLL_F_PORT_X|SCROLL_F_PORT_Y)) content_flagged(v,parent,inflow_m,pfl);
+            }
+            AsterRect tb=view_matrix_rect(*n->transform,border);
+            AsterRect to=view_matrix_rect(*n->transform,o);
+            AsterRect tm=view_matrix_rect(*n->transform,margin);
+            if (tb.width && tb.height) include(&container->overflow,tb);
+            if ((pfl&SCROLL_F_ORDERS) || !parent) include(&container->overflow,tm);
+            if (pfl&(SCROLL_F_PORT_X|SCROLL_F_PORT_Y)) content_flagged(v,parent,tm,pfl);
+            include(&container->overflow,to);
+        } else {
+            if (border.width && border.height) include(&container->overflow,border);
+            if ((pfl&SCROLL_F_ORDERS) || !parent) include(&container->overflow,margin);
+            if (pfl&(SCROLL_F_PORT_X|SCROLL_F_PORT_Y)) content_flagged(v,parent,margin,pfl);
+            include(&container->overflow,o);
         }
     }
     if(flags!=stack_flags)aster_free(v->owner,flags);
