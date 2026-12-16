@@ -71,21 +71,24 @@ static void behavior(Aster *a,AsterBackend backend,uint32_t *pixels)
     size_t stable=aster_memory_stats(a).live_bytes;
     for (unsigned i=0;i<100;++i) { OK(aster_view_render(view,target)); CHECK(aster_memory_stats(a).live_bytes==stable); }
     AsterNode *text=aster_node_first_child(data); CHECK(aster_node_type(text)==ASTER_NODE_TEXT);
-    size_t states[100]={0},cached[100]={0},warm_cache[100]={0};
+    size_t states[100]={0},cached[100]={0},warm_cache[100]={0},warm_live[100]={0};
     for (unsigned i=0;i<1000;++i) {
         char value[11]; snprintf(value,sizeof(value),"%010u",i%100); OK(aster_node_set_data(text,value,10));
         OK(aster_view_render(view,target));
         TextLayoutCacheStats cache=text_layout_cache_stats(view->text);size_t live=aster_memory_stats(a).live_bytes;
         CHECK(cache.bytes<=cache.limit && cache.limit==512*1024 && live>=cache.bytes);
+        CHECK(view->text_img_bytes<=2u*1024u*1024u && view->text_img_count<=256u);
         if(i<100){states[i]=live;cached[i]=cache.bytes;}
         else{
-            /* First encounters legitimately populate the bounded text LRU.
-             * Require every other live byte to match the very first cycle,
-             * then require cache bytes themselves to repeat after warming. */
-            CHECK(live-cache.bytes==states[i%100]-cached[i%100]);
-            if(i<200)warm_cache[i%100]=cache.bytes;
-            else CHECK(cache.bytes==warm_cache[i%100]);
-            if(i==100)printf("mutation cache warmup: live=%zu -> %zu; cache=%zu -> %zu; other-live=%zu\n",states[0],live,cached[0],cache.bytes,live-cache.bytes);
+            /* First encounters legitimately populate bounded text layout and
+             * desktop/MCU text-image LRUs. Require every non-cache live byte
+             * to match when text-image cache is inactive, and require exact
+             * live-byte and cache stability across cycles once warmed. */
+            if(!view->text_img_count)CHECK(live-cache.bytes==states[i%100]-cached[i%100]);
+            if(i<200){warm_cache[i%100]=cache.bytes;warm_live[i%100]=live;}
+            else{CHECK(cache.bytes==warm_cache[i%100]);CHECK(live==warm_live[i%100]);}
+            if(i==100)printf("mutation cache warmup: live=%zu -> %zu; cache=%zu -> %zu; text_img=%zu (%u); other-live=%zu\n",
+                             states[0],live,cached[0],cache.bytes,view->text_img_bytes,view->text_img_count,live-cache.bytes);
         }
     }
     /* The old layout retains detached DOM nodes until its next rebuild. */
