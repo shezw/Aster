@@ -3,7 +3,7 @@
 # Desktop distributors can use their shared ICU locale and timezone data.
 # The standalone BiDi slice is always built and has private symbol names.
 set(aster_intl_default OFF)
-if((APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux") AND NOT CMAKE_CROSSCOMPILING AND NOT ESP_PLATFORM)
+if((APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux") AND NOT MCU_OPTIMIZE AND NOT CMAKE_CROSSCOMPILING AND NOT ESP_PLATFORM)
   # Homebrew installs ICU keg-only, outside its default compiler search path.
   if(APPLE AND NOT ICU_ROOT AND NOT DEFINED ENV{ICU_ROOT})
     find_path(aster_brew_icu NAMES include/unicode/uloc.h

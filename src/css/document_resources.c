@@ -31,7 +31,7 @@ struct CssLinkedSheet {
 };
 enum { CSS_IMPORT_DEPTH=32,CSS_IMPORT_FILES=256,CSS_DOWNLOADS=2,CSS_DOWNLOADS_DESKTOP=16 };
 static size_t css_download_limit(const Aster *a)
-{return a && aster_memory_stats(a).limit_bytes>16u*1024u*1024u?CSS_DOWNLOADS_DESKTOP:CSS_DOWNLOADS;}
+{return aster_budget_tier(a)==ASTER_BUDGET_TIER_DESKTOP?CSS_DOWNLOADS_DESKTOP:CSS_DOWNLOADS;}
 static void drive(CssSheetRequest *);
 static void report(Aster *a,AsterStatus status)
 {if(a->task_error==ASTER_OK && status!=ASTER_OK && status!=ASTER_INVALID && status!=ASTER_CLOSED)a->task_error=status;}

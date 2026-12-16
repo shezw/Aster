@@ -9,13 +9,23 @@ if(DEFINED MCU_OPTMIZE)
   unset(MCU_OPTMIZE CACHE)
 endif()
 option(MCU_OPTIMIZE "Enable MCU performance optimizations with reduced rendering fidelity" OFF)
+set(_aster_desktop_default OFF)
+if((APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux") AND NOT MCU_OPTIMIZE AND NOT ESP_PLATFORM AND NOT CMAKE_CROSSCOMPILING AND NOT CMAKE_SYSTEM_NAME STREQUAL "Generic")
+  set(_aster_desktop_default ON)
+endif()
+option(ASTER_DESKTOP_ENABLE "Enable Desktop-tier conditional capabilities (mutually exclusive with MCU_OPTIMIZE)" ${_aster_desktop_default})
+if(MCU_OPTIMIZE AND ASTER_DESKTOP_ENABLE)
+  message(FATAL_ERROR "MCU_OPTIMIZE and ASTER_DESKTOP_ENABLE are mutually exclusive tiers; disable one explicitly.")
+endif()
 set(aster_desktop_codec_default ON)
-if(ESP_PLATFORM OR CMAKE_SYSTEM_NAME STREQUAL "Generic")
+if(MCU_OPTIMIZE OR ESP_PLATFORM OR CMAKE_SYSTEM_NAME STREQUAL "Generic")
   set(aster_desktop_codec_default OFF)
 endif()
 option(WOFF2_ENABLE "Decode WOFF2 web fonts with the bundled Brotli decoder" ${aster_desktop_codec_default})
 option(WEBP_ENABLE "Decode still WebP images" ${aster_desktop_codec_default})
+option(ASTER_PBT_JIT_ENABLE "Compile on-device multi-arch PBT JIT emitters into runtime" ${aster_desktop_codec_default})
 option(ENABLE_CMD_CONSOLE "Build the local JavaScript console in the desktop host" OFF)
+message(STATUS "Aster layering: ASTER_DESKTOP_ENABLE=${ASTER_DESKTOP_ENABLE}, MCU_OPTIMIZE=${MCU_OPTIMIZE}, WOFF2=${WOFF2_ENABLE}, WEBP=${WEBP_ENABLE}, PBT_JIT=${ASTER_PBT_JIT_ENABLE}")
 include("${CMAKE_CURRENT_SOURCE_DIR}/external_libs.cmake")
 include(FetchContent)
 if(POLICY CMP0135)
@@ -72,8 +82,16 @@ elseif(aster_fixed_js_upper MATCHES "^(0|1|5|10|30|60|90|120)$")
 else()
   message(FATAL_ERROR "ASTER_FIXED_JS_FRAMES must be 0 (follow), 1, 5, 10, 30, 60, 90, 120, or MAX (got '${ASTER_FIXED_JS_FRAMES}')")
 endif()
-target_compile_definitions(aster PRIVATE ASTER_RUNTIME_VERSION="${ASTER_RUNTIME_VERSION}")
+target_compile_definitions(aster PRIVATE ASTER_RUNTIME_VERSION="${ASTER_RUNTIME_VERSION}"
+  ASTER_PROFILE_NAME="${ASTER_PROFILE_NORMALIZED}")
 target_compile_definitions(aster PUBLIC MCU_OPTIMIZE=$<BOOL:${MCU_OPTIMIZE}>
+  ASTER_DESKTOP_ENABLE=$<BOOL:${ASTER_DESKTOP_ENABLE}>
+  ASTER_PBT_JIT_ENABLE=$<BOOL:${ASTER_PBT_JIT_ENABLE}>
+  ASTER_BACKEND_CAIRO_COMPILED=$<BOOL:${ASTER_BACKEND_CAIRO}>
+  ASTER_BACKEND_THORVG_COMPILED=$<BOOL:${ASTER_BACKEND_THORVG}>
+  ASTER_BACKEND_GPU_COMPILED=$<BOOL:${ASTER_BACKEND_GPU}>
+  ASTER_WOFF2_COMPILED=$<BOOL:${WOFF2_ENABLE}>
+  ASTER_WEBP_COMPILED=$<BOOL:${WEBP_ENABLE}>
   ASTER_MAX_FPS=${ASTER_MAX_FPS}u
   ASTER_FIXED_JS_FRAMES=${aster_fixed_js_def}
   NET_ENABLE=$<BOOL:${NET_ENABLE}>
@@ -252,6 +270,30 @@ set_tests_properties(aster_host_packed PROPERTIES FIXTURES_REQUIRED packed_app)
 add_test(NAME aster_core_dependency_audit COMMAND "${Python3_EXECUTABLE}"
   "${aster_root}/tests/audit_core.py" "$<TARGET_FILE:aster>"
   "$<TARGET_FILE:aster_miniz>" "$<TARGET_FILE:aster_host>")
+target_compile_definitions(aster PRIVATE
+  ASTER_XML_COMPILED=$<AND:$<BOOL:${ASTER_BUILD_DOCUMENT}>,$<BOOL:${XML_ENABLE}>>
+  ASTER_SYSTEM_INTL_COMPILED=$<AND:$<BOOL:${ASTER_BUILD_DOCUMENT}>,$<BOOL:${ASTER_SYSTEM_INTL}>>
+  ASTER_INDEXED_DB_COMPILED=$<AND:$<BOOL:${ASTER_BUILD_DOCUMENT}>,$<BOOL:${ASTER_INDEXED_DB}>>)
+add_executable(aster_budget_profile_test "${aster_root}/tests/budget_profile_test.c")
+target_link_libraries(aster_budget_profile_test PRIVATE aster_posix)
+target_compile_definitions(aster_budget_profile_test PRIVATE
+  ASTER_TEST_PROFILE_NAME="${ASTER_PROFILE_NORMALIZED}"
+  ASTER_TEST_XML_ENABLE=$<AND:$<BOOL:${ASTER_BUILD_DOCUMENT}>,$<BOOL:${XML_ENABLE}>>
+  ASTER_TEST_SYSTEM_INTL=$<AND:$<BOOL:${ASTER_BUILD_DOCUMENT}>,$<BOOL:${ASTER_SYSTEM_INTL}>>
+  ASTER_TEST_INDEXED_DB=$<AND:$<BOOL:${ASTER_BUILD_DOCUMENT}>,$<BOOL:${ASTER_INDEXED_DB}>>)
+target_compile_options(aster_budget_profile_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME aster_budget_profile COMMAND aster_budget_profile_test)
+set(_aster_pruning_manifest "${CMAKE_CURRENT_BINARY_DIR}/profile-pruning-manifest.json")
+set(_aster_pruning_targets "")
+foreach(_t aster aster_host aster_graphics aster_text aster_html aster_css aster_script aster_pbt_natv aster_view aster_view_demo)
+  if(TARGET "${_t}")
+    list(APPEND _aster_pruning_targets "${_t}=$<TARGET_FILE:${_t}>")
+  endif()
+endforeach()
+file(GENERATE OUTPUT "${_aster_pruning_manifest}" CONTENT
+  "{\n  \"profile\": \"${ASTER_PROFILE_NORMALIZED}\",\n  \"options\": {\n    \"ASTER_DESKTOP_ENABLE\": $<BOOL:${ASTER_DESKTOP_ENABLE}>,\n    \"MCU_OPTIMIZE\": $<BOOL:${MCU_OPTIMIZE}>,\n    \"ASTER_HEADLESS_ONLY\": $<BOOL:${ASTER_HEADLESS_ONLY}>,\n    \"ASTER_BACKEND_CAIRO\": $<BOOL:${ASTER_BACKEND_CAIRO}>,\n    \"ASTER_BACKEND_THORVG\": $<BOOL:${ASTER_BACKEND_THORVG}>,\n    \"ASTER_BACKEND_GPU\": $<BOOL:${ASTER_BACKEND_GPU}>,\n    \"SVG_ENABLE\": $<AND:$<BOOL:${SVG_ENABLE}>,$<BOOL:${ASTER_BUILD_GRAPHICS}>>,\n    \"XML_ENABLE\": $<AND:$<BOOL:${XML_ENABLE}>,$<BOOL:${ASTER_BUILD_DOCUMENT}>>,\n    \"NET_ENABLE\": $<BOOL:${NET_ENABLE}>,\n    \"HTTP_ENABLE\": $<AND:$<BOOL:${NET_ENABLE}>,$<BOOL:${HTTP_ENABLE}>>,\n    \"WEBSOCKET_ENABLE\": $<AND:$<BOOL:${NET_ENABLE}>,$<BOOL:${WEBSOCKET_ENABLE}>>,\n    \"TLS_ENABLE\": $<AND:$<BOOL:${NET_ENABLE}>,$<BOOL:${TLS_ENABLE}>>,\n    \"WOFF2_ENABLE\": $<BOOL:${WOFF2_ENABLE}>,\n    \"WEBP_ENABLE\": $<BOOL:${WEBP_ENABLE}>,\n    \"BACKDROP_FILTER_ENABLE\": $<BOOL:${BACKDROP_FILTER_ENABLE}>,\n    \"ASTER_SYSTEM_INTL\": $<AND:$<BOOL:${ASTER_SYSTEM_INTL}>,$<BOOL:${ASTER_BUILD_DOCUMENT}>>,\n    \"ASTER_POSIX_STORAGE\": $<AND:$<BOOL:${ASTER_POSIX_STORAGE}>,$<BOOL:${ASTER_BUILD_DOCUMENT}>>,\n    \"ASTER_INDEXED_DB\": $<AND:$<BOOL:${ASTER_INDEXED_DB}>,$<BOOL:${ASTER_BUILD_DOCUMENT}>>,\n    \"EMB_ENABLE\": $<BOOL:${EMB_ENABLE}>,\n    \"ASTER_INSPECTOR_ENABLE\": $<BOOL:${aster_inspector_enabled}>,\n    \"ENABLE_CMD_CONSOLE\": $<BOOL:${aster_desktop_console}>,\n    \"ASTER_PBT_JIT_ENABLE\": $<BOOL:${ASTER_PBT_JIT_ENABLE}>,\n    \"ASTER_AUDIO_SOLUTION\": ${ASTER_AUDIO_SOLUTION_LEVEL},\n    \"ASTER_VIDEO_SOLUTION\": ${ASTER_VIDEO_SOLUTION_LEVEL}\n  }\n}\n")
+add_test(NAME aster_profile_pruning_audit COMMAND "${Python3_EXECUTABLE}"
+  "${aster_root}/tests/audit_profile_pruning.py" "${_aster_pruning_manifest}" ${_aster_pruning_targets})
 if(ENABLE_SHARED_ASTER)
   include("${CMAKE_CURRENT_SOURCE_DIR}/shared.cmake")
 endif()

@@ -13,6 +13,7 @@ extern "C" {
 #endif
 
 #define ASTER_DEFAULT_MEMORY_LIMIT ((size_t)8 * 1024 * 1024)
+#define ASTER_STANDARD_MEMORY_LIMIT ((size_t)16 * 1024 * 1024)
 #define ASTER_DEFAULT_RESOURCE_LIMIT ((size_t)256 * 1024)
 #ifndef ASTER_MAX_FPS
 #define ASTER_MAX_FPS 120u
@@ -241,6 +242,47 @@ typedef struct {
     size_t limit_bytes, reserved_bytes, live_bytes, peak_bytes, live_blocks;
     uint64_t allocation_calls, allocation_failures;
 } AsterMemoryStats;
+
+typedef enum {
+    ASTER_BUDGET_TIER_CONSTRAINED = 0, /* <= 8 MiB (MCU / minimum budget) */
+    ASTER_BUDGET_TIER_STANDARD    = 1, /* > 8 MiB and <= 16 MiB (comparison / embedded tier) */
+    ASTER_BUDGET_TIER_DESKTOP     = 2  /* > 16 MiB or SIZE_MAX (desktop / high-RAM tier) */
+} AsterBudgetTier;
+
+typedef enum {
+    ASTER_FEATURE_DESKTOP        = 1u << 0,
+    ASTER_FEATURE_MCU_OPTIMIZE   = 1u << 1,
+    ASTER_FEATURE_CAIRO          = 1u << 2,
+    ASTER_FEATURE_THORVG         = 1u << 3,
+    ASTER_FEATURE_GPU            = 1u << 4,
+    ASTER_FEATURE_SVG            = 1u << 5,
+    ASTER_FEATURE_XML            = 1u << 6,
+    ASTER_FEATURE_NET            = 1u << 7,
+    ASTER_FEATURE_HTTP           = 1u << 8,
+    ASTER_FEATURE_WEBSOCKET      = 1u << 9,
+    ASTER_FEATURE_TLS            = 1u << 10,
+    ASTER_FEATURE_WOFF2          = 1u << 11,
+    ASTER_FEATURE_WEBP           = 1u << 12,
+    ASTER_FEATURE_BACKDROP       = 1u << 13,
+    ASTER_FEATURE_SYSTEM_INTL    = 1u << 14,
+    ASTER_FEATURE_INDEXED_DB     = 1u << 15,
+    ASTER_FEATURE_EMB            = 1u << 16,
+    ASTER_FEATURE_INSPECTOR      = 1u << 17,
+    ASTER_FEATURE_CMD_CONSOLE    = 1u << 18,
+    ASTER_FEATURE_PBT_JIT        = 1u << 19,
+    ASTER_FEATURE_HEADLESS_ONLY  = 1u << 20
+} AsterBuildFeatureFlags;
+
+typedef struct {
+    const char *profile;   /* Normalized ASTER_PROFILE name (e.g. "DESKTOP_FULL", "MCU_MINIMAL"). */
+    uint32_t features;     /* Bitmask of AsterBuildFeatureFlags compiled into this binary. */
+    uint8_t audio_tier;    /* Compile-time ASTER_AUDIO_SOLUTION (0=NONE..3=FULL). */
+    uint8_t video_tier;    /* Compile-time ASTER_VIDEO_SOLUTION (0=NONE..3=FULL). */
+    uint16_t max_fps;      /* Compile-time ASTER_MAX_FPS. */
+} AsterBuildInfo;
+
+AsterBuildInfo aster_build_info(void);
+AsterBudgetTier aster_budget_tier(const Aster *instance);
 
 void aster_config_init(AsterConfig *config);
 AsterStatus aster_create(const AsterConfig *config, Aster **instance);

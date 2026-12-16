@@ -688,3 +688,99 @@ uint64_t aster_qjs_seed(void *opaque)
     Aster *a=opaque;
     return a ? a->config.platform.now_ns(a->config.platform.context) ^ (uint64_t)aster_qjs_wall_time(a) : 1;
 }
+
+AsterBuildInfo aster_build_info(void)
+{
+    uint32_t f = 0u;
+#if defined(ASTER_DESKTOP_ENABLE) && ASTER_DESKTOP_ENABLE
+    f |= ASTER_FEATURE_DESKTOP;
+#endif
+#if defined(MCU_OPTIMIZE) && MCU_OPTIMIZE
+    f |= ASTER_FEATURE_MCU_OPTIMIZE;
+#endif
+#if defined(ASTER_BACKEND_CAIRO_COMPILED) && ASTER_BACKEND_CAIRO_COMPILED
+    f |= ASTER_FEATURE_CAIRO;
+#endif
+#if defined(ASTER_BACKEND_THORVG_COMPILED) && ASTER_BACKEND_THORVG_COMPILED
+    f |= ASTER_FEATURE_THORVG;
+#endif
+#if defined(ASTER_BACKEND_GPU_COMPILED) && ASTER_BACKEND_GPU_COMPILED
+    f |= ASTER_FEATURE_GPU;
+#endif
+#if defined(SVG_ENABLE) && SVG_ENABLE
+    f |= ASTER_FEATURE_SVG;
+#endif
+#if defined(ASTER_XML_COMPILED) && ASTER_XML_COMPILED
+    f |= ASTER_FEATURE_XML;
+#endif
+#if defined(NET_ENABLE) && NET_ENABLE
+    f |= ASTER_FEATURE_NET;
+#endif
+#if defined(NET_ENABLE) && NET_ENABLE && defined(HTTP_ENABLE) && HTTP_ENABLE
+    f |= ASTER_FEATURE_HTTP;
+#endif
+#if defined(NET_ENABLE) && NET_ENABLE && defined(WEBSOCKET_ENABLE) && WEBSOCKET_ENABLE
+    f |= ASTER_FEATURE_WEBSOCKET;
+#endif
+#if defined(NET_ENABLE) && NET_ENABLE && defined(TLS_ENABLE) && TLS_ENABLE
+    f |= ASTER_FEATURE_TLS;
+#endif
+#if defined(ASTER_WOFF2_COMPILED) && ASTER_WOFF2_COMPILED
+    f |= ASTER_FEATURE_WOFF2;
+#endif
+#if defined(ASTER_WEBP_COMPILED) && ASTER_WEBP_COMPILED
+    f |= ASTER_FEATURE_WEBP;
+#endif
+#if defined(BACKDROP_FILTER_ENABLE) && BACKDROP_FILTER_ENABLE
+    f |= ASTER_FEATURE_BACKDROP;
+#endif
+#if defined(ASTER_SYSTEM_INTL_COMPILED) && ASTER_SYSTEM_INTL_COMPILED
+    f |= ASTER_FEATURE_SYSTEM_INTL;
+#endif
+#if defined(ASTER_INDEXED_DB_COMPILED) && ASTER_INDEXED_DB_COMPILED
+    f |= ASTER_FEATURE_INDEXED_DB;
+#endif
+#if defined(EMB_ENABLE) && EMB_ENABLE
+    f |= ASTER_FEATURE_EMB;
+#endif
+#if defined(ASTER_INSPECTOR_ENABLE) && ASTER_INSPECTOR_ENABLE
+    f |= ASTER_FEATURE_INSPECTOR;
+#endif
+#if defined(ENABLE_CMD_CONSOLE) && ENABLE_CMD_CONSOLE
+    f |= ASTER_FEATURE_CMD_CONSOLE;
+#endif
+#if defined(ASTER_PBT_JIT_ENABLE) && ASTER_PBT_JIT_ENABLE
+    f |= ASTER_FEATURE_PBT_JIT;
+#endif
+#if defined(ASTER_HEADLESS_ONLY) && ASTER_HEADLESS_ONLY
+    f |= ASTER_FEATURE_HEADLESS_ONLY;
+#endif
+    AsterBuildInfo info;
+#ifdef ASTER_PROFILE_NAME
+    info.profile = ASTER_PROFILE_NAME;
+#else
+    info.profile = "CUSTOM";
+#endif
+    info.features = f;
+#ifdef ASTER_AUDIO_SOLUTION
+    info.audio_tier = (uint8_t)ASTER_AUDIO_SOLUTION;
+#else
+    info.audio_tier = 0u;
+#endif
+#ifdef ASTER_VIDEO_SOLUTION
+    info.video_tier = (uint8_t)ASTER_VIDEO_SOLUTION;
+#else
+    info.video_tier = 0u;
+#endif
+    info.max_fps = (uint16_t)ASTER_MAX_FPS;
+    return info;
+}
+
+AsterBudgetTier aster_budget_tier(const Aster *a)
+{
+    if (!a) return ASTER_BUDGET_TIER_CONSTRAINED;
+    size_t limit = a->memory.limit_bytes;
+    if (limit > ASTER_STANDARD_MEMORY_LIMIT) return ASTER_BUDGET_TIER_DESKTOP;
+    if (limit > ASTER_DEFAULT_MEMORY_LIMIT) return ASTER_BUDGET_TIER_STANDARD;
+    return ASTER_BUDGET_TIER_CONSTRAINED;
+}

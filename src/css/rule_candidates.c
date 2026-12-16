@@ -250,8 +250,7 @@ static struct CssCandidateCache *create_cache(CssSheet *sheet)
 {
     size_t blocks=1+(sheet->rule_count-1)/64;
     size_t per_row=sizeof(CandidateRow)+blocks*sizeof(uint64_t);
-    size_t limit_bytes=aster_memory_stats(sheet->owner).limit_bytes;
-    bool desktop=limit_bytes>16u*1024*1024;
+    bool desktop=aster_budget_tier(sheet->owner)==ASTER_BUDGET_TIER_DESKTOP;
     size_t row_budget=desktop ? (size_t)DESKTOP_ROW_BYTES : (size_t)ROW_BYTES;
     size_t slots=MAX_ROWS;
     while(slots && per_row>(row_budget-sizeof(struct CssCandidateCache))/slots)slots/=2;

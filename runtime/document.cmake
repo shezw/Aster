@@ -76,20 +76,41 @@ else()
   target_compile_options(aster_quickjs PRIVATE -fwrapv -funsigned-char)
   target_link_libraries(aster_quickjs PRIVATE m aster aster_dtoa aster_unicode)
 endif()
-add_library(aster_pbt_natv STATIC
-  "${aster_root}/src/script/pbt_natv_rt.c"
-  "${aster_root}/src/script/pbt_emit_arm64.c"
-  "${aster_root}/src/script/pbt_emit_arm32.c"
-  "${aster_root}/src/script/pbt_emit_x86_64.c"
-  "${aster_root}/src/script/pbt_emit_riscv64.c"
-  "${aster_root}/src/script/pbt_emit_riscv32.c")
+if(ASTER_PBT_JIT_ENABLE)
+  add_library(aster_pbt_natv STATIC
+    "${aster_root}/src/script/pbt_natv_rt.c"
+    "${aster_root}/src/script/pbt_emit_arm64.c"
+    "${aster_root}/src/script/pbt_emit_arm32.c"
+    "${aster_root}/src/script/pbt_emit_x86_64.c"
+    "${aster_root}/src/script/pbt_emit_riscv64.c"
+    "${aster_root}/src/script/pbt_emit_riscv32.c")
+  set(_aster_pbt_compiler_lib aster_pbt_natv)
+else()
+  add_library(aster_pbt_natv STATIC
+    "${aster_root}/src/script/pbt_natv_rt.c")
+  if(NOT CMAKE_CROSSCOMPILING)
+    add_library(aster_pbt_natv_compiler STATIC
+      "${aster_root}/src/script/pbt_natv_rt.c"
+      "${aster_root}/src/script/pbt_emit_arm64.c"
+      "${aster_root}/src/script/pbt_emit_arm32.c"
+      "${aster_root}/src/script/pbt_emit_x86_64.c"
+      "${aster_root}/src/script/pbt_emit_riscv64.c"
+      "${aster_root}/src/script/pbt_emit_riscv32.c")
+    target_compile_definitions(aster_pbt_natv_compiler PRIVATE ASTER_PBT_JIT_COMPILER_FORCE=1)
+    target_include_directories(aster_pbt_natv_compiler PUBLIC "${aster_root}/src/script" "${aster_root}/src/core")
+    target_include_directories(aster_pbt_natv_compiler SYSTEM PRIVATE "${aster_quickjs_source}")
+    target_link_libraries(aster_pbt_natv_compiler PUBLIC aster aster_quickjs)
+    target_compile_options(aster_pbt_natv_compiler PRIVATE -Wall -Wextra -Werror)
+    set(_aster_pbt_compiler_lib aster_pbt_natv_compiler)
+  endif()
+endif()
 target_include_directories(aster_pbt_natv PUBLIC "${aster_root}/src/script" "${aster_root}/src/core")
 target_include_directories(aster_pbt_natv SYSTEM PRIVATE "${aster_quickjs_source}")
 target_link_libraries(aster_pbt_natv PUBLIC aster aster_quickjs)
 target_compile_options(aster_pbt_natv PRIVATE -Wall -Wextra -Werror)
 if(NOT CMAKE_CROSSCOMPILING)
   add_executable(aster-compile-pbt "${aster_root}/tools/compile_pbt.c")
-  target_link_libraries(aster-compile-pbt PRIVATE aster_pbt_natv aster aster_quickjs)
+  target_link_libraries(aster-compile-pbt PRIVATE ${_aster_pbt_compiler_lib} aster aster_quickjs)
   target_include_directories(aster-compile-pbt PRIVATE "${aster_root}/include" "${aster_root}/src/script" "${aster_root}/src/core")
   target_include_directories(aster-compile-pbt SYSTEM PRIVATE "${aster_quickjs_source}")
   target_compile_options(aster-compile-pbt PRIVATE -Wall -Wextra -Wpedantic -Werror)
@@ -103,7 +124,7 @@ if(NOT CMAKE_CROSSCOMPILING)
   add_test(NAME aster_pbt_wire COMMAND aster_pbt_wire_test)
 
   add_executable(aster_pbt_natv_test "${aster_root}/tests/pbt_natv_test.c")
-  target_link_libraries(aster_pbt_natv_test PRIVATE aster_pbt_natv aster aster_quickjs)
+  target_link_libraries(aster_pbt_natv_test PRIVATE ${_aster_pbt_compiler_lib} aster aster_quickjs)
   target_include_directories(aster_pbt_natv_test PRIVATE "${aster_root}/include" "${aster_root}/src/script" "${aster_root}/src/core")
   target_include_directories(aster_pbt_natv_test SYSTEM PRIVATE "${aster_quickjs_source}")
   target_compile_options(aster_pbt_natv_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
@@ -269,7 +290,11 @@ if(XML_ENABLE)
     "$<TARGET_FILE:aster_document>")
 endif()
 if((APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux") AND NOT ESP_PLATFORM)
-  option(ASTER_POSIX_STORAGE "Use the platform SQLite library for durable desktop Web Storage" ON)
+  set(_aster_posix_storage_default ON)
+  if(MCU_OPTIMIZE)
+    set(_aster_posix_storage_default OFF)
+  endif()
+  option(ASTER_POSIX_STORAGE "Use the platform SQLite library for durable desktop Web Storage" ${_aster_posix_storage_default})
 endif()
 option(ASTER_INDEXED_DB "Build Web IndexedDB for hosts that supply a database provider" ${ASTER_POSIX_STORAGE})
 if(ASTER_INDEXED_DB)

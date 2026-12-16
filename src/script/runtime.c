@@ -352,12 +352,14 @@ static JSValue script_eval_pbt_or_source(AsterScript *s,const char *source,size_
         }
     }
     int flags=JS_EVAL_TYPE_GLOBAL|ASTER_QJS_HOST_CLASSIC|(muted?ASTER_QJS_EVAL_MUTED:0);
+#if ASTER_PBT_JIT_ENABLE
     if(getenv("ASTER_PBT_FORCE_JIT")){
         JSValue unit=aster_qjs_eval_at(s->context,source,length,name,flags|JS_EVAL_FLAG_COMPILE_ONLY,line,column);
         if(JS_IsException(unit))return unit;
         (void)pbt_natv_compile_and_bind_host(s->context,unit);
         return JS_EvalFunction(s->context,unit);
     }
+#endif
     return aster_qjs_eval_at(s->context,source,length,name,flags,line,column);
 }
 #if ENABLE_CMD_CONSOLE || ASTER_INSPECTOR_ENABLE

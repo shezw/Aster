@@ -103,6 +103,8 @@ endforeach()
 # --- 3. Public compile definitions propagated to consumers ---
 set(_aster_pub_defs
   "MCU_OPTIMIZE=$<BOOL:${MCU_OPTIMIZE}>"
+  "ASTER_DESKTOP_ENABLE=$<BOOL:${ASTER_DESKTOP_ENABLE}>"
+  "ASTER_PBT_JIT_ENABLE=$<BOOL:${ASTER_PBT_JIT_ENABLE}>"
   "NET_ENABLE=$<BOOL:${NET_ENABLE}>"
   "HTTP_ENABLE=$<BOOL:${HTTP_ENABLE}>"
   "WEBSOCKET_ENABLE=$<BOOL:${WEBSOCKET_ENABLE}>"
@@ -606,6 +608,9 @@ else()
   set(ASTER_PKG_STORAGE FALSE)
 endif()
 _aster_bool_var(ASTER_PKG_MCU_OPTIMIZE MCU_OPTIMIZE)
+_aster_bool_var(ASTER_PKG_DESKTOP_ENABLE ASTER_DESKTOP_ENABLE)
+_aster_bool_var(ASTER_PKG_GPU          ASTER_BACKEND_GPU)
+_aster_bool_var(ASTER_PKG_PBT_JIT      ASTER_PBT_JIT_ENABLE)
 _aster_bool_var(ASTER_PKG_NEED_THREADS _aster_pkg_need_threads)
 _aster_bool_var(ASTER_PKG_NEED_SQLITE  _aster_pkg_need_sqlite)
 _aster_bool_var(ASTER_PKG_NEED_ICU     _aster_pkg_need_icu)

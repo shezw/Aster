@@ -200,7 +200,7 @@ static AsterStatus receive_available(HttpRequest *r,uint64_t started)
     const unsigned max_iters=8u;
     const uint64_t slice_ns=UINT64_C(1000000);
 #else
-    bool desktop_tier=aster_memory_stats(a).limit_bytes>16u*1024u*1024u;
+    bool desktop_tier=aster_budget_tier(a)==ASTER_BUDGET_TIER_DESKTOP;
     unsigned char bytes[16384];
     const size_t chunk_cap=desktop_tier?sizeof(bytes):4096u;
     const unsigned max_iters=desktop_tier?64u:8u;

@@ -15,6 +15,15 @@
 #include <sys/mman.h>
 #endif
 
+#if defined(ASTER_PBT_JIT_COMPILER_FORCE)
+#define ASTER_PBT_HAS_JIT 1
+#elif defined(ASTER_PBT_JIT_ENABLE)
+#define ASTER_PBT_HAS_JIT ASTER_PBT_JIT_ENABLE
+#else
+#define ASTER_PBT_HAS_JIT 1
+#endif
+
+#if ASTER_PBT_HAS_JIT
 #ifndef SHORT_OPCODES
 #define SHORT_OPCODES 1
 #endif
@@ -689,6 +698,7 @@ bool pbt_script_build_jsb(JSContext *ctx, const char *source, size_t source_len,
     *out_jsb_len = cursor;
     return true;
 }
+#endif /* ASTER_PBT_HAS_JIT */
 
 typedef struct {
     void *next;
@@ -843,6 +853,7 @@ bool pbt_natv_bind_image(JSContext *ctx, JSValueConst obj,
     return pbt_natv_bind_image_fd(ctx, obj, natv_code, natv_len, -1, 0, fdir, fcount, 0);
 }
 
+#if ASTER_PBT_HAS_JIT
 bool pbt_natv_compile_and_bind_host(JSContext *ctx, JSValueConst obj)
 {
     PbtArch arch = pbt_host_arch();
@@ -860,6 +871,7 @@ bool pbt_natv_compile_and_bind_host(JSContext *ctx, JSValueConst obj)
     free(fdir);
     return ok;
 }
+#endif /* ASTER_PBT_HAS_JIT */
 
 JSValue pbt_script_load_jsb_fd(JSContext *ctx, const uint8_t *jsb, size_t jsb_len,
                                int fd, size_t base_file_offset, bool rom_data_ok,
