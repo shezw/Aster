@@ -427,6 +427,16 @@ if(TARGET aster_posix)
     if(NET_ENABLE AND HTTP_ENABLE)
       add_test(NAME aster_navigation_source_http COMMAND "${Python3_EXECUTABLE}"
         "${aster_root}/tests/modern_web/navigation_response.py" "$<TARGET_FILE:aster_view_demo>")
+      if(ASTER_INSPECTOR_ENABLE AND NOT MCU_OPTIMIZE)
+        foreach(backend IN ITEMS cairo thorvg)
+          string(TOUPPER "${backend}" name)
+          if(ASTER_BACKEND_${name})
+            add_test(NAME aster_view_spa_workflow_${backend} COMMAND "${Python3_EXECUTABLE}"
+              "${aster_root}/tests/view_spa_workflow.py" "$<TARGET_FILE:aster_view_demo>" "${backend}"
+              "$<TARGET_FILE_DIR:aster_view_demo>/console-app" "${aster_root}/tools")
+          endif()
+        endforeach()
+      endif()
     endif()
   else()
     # Remove only files produced by a previous enabled build in the same tree.
