@@ -494,6 +494,9 @@ if(TARGET aster_posix)
       add_test(NAME aster_relational_selectors_${backend} COMMAND "${Python3_EXECUTABLE}"
         "${aster_root}/tests/modern_web/relational_selectors.py" "$<TARGET_FILE:aster_view_demo>"
         "${aster_text_fixtures}/app" "${backend}")
+      add_test(NAME aster_subtle_digest_page_${backend} COMMAND "${Python3_EXECUTABLE}"
+        "${aster_root}/tests/modern_web/subtle_digest.py" --view "$<TARGET_FILE:aster_view_demo>"
+        "${aster_text_fixtures}/app" "${backend}" "$<IF:$<TARGET_EXISTS:aster_tls_tfpsacrypto>,ON,OFF>")
     endif()
   endforeach()
   add_dependencies(aster_view_demo aster_view_fixtures)

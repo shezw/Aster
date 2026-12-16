@@ -102,6 +102,7 @@ struct AsterScript {
     bool settling_scroll;
     ScriptControlEvent *control_events;
     void *emb_binding,*network_binding,*media_binding;
+    struct ScriptCrypto *crypto_state;
     struct Playback *playback_nodes;
     uint64_t playback_listener_id;
 #ifdef ASTER_INDEXED_DB
@@ -313,6 +314,11 @@ int script_base64_init(JSContext *);
 int script_intl_context_init(JSContext *, const char *preferred);
 #endif
 AsterStatus script_secure_context(void *script,bool secure);
+int script_crypto_init(AsterScript *);
+AsterStatus script_crypto_secure_context(AsterScript *,bool secure);
+void script_crypto_destroy(AsterScript *);
+bool script_crypto_has_pending(const AsterScript *);
+size_t script_crypto_layout_check(size_t *history_offset);
 int script_window_init(AsterScript *);
 int script_navigator_plugins_init(AsterScript *);
 JSValue script_navigator_collection(AsterScript *,bool plugins);
