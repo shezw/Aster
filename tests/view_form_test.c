@@ -102,7 +102,7 @@ static void input_buttons(State *s,AsterBackend backend,uint32_t *pixels)
     create(s,backend);
     evaluate(s,"document.body.innerHTML='<form><input id=action type=SuBmIt value=Search></form>';"
         "var action=document.getElementById('action'),clicks=0;"
-        "action.style.cssText='position:absolute;left:0;top:0;border:0;padding:0;height:24px;"
+        "action.style.cssText='position:absolute;left:0;top:0;border:0;border-radius:0;padding:0;height:24px;"
         "background:white;color:black;font:14px Test';"
         "action.addEventListener('click',e=>{check(e.isTrusted,'trusted activation');clicks++;e.preventDefault()});"
         "function width(){return action.getBoundingClientRect().width}"

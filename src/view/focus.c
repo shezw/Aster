@@ -14,6 +14,7 @@ void view_node_assign(AsterNode **slot,AsterNode *node)
 static void invalidate_input(AsterView *v,unsigned mask)
 {
     view_damage_node(v,v->focus);
+    if(v->focus && dom_name_in(v->focus,"input textarea select"))v->paint_dirty=true;
     v->dirty=true;
     css_document_style_interaction(v->styles,mask);
 }

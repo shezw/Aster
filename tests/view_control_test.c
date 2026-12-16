@@ -24,7 +24,7 @@ static void create(State *s,AsterBackend backend)
     static const AsterViewFont fonts[]={{.path="NotoSans-Regular.ttf",.family="Test"},{.path="NotoNaskhArabic-Regular.ttf",.family="Arabic"}};
     AsterViewConfig c;aster_view_config_init(&c);c.width=320;c.height=240;c.backend=backend;c.fonts=fonts;c.font_count=2;
     OK(aster_view_create(s->document,&c,&s->view));
-    const char html[]="<!doctype html><style>body{margin:0;background-color:#fff}input,textarea{display:block;box-sizing:border-box;width:180px;height:32px;border:2px solid #333;padding:3px;margin:0;font-size:16px;line-height:20px;font-family:Test;color:#000}textarea{height:70px}</style>"
+    const char html[]="<!doctype html><style>body{margin:0;background-color:#fff}input,textarea{display:block;box-sizing:border-box;width:180px;height:32px;border:2px solid #333;border-radius:0;padding:3px;margin:0;font-size:16px;line-height:20px;font-family:Test;color:#000}textarea{height:70px}</style>"
         "<input id=a value='Alpha'><textarea id=t>default</textarea><input id=p type=password value='a&#x301;&#x1f600;X'><input id=h placeholder=Hint>";
     AsterHTMLParser *parser;OK(aster_html_parser_create(s->document,NULL,NULL,&parser));OK(aster_html_parser_feed(parser,html,sizeof(html)-1,true));OK(aster_html_parser_destroy(parser));
     eval(s,"var a=document.getElementById('a'),t=document.getElementById('t'),p=document.getElementById('p'),h=document.getElementById('h'),rows=[];"

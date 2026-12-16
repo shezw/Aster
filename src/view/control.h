@@ -52,6 +52,7 @@ void view_spin_stop(AsterView *);
 AsterStatus view_spin_start(AsterView *,AsterNode *,int);
 AsterStatus view_number_step(AsterView *,AsterNode *,int,bool);
 enum { VIEW_RANGE_THUMB_SIZE = 16 };
+#define VIEW_CARET_WIDTH 1.5
 bool view_range(const AsterNode *);
 bool view_range_usable(AsterView *,AsterNode *);
 AsterRect view_range_bounds(const ViewNode *,AsterRect);
