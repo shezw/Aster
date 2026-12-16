@@ -124,7 +124,9 @@ static JSValue inert_get(JSContext *ctx,JSValueConst self)
 static JSValue inert_set(JSContext *ctx,JSValueConst self,JSValueConst value)
 {
     AsterNode *n=html_receiver(ctx,self);if(!n)return JS_EXCEPTION;
-    return script_status(ctx,JS_ToBool(ctx,value)?aster_node_set_attribute(n,"inert","",0):aster_node_remove_attribute(n,"inert"));
+    AsterStatus st=JS_ToBool(ctx,value)?aster_node_set_attribute(n,"inert","",0):aster_node_remove_attribute(n,"inert");
+    if(st==ASTER_OK){AsterScript *s=script_context(ctx);script_custom_flush(s);st=script_sync(s);}
+    return script_status(ctx,st);
 }
 int script_dialog_init(AsterScript *s)
 {

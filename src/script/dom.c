@@ -154,6 +154,71 @@ static JSValue insert_adjacent_html(JSContext *ctx,JSValueConst self,int argc,JS
     JS_FreeCString(ctx,text);
     return result;
 }
+static JSValue insert_adjacent_element(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv)
+{
+    AsterNode *node=script_node(ctx,self);
+    if(!node)return JS_EXCEPTION;
+    if(node->type!=ASTER_NODE_ELEMENT || argc<2)return JS_ThrowTypeError(ctx,"Expected Element, position and element");
+    size_t length=0;
+    const char *name=JS_ToCStringLen(ctx,&length,argv[0]);
+    if(!name)return JS_EXCEPTION;
+    AdjacentPosition position=adjacent_position(name,length);
+    JS_FreeCString(ctx,name);
+    AsterNode *target=script_node(ctx,argv[1]);
+    if(!target)return JS_EXCEPTION;
+    if(target->type!=ASTER_NODE_ELEMENT)return JS_ThrowTypeError(ctx,"Element required");
+    if(position==INVALID_POSITION)return script_dom_error(ctx,"SyntaxError","Unknown insertion position");
+    bool outside=position==BEFORE_BEGIN || position==AFTER_END;
+    AsterNode *parent=outside?node->parent:node;
+    if(!parent)return JS_NULL;
+    AsterNode *before=NULL;
+    if(position==BEFORE_BEGIN)before=node;
+    else if(position==AFTER_BEGIN)before=node->first;
+    else if(position==AFTER_END)before=node->next;
+    AsterScript *s=script_context(ctx);
+    AsterStatus status=aster_node_insert(parent,target,before);
+    if(status==ASTER_INVALID)return script_dom_error(ctx,"HierarchyRequestError","Invalid tree insertion");
+    if(status!=ASTER_OK)return script_status(ctx,status);
+    if(s->custom_head)script_custom_flush(s);
+    if(script_sync(s)!=ASTER_OK)return JS_EXCEPTION;
+    return script_wrap(s,target);
+}
+static JSValue insert_adjacent_text(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv)
+{
+    AsterNode *node=script_node(ctx,self);
+    if(!node)return JS_EXCEPTION;
+    if(node->type!=ASTER_NODE_ELEMENT || argc<2)return JS_ThrowTypeError(ctx,"Expected Element, position and text");
+    size_t pos_len=0,text_len=0;
+    const char *name=JS_ToCStringLen(ctx,&pos_len,argv[0]);
+    if(!name)return JS_EXCEPTION;
+    AdjacentPosition position=adjacent_position(name,pos_len);
+    JS_FreeCString(ctx,name);
+    const char *text=JS_ToCStringLen(ctx,&text_len,argv[1]);
+    if(!text)return JS_EXCEPTION;
+    if(position==INVALID_POSITION){
+        JS_FreeCString(ctx,text);
+        return script_dom_error(ctx,"SyntaxError","Unknown insertion position");
+    }
+    bool outside=position==BEFORE_BEGIN || position==AFTER_END;
+    AsterNode *parent=outside?node->parent:node;
+    if(!parent){JS_FreeCString(ctx,text);return JS_UNDEFINED;}
+    AsterNode *text_node=dom_new(node->document,ASTER_NODE_TEXT,ASTER_NS_NONE,NULL,text,text_len);
+    JS_FreeCString(ctx,text);
+    if(!text_node)return JS_ThrowOutOfMemory(ctx);
+    AsterNode *before=NULL;
+    if(position==BEFORE_BEGIN)before=node;
+    else if(position==AFTER_BEGIN)before=node->first;
+    else if(position==AFTER_END)before=node->next;
+    AsterScript *s=script_context(ctx);
+    AsterStatus status=aster_node_insert(parent,text_node,before);
+    if(status!=ASTER_OK){
+        dom_discard(text_node);
+        if(status==ASTER_INVALID)return script_dom_error(ctx,"HierarchyRequestError","Invalid tree insertion");
+        return script_status(ctx,status);
+    }
+    if(s->custom_head)script_custom_flush(s);
+    return script_status(ctx,script_sync(s));
+}
 static JSValue get(JSContext *ctx,JSValueConst self,int magic)
 {
     AsterScript *s=script_context(ctx); AsterNode *n=script_node(ctx,self); if (!n) return JS_EXCEPTION;
@@ -1397,9 +1462,12 @@ int script_dom_init(AsterScript *s)
     JSValue compare_position=JS_NewCFunctionMagic(ctx,method,"compareDocumentPosition",1,JS_CFUNC_generic_magic,M_COMPARE_POSITION);
     if(JS_IsException(compare_position) ||
        JS_DefinePropertyValueStr(ctx,s->prototypes[0],"compareDocumentPosition",compare_position,JS_PROP_C_W_E)<0)goto done;
-    JSValue adjacent=JS_NewCFunction(ctx,insert_adjacent_html,"insertAdjacentHTML",2);
-    if(JS_IsException(adjacent) ||
-       JS_DefinePropertyValueStr(ctx,s->prototypes[3],"insertAdjacentHTML",adjacent,JS_PROP_C_W_E)<0)goto done;
+    static const JSCFunctionListEntry adjacent_methods[]={
+        JS_CFUNC_DEF("insertAdjacentHTML",2,insert_adjacent_html),
+        JS_CFUNC_DEF("insertAdjacentElement",2,insert_adjacent_element),
+        JS_CFUNC_DEF("insertAdjacentText",2,insert_adjacent_text)
+    };
+    if(JS_SetPropertyFunctionList(ctx,s->prototypes[3],adjacent_methods,sizeof(adjacent_methods)/sizeof(*adjacent_methods))<0)goto done;
     static const JSCFunctionListEntry unsafe_el[]={JS_CFUNC_DEF("setHTMLUnsafe",1,set_html_unsafe)};
     static const JSCFunctionListEntry inner[]={JS_CGETSET_MAGIC_DEF("innerHTML",get,set,P_INNER),JS_CFUNC_DEF("setHTMLUnsafe",1,set_html_unsafe)};
     static const JSCFunctionListEntry template_shadow[]={

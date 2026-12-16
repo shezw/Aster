@@ -752,6 +752,136 @@ static JSValue is_content_editable_get(JSContext *ctx, JSValueConst self)
     return JS_NewBool(ctx, dom_content_editable(node));
 }
 
+enum {
+    HTML_GLOBAL_AUTOFOCUS,
+    HTML_GLOBAL_INPUTMODE,
+    HTML_GLOBAL_ENTERKEYHINT,
+    HTML_GLOBAL_LANG,
+    HTML_GLOBAL_NONCE,
+    HTML_GLOBAL_DRAGGABLE,
+    HTML_GLOBAL_SPELLCHECK,
+    HTML_GLOBAL_AUTOCAPITALIZE
+};
+
+static JSValue html_global_get(JSContext *ctx, JSValueConst self, int field)
+{
+    AsterNode *node = html_receiver(ctx, self);
+    if (!node) return JS_EXCEPTION;
+    bool present = false;
+    switch (field) {
+    case HTML_GLOBAL_AUTOFOCUS:
+        (void)aster_node_attribute(node, "autofocus", &present);
+        return JS_NewBool(ctx, present);
+    case HTML_GLOBAL_INPUTMODE: {
+        static const char *const modes[] = {"none", "text", "tel", "url", "email", "numeric", "decimal", "search"};
+        AsterStringView v = aster_node_attribute(node, "inputmode", &present);
+        if (present) {
+            for (size_t i = 0; i < sizeof(modes) / sizeof(*modes); ++i)
+                if (ascii_keyword(v.data, v.length, modes[i])) return JS_NewString(ctx, modes[i]);
+        }
+        return JS_NewString(ctx, "");
+    }
+    case HTML_GLOBAL_ENTERKEYHINT: {
+        static const char *const hints[] = {"enter", "done", "go", "next", "previous", "search", "send"};
+        AsterStringView v = aster_node_attribute(node, "enterkeyhint", &present);
+        if (present) {
+            for (size_t i = 0; i < sizeof(hints) / sizeof(*hints); ++i)
+                if (ascii_keyword(v.data, v.length, hints[i])) return JS_NewString(ctx, hints[i]);
+        }
+        return JS_NewString(ctx, "");
+    }
+    case HTML_GLOBAL_LANG: {
+        AsterStringView v = aster_node_attribute(node, "lang", NULL);
+        return JS_NewStringLen(ctx, v.data ? v.data : "", v.length);
+    }
+    case HTML_GLOBAL_NONCE: {
+        AsterStringView v = aster_node_attribute(node, "nonce", NULL);
+        return JS_NewStringLen(ctx, v.data ? v.data : "", v.length);
+    }
+    case HTML_GLOBAL_DRAGGABLE: {
+        AsterStringView v = aster_node_attribute(node, "draggable", &present);
+        if (present && ascii_keyword(v.data, v.length, "true")) return JS_TRUE;
+        if (present && ascii_keyword(v.data, v.length, "false")) return JS_FALSE;
+        if (dom_is(node, "img")) return JS_TRUE;
+        if (dom_is(node, "a")) {
+            bool has_href = false;
+            (void)aster_node_attribute(node, "href", &has_href);
+            return JS_NewBool(ctx, has_href);
+        }
+        return JS_FALSE;
+    }
+    case HTML_GLOBAL_SPELLCHECK:
+        for (AsterNode *cur = node; cur; cur = cur->parent) {
+            if (cur->type != ASTER_NODE_ELEMENT || cur->ns != ASTER_NS_HTML) continue;
+            bool has = false;
+            AsterStringView v = aster_node_attribute(cur, "spellcheck", &has);
+            if (!has) continue;
+            if (!v.length || ascii_keyword(v.data, v.length, "true")) return JS_TRUE;
+            if (ascii_keyword(v.data, v.length, "false")) return JS_FALSE;
+        }
+        return JS_TRUE;
+    case HTML_GLOBAL_AUTOCAPITALIZE: {
+        AsterStringView v = aster_node_attribute(node, "autocapitalize", &present);
+        if (present) {
+            if (ascii_keyword(v.data, v.length, "none") || ascii_keyword(v.data, v.length, "off"))
+                return JS_NewString(ctx, "none");
+            if (ascii_keyword(v.data, v.length, "sentences") || ascii_keyword(v.data, v.length, "on"))
+                return JS_NewString(ctx, "sentences");
+            if (ascii_keyword(v.data, v.length, "words")) return JS_NewString(ctx, "words");
+            if (ascii_keyword(v.data, v.length, "characters")) return JS_NewString(ctx, "characters");
+        }
+        return JS_NewString(ctx, "");
+    }
+    default:
+        return JS_UNDEFINED;
+    }
+}
+
+static JSValue html_global_set(JSContext *ctx, JSValueConst self, JSValueConst value, int field)
+{
+    AsterNode *node = html_receiver(ctx, self);
+    if (!node) return JS_EXCEPTION;
+    AsterStatus status = ASTER_OK;
+    switch (field) {
+    case HTML_GLOBAL_AUTOFOCUS:
+        status = JS_ToBool(ctx, value)
+            ? aster_node_set_attribute(node, "autofocus", "", 0)
+            : aster_node_remove_attribute(node, "autofocus");
+        break;
+    case HTML_GLOBAL_DRAGGABLE:
+        status = JS_ToBool(ctx, value)
+            ? aster_node_set_attribute(node, "draggable", "true", 4)
+            : aster_node_set_attribute(node, "draggable", "false", 5);
+        break;
+    case HTML_GLOBAL_SPELLCHECK:
+        status = JS_ToBool(ctx, value)
+            ? aster_node_set_attribute(node, "spellcheck", "true", 4)
+            : aster_node_set_attribute(node, "spellcheck", "false", 5);
+        break;
+    default: {
+        static const char *const attr_names[] = {
+            [HTML_GLOBAL_INPUTMODE] = "inputmode",
+            [HTML_GLOBAL_ENTERKEYHINT] = "enterkeyhint",
+            [HTML_GLOBAL_LANG] = "lang",
+            [HTML_GLOBAL_NONCE] = "nonce",
+            [HTML_GLOBAL_AUTOCAPITALIZE] = "autocapitalize"
+        };
+        size_t len = 0;
+        const char *text = JS_ToCStringLen(ctx, &len, value);
+        if (!text) return JS_EXCEPTION;
+        status = aster_node_set_attribute(node, attr_names[field], text, len);
+        JS_FreeCString(ctx, text);
+        break;
+    }
+    }
+    if (status == ASTER_OK) {
+        AsterScript *script = script_context(ctx);
+        script_custom_flush(script);
+        status = script_sync(script);
+    }
+    return script_status(ctx, status);
+}
+
 static JSValue illegal_constructor(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
 {
     (void)self; (void)argc; (void)argv;
@@ -783,11 +913,21 @@ int script_attributes_init(AsterScript *s, JSValueConst state)
         JS_CGETSET_MAGIC_DEF("dir", dir_get, dir_set, 0),
         JS_CGETSET_DEF("contentEditable", content_editable_get, content_editable_set),
         JS_CGETSET_DEF("isContentEditable", is_content_editable_get, NULL),
+        JS_CGETSET_MAGIC_DEF("autofocus", html_global_get, html_global_set, HTML_GLOBAL_AUTOFOCUS),
+        JS_CGETSET_MAGIC_DEF("inputMode", html_global_get, html_global_set, HTML_GLOBAL_INPUTMODE),
+        JS_CGETSET_MAGIC_DEF("enterKeyHint", html_global_get, html_global_set, HTML_GLOBAL_ENTERKEYHINT),
+        JS_CGETSET_MAGIC_DEF("lang", html_global_get, html_global_set, HTML_GLOBAL_LANG),
+        JS_CGETSET_MAGIC_DEF("nonce", html_global_get, html_global_set, HTML_GLOBAL_NONCE),
+        JS_CGETSET_MAGIC_DEF("draggable", html_global_get, html_global_set, HTML_GLOBAL_DRAGGABLE),
+        JS_CGETSET_MAGIC_DEF("spellcheck", html_global_get, html_global_set, HTML_GLOBAL_SPELLCHECK),
+        JS_CGETSET_MAGIC_DEF("autocapitalize", html_global_get, html_global_set, HTML_GLOBAL_AUTOCAPITALIZE),
         JS_CGETSET_MAGIC_DEF("dir", dir_get, dir_set, 1),
     };
-    for (size_t i = 0; i < 5; ++i) global_attrs[i].prop_flags |= JS_PROP_ENUMERABLE;
-    if (JS_SetPropertyFunctionList(ctx, s->prototypes[4], global_attrs, 4) < 0 ||
-        JS_SetPropertyFunctionList(ctx, s->prototypes[1], global_attrs + 4, 1) < 0) return -1;
+    const size_t html_global_count = sizeof(global_attrs) / sizeof(global_attrs[0]) - 1;
+    for (size_t i = 0; i < sizeof(global_attrs) / sizeof(global_attrs[0]); ++i)
+        global_attrs[i].prop_flags |= JS_PROP_ENUMERABLE;
+    if (JS_SetPropertyFunctionList(ctx, s->prototypes[4], global_attrs, (int)html_global_count) < 0 ||
+        JS_SetPropertyFunctionList(ctx, s->prototypes[1], global_attrs + html_global_count, 1) < 0) return -1;
 
     JS_NewClassID(&named_map_class);
     JSClassDef cls = {
