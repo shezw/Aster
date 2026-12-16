@@ -102,15 +102,23 @@ static AsterStatus deliver(AsterView *v,size_t *remaining)
     while (*remaining && v->scroll_batch && !v->owner->closed) {
         ViewScrollEvent *e=v->scroll_batch; v->scroll_batch=e->next;
         AsterStatus status=ASTER_OK;
-        if (e->end && v->owner->script_checkpoint) status=v->owner->script_checkpoint(v->owner->script);
+        if (e->end && v->owner->script_checkpoint) {
+            status=v->owner->script_checkpoint(v->owner->script);
+            if ((status==ASTER_OK || status==ASTER_INVALID) && aster_turn_yielded(v->owner)) {
+                e->next=v->scroll_batch; v->scroll_batch=e;
+                return ASTER_OK;
+            }
+        }
         if ((status==ASTER_OK || status==ASTER_INVALID) && !v->owner->closed && v->document->script_event) {
             --*remaining;
+            if (v->owner->turn_ctx) ++v->owner->turn_ctx->tasks_run;
             status=v->document->script_event(v->document->script,e->node,e->end ? "scrollend" : "scroll",e->node->type==ASTER_NODE_DOCUMENT);
         }
         if ((status==ASTER_OK || status==ASTER_INVALID) && !v->owner->closed && v->owner->script_checkpoint)
             status=v->owner->script_checkpoint(v->owner->script);
         release(v,e);
         if (status!=ASTER_OK && status!=ASTER_INVALID) return status;
+        if (aster_turn_budget_exhausted(v->owner)) return ASTER_OK;
     }
     return ASTER_OK;
 }
@@ -131,8 +139,10 @@ static AsterStatus deliver_resize(AsterView *v,size_t *remaining,bool *done)
             v->reported_width=v->width;v->reported_height=v->height;
             if(d->script_event){
                 --*remaining;
+                if(v->owner->turn_ctx)++v->owner->turn_ctx->tasks_run;
                 AsterStatus status=d->script_event(d->script,NULL,"resize",false);
                 if(status!=ASTER_OK && status!=ASTER_INVALID)return status;
+                if(aster_turn_budget_exhausted(v->owner)){v->window_resize_checked=true;return ASTER_OK;}
             }
         }
         v->window_resize_checked=true;
@@ -142,6 +152,7 @@ static AsterStatus deliver_resize(AsterView *v,size_t *remaining,bool *done)
         v->reported_visual_width=v->width;v->reported_visual_height=v->height;
         if(d->script_visual_event && !v->owner->closed){
             --*remaining;
+            if(v->owner->turn_ctx)++v->owner->turn_ctx->tasks_run;
             AsterStatus status=d->script_visual_event(d->script,"resize");
             if(status!=ASTER_OK && status!=ASTER_INVALID)return status;
         }
@@ -199,11 +210,13 @@ AsterStatus view_scroll_pump(void *opaque,unsigned phase,size_t *remaining,bool 
         if(status==ASTER_OK){
             if(!v->scroll_batch){v->scroll_batch=v->scroll_events;v->scroll_events=v->scroll_tail=NULL;}
             v->frame_phase=1;
+            if(aster_turn_budget_exhausted(v->owner))goto done;
         }
     }
     if(status==ASTER_OK && v->frame_phase==1){
         status=deliver(v,remaining);
         if(!v->scroll_batch)v->frame_phase=2;
+        if(status==ASTER_OK && aster_turn_budget_exhausted(v->owner))goto done;
     }
     if(status==ASTER_OK && v->frame_phase==2){
         status=view_frame_styles(v);

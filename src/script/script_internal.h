@@ -131,7 +131,8 @@ struct AsterScript {
     JSAtom atom_length,atom_flags,atom_callback,atom_handle_event,atom_window_records;
     JSAtom atom_activation,atom_begin,atom_finish,atom_event_prototypes;
     AsterHTMLParser *parser;
-    uint64_t deadline;
+    uint64_t deadline, enter_now;
+    uint64_t checkpoint_elapsed_ns;
     uint64_t time_origin;
     int64_t wall_time_origin_ms;
     struct ScriptTimingEntry *first_timing,*last_timing,*pending_resource,*last_pending_resource;
@@ -152,11 +153,23 @@ struct AsterScript {
     unsigned executing;
     AsterStatus native_event_status;
     JSValue current_window_event; /* Borrowed from the synchronously active listener. */
-    bool reporting_error, synchronizing, closing, document_finished, rejection_lost, interrupted;
+    bool reporting_error, synchronizing, closing, document_finished, rejection_lost, interrupted, interrupt_logged;
+    bool checkpoint_pending, checkpoint_failed;
     bool parsing_finished,draining_scripts,loading_progress,draining_ordered,executing_async;
     bool hotpath_enabled;
     AsterHotpathStats hotpath;
     struct AsterSlotRuntime *slot;
+    /* Unthrottled MessagePort/BroadcastChannel macrotasks & C11 idle queue. */
+    struct ScriptPortTask *port_tasks, *port_tasks_tail;
+    AsterDeferred port_deferred;
+    struct ScriptIdleTask *idle_tasks, *idle_tasks_tail;
+    uint32_t next_idle_id, active_idle_token;
+    uint64_t active_idle_deadline_ns;
+    bool in_idle_callback;
+    /* Yieldable script queue continuation & deferred post-microtask load event. */
+    ScriptSource *pending_script_finish;
+    bool pending_script_failed;
+    AsterDeferred loading_resume;
 };
 JSValue script_wrap(AsterScript *, AsterNode *);
 JSValue script_wrap_pending(AsterScript *,AsterNode *);
@@ -192,6 +205,10 @@ void script_resize_node_mark(JSRuntime *,ScriptNode *,JS_MarkFunc *);
 AsterStatus script_resize_deliver(AsterScript *,size_t *,bool *);
 uint64_t script_resize_delay(AsterScript *);
 AsterStatus script_drain_jobs(AsterScript *);
+AsterStatus script_checkpoint_turn(AsterScript *);
+AsterStatus script_idle_pump(void *, size_t *, uint64_t, bool);
+uint64_t script_idle_delay(void *, bool *);
+JSValue script_task_bridge(JSContext *, JSValueConst, int, JSValueConst *);
 AsterStatus script_sync(AsterScript *);
 void script_binding_changed(void *);
 void script_safepoint(AsterScript *);

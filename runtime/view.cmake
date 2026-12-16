@@ -390,6 +390,8 @@ if(TARGET aster_posix)
     if(ASTER_BACKEND_${name})
       add_test(NAME aster_frame_trace_region_${backend} COMMAND "${Python3_EXECUTABLE}"
         "${aster_root}/tests/frame_trace_region.py" "$<TARGET_FILE:aster_view_demo>" "${backend}" "${aster_text_fixtures}/app")
+      add_test(NAME aster_latency_host_cli_${backend} COMMAND "${Python3_EXECUTABLE}"
+        "${aster_root}/tests/latency_host_cli.py" "$<TARGET_FILE:aster_view_demo>" "${backend}")
     endif()
   endforeach()
   if(aster_desktop_console)

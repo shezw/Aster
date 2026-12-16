@@ -243,6 +243,11 @@ AsterStatus script_resize_deliver(AsterScript *s,size_t *remaining,bool *complet
     if(!r->round && !r->dirty && r->generation==d->resize_generation)return ASTER_OK;
     AsterStatus status=ASTER_OK;
     for(;;){
+        if(r->round && !r->batch){
+            r->round=false;r->depth=r->shallowest;
+            status=d->view_flush(d->view,true);
+            if(status!=ASTER_OK)break;
+        }
         if(!r->round){
             bool skipped=false;r->dirty=false;r->retry=0;r->generation=d->resize_generation;
             status=gather(s,&skipped);if(status!=ASTER_OK)break;
@@ -260,11 +265,13 @@ AsterStatus script_resize_deliver(AsterScript *s,size_t *remaining,bool *complet
         if(!*remaining){*complete=false;return ASTER_OK;}
         ResizeBatch *b=r->batch;r->batch=b->next;if(!r->batch)r->tail=NULL;
         --*remaining;
+        if(s->owner->turn_ctx)++s->owner->turn_ctx->tasks_run;
         script_enter(s);status=broadcast(s,b,&r->shallowest);script_leave(s);
         release_batch(s,b);
-        if(status==ASTER_OK && !s->owner->closed)status=aster_script_checkpoint(s);
+        if(status==ASTER_OK && !s->owner->closed)status=script_checkpoint_turn(s);
         if(status==ASTER_INVALID)status=ASTER_OK;
         if(status!=ASTER_OK || s->owner->closed)break;
+        if(aster_turn_budget_exhausted(s->owner)){*complete=false;return ASTER_OK;}
         if(!r->batch){
             r->round=false;r->depth=r->shallowest;
             status=d->view_flush(d->view,true);

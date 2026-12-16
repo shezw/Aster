@@ -77,8 +77,10 @@ void script_enter(AsterScript *s)
     ++s->owner->callback_depth;
     if (!s->executing++) {
         s->interrupted=false;
+        s->interrupt_logged=false;
         uint64_t now=s->owner->config.platform.now_ns(s->owner->config.platform.context);
         uint64_t limit=s->config.execution_limit_ns ? s->config.execution_limit_ns : UINT64_C(1000000000);
+        s->enter_now=now;
         s->deadline=UINT64_MAX-now<limit ? UINT64_MAX : now+limit;
         JS_UpdateStackTop(s->runtime);
     }
@@ -135,7 +137,11 @@ static void deliver_error(AsterScript *s,JSValueConst error,AsterQJSErrorSite si
         JS_FreeValue(ctx,filename);
         s->reporting_error=false;
     }
-    if(!handled)log_error_value(s,message,error);
+    if(!handled){
+        if(s->interrupted)s->interrupt_logged=true;
+        else if(s->owner->turn_ctx)s->owner->turn_ctx->had_exception=true;
+        log_error_value(s,message,error);
+    }
     JS_FreeValue(ctx,message);
     JS_FreeAtom(ctx,site.filename);
     if(JS_HasException(ctx))JS_FreeValue(ctx,JS_GetException(ctx));
@@ -188,7 +194,18 @@ JSValue script_status(JSContext *ctx,AsterStatus status)
     return JS_ThrowTypeError(ctx,"%s",aster_status_string(status));
 }
 static void close_script(void *opaque) { aster_script_destroy(opaque); }
-static AsterStatus checkpoint(void *opaque) { script_network_checkpoint(opaque); return aster_script_checkpoint(opaque); }
+static bool checkpoint_pending(void *opaque)
+{
+    AsterScript *s=opaque;
+    return s && (s->checkpoint_pending || s->pending_script_finish || JS_IsJobPending(s->runtime) ||
+                 s->custom_head || s->widgets_ready || s->scroll_ready);
+}
+static AsterStatus checkpoint(void *opaque)
+{
+    AsterScript *s=opaque;
+    if (!s->checkpoint_pending) script_network_checkpoint(s);
+    return script_checkpoint_turn(s);
+}
 AsterStatus aster_script_create(AsterDocument *d,const AsterScriptConfig *config,AsterScript **out)
 {
     if (!d || !out) return ASTER_INVALID;
@@ -276,7 +293,8 @@ AsterStatus aster_script_create(AsterDocument *d,const AsterScriptConfig *config
     css_document_scripting_changed(d);
     d->selection_changed=script_selection_changed;
     script_loading_init(s);
-    a->script_checkpoint=checkpoint;a->script_frame=script_frame_pump;a->script_frame_delay=script_frame_delay;a->script_activity=script_frame_activity;
+    a->script_checkpoint=checkpoint;a->script_checkpoint_pending=checkpoint_pending;a->script_frame=script_frame_pump;a->script_frame_delay=script_frame_delay;a->script_activity=script_frame_activity;
+    a->script_idle=script_idle_pump;a->script_idle_delay=script_idle_delay;
     d->script_secure_context=script_secure_context;d->script_resource_timing=script_record_resource;
     d->script_navigation_timing=script_record_navigation;
     *out=s; return ASTER_OK;
@@ -418,21 +436,121 @@ AsterStatus aster_script_evaluate(AsterScript *s,const char *source,size_t lengt
     html_buffer_free(s->owner,&code);
     return status;
 }
-AsterStatus script_drain_jobs(AsterScript *s)
+static void report_interrupt_once(AsterScript *s)
 {
-    script_enter(s); JSContext *context=NULL; int result; bool failed=false;
-    while ((result=JS_ExecutePendingJob(s->runtime,&context))!=0) {
-        if (result<0) { script_report_uncaught(s,NULL,false); failed=true; }
-        if (interrupt(s->runtime,s)) { script_leave(s); return s->owner->closed ? ASTER_CLOSED : ASTER_LIMIT; }
+    if (s->owner->closed || s->interrupt_logged) return;
+    s->interrupted=true;
+    if (JS_HasException(s->context)) {
+        script_report_uncaught(s,NULL,false);
+        return;
     }
+    s->interrupt_logged=true;
+    static const char message[]="InternalError: interrupted";
+    script_log(s,true,message,sizeof(message)-1);
+}
+static AsterStatus script_drain_jobs_ex(AsterScript *s,bool allow_yield,bool *out_yielded)
+{
+    *out_yielded=false;
+    Aster *a=s->owner;
+    AsterTurnContext *tc=(allow_yield && !s->executing)?a->turn_ctx:NULL;
+    uint64_t hard_limit=s->config.execution_limit_ns ? s->config.execution_limit_ns : UINT64_C(1000000000);
+    bool failed=s->checkpoint_pending && s->checkpoint_failed;
+    if (!JS_IsJobPending(s->runtime)) {
+        s->checkpoint_pending=false;
+        s->checkpoint_failed=false;
+        s->checkpoint_elapsed_ns=0;
+        return failed?ASTER_INVALID:ASTER_OK;
+    }
+    if (s->checkpoint_pending && s->checkpoint_elapsed_ns>=hard_limit) {
+        s->checkpoint_pending=false;
+        s->checkpoint_failed=false;
+        s->checkpoint_elapsed_ns=0;
+        script_enter(s);
+        report_interrupt_once(s);
+        script_leave(s);
+        return a->closed ? ASTER_CLOSED : ASTER_LIMIT;
+    }
+    if (tc) {
+        bool made_progress=tc->tasks_run>0 || tc->microtasks_run>0;
+        bool count_hit=tc->max_microtasks>0 && tc->microtasks_run>=tc->max_microtasks;
+        bool time_hit=!count_hit && tc->turn_deadline_ns!=UINT64_MAX &&
+            a->config.platform.now_ns(a->config.platform.context)>=tc->turn_deadline_ns;
+        if (made_progress && (count_hit || time_hit)) {
+            s->checkpoint_pending=true;
+            s->checkpoint_failed=failed;
+            tc->yielded=true;
+            *out_yielded=true;
+            return ASTER_OK;
+        }
+    }
+    uint64_t remaining_hard=(s->checkpoint_pending && s->checkpoint_elapsed_ns<hard_limit)
+        ? (hard_limit-s->checkpoint_elapsed_ns) : hard_limit;
+    script_enter(s);
+    uint64_t slice_start=s->enter_now;
+    if (s->executing==1) {
+        s->deadline=UINT64_MAX-slice_start<remaining_hard ? UINT64_MAX : slice_start+remaining_hard;
+    }
+    JSContext *context=NULL; int result;
+    while ((result=JS_ExecutePendingJob(s->runtime,&context))!=0) {
+        if (a->turn_ctx) ++a->turn_ctx->microtasks_run;
+        if (result<0) { script_report_uncaught(s,NULL,false); failed=true; }
+        if (s->interrupted || interrupt(s->runtime,s)) {
+            report_interrupt_once(s);
+            s->checkpoint_pending=false;
+            s->checkpoint_failed=false;
+            s->checkpoint_elapsed_ns=0;
+            script_leave(s);
+            return a->closed ? ASTER_CLOSED : ASTER_LIMIT;
+        }
+        if (tc) {
+            bool count_hit=tc->max_microtasks>0 && tc->microtasks_run>=tc->max_microtasks;
+            uint64_t now=0;
+            bool has_now=false;
+            bool time_hit=false;
+            if (!count_hit && tc->turn_deadline_ns!=UINT64_MAX) {
+                now=a->config.platform.now_ns(a->config.platform.context);
+                has_now=true;
+                time_hit=now>=tc->turn_deadline_ns;
+            }
+            if ((count_hit || time_hit) && JS_IsJobPending(s->runtime)) {
+                uint64_t slice_end=has_now ? now : a->config.platform.now_ns(a->config.platform.context);
+                uint64_t slice_elapsed=slice_end>=slice_start ? slice_end-slice_start : 0;
+                s->checkpoint_elapsed_ns=UINT64_MAX-s->checkpoint_elapsed_ns<slice_elapsed
+                    ? UINT64_MAX : s->checkpoint_elapsed_ns+slice_elapsed;
+                if (s->checkpoint_elapsed_ns>=hard_limit) {
+                    report_interrupt_once(s);
+                    s->checkpoint_pending=false;
+                    s->checkpoint_failed=false;
+                    s->checkpoint_elapsed_ns=0;
+                    script_leave(s);
+                    return a->closed ? ASTER_CLOSED : ASTER_LIMIT;
+                }
+                s->checkpoint_pending=true;
+                s->checkpoint_failed=failed;
+                tc->yielded=true;
+                *out_yielded=true;
+                script_leave(s);
+                return ASTER_OK;
+            }
+        }
+    }
+    s->checkpoint_pending=false;
+    s->checkpoint_failed=false;
+    s->checkpoint_elapsed_ns=0;
     script_leave(s);
     return failed?ASTER_INVALID:ASTER_OK;
 }
-AsterStatus aster_script_checkpoint(AsterScript *s)
+AsterStatus script_drain_jobs(AsterScript *s)
+{
+    bool yielded=false;
+    return script_drain_jobs_ex(s,false,&yielded);
+}
+static AsterStatus script_checkpoint_ex(AsterScript *s,bool allow_yield)
 {
     if (!s) return ASTER_INVALID;
     if (s->owner->closed) return ASTER_CLOSED;
     if (s->waiting_dialog) return ASTER_BUSY;
+    bool resuming=s->checkpoint_pending;
     if(s->custom_head)script_custom_flush(s);
     if(s->custom_oom){s->custom_oom=false;return ASTER_NOMEM;}
     if(s->observer_oom){s->observer_oom=false;return ASTER_NOMEM;}
@@ -441,9 +559,13 @@ AsterStatus aster_script_checkpoint(AsterScript *s)
         AsterStatus controls=dom_controls_flush(d); if (controls!=ASTER_OK) return controls;
     }
     if (script_sync(s)!=ASTER_OK) { script_report_exception(s); return ASTER_NOMEM; }
-    AsterStatus ui_status=script_widgets_checkpoint(s);if(ui_status!=ASTER_OK)return ui_status;
-    AsterStatus scroll_status=script_scroll_checkpoint(s); if (scroll_status!=ASTER_OK) return scroll_status;
-    AsterStatus jobs=script_drain_jobs(s);
+    if (!resuming) {
+        AsterStatus ui_status=script_widgets_checkpoint(s);if(ui_status!=ASTER_OK)return ui_status;
+        AsterStatus scroll_status=script_scroll_checkpoint(s); if (scroll_status!=ASTER_OK) return scroll_status;
+    }
+    bool yielded=false;
+    AsterStatus jobs=script_drain_jobs_ex(s,allow_yield,&yielded);
+    if(yielded)return ASTER_OK;
     if(jobs!=ASTER_OK && jobs!=ASTER_INVALID)return jobs;
     if(!s->executing)script_idb_checkpoint(s);
     bool failed=jobs==ASTER_INVALID;
@@ -488,6 +610,14 @@ AsterStatus aster_script_checkpoint(AsterScript *s)
     script_leave(s);
     AsterStatus loading=script_loading_checkpoint(s);if(loading!=ASTER_OK)return loading;
     return failed ? ASTER_INVALID : ASTER_OK;
+}
+AsterStatus script_checkpoint_turn(AsterScript *s)
+{
+    return script_checkpoint_ex(s, s && s->owner->turn_ctx != NULL);
+}
+AsterStatus aster_script_checkpoint(AsterScript *s)
+{
+    return script_checkpoint_ex(s, false);
 }
 void aster_script_collect(AsterScript *s)
 {
@@ -559,7 +689,8 @@ AsterStatus aster_script_destroy(AsterScript *s)
     script_collect_documents(s,true);
     d->script_navigation_timing=NULL;d->script_resource_timing=NULL;d->script_secure_context=NULL;d->script=NULL; d->script_element=NULL; d->script_finish=NULL;d->script_abort=NULL; a->script=NULL; a->script_close=NULL; a->script_regexp_guard=NULL;
     css_document_scripting_changed(d);
-    a->script_checkpoint=NULL;a->script_frame=NULL;a->script_frame_delay=NULL;a->script_activity=NULL;
+    a->script_checkpoint=NULL;a->script_checkpoint_pending=NULL;a->script_frame=NULL;a->script_frame_delay=NULL;a->script_activity=NULL;
+    a->script_idle=NULL;a->script_idle_delay=NULL;
     a->rendering=false;a->render_phase=0;
     aster_free(a,s); aster_document_collect(d);
     return ASTER_OK;

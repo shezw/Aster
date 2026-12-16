@@ -1,6 +1,6 @@
 /* Aster | A S T E R | 2026-11-17
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
-((read,helpers,navigate,viewportSize,closeWindow,locationAccess,bindNavigator,preferredLanguage,storageAccess,historyState,mediaQuery,fillRandom,timing,openTarget,relation,bindScreen,bindViewport)=>{
+((read,helpers,navigate,viewportSize,closeWindow,locationAccess,bindNavigator,preferredLanguage,storageAccess,historyState,mediaQuery,fillRandom,timing,openTarget,relation,bindScreen,bindViewport,taskBridge)=>{
     'use strict';
     const global=globalThis,base=EventTarget.prototype;
     const own=Function.call.bind(Object.prototype.hasOwnProperty),has=Reflect.has;
@@ -604,16 +604,15 @@
             if(!arguments.length||typeof query==='symbol')throw new TypeError('Media query string required');
             return new MediaQueryList(mediaKey,mediaQuery(0,String(query)));
         }});
-    const idleSecret={}, idleTimers=new Map();
-    let nextIdleId=1;
+    const idleSecret={};
     class IdleDeadline {
-        #deadline;#didTimeout;
-        constructor(key,deadline,didTimeout){
+        #token;#didTimeout;
+        constructor(key,token,didTimeout){
             if(key!==idleSecret)throw new TypeError('Illegal constructor');
-            this.#deadline=deadline;this.#didTimeout=didTimeout;
+            this.#token=token;this.#didTimeout=didTimeout;
         }
         get didTimeout(){return this.#didTimeout;}
-        timeRemaining(){return Math.max(0,this.#deadline-performanceObject.now());}
+        timeRemaining(){return taskBridge(3,this.#token);}
     }
     Object.defineProperty(IdleDeadline.prototype,Symbol.toStringTag,{value:'IdleDeadline',configurable:true});
     Object.defineProperty(global,'IdleDeadline',{value:IdleDeadline,configurable:true,writable:true});
@@ -625,22 +624,11 @@
                 if(typeof options!=='object' && typeof options!=='function')throw new TypeError('IdleRequestOptions dictionary required');
                 if(options.timeout!==undefined){timeout=Math.max(0,(+options.timeout)|0);hasTimeout=true;}
             }
-            const id=nextIdleId++;
-            const start=performanceObject.now();
-            const timerId=setTimeout(()=>{
-                if(!idleTimers.delete(id))return;
-                const now=performanceObject.now();
-                const didTimeout=hasTimeout && (now-start)>=timeout;
-                callback(new IdleDeadline(idleSecret,now+50,didTimeout));
-            },0);
-            idleTimers.set(id,timerId);
-            return id;
+            return taskBridge(1,(token,didTimeout)=>callback(new IdleDeadline(idleSecret,token,didTimeout)),timeout,hasTimeout);
         }});
     Object.defineProperty(global,'cancelIdleCallback',{configurable:true,enumerable:true,writable:true,
         value:function cancelIdleCallback(handle){
-            const id=handle|0;
-            const timerId=idleTimers.get(id);
-            if(timerId!==undefined){idleTimers.delete(id);clearTimeout(timerId);}
+            taskBridge(2,handle|0);
         }});
     const msgString=v=>{if(typeof v==='symbol')throw new TypeError('DOMString required');return String(v);};
     class MessageEvent extends Event {
@@ -667,13 +655,13 @@
         const s=portStates.get(port);
         if(!s || s.closed || !s.started || s.draining || !s.queue.length)return;
         s.draining=true;
-        setTimeout(()=>{
+        taskBridge(0,()=>{
             s.draining=false;
             if(s.closed || !s.started || !s.queue.length)return;
             const item=s.queue.shift();
             if(s.queue.length)schedulePortDrain(port);
             helpers.native.dispatch(port,new MessageEvent('message',{data:item.data,ports:item.ports}),true,true);
-        },0);
+        });
     }
     class MessagePort extends EventTarget {
         constructor(key){
@@ -757,11 +745,11 @@
             const targets=[...set].filter(ch=>ch!==this && !broadcastStates.get(ch)?.closed);
             for(const target of targets){
                 const cloned=global.structuredClone(message);
-                setTimeout(()=>{
+                taskBridge(0,()=>{
                     const ts=broadcastStates.get(target);
                     if(!ts || ts.closed)return;
                     helpers.native.dispatch(target,new MessageEvent('message',{data:cloned,origin}),true,true);
-                },0);
+                });
             }
         }
         close(){

@@ -12,6 +12,17 @@ struct ScriptTimer {
     bool repeat, running, cancelled;
     JSValue arguments[];
 };
+struct ScriptPortTask {
+    struct ScriptPortTask *next;
+    JSValue callback;
+};
+struct ScriptIdleTask {
+    struct ScriptIdleTask *next, *prev;
+    JSValue callback;
+    uint64_t timeout_due_ns;
+    uint32_t id;
+    bool has_timeout;
+};
 static void timer_free(ScriptTimer *t)
 {
     AsterScript *s=t->script;
@@ -25,6 +36,7 @@ static void fire(Aster *owner,void *opaque)
 {
     ScriptTimer *t=opaque; AsterScript *s=t->script; t->running=true;
     uint32_t previous=s->timer_nesting; s->timer_nesting=t->nesting;
+    uint64_t failures=owner->memory.allocation_failures;
     script_enter(s);
     JSValue result;
     if (JS_IsFunction(s->context,t->callback)) {
@@ -36,10 +48,16 @@ static void fire(Aster *owner,void *opaque)
         result=code ? JS_Eval(s->context,code,length,dom_resource_path(s->document),JS_EVAL_TYPE_GLOBAL) : JS_EXCEPTION;
         JS_FreeCString(s->context,code);
     }
-    if (JS_IsException(result)) script_report_uncaught(s,NULL,false);
+    if (JS_IsException(result)) {
+        if (!owner->closed && owner->task_error==ASTER_OK) {
+            if (owner->memory.allocation_failures!=failures) owner->task_error=ASTER_NOMEM;
+            else if (s->interrupted) owner->task_error=ASTER_LIMIT;
+        }
+        script_report_uncaught(s,NULL,false);
+    }
     JS_FreeValue(s->context,result); script_leave(s); s->timer_nesting=previous;
     t->running=false;
-    if (t->repeat && !t->cancelled && !owner->closed) {
+    if (t->repeat && !t->cancelled && !owner->closed && owner->task_error==ASTER_OK) {
         if (t->nesting<UINT32_MAX) ++t->nesting;
         if (t->nesting>5 && t->delay<4000000) t->delay=4000000;
         if (aster_timer_start(owner,t->delay,0,fire,t,&t->host_id)==ASTER_OK) return;
@@ -125,9 +143,192 @@ int script_tasks_init(AsterScript *s)
     if (JS_SetPropertyStr(ctx,global,"performance",performance)<0) status=-1;
     JS_FreeValue(ctx,global); if(status==0)status=script_frames_init(s);return status;
 }
+static void fire_port_task(Aster *owner,void *opaque)
+{
+    AsterScript *s=opaque;
+    struct ScriptPortTask *task=s->port_tasks;
+    if (!task) return;
+    s->port_tasks=task->next;
+    if (!s->port_tasks) s->port_tasks_tail=NULL;
+    else if (!owner->closed) (void)aster_defer(owner,&s->port_deferred,fire_port_task,s);
+    JSValue cb=task->callback;
+    aster_free(owner,task);
+    uint64_t failures=owner->memory.allocation_failures;
+    script_enter(s);
+    JSValue result=JS_Call(s->context,cb,JS_UNDEFINED,0,NULL);
+    if (JS_IsException(result)) {
+        if (!owner->closed && owner->task_error==ASTER_OK) {
+            if (owner->memory.allocation_failures!=failures) owner->task_error=ASTER_NOMEM;
+            else if (s->interrupted) owner->task_error=ASTER_LIMIT;
+        }
+        script_report_uncaught(s,NULL,false);
+    }
+    JS_FreeValue(s->context,result);
+    JS_FreeValue(s->context,cb);
+    script_leave(s);
+}
+static void idle_unlink_free(AsterScript *s,struct ScriptIdleTask *t)
+{
+    if (t->prev) t->prev->next=t->next; else s->idle_tasks=t->next;
+    if (t->next) t->next->prev=t->prev; else s->idle_tasks_tail=t->prev;
+    JS_FreeValue(s->context,t->callback);
+    aster_free(s->owner,t);
+}
+uint64_t script_idle_delay(void *opaque,bool *has_timed_out)
+{
+    AsterScript *s=opaque;
+    if (has_timed_out) *has_timed_out=false;
+    if (!s || !s->idle_tasks || s->owner->closed) return UINT64_MAX;
+    uint64_t now=aster_now_ns(s->owner);
+    for (struct ScriptIdleTask *t=s->idle_tasks;t;t=t->next) {
+        if (t->has_timeout && t->timeout_due_ns<=now) {
+            if (has_timed_out) *has_timed_out=true;
+            return 0;
+        }
+    }
+    return 0;
+}
+AsterStatus script_idle_pump(void *opaque,size_t *remaining,uint64_t idle_deadline_ns,bool timed_out_only)
+{
+    AsterScript *s=opaque;
+    Aster *a=s->owner;
+    if (!s->idle_tasks || !*remaining || a->closed) return a->closed ? ASTER_CLOSED : ASTER_OK;
+    struct ScriptIdleTask *stop=s->idle_tasks_tail;
+    AsterStatus status=ASTER_OK;
+    struct ScriptIdleTask *cur=s->idle_tasks;
+    while (cur && *remaining && !a->closed && status==ASTER_OK) {
+        bool is_last=(cur==stop);
+        struct ScriptIdleTask *next=cur->next;
+        uint64_t now=aster_now_ns(a);
+        bool did_timeout=cur->has_timeout && cur->timeout_due_ns<=now;
+        if (timed_out_only && !did_timeout) {
+            if (is_last) break;
+            cur=next;
+            continue;
+        }
+        if (cur->prev) cur->prev->next=cur->next; else s->idle_tasks=cur->next;
+        if (cur->next) cur->next->prev=cur->prev; else s->idle_tasks_tail=cur->prev;
+        JSValue cb=cur->callback;
+        aster_free(a,cur);
+        --*remaining;
+        if (a->turn_ctx) ++a->turn_ctx->tasks_run;
+        uint32_t token=++s->active_idle_token;
+        if (!token) token=++s->active_idle_token;
+        uint64_t prev_deadline=s->active_idle_deadline_ns;
+        bool prev_in_idle=s->in_idle_callback;
+        s->active_idle_deadline_ns=did_timeout && timed_out_only ? now : idle_deadline_ns;
+        s->in_idle_callback=true;
+        uint64_t failures=a->memory.allocation_failures;
+        script_enter(s);
+        JSValue args[2]={JS_NewUint32(s->context,token),JS_NewBool(s->context,did_timeout)};
+        JSValue res=JS_Call(s->context,cb,JS_UNDEFINED,2,args);
+        if (JS_IsException(res)) {
+            if (a->memory.allocation_failures!=failures) status=ASTER_NOMEM;
+            else if (s->interrupted) status=ASTER_LIMIT;
+            script_report_uncaught(s,NULL,false);
+        }
+        JS_FreeValue(s->context,res);
+        JS_FreeValue(s->context,args[0]);
+        JS_FreeValue(s->context,args[1]);
+        JS_FreeValue(s->context,cb);
+        script_leave(s);
+        s->in_idle_callback=prev_in_idle;
+        s->active_idle_deadline_ns=prev_deadline;
+        if (status==ASTER_OK && !a->closed) {
+            status=script_checkpoint_turn(s);
+            if (status==ASTER_INVALID) status=ASTER_OK;
+        }
+        if (is_last || status!=ASTER_OK || a->closed) break;
+        if (aster_turn_budget_exhausted(a) || aster_turn_input_pending(a)) break;
+        if (!timed_out_only && aster_now_ns(a)>=idle_deadline_ns) break;
+        cur=next;
+    }
+    return a->closed ? ASTER_CLOSED : status;
+}
+JSValue script_task_bridge(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv)
+{
+    (void)self;
+    AsterScript *s=script_context(ctx);
+    int32_t op=0;
+    if (argc<1 || JS_ToInt32(ctx,&op,argv[0])<0) return JS_EXCEPTION;
+    if (s->owner->closed) return script_status(ctx,ASTER_CLOSED);
+    if (op==0) {
+        if (argc<2 || !JS_IsFunction(ctx,argv[1])) return JS_ThrowTypeError(ctx,"Task callback required");
+        struct ScriptPortTask *task=aster_allocate(s->owner,sizeof(*task));
+        if (!task) return JS_ThrowOutOfMemory(ctx);
+        task->next=NULL;
+        task->callback=JS_DupValue(ctx,argv[1]);
+        if (s->port_tasks_tail) s->port_tasks_tail->next=task;
+        else s->port_tasks=task;
+        s->port_tasks_tail=task;
+        if (!s->port_deferred.queued_in) {
+            AsterStatus st=aster_defer(s->owner,&s->port_deferred,fire_port_task,s);
+            if (st!=ASTER_OK) return script_status(ctx,st);
+        }
+        return JS_UNDEFINED;
+    }
+    if (op==1) {
+        if (argc<2 || !JS_IsFunction(ctx,argv[1])) return JS_ThrowTypeError(ctx,"IdleRequestCallback required");
+        int32_t timeout_ms=0;
+        bool has_timeout=argc>3 && JS_ToBool(ctx,argv[3])>0;
+        if (has_timeout && JS_ToInt32(ctx,&timeout_ms,argv[2])<0) return JS_EXCEPTION;
+        if (timeout_ms<0) timeout_ms=0;
+        struct ScriptIdleTask *t=aster_allocate(s->owner,sizeof(*t));
+        if (!t) return JS_ThrowOutOfMemory(ctx);
+        uint32_t id=++s->next_idle_id;
+        if (!id) id=++s->next_idle_id;
+        uint64_t now=aster_now_ns(s->owner);
+        uint64_t delta=(uint64_t)timeout_ms*UINT64_C(1000000);
+        uint64_t due=has_timeout ? (UINT64_MAX-now<delta ? UINT64_MAX : now+delta) : UINT64_MAX;
+        *t=(struct ScriptIdleTask){.prev=s->idle_tasks_tail,.callback=JS_DupValue(ctx,argv[1]),
+            .timeout_due_ns=due,.id=id,.has_timeout=has_timeout};
+        if (s->idle_tasks_tail) s->idle_tasks_tail->next=t;
+        else s->idle_tasks=t;
+        s->idle_tasks_tail=t;
+        aster_wake(s->owner);
+        return JS_NewUint32(ctx,id);
+    }
+    if (op==2) {
+        uint32_t id=0;
+        if (argc>1 && JS_ToUint32(ctx,&id,argv[1])<0) return JS_EXCEPTION;
+        for (struct ScriptIdleTask *t=s->idle_tasks;t;t=t->next) {
+            if (t->id==id) { idle_unlink_free(s,t); break; }
+        }
+        return JS_UNDEFINED;
+    }
+    if (op==3) {
+        uint32_t token=0;
+        if (argc>1 && JS_ToUint32(ctx,&token,argv[1])<0) return JS_EXCEPTION;
+        if (!s->in_idle_callback || !token || token!=s->active_idle_token ||
+            s->owner->closed || aster_turn_input_pending(s->owner))
+            return JS_NewFloat64(ctx,0.0);
+        uint64_t now=aster_now_ns(s->owner);
+        uint64_t end=s->active_idle_deadline_ns;
+        uint64_t turn_rem=aster_turn_remaining_ns(s->owner);
+        if (turn_rem!=UINT64_MAX) {
+            uint64_t turn_end=UINT64_MAX-now<turn_rem ? UINT64_MAX : now+turn_rem;
+            if (turn_end<end) end=turn_end;
+        }
+        if (end<=now) return JS_NewFloat64(ctx,0.0);
+        double ms=(double)(end-now)/1000000.0;
+        if (ms>50.0) ms=50.0;
+        return JS_NewFloat64(ctx,ms);
+    }
+    return JS_ThrowTypeError(ctx,"Invalid task bridge op");
+}
 void script_tasks_destroy(AsterScript *s)
 {
     script_timing_clear(s);
     script_frames_destroy(s);
+    aster_deferred_cancel(s->owner,&s->port_deferred);
+    while (s->port_tasks) {
+        struct ScriptPortTask *task=s->port_tasks;
+        s->port_tasks=task->next;
+        JS_FreeValue(s->context,task->callback);
+        aster_free(s->owner,task);
+    }
+    s->port_tasks_tail=NULL;
+    while (s->idle_tasks) idle_unlink_free(s,s->idle_tasks);
+    s->in_idle_callback=false;
     while (s->timers) { aster_timer_cancel(s->owner,s->timers->host_id); timer_free(s->timers); }
 }

@@ -318,6 +318,11 @@ static void desktop_on_page_rebound(void *opaque, HostPage *page)
 #endif
 }
 
+static void desktop_wait_sleep(void *opaque, uint64_t delay_ns)
+{
+    (void)opaque;
+    wait_window(delay_ns, true);
+}
 static void desktop_wait_tick(void *opaque, bool navigating)
 {
     DesktopWaitTickCtx *c = opaque;
@@ -602,6 +607,8 @@ int main(int argc,char **argv)
     bool mock_emb=false;
 #endif
     const char *app=NULL,*entry=NULL,*dump=NULL,*record=NULL,*replay_path=NULL,*user_agent=NULL; unsigned frames=0; uint64_t run_ns=0; bool headless=false,meditation=false,escape_quit=false,spatial_nav=false,desktop_ua=false;
+    size_t turn_budget_ms=0,turn_max_microtasks=0;
+    bool turn_budget_set=false,no_turn_budget=false,latency_report=false;
     int system_fonts_opt=-1; /* -1=auto (desktop interactive), 0=off, 1=on */
     AsterFormFactor form_factor=ASTER_FORM_DESKTOP;
     AsterBackend backend=aster_backend_compiled(ASTER_CAIRO)?ASTER_CAIRO:ASTER_THORVG;
@@ -691,6 +698,20 @@ int main(int argc,char **argv)
         else if (!strcmp(argv[i],"--system-fonts")) system_fonts_opt=1;
         else if (!strcmp(argv[i],"--no-system-fonts")) system_fonts_opt=0;
         else if (!strcmp(argv[i],"--frames") && i+1<argc) frames=(unsigned)strtoul(argv[++i],NULL,10);
+        else if (!strcmp(argv[i],"--turn-budget-ms") && i+1<argc) {
+            const char *value=argv[++i];char *end;
+            unsigned long ms=strtoul(value,&end,10);
+            if (*value<'0'||*value>'9'||*end||ms>600000) return 2;
+            turn_budget_ms=(size_t)ms; turn_budget_set=true;
+        }
+        else if (!strcmp(argv[i],"--turn-max-microtasks") && i+1<argc) {
+            const char *value=argv[++i];char *end;
+            unsigned long n=strtoul(value,&end,10);
+            if (*value<'0'||*value>'9'||*end) return 2;
+            turn_max_microtasks=(size_t)n;
+        }
+        else if (!strcmp(argv[i],"--no-turn-budget")) no_turn_budget=true;
+        else if (!strcmp(argv[i],"--latency-report")) latency_report=true;
         else if (!strcmp(argv[i],"--run-ms") && i+1<argc) {
             const char *value=argv[++i];char *end;
             unsigned long ms=strtoul(value,&end,10);
@@ -813,7 +834,10 @@ int main(int argc,char **argv)
         if(blank_app)app=blank_app;else status=ASTER_IO;
     }
 #endif
-    HostPageSetup setup={.budget_owner=a,.display=&host,.config=config,.app=app,.network=network};
+    bool use_turn_budget=!no_turn_budget && (turn_budget_set || turn_max_microtasks>0 || (!headless && !frames) || timed);
+    uint64_t effective_turn_budget_ns=turn_budget_set ? (uint64_t)turn_budget_ms*UINT64_C(1000000) : HOST_TURN_BUDGET_NS;
+    HostPageSetup setup={.budget_owner=a,.display=&host,.config=config,.app=app,.network=network,
+        .turn_budget_ns=effective_turn_budget_ns,.turn_max_microtasks=turn_max_microtasks,.use_turn_budget=use_turn_budget};
 #if defined(ASTER_NETWORK_HOST)
     if (!connect_proxy && !headless && !frames && !run_ns && !replay_path) {
         const char *np = getenv("NO_PROXY");
@@ -986,6 +1010,7 @@ int main(int argc,char **argv)
         wait_tick_ctx.overlay_scratch_cap=&overlay_scratch_cap;
 #endif
         setup.wait_tick=desktop_wait_tick;
+        setup.wait_sleep=desktop_wait_sleep;
         setup.on_page_rebound=desktop_on_page_rebound;
         setup.wait_tick_ctx=&wait_tick_ctx;
     }
@@ -1017,6 +1042,8 @@ int main(int argc,char **argv)
 #endif
     unsigned shown=0;
     uint64_t started=status==ASTER_OK?aster_now_ns(a):0;
+    uint64_t last_render_ns=0,first_frame_ns=0,max_turn_ns=0,max_input_lat_ns=0;
+    size_t turn_calls=0,turn_yields=0,total_microtasks=0,total_inputs=0;
 #if ASTER_INSPECTOR_ENABLE
     uint64_t last_oom_warn_ns=0;
 #endif
@@ -1109,13 +1136,45 @@ int main(int argc,char **argv)
             status=host_console_poll(console,dialogs.page->script,&host.quit);
 #endif
         if(host.quit)break;
+        AsterTurnState last_turn_state=ASTER_TURN_COMPLETE;
+        uint32_t last_turn_pending=ASTER_TURN_PENDING_NONE;
+        size_t turn_inputs_run=0;
         if (status==ASTER_OK) {
-            uint64_t batch=headless && !timed?UINT64_MAX:HOST_TASK_BATCH_NS;
-            if (batch!=UINT64_MAX) {
-                uint64_t interval=aster_get_frame_interval_ns(dialogs.page->owner);
-                if (interval!=UINT64_MAX && interval/2<batch) batch=interval/2;
+            if (use_turn_budget) {
+                AsterTurnBudget tb;
+                aster_turn_budget_init(&tb);
+                tb.max_tasks=256;
+                tb.max_microtasks=turn_max_microtasks;
+                uint64_t budget=effective_turn_budget_ns;
+                if (budget!=0 && budget!=UINT64_MAX) {
+                    uint64_t interval=aster_get_frame_interval_ns(dialogs.page->owner);
+                    if (interval!=UINT64_MAX && interval/2<budget) budget=interval/2;
+                }
+                tb.time_budget_ns=budget;
+                AsterTurnReport tr={0};
+                last_turn_state=aster_pump_turn(dialogs.page->owner,&tb,&tr);
+                last_turn_pending=tr.pending;
+                turn_inputs_run=tr.inputs_run;
+                ++turn_calls;
+                if (last_turn_state==ASTER_TURN_YIELDED) ++turn_yields;
+                total_microtasks+=tr.microtasks_run;
+                total_inputs+=tr.inputs_run;
+                if (tr.elapsed_ns>max_turn_ns) max_turn_ns=tr.elapsed_ns;
+                if (tr.max_input_latency_ns>max_input_lat_ns) max_input_lat_ns=tr.max_input_latency_ns;
+                status=tr.status;
+                delay=tr.next_delay_ns;
+            } else {
+                uint64_t batch=headless && !timed?UINT64_MAX:HOST_TASK_BATCH_NS;
+                if (batch!=UINT64_MAX) {
+                    uint64_t interval=aster_get_frame_interval_ns(dialogs.page->owner);
+                    if (interval!=UINT64_MAX && interval/2<batch) batch=interval/2;
+                }
+                uint64_t pt0=aster_now_ns(a);
+                status=aster_pump_for(dialogs.page->owner,256,batch,&delay);
+                uint64_t pt1=aster_now_ns(a);
+                ++turn_calls;
+                if (pt1>=pt0 && pt1-pt0>max_turn_ns) max_turn_ns=pt1-pt0;
             }
-            status=aster_pump_for(dialogs.page->owner,256,batch,&delay);
         }
         if(status==ASTER_OK && host_page_has_work(dialogs.page)){
             status=host_page_dispatch(&dialogs.page,&host,headless,target,false);
@@ -1132,15 +1191,28 @@ int main(int argc,char **argv)
         }
 #endif
         uint64_t after_pump=aster_now_ns(a);
+        bool skip_present_for_yield=false;
+        if (status==ASTER_OK && use_turn_budget && last_turn_state==ASTER_TURN_YIELDED &&
+            shown>0 && !host.exposed && !frames) {
+            uint64_t interval=aster_get_frame_interval_ns(dialogs.page->owner);
+            if (interval==UINT64_MAX) interval=UINT64_C(16666666);
+            uint64_t since_render=last_render_ns && after_pump>=last_render_ns
+                ? after_pump-last_render_ns : UINT64_MAX;
+            if ((last_turn_pending & ASTER_TURN_PENDING_MICROTASKS)!=0) {
+                skip_present_for_yield=true;
+            } else if (since_render<interval && turn_inputs_run==0) {
+                skip_present_for_yield=true;
+            }
+        }
 #if ASTER_INSPECTOR_ENABLE
-        if (status==ASTER_OK && headless && !inspector_resize_ctx.resized) status=aster_view_resize(view,target.width,target.height);
+        if (status==ASTER_OK && !skip_present_for_yield && headless && !inspector_resize_ctx.resized) status=aster_view_resize(view,target.width,target.height);
 #else
-        if (status==ASTER_OK && headless) status=aster_view_resize(view,target.width,target.height);
+        if (status==ASTER_OK && !skip_present_for_yield && headless) status=aster_view_resize(view,target.width,target.height);
 #endif
         AsterPixelRect region={0};
-        bool suppress_paint=false;
+        bool suppress_paint=skip_present_for_yield;
 #ifndef ASTER_MEDITATION_ONLY
-        if (status==ASTER_OK && !headless && !frames && !replay_path) {
+        if (status==ASTER_OK && !suppress_paint && !headless && !frames && !replay_path) {
             suppress_paint=desktop_suppress_paint(&wait_tick_ctx,view,false);
         }
 #endif
@@ -1204,9 +1276,14 @@ int main(int argc,char **argv)
         }
 #endif
         if(status==ASTER_OK && !suppress_paint && dialogs.trace && (region.width || !shown))status=trace_frame(&dialogs,target);
-        if(status==ASTER_OK && !suppress_paint)aster_view_presented(view);
+        if(status==ASTER_OK && !suppress_paint){
+            aster_view_presented(view);
+            uint64_t presented_now=aster_now_ns(a);
+            last_render_ns=presented_now;
+            if(!first_frame_ns)first_frame_ns=presented_now>=started?presented_now-started:0;
+        }
 #if ASTER_INSPECTOR_ENABLE
-        if(status==ASTER_OK && active_ins)aster_inspector_on_frame(active_ins);
+        if(status==ASTER_OK && active_ins && !skip_present_for_yield)aster_inspector_on_frame(active_ins);
 #ifndef ASTER_MEDITATION_ONLY
         if(status==ASTER_OK && devtools_win && active_ins) {
             (void)host_devtools_tick(devtools_win,active_ins,&delay);
@@ -1215,10 +1292,10 @@ int main(int argc,char **argv)
 #endif
 #endif
 #if ENABLE_CMD_CONSOLE
-        if(status==ASTER_OK && console)host_console_capture_frame(console,target);
+        if(status==ASTER_OK && console && !skip_present_for_yield)host_console_capture_frame(console,target);
 #endif
         if(status==ASTER_OK && timed && !shown)status=start_replay(&dialogs);
-        ++shown;
+        if(!skip_present_for_yield)++shown;
         if (status==ASTER_OK && !host.quit && (!frames || shown<frames)) {
             uint64_t now=aster_now_ns(a),spent=now-after_pump;
             if (delay!=UINT64_MAX) delay=delay>spent?delay-spent:0;
@@ -1300,6 +1377,11 @@ int main(int argc,char **argv)
 #if ASTER_INSPECTOR_ENABLE
     if(inspector_stdio)summary_out=stderr;
 #endif
+    if (latency_report) {
+        fprintf(summary_out,"latency turn_budget=%d first_frame_ms=%.2f turns=%zu yields=%zu max_turn_ms=%.2f microtasks=%zu inputs=%zu max_input_dispatch_ms=%.2f\n",
+            use_turn_budget?1:0,(double)first_frame_ns/1e6,turn_calls,turn_yields,(double)max_turn_ns/1e6,
+            total_microtasks,total_inputs,(double)max_input_lat_ns/1e6);
+    }
     fprintf(summary_out,"status=%s exceptions=%zu backend=%d video=%s frames=%u heap_peak=%zu heap_live=%zu closed_live=%zu external_target=%zu rss_peak=%zu instance_bytes=%zu closed_blocks=%zu reserved=%zu\n",
         aster_status_string(status),errors,backend,driver,shown,
         stats.peak_bytes,stats.live_bytes,closed.live_bytes,(size_t)target.width*target.height*4,rss,instance_bytes,closed.live_blocks,stats.reserved_bytes);

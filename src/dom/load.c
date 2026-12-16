@@ -8,14 +8,15 @@
 typedef struct DomDocumentLoad {
     AsterDocument *document;AsterResourceLoad *resource;AsterResource *file;
     AsterHTMLParser *parser;HtmlBuffer tail;size_t offset;
-    AsterDeferred cancellation;
+    AsterDeferred cancellation, resume_parse;
     AsterHTMLOptions options;AsterDocumentLoaded completion;void *context;
     bool prefix,final_input,cancelled;
 } DomDocumentLoad;
 static void dispose(DomDocumentLoad *load)
 {
     AsterDocument *d=load->document;Aster *a=d->owner;d->loading=NULL;
-    aster_deferred_cancel(a,&load->cancellation);aster_resource_load_release(load->resource);
+    aster_deferred_cancel(a,&load->cancellation);aster_deferred_cancel(a,&load->resume_parse);
+    aster_resource_load_release(load->resource);
     if(load->parser){html_parser_progress(load->parser,NULL,NULL);aster_html_parser_destroy(load->parser);}
     if(load->file)aster_resource_close(load->file);
     html_buffer_free(a,&load->tail);aster_free(a,load);
@@ -28,6 +29,13 @@ static AsterStatus finish(DomDocumentLoad *load,AsterStatus status)
     dispose(load);aster_document_collect(d);
     if(completion && !a->closed)completion(d,status,context);
     return status;
+}
+static AsterStatus progress(void *context,AsterStatus status);
+static void resume_parse_task(Aster *a,void *context)
+{
+    AsterStatus st=progress(context,ASTER_OK);
+    if(st!=ASTER_OK && st!=ASTER_CLOSED && st!=ASTER_CANCELLED && a->task_error==ASTER_OK)
+        a->task_error=st;
 }
 static AsterStatus memory(DomDocumentLoad *load,const char *bytes,size_t length,bool owned)
 {
@@ -44,6 +52,15 @@ static AsterStatus memory(DomDocumentLoad *load,const char *bytes,size_t length,
              * subsequent resumes reuse this buffer instead of recopying it. */
             if(!owned && at<length && !html_buffer_append(d->owner,&load->tail,bytes+at,length-at))
                 return finish(load,ASTER_NOMEM);
+            return ASTER_OK;
+        }
+        /* Under a host turn budget, yield between 4 KiB HTML chunks so large
+         * remote documents cannot monopolize the main thread or starve input. */
+        if(at<length && aster_turn_budget_exhausted(d->owner)){
+            if(!owned && !html_buffer_append(d->owner,&load->tail,bytes+at,length-at))
+                return finish(load,ASTER_NOMEM);
+            AsterStatus defer_st=aster_defer(d->owner,&load->resume_parse,resume_parse_task,load);
+            if(defer_st!=ASTER_OK)return finish(load,defer_st);
             return ASTER_OK;
         }
     }while(at<length);

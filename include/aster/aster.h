@@ -338,6 +338,56 @@ AsterStatus aster_pump(Aster *instance, size_t max_tasks,
 AsterStatus aster_pump_for(Aster *instance, size_t max_tasks, uint64_t task_batch_ns,
                            uint64_t *next_delay_ns);
 
+typedef enum {
+    ASTER_TURN_COMPLETE, /* All currently due work completed and no incomplete checkpoint remains. */
+    ASTER_TURN_YIELDED,  /* Stopped at a safe budget boundary; pending work must be resumed. */
+    ASTER_TURN_LIMIT,    /* Hard execution or resource limit exceeded (e.g. execution_limit_ns). */
+    ASTER_TURN_CLOSED,   /* Instance is closed. */
+    ASTER_TURN_BUSY,     /* Re-entrant call rejected while pumping or inside a callback. */
+    ASTER_TURN_ERROR     /* Invalid arguments or runtime failure (inspect report->status). */
+} AsterTurnState;
+
+typedef enum {
+    ASTER_TURN_PENDING_NONE       = 0,
+    ASTER_TURN_PENDING_MICROTASKS = 1u << 0,
+    ASTER_TURN_PENDING_TASKS      = 1u << 1,
+    ASTER_TURN_PENDING_RENDER     = 1u << 2,
+    ASTER_TURN_PENDING_INPUT      = 1u << 3,
+    ASTER_TURN_PENDING_IDLE       = 1u << 4
+} AsterTurnPendingFlags;
+
+/* Host-selected soft budget for a single aster_pump_turn call.
+ * Does not relax or reset AsterScriptConfig.execution_limit_ns; single
+ * synchronous JS frames remain indivisible under the existing hard guard. */
+typedef struct {
+    size_t max_tasks;        /* Required (>= 1). Max ordinary tasks / render callbacks per turn. */
+    size_t max_microtasks;   /* Max microtask jobs per turn; 0 disables count-based yielding. */
+    uint64_t time_budget_ns; /* Soft turn time budget in ns; 0 or UINT64_MAX disables time yielding. */
+    bool prioritize_input;   /* Bounded input priority + fast render handoff (default true via init). */
+} AsterTurnBudget;
+
+typedef struct {
+    AsterTurnState state;
+    AsterStatus status;
+    uint32_t pending;        /* Bitmask of AsterTurnPendingFlags. */
+    size_t tasks_run;
+    size_t microtasks_run;
+    size_t inputs_run;
+    uint64_t elapsed_ns;
+    uint64_t max_input_latency_ns; /* Max enqueue-to-dispatch latency for inputs dispatched this turn. */
+    uint64_t next_delay_ns;  /* 0 when yielded/ready; UINT64_MAX when idle. */
+    bool had_script_exception; /* Uncaught JS error; distinct from ASTER_TURN_LIMIT hard interrupt. */
+} AsterTurnReport;
+
+void aster_turn_budget_init(AsterTurnBudget *budget);
+const char *aster_turn_state_string(AsterTurnState state);
+/* Opt-in budgeted scheduling turn. May yield at safe top-level boundaries
+ * (between microtask jobs, between ordinary tasks, and between render sub-steps)
+ * without allowing later tasks or rendering to overtake an incomplete microtask
+ * checkpoint. Never reports ASTER_TURN_COMPLETE while ready work remains. */
+AsterTurnState aster_pump_turn(Aster *instance, const AsterTurnBudget *budget,
+                               AsterTurnReport *report);
+
 /* Mount a directory or .astp/.zip file once. Entry verification is performed;
  * HTML execution is a separate document-layer operation. */
 AsterStatus aster_mount(Aster *instance, const char *path);
