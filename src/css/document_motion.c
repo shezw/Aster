@@ -22,7 +22,7 @@ struct CssMotionEvent {
     char name[];
 };
 /* CSS transition composite order for the supported property names. */
-static const unsigned order[CSS_MOTION_VALUE_COUNT]={3,6,7,5,4,2,CSS_MOTION_HEIGHT_SLOT,0,1,CSS_MOTION_TRANSLATE_SLOT,CSS_MOTION_WIDTH_SLOT};
+static const unsigned order[CSS_MOTION_VALUE_COUNT]={3,6,7,5,4,2,CSS_MOTION_FILTER_SLOT,CSS_MOTION_HEIGHT_SLOT,0,1,CSS_MOTION_TRANSLATE_SLOT,CSS_MOTION_WIDTH_SLOT};
 static void event_free(CssDocumentStyle *d,CssMotionEvent *e)
 { aster_node_release(e->node);aster_free(d->owner,e); }
 void css_document_style_cancel_events(CssDocumentStyle *d)
@@ -307,6 +307,7 @@ AsterStatus css_motion_sample_node(CssDocumentStyle *d,NodeStyle *n,uint64_t now
     /* A step or forwards fill can hold the same size across many frames. */
     CssMotionMask affected=(old_active|s->animation_active)&((1u<<CSS_MOTION_WIDTH_SLOT)-1);
     if((old_active|s->animation_active)&(1u<<CSS_MOTION_TRANSLATE_SLOT))affected|=CSS_MOTION_TRANSFORM_MASK;
+    if((old_active|s->animation_active)&(1u<<CSS_MOTION_FILTER_SLOT))affected|=1u<<CSS_MOTION_FILTER_SLOT;
     if(!css_computed_value_equal(&old_width,&values[CSS_WIDTH])){
         affected|=1u<<CSS_MOTION_WIDTH_SLOT;
         if(!hidden_anc)*structural=true;
@@ -343,9 +344,10 @@ AsterStatus css_motion_sample_node(CssDocumentStyle *d,NodeStyle *n,uint64_t now
                 }
             }
             bool new_color=added_color!=0;
-            unsigned scope=(affected&((1u<<CSS_MOTION_WIDTH_SLOT)|(1u<<CSS_MOTION_HEIGHT_SLOT)))?DOM_DAMAGE_MOTION_SIZE:(affected&2)?DOM_DAMAGE_TRANSFORM:new_color?DOM_DAMAGE_PAINT_REBUILD:DOM_DAMAGE_PAINT;
+            bool filter_changed=(affected&(1u<<CSS_MOTION_FILTER_SLOT))!=0;
+            unsigned scope=(affected&((1u<<CSS_MOTION_WIDTH_SLOT)|(1u<<CSS_MOTION_HEIGHT_SLOT)))?DOM_DAMAGE_MOTION_SIZE:(affected&2)?DOM_DAMAGE_TRANSFORM:(new_color||filter_changed)?DOM_DAMAGE_PAINT_REBUILD:DOM_DAMAGE_PAINT;
             d->document->view_style_damage(d->document->view,n->node,n->pseudo,scope);
-            if(new_color && scope!=DOM_DAMAGE_PAINT_REBUILD)
+            if((new_color||filter_changed) && scope!=DOM_DAMAGE_PAINT_REBUILD)
                 d->document->view_style_damage(d->document->view,n->node,n->pseudo,DOM_DAMAGE_PAINT_REBUILD);
         }
     }

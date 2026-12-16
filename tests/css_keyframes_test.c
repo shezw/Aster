@@ -2,6 +2,7 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "keyframes.h"
 #include "computed_store.h"
+#include "filter.h"
 #include "transition.h"
 #include "test_memory.h"
 #include <math.h>
@@ -167,10 +168,54 @@ static void live_variables(Aster *a,TestMemory *memory)
     printf("PASS: custom track compilation,%zu OOM positions clean,100 full variable-switch cycles stable\n",compile_positions);
     printf("PASS: live custom dependencies, reverse sampling, base changes, cycles,1000 allocation-free prepared samples,%zu transactional update OOM positions clean\n",positions);
 }
+static void filter_animation(Aster *a,TestMemory *memory)
+{
+    size_t baseline=memory->bytes;
+    CssComputed *initial;OK(css_computed_create(a,NULL,NULL,NULL,&env,&initial));
+    CssComputed *parent=style(a,"color:black;font-size:16px",NULL,initial);
+    CssComputed *base=style(a,"opacity:1;filter:none",parent,initial);
+    CssEasing linear={.kind=CSS_EASE_LINEAR};
+    int fslot=css_motion_slot(CSS_FILTER);CHECK(fslot>=0);
+    /* Blur fade-in matching desktop fixed-navbar reveal keyframes */
+    CssKeyframeEffect *effect=compile(a,"@keyframes reveal{0%{filter:blur(24px);opacity:0}100%{filter:blur(0px);opacity:1}}","reveal",base,parent,initial,linear);
+    CHECK((css_keyframes_properties(effect)&((CssMotionMask)1u<<fslot))!=0);
+    OK(css_keyframes_prepare(effect,base,parent,initial,&env,.5,false));
+    CssComputedValue v=sample(effect,(unsigned)fslot,.5,base);
+    CHECK(v.kind==CSS_COMPUTED_FILTER && v.data.filter && v.data.filter->count==1 && v.data.filter->ops[0].kind==ASTER_FILTER_BLUR && fabs(v.data.filter->ops[0].amount-12.0)<1e-6);
+    css_transition_value_release(&v);
+    OK(css_keyframes_prepare(effect,base,parent,initial,&env,1.0,false));
+    v=sample(effect,(unsigned)fslot,1.0,base);
+    CHECK(v.kind==CSS_COMPUTED_FILTER && v.data.filter && v.data.filter->count==1 && v.data.filter->ops[0].kind==ASTER_FILTER_BLUR && fabs(v.data.filter->ops[0].amount)<1e-6);
+    css_transition_value_release(&v);
+    css_keyframes_destroy(effect);
+    /* Filter list padding from none -> blur(10px) brightness(2) */
+    effect=compile(a,"@keyframes pad{from{filter:none}to{filter:blur(10px) brightness(2)}}","pad",base,parent,initial,linear);
+    OK(css_keyframes_prepare(effect,base,parent,initial,&env,.5,false));
+    v=sample(effect,(unsigned)fslot,.5,base);
+    CHECK(v.kind==CSS_COMPUTED_FILTER && v.data.filter && v.data.filter->count==2);
+    CHECK(v.data.filter->ops[0].kind==ASTER_FILTER_BLUR && fabs(v.data.filter->ops[0].amount-5.0)<1e-6);
+    CHECK(v.data.filter->ops[1].kind==ASTER_FILTER_BRIGHTNESS && fabs(v.data.filter->ops[1].amount-1.5)<1e-6);
+    css_transition_value_release(&v);
+    css_keyframes_destroy(effect);
+    /* Incompatible filter list falls back to discrete switch at 0.5 */
+    effect=compile(a,"@keyframes disc{from{filter:blur(10px)}to{filter:contrast(2)}}","disc",base,parent,initial,linear);
+    OK(css_keyframes_prepare(effect,base,parent,initial,&env,.25,false));
+    v=sample(effect,(unsigned)fslot,.25,base);
+    CHECK(v.kind==CSS_COMPUTED_FILTER && v.data.filter && v.data.filter->count==1 && v.data.filter->ops[0].kind==ASTER_FILTER_BLUR && fabs(v.data.filter->ops[0].amount-10.0)<1e-6);
+    css_transition_value_release(&v);
+    OK(css_keyframes_prepare(effect,base,parent,initial,&env,.75,false));
+    v=sample(effect,(unsigned)fslot,.75,base);
+    CHECK(v.kind==CSS_COMPUTED_FILTER && v.data.filter && v.data.filter->count==1 && v.data.filter->ops[0].kind==ASTER_FILTER_CONTRAST && fabs(v.data.filter->ops[0].amount-2.0)<1e-6);
+    css_transition_value_release(&v);
+    css_keyframes_destroy(effect);
+    css_computed_destroy(base);css_computed_destroy(parent);css_computed_destroy(initial);
+    CHECK(memory->bytes==baseline);
+    puts("PASS: CSS_FILTER keyframe interpolation, none-list padding, and discrete fallback");
+}
 int main(int argc,char **argv)
 {
     TestMemory memory={0};Aster *a=test_instance(&memory);
-    if(argc==1){conditional_groups(a);behavior(a,&memory);live_variables(a,&memory);}
+    if(argc==1){conditional_groups(a);behavior(a,&memory);live_variables(a,&memory);filter_animation(a,&memory);}
     else{
         CHECK(argc==8&&!strcmp(argv[1],"sample"));CssComputed *initial;OK(css_computed_create(a,NULL,NULL,NULL,&env,&initial));
         CssComputed *parent=style(a,"color:rgb(0,128,0);opacity:.4;font-size:16px",NULL,initial);

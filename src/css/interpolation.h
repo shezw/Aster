@@ -9,4 +9,6 @@
 bool css_motion_interpolate(const CssComputedValue *,const CssComputedValue *,double,CssComputedValue *);
 bool css_size_interpolable(const CssComputedValue *);
 AsterStatus css_size_interpolate(Aster *,const CssComputedValue *,const CssComputedValue *,double,CssComputedValue *);
+bool css_filter_interpolable(const CssComputedValue *,const CssComputedValue *);
+AsterStatus css_filter_interpolate(Aster *,const CssComputedValue *,const CssComputedValue *,double,CssComputedValue *);
 #endif

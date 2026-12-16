@@ -65,4 +65,27 @@ static void scripts(const char *app)
     }
     puts("PASS:100 JS image lifecycles,events,reentrant src/adoption,GC roots,pending teardown");
 }
-int main(int argc,char **argv){CHECK(argc==2);native(argv[1]);failures(argv[1]);scripts(argv[1]);return 0;}
+static void video_poster(const char *app)
+{
+    TestMemory m={0};Aster *a=test_instance(&m);OK(aster_mount(a,app));
+    AsterDocument *d;OK(aster_document_create(a,&d));
+    AsterScript *s;AsterScriptConfig config={.stack_limit=ASTER_TEST_STACK_LIMIT};OK(aster_script_create(d,&config,&s));
+    AsterNode *video=NULL,*img=node(d);
+    OK(aster_node_create(d,ASTER_NODE_ELEMENT,ASTER_NS_HTML,"video",NULL,0,&video));
+    OK(aster_node_set_attribute(video,"poster","wide.png",8));
+    source(img,"wide.png");
+    evaluate(s,"var vEvents=[];var v=document.createElement('video');v.onload=()=>vEvents.push('load');v.onerror=()=>vEvents.push('error');v.setAttribute('poster','wide.png');v.setAttribute('poster','missing.png');v.setAttribute('poster','wide.png');");
+    pump(a);
+    AsterBitmap *vb=dom_image_bitmap(video),*ib=dom_image_bitmap(img);
+    CHECK(vb && ib && vb==ib);
+    CHECK(aster_bitmap_size(vb).width==80 && aster_bitmap_size(vb).height==40);
+    evaluate(s,"if(vEvents.length!==0)throw Error('video poster must not fire load/error on video');");
+    OK(aster_node_remove_attribute(video,"poster"));
+    pump(a);
+    CHECK(!dom_image_bitmap(video));
+    CHECK(dom_image_bitmap(img)==ib);
+    aster_node_release(video);aster_node_release(img);
+    OK(aster_destroy(a));CHECK(!m.bytes && !m.blocks);
+    puts("PASS: HTML5 <video poster> loads, shares bitmap, stays silent on load/error, clears cleanly");
+}
+int main(int argc,char **argv){CHECK(argc==2);native(argv[1]);failures(argv[1]);scripts(argv[1]);video_poster(argv[1]);return 0;}

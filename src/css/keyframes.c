@@ -380,6 +380,7 @@ AsterStatus css_keyframes_sample_at(CssKeyframeEffect *effect,unsigned slot,doub
         if(status==ASTER_OK)status=css_transform_live_segment(live,a,b,p);
         css_transform_release(saved_a);css_transform_release(saved_b);
         if(status!=ASTER_OK)return status;*out=(CssComputedValue){.kind=CSS_COMPUTED_TRANSFORM,.data.transform=live};css_transform_retain(live);return ASTER_OK;}
+    if(slot==CSS_MOTION_FILTER_SLOT)return css_filter_interpolate(effect->owner,&from,&to,p,out);
     if(slot>=CSS_MOTION_WIDTH_SLOT)return css_size_interpolate(effect->owner,&from,&to,p,out);
     return css_motion_interpolate(&from,&to,p,out)?ASTER_OK:ASTER_INVALID;
 }

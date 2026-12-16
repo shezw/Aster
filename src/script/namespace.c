@@ -69,12 +69,13 @@ done:
     if(s->custom_head)script_custom_flush(s);
     JS_FreeCString(ctx,uri); JS_FreeCString(ctx,name); return result;
 }
+#define NS_CFUNC_MAGIC_DEF(name, length, func1, magic) { name, JS_PROP_C_W_E, JS_DEF_CFUNC, magic, .u = { .func = { length, JS_CFUNC_generic_magic, { .generic_magic = func1 } } } }
 AsterStatus script_namespace_init(AsterScript *s)
 {
-    static const JSCFunctionListEntry document[]={JS_CFUNC_MAGIC_DEF("createElementNS",2,namespace_method,NS_CREATE),JS_CFUNC_MAGIC_DEF("createAttributeNS",2,namespace_method,NS_ATTRIBUTE)};
+    static const JSCFunctionListEntry document[]={NS_CFUNC_MAGIC_DEF("createElementNS",2,namespace_method,NS_CREATE),NS_CFUNC_MAGIC_DEF("createAttributeNS",2,namespace_method,NS_ATTRIBUTE)};
     static const JSCFunctionListEntry element[]={
-        JS_CFUNC_MAGIC_DEF("setAttributeNS",3,namespace_method,NS_SET),JS_CFUNC_MAGIC_DEF("getAttributeNS",2,namespace_method,NS_GET),
-        JS_CFUNC_MAGIC_DEF("hasAttributeNS",2,namespace_method,NS_HAS),JS_CFUNC_MAGIC_DEF("removeAttributeNS",2,namespace_method,NS_REMOVE)};
+        NS_CFUNC_MAGIC_DEF("setAttributeNS",3,namespace_method,NS_SET),NS_CFUNC_MAGIC_DEF("getAttributeNS",2,namespace_method,NS_GET),
+        NS_CFUNC_MAGIC_DEF("hasAttributeNS",2,namespace_method,NS_HAS),NS_CFUNC_MAGIC_DEF("removeAttributeNS",2,namespace_method,NS_REMOVE)};
     if (JS_SetPropertyFunctionList(s->context,s->prototypes[1],document,2)<0 ||
         JS_SetPropertyFunctionList(s->context,s->prototypes[3],element,sizeof(element)/sizeof(*element))<0) return ASTER_NOMEM;
     return ASTER_OK;

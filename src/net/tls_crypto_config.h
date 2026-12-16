@@ -30,8 +30,13 @@
 #define PSA_WANT_KEY_TYPE_RSA_KEY_PAIR_BASIC 1
 #define MBEDTLS_PSA_CRYPTO_C
 /* Fixed bounded slots, allocated per instance by Aster (not static vendor RAM).
- * 64 slots cover the default four concurrent client handshakes/connections. */
+ * 64 slots cover 4 concurrent MCU connections; 256 slots cover 16+ concurrent
+ * desktop TLS 1.3 handshakes and parked persistent connections. */
+#if defined(MCU_OPTIMIZE) && MCU_OPTIMIZE
 #define MBEDTLS_PSA_KEY_SLOT_COUNT 64
+#else
+#define MBEDTLS_PSA_KEY_SLOT_COUNT 256
+#endif
 #define MBEDTLS_PSA_CRYPTO_EXTERNAL_RNG
 #define MBEDTLS_HAVE_ASM
 #define MBEDTLS_HAVE_TIME

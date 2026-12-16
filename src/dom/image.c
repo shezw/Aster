@@ -45,7 +45,7 @@ static void finish(DomImageLoad *load,AsterStatus status,void *context)
     dom_image_asset_release(image->current);image->current=asset;image->available=true;image->broken=r->present&&status!=ASTER_OK;
     html_buffer_free(a,&image->current_url);image->current_url=r->url;r->url=(HtmlBuffer){0};
     if(pixels_changed && d->view_image_changed)d->view_image_changed(d->view,n);
-    if(d->script_ui_event&&!a->closed&&(status==ASTER_OK||r->present)){
+    if(!dom_is(n,"video") && d->script_ui_event&&!a->closed&&(status==ASTER_OK||r->present)){
         DomUIEvent event={.kind=DOM_UI_EVENT,.timestamp_ns=aster_now_ns(a)};
         report(a,d->script_ui_event(d->script,n,status==ASTER_OK?"load":"error",&event,NULL));
     }
@@ -86,7 +86,7 @@ typedef struct {
 } Selection;
 static AsterStatus select_source(AsterNode *img,AsterDocument *d,bool keep_parent,Selection *choice)
 {
-    AsterStringView src=dom_control_attr(img,"src",&choice->present);
+    AsterStringView src=dom_control_attr(img,dom_is(img,"video")?"poster":"src",&choice->present);
     choice->candidate=(DomImageCandidate){src,1};
     choice->dimension_source=0;
     if(!dom_is(img,"img"))return ASTER_OK;
@@ -150,7 +150,7 @@ static AsterStatus prepare(AsterNode *n,AsterDocument *d,const Selection *choice
     bool anonymous=has_cors && !cors_credentials;
     AsterStringView ref_attr=dom_control_attr(n,"referrerpolicy",NULL);
     DomImageOptions options={.url=src,.referrer_policy=resource_referrer_policy(ref_attr.data,ref_attr.length),
-        .block_document_load=true,.anonymous=anonymous,.cors_credentials=cors_credentials};
+        .block_document_load=!dom_is(n,"video"),.anonymous=anonymous,.cors_credentials=cors_credentials};
     status=dom_image_load_create(d,&options,finish,r,&r->load);
     if(status==ASTER_OK){AsterStringView url=dom_image_load_url(r->load);
         if(!html_buffer_append(d->owner,&r->url,url.data,url.length))status=ASTER_NOMEM;}
@@ -293,8 +293,10 @@ AsterStatus dom_image_attribute(AsterNode *n,AsterNamespace ns,const char *name,
             if(dom_image_input(n)==was_image_input)return ASTER_OK;
             if(!dom_image_input(n)){dom_image_destroy(n);return ASTER_OK;}
         }else if(strcmp(name,"src") || !dom_image_input(n))return ASTER_OK;
+    }else if(dom_is(n,"video")){
+        if(strcmp(name,"poster") && strcmp(name,"crossorigin"))return ASTER_OK;
     }else if(!dom_is(n,"img") || (strcmp(name,"src") && strcmp(name,"srcset") && strcmp(name,"sizes") && strcmp(name,"crossorigin") && strcmp(name,"referrerpolicy")))return ASTER_OK;
-    return refresh(n,!strcmp(name,"src") || !strcmp(name,"crossorigin") || !strcmp(name,"referrerpolicy"));
+    return refresh(n,!strcmp(name,"src") || !strcmp(name,"poster") || !strcmp(name,"crossorigin") || !strcmp(name,"referrerpolicy"));
 }
 void dom_image_destroy(AsterNode *n)
 {

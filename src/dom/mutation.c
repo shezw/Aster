@@ -129,8 +129,9 @@ void dom_attribute_changed_old(AsterNode *n,const char *name,const AsterStringVi
         if(n->document->style_attribute_changed)n->document->style_attribute_changed(n->document->style,n,name,old_val);
         return;
     }
-    bool img_attr=n->ns==ASTER_NS_HTML && dom_is(n,"img") &&
-        (!strcmp(name,"src") || (!strcmp(name,"alt") && (dom_image_has_content(n) || !n->view_slot)));
+    bool img_attr=n->ns==ASTER_NS_HTML &&
+        ((dom_is(n,"img") && (!strcmp(name,"src") || (!strcmp(name,"alt") && (dom_image_has_content(n) || !n->view_slot)))) ||
+         (dom_is(n,"video") && !strcmp(name,"poster")));
     bool btn_disabled=n->ns==ASTER_NS_HTML && dom_is(n,"button") && !strcmp(name,"disabled");
     if (n->ns!=ASTER_NS_HTML || (n->dom_flags & DOM_TAG_STYLE_LINK) ||
         (!img_attr && !btn_disabled &&
