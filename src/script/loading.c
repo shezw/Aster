@@ -260,6 +260,20 @@ static void read_data_script(Aster *a,void *context)
         source->status=verify_classic(source,(const unsigned char *)html_string(&source->code),source->code.length);
     source_ready(a,source);
 }
+static bool append_utf8_lossy(Aster *a,HtmlBuffer *out,const unsigned char *bytes,size_t len);
+static void read_blob_script(Aster *a,void *context)
+{
+    ScriptSource *source=context;
+    source->task=0;
+    const unsigned char *data=NULL;size_t length=0;AsterStringView type={0};
+    source->status=script_blob_url_lookup(source->script,html_string(&source->name),&data,&length,&type);
+    if(source->status==ASTER_OK && type.length && blocked_classic_mime(web_mime_essence(type.data,type.length)))
+        source->status=ASTER_UNSUPPORTED;
+    if(source->status==ASTER_OK)source->status=verify_classic(source,data,length);
+    if(source->status==ASTER_OK && length && !append_utf8_lossy(a,&source->code,data,length))
+        source->status=ASTER_NOMEM;
+    source_ready(a,source);
+}
 static size_t valid_utf8_len(const unsigned char *bytes,size_t len,size_t pos)
 {
     unsigned char b0=bytes[pos];
@@ -380,6 +394,9 @@ static AsterStatus prepare(void *opaque,AsterHTMLParser *parser,AsterNode *node)
         if(!module && status==ASTER_OK && !strncmp(source->name.data,"data:",5)){
             source->ready=false;
             status=aster_timer_start(s->owner,0,0,read_data_script,source,&source->task);
+        }else if(!module && status==ASTER_OK && !strncmp(source->name.data,"blob:",5)){
+            source->ready=false;
+            status=aster_timer_start(s->owner,0,0,read_blob_script,source,&source->task);
         }else if(!module && remote){
                 AsterResourceLoadOptions options={.url=source->name.data,.remote_initiator=!strncmp(base,"http://",7) || !strncmp(base,"https://",8)};
                 status=dom_load_subresource(s->document,&options,"script",downloaded,source,&source->download);source->ready=false;

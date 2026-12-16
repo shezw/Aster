@@ -374,6 +374,14 @@ static void drive(ScriptModuleGraph *g)
             if(status==ASTER_OK)compile(m,html_string(&code),code.length);
             else fetch_failed(m,status);
             html_buffer_free(a,&code);
+        }else if(!strncmp(name,"blob:",5)){
+            const unsigned char *data=NULL;size_t length=0;AsterStringView type={0};
+            AsterStatus status=script_blob_url_lookup(s,name,&data,&length,&type);
+            AsterStringView mime=type.length?web_mime_essence(type.data,type.length):(AsterStringView){0};
+            bool mime_ok=type.length && (m->type==SCRIPT_MODULE_JSON?script_json_mime(mime):script_javascript_mime(mime));
+            if(status==ASTER_OK && !mime_ok)status=ASTER_UNSUPPORTED;
+            if(status==ASTER_OK)compile_bytes(m,(const char *)data,length);
+            else fetch_failed(m,status);
         }else{
             size_t end=strcspn(name,"?#");char saved=m->key.data[end];m->key.data[end]=0;
             unsigned char *bytes=NULL;size_t size=0;AsterStatus status=aster_resource_read_all(a,m->key.data,a->memory.limit_bytes,&bytes,&size);m->key.data[end]=saved;

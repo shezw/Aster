@@ -294,6 +294,7 @@ fail:
     script_emb_destroy(s);
 #endif
     if (s->context) { script_controls_destroy(s); script_modules_destroy(s); }
+    script_blob_urls_destroy(s);
     script_tasks_destroy(s);
     if (s->context) for (size_t i=0;i<SCRIPT_PROTOTYPES;++i) JS_FreeValue(s->context,s->prototypes[i]);
     if (s->context){
@@ -541,6 +542,7 @@ AsterStatus aster_script_destroy(AsterScript *s)
     a->content_attribute=NULL;
     d->toggle_or_close_task=NULL; d->script_event=NULL;d->script_visual_event=NULL; d->script_ui_event=NULL; script_scroll_destroy(s);
     script_controls_destroy(s); script_loading_destroy(s); script_modules_destroy(s);
+    script_blob_urls_destroy(s);
     script_tasks_destroy(s); JS_FreeValue(s->context,s->html_constructor);JS_FreeValue(s->context,s->helpers);JS_FreeValue(s->context,s->location_get);JS_FreeValue(s->context,s->location_set);
     JS_FreeValue(s->context,s->navigator_plugins);JS_FreeValue(s->context,s->navigator_mime_types);
     JS_FreeValue(s->context,s->crypto);JS_FreeValue(s->context,s->crypto_prototype);JS_FreeValue(s->context,s->screen);JS_FreeValue(s->context,s->visual_viewport);JS_FreeValue(s->context,s->navigator);JS_FreeValue(s->context,s->navigator_languages);JS_FreeValue(s->context,s->history_state);JS_FreeValue(s->context,s->nodelist_proto);JS_FreeValue(s->context,s->htmlcoll_proto);JS_FreeValue(s->context,s->radio_proto);JS_FreeValue(s->context,s->form_controls_proto);script_media_close(s);script_selection_close(s);

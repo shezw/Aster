@@ -162,8 +162,29 @@ static AsterStatus resource_path(AsterScript *s,const char *base,const char *req
     return ASTER_OK;
 }
 
+static bool blob_url_view(AsterStringView src,AsterStringView *trimmed)
+{
+    while(src.length && html_space((unsigned char)src.data[0])){++src.data;--src.length;}
+    while(src.length && html_space((unsigned char)src.data[src.length-1]))--src.length;
+    if(src.length>=5 &&
+       html_lower((unsigned char)src.data[0])=='b' &&
+       html_lower((unsigned char)src.data[1])=='l' &&
+       html_lower((unsigned char)src.data[2])=='o' &&
+       html_lower((unsigned char)src.data[3])=='b' &&
+       src.data[4]==':'){
+        *trimmed=src;
+        return true;
+    }
+    return false;
+}
 AsterStatus script_element_url(AsterScript *s,const char *base,const char *base_override,AsterStringView src,HtmlBuffer *out)
 {
+    AsterStringView blob={0};
+    if(blob_url_view(src,&blob)){
+        if(!html_buffer_append(s->owner,out,"blob:",5) ||
+           !html_buffer_append(s->owner,out,blob.data+5,blob.length-5))return ASTER_NOMEM;
+        return ASTER_OK;
+    }
     AsterStatus st=web_data_url_name(s->owner,src,out);
     if(st!=ASTER_NOT_FOUND)return st;
     HtmlBuffer resolved={0};
@@ -177,7 +198,7 @@ AsterStatus script_module_url(AsterScript *s,const char *base,const char *reques
     if(!request)return ASTER_INVALID;
     HtmlBuffer url={0};
     AsterStatus st=script_import_url(s,base,(AsterStringView){request,strlen(request)},&url);
-    if(st==ASTER_OK && !strncmp(html_string(&url),"data:",5)){
+    if(st==ASTER_OK && (!strncmp(html_string(&url),"data:",5) || !strncmp(html_string(&url),"blob:",5))){
         *out=url;
         return ASTER_OK;
     }
