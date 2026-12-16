@@ -183,6 +183,11 @@
             slots.set(this,{timeline:timeline===undefined?document.timeline:timeline,id:'',script:!!handle,handle,name:'',effect:built?effect:null,promise:null,settled:false});
         }
         get timeline(){return data(this).timeline;}
+        set timeline(value){
+            const a=data(this);
+            if(value!==null && !(value instanceof AnimationTimeline))throw new TypeError('Expected AnimationTimeline or null');
+            a.timeline=value;
+        }
         get id() { return data(this).id; }
         set id(value) { data(this).id = `${value}`; }
         get playState() { const a=data(this);return a.script?operate(a.handle,6,this):a.handle?control(a.handle,0):'idle'; }
@@ -194,10 +199,42 @@
             if(a.script)operate(a.handle,4,this,+value);else if(a.handle)unsupportedCSS();
         }
         get startTime(){const a=data(this);return a.script?operate(a.handle,9,this):null;}
+        set startTime(value){
+            const a=data(this);
+            if(value===null){
+                if(a.script)operate(a.handle,18,this,null);else if(a.handle)unsupportedCSS();
+                return;
+            }
+            const n=finite(value,'startTime');
+            if(a.script)operate(a.handle,18,this,n);else if(a.handle)unsupportedCSS();
+        }
         get playbackRate(){const a=data(this);return a.script?operate(a.handle,8,this):1;}
         set playbackRate(value){const a=data(this);if(a.script)operate(a.handle,7,this,+value);else if(a.handle)unsupportedCSS();}
         updatePlaybackRate(value){this.playbackRate=finite(value,'playbackRate');}
         get effect() { return data(this).effect; }
+        set effect(value) {
+            const a=data(this);
+            if(value!==null && !effectSlots.has(value))throw new TypeError('Expected an animation effect or null');
+            if(a.effect===value)return;
+            if(a.script)operate(a.handle,2,this);
+            a.effect=value;
+            if(value){
+                const slot=effectSlots.get(value);
+                slot.animation=new WeakRef(this);
+                a.handle=slot.target?compileFor(slot,a.timeline):null;
+                a.script=!!a.handle;
+            }else{a.handle=null;a.script=false;}
+        }
+        commitStyles() {
+            const a=data(this), eff=a.effect;
+            const slot=eff && effectSlots.get(eff);
+            if(!slot || !slot.target)throw new DOMException('Target element is not rendered','InvalidStateError');
+            const target=slot.target, cs=typeof getComputedStyle==='function'?getComputedStyle(target):null;
+            if(!cs || !target.style)return;
+            const props=new Set();
+            if(slot.frames)for(const f of slot.frames)for(const k of Object.keys(f))if(k!=='computedOffset'&&!reserved.has(k))props.add(cssName(k));
+            for(const p of props){const v=cs.getPropertyValue(p);if(v)target.style.setProperty(p,v);}
+        }
         get ready(){const a=data(this);return a.ready??=Promise.resolve(this);}
         get finished(){
             const a=data(this);

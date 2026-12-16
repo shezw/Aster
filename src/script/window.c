@@ -425,16 +425,41 @@ static JSValue random_uuid(JSContext *ctx,JSValueConst self,int argc,JSValueCons
 AsterStatus script_secure_context(void *opaque,bool secure)
 {
     AsterScript *s=opaque;JSContext *ctx=s->context;
+    uint64_t failures=s->owner->memory.allocation_failures;
+    JSAtom key=JS_NewAtom(ctx,"randomUUID");
+    if(!key){
+        if(JS_HasException(ctx))JS_FreeValue(ctx,JS_GetException(ctx));
+        return ASTER_NOMEM;
+    }
     if(secure){
         JSValue method=JS_NewCFunction(ctx,random_uuid,"randomUUID",0);
-        if(JS_IsException(method))return ASTER_NOMEM;
-        uint64_t failures=s->owner->memory.allocation_failures;
-        if(JS_DefinePropertyValueStr(ctx,s->crypto_prototype,"randomUUID",method,JS_PROP_C_W_E)>0)return ASTER_OK;
-        return s->owner->memory.allocation_failures!=failures?ASTER_NOMEM:ASTER_INVALID;
+        if(JS_IsException(method)){
+            JS_FreeAtom(ctx,key);
+            if(JS_HasException(ctx))JS_FreeValue(ctx,JS_GetException(ctx));
+            return ASTER_NOMEM;
+        }
+        int defined=JS_DefinePropertyValue(ctx,s->crypto_prototype,key,method,JS_PROP_C_W_E);
+        if(defined<=0){
+            JS_FreeAtom(ctx,key);
+            if(JS_HasException(ctx))JS_FreeValue(ctx,JS_GetException(ctx));
+            return s->owner->memory.allocation_failures!=failures?ASTER_NOMEM:ASTER_INVALID;
+        }
+        AsterStatus status=script_crypto_secure_context(s,true);
+        if(status!=ASTER_OK)(void)JS_DeleteProperty(ctx,s->crypto_prototype,key,0);
+        JS_FreeAtom(ctx,key);
+        return status;
     }
-    JSAtom key=JS_NewAtom(ctx,"randomUUID");if(!key)return ASTER_NOMEM;
-    int ok=JS_DeleteProperty(ctx,s->crypto_prototype,key,0);JS_FreeAtom(ctx,key);
-    return ok>0?ASTER_OK:ASTER_INVALID;
+    AsterStatus status=script_crypto_secure_context(s,false);
+    if(status!=ASTER_OK){
+        JS_FreeAtom(ctx,key);
+        return status;
+    }
+    int ok=JS_DeleteProperty(ctx,s->crypto_prototype,key,0);
+    JS_FreeAtom(ctx,key);
+    if(ok>0)return ASTER_OK;
+    if(JS_HasException(ctx))JS_FreeValue(ctx,JS_GetException(ctx));
+    (void)script_crypto_secure_context(s,true);
+    return s->owner->memory.allocation_failures!=failures?ASTER_NOMEM:ASTER_INVALID;
 }
 static JSValue is_secure_context(JSContext *ctx,JSValueConst self)
 {
@@ -488,6 +513,7 @@ int script_window_init(AsterScript *s)
         if(JS_IsException(s->crypto) || JS_IsException(s->crypto_prototype) ||
            clone_status<0 ||
            JS_SetPropertyFunctionList(ctx,global,&secure,1)<0 ||
+           script_crypto_init(s)<0 ||
            (s->document->secure_context && script_secure_context(s,true)!=ASTER_OK))error=-1;
         JS_FreeValue(ctx,global);
     }

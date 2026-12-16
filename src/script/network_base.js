@@ -90,6 +90,7 @@
         let text=usv(input).replace(/^[\x00-\x20]+|[\x00-\x20]+$/g,'').replace(/[\t\r\n]/g,'');
         base=usv(base);if(!/^[a-z][\w+.-]*:/i.test(base))base='file:///'+base.replace(/^\//,'');
         if(text.startsWith('//'))text=base.split(':')[0]+':'+text;
+        if(/^blob:/i.test(text))return 'blob:'+text.slice(5);
         if(!/^[a-z][\w+.-]*:/i.test(text)){
             const match=/^([^:]+:\/\/[^/]*)(\/[^?#]*)?(\?[^#]*)?/.exec(base);if(!match)throw new TypeError('Invalid base URL');
             const path=match[2]||'/';text=match[1]+(text===''?path+(match[3]||''):text.startsWith('/')?text:text.startsWith('?')?path+text:text.startsWith('#')?path+(match[3]||'')+text:path.slice(0,path.lastIndexOf('/')+1)+text);
@@ -202,6 +203,24 @@
             Object.defineProperty(value.prototype,key,{enumerable:true});
         Object.defineProperty(value.prototype,Symbol.toStringTag,{value:value.name,configurable:true});
         Object.defineProperty(globalThis,value.name,{value:value,writable:true,configurable:true});
+    }
+    if(typeof globalThis.URL==='function'){
+        Object.defineProperty(globalThis.URL,'createObjectURL',{
+            value:function createObjectURL(obj){
+                if(!arguments.length)throw new TypeError('Blob required');
+                const info=blobs.get(obj);
+                if(!info)throw new TypeError('Failed to execute createObjectURL: parameter 1 is not of type Blob');
+                return native.blobCreate(info.bytes.buffer,info.bytes.byteOffset,info.bytes.byteLength,info.type);
+            },
+            writable:true,enumerable:true,configurable:true
+        });
+        Object.defineProperty(globalThis.URL,'revokeObjectURL',{
+            value:function revokeObjectURL(url){
+                if(!arguments.length)throw new TypeError('URL required');
+                native.blobRevoke(usv(url));
+            },
+            writable:true,enumerable:true,configurable:true
+        });
     }
     helpers.network={Headers,Blob,Uint8,Buffer,PromiseClass,string,usv,byteString,token,encode,copy,extract,resolve,guardedHeaders,hstate,blobs};
 })

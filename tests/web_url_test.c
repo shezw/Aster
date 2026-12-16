@@ -147,4 +147,46 @@ static void lifetime(void)
            after_warmup,aster_memory_stats(a).peak_bytes);
     JS_FreeValue(ctx,test);close_instance(a,&m);
 }
-int main(void){data_bodies();data_script_lifecycle();fault_test();params_fault_test();lifetime();return 0;}
+static void blob_url_lifecycle(void)
+{
+    TestMemory m={0};Aster *a=test_instance(&m);AsterDocument *doc;AsterScript *s;
+    OK(aster_document_create(a,&doc));AsterScriptConfig config={.stack_limit=1048576};
+    OK(aster_script_create(doc,&config,&s));
+    const char *test_js=
+        "globalThis.blobDone=false;globalThis.blobErr=null;"
+        "(async()=>{"
+        "  let threw=false;try{URL.createObjectURL({});}catch(e){threw=e instanceof TypeError;}"
+        "  if(!threw)throw Error('non-blob accepted');"
+        "  const b1=new Blob(['export const val=123;'],{type:'text/javascript'});"
+        "  const u1=URL.createObjectURL(b1);"
+        "  if(!u1.startsWith('blob:'))throw Error('bad blob url: '+u1);"
+        "  const r1=await fetch(u1);if(r1.status!==200||await r1.text()!=='export const val=123;')throw Error('fetch blob failed');"
+        "  const m1=await import(u1);if(m1.val!==123)throw Error('import blob module failed');"
+        "  const b2=new Blob(['{\"ok\":99}'],{type:'application/json'});"
+        "  const u2=URL.createObjectURL(b2);"
+        "  const m2=await import(u2,{with:{type:'json'}});if(m2.default.ok!==99)throw Error('import json blob failed');"
+        "  const b3=new Blob(['globalThis.blobClassic=77;'],{type:'text/javascript'});"
+        "  const u3=URL.createObjectURL(b3);"
+        "  const html=document.createElement('html');document.appendChild(html);"
+        "  const sc=document.createElement('script');sc.src=u3;"
+        "  await new Promise((res,rej)=>{sc.onload=res;sc.onerror=()=>rej(Error('blob script err'));html.appendChild(sc);});"
+        "  if(globalThis.blobClassic!==77)throw Error('classic blob script failed');"
+        "  URL.revokeObjectURL(u1);URL.revokeObjectURL(u2);URL.revokeObjectURL(u3);"
+        "  let fetchFailed=false;try{await fetch(u1);}catch(e){fetchFailed=true;}"
+        "  if(!fetchFailed)throw Error('revoked blob still fetchable');"
+        "  globalThis.blobDone=true;"
+        "})().catch(e=>{globalThis.blobErr=String(e);});";
+    JSValue res=evaluate(s,test_js);JS_FreeValue(s->context,res);
+    for(unsigned n=0;n<30;++n){OK(aster_pump(a,64,NULL));OK(aster_script_checkpoint(s));}
+    JSValue err=evaluate(s,"globalThis.blobErr");
+    if(!JS_IsNull(err)){
+        const char *es=JS_ToCString(s->context,err);
+        fprintf(stderr,"blob test error: %s\n",es?es:"?");
+        JS_FreeCString(s->context,es);
+    }
+    CHECK(JS_IsNull(err));JS_FreeValue(s->context,err);
+    JSValue done=evaluate(s,"globalThis.blobDone");
+    CHECK(JS_ToBool(s->context,done));JS_FreeValue(s->context,done);
+    close_instance(a,&m);
+}
+int main(void){data_bodies();data_script_lifecycle();fault_test();params_fault_test();lifetime();blob_url_lifecycle();return 0;}

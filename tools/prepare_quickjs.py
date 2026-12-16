@@ -267,6 +267,40 @@ JSValue aster_qjs_module_request(JSContext *ctx, JSValueConst value, unsigned in
     return JS_AtomToValue(ctx, m->req_module_entries[index].module_name);
 }
 
+JSValue aster_qjs_module_request_attributes(JSContext *ctx, JSValueConst value, unsigned index)
+{
+    int count = aster_qjs_module_request_count(value);
+    if (count < 0 || index >= (unsigned)count)
+        return JS_ThrowRangeError(ctx, "module request index");
+    JSModuleDef *m = JS_VALUE_GET_PTR(value);
+    return JS_DupValue(ctx, m->req_module_entries[index].attributes);
+}
+
+static int aster_json_module_init(JSContext *ctx, JSModuleDef *m)
+{
+    JSValue val = JS_GetModulePrivateValue(ctx, m);
+    if (JS_SetModuleExport(ctx, m, "default", val) < 0)
+        return -1;
+    JS_SetModulePrivateValue(ctx, m, JS_UNDEFINED);
+    return 0;
+}
+
+JSValue aster_qjs_new_json_module(JSContext *ctx, const char *name, JSValue val)
+{
+    JSModuleDef *m = JS_NewCModule(ctx, name, aster_json_module_init);
+    if (!m) {
+        JS_FreeValue(ctx, val);
+        return JS_EXCEPTION;
+    }
+    if (JS_AddModuleExport(ctx, m, "default") < 0) {
+        JS_FreeValue(ctx, val);
+        return JS_EXCEPTION;
+    }
+    JS_SetModulePrivateValue(ctx, m, val);
+    m->resolved = TRUE;
+    return JS_DupValue(ctx, JS_MKPTR(JS_TAG_MODULE, m));
+}
+
 int aster_qjs_module_bind(JSValueConst value, unsigned index, JSValueConst dependency)
 {
     int count = aster_qjs_module_request_count(value);

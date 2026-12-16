@@ -167,6 +167,29 @@ void css_web_effect_seek(CssWebEffect *effect, uint64_t now, double ns)
         link_effect(effect);
     invalidate(effect);
 }
+void css_web_effect_set_start_time(CssWebEffect *effect, uint64_t now, double start_ns, bool clear)
+{
+    if (clear) {
+        if (!effect->idle) {
+            double time = css_web_effect_time(effect, now);
+            effect->clock.running = false;
+            if (!isnan(time))
+                css_web_effect_seek(effect, now, time);
+        }
+        return;
+    }
+    effect->clock.running = true;
+    if (effect->rate != 0) {
+        double current = ((double)now - start_ns) * effect->rate;
+        css_web_effect_seek(effect, now, current);
+    } else {
+        effect->clock.anchor_ns = start_ns > 0 ? (uint64_t)start_ns : 0;
+        effect->idle = false;
+        if (effect->replace_state != CSS_WEB_REPLACE_REMOVED)
+            link_effect(effect);
+        invalidate(effect);
+    }
+}
 void css_web_effect_play(CssWebEffect *effect, uint64_t now)
 {
     double time = css_web_effect_time(effect, now), end = css_web_effect_end(effect);

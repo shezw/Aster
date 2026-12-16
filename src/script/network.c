@@ -71,7 +71,10 @@ int script_network_init(AsterScript *s)
     if(own(ctx,native,"fetch",JS_NewCFunction(ctx,script_fetch_access,"fetchNative",6))<0 ||
        own(ctx,native,"encode",JS_NewCFunctionMagic(ctx,codec,"encode",1,JS_CFUNC_generic_magic,0))<0 ||
        own(ctx,native,"decode",JS_NewCFunctionMagic(ctx,codec,"decode",1,JS_CFUNC_generic_magic,1))<0 ||
-       own(ctx,native,"base",JS_NewCFunction(ctx,base_url,"base",0))<0)goto done;
+       own(ctx,native,"base",JS_NewCFunction(ctx,base_url,"base",0))<0 ||
+       own(ctx,native,"blobCreate",JS_NewCFunction(ctx,script_blob_url_register,"blobCreate",4))<0 ||
+       own(ctx,native,"blobRevoke",JS_NewCFunction(ctx,script_blob_url_revoke,"blobRevoke",1))<0 ||
+       own(ctx,native,"blobRead",JS_NewCFunction(ctx,script_blob_url_read,"blobRead",1))<0)goto done;
     if(script_form_data_native(s,native)<0)goto done;
     st=install(s,network_base_bytecode,sizeof(network_base_bytecode),native);
     if(st==0)st=install(s,form_data_bytecode,sizeof(form_data_bytecode),native);

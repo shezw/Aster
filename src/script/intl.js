@@ -3,7 +3,8 @@
 /* ECMA-402's observable JS conversions and property descriptors. The hidden
  * handle owns the native ICU formatter; formatting does not re-read options. */
 ((canonicalTag, matchLocale, currencyDigits, timeZone, createFormatter, formatValue, preferred, localeSettings,
-  createCollator, bindCompare, registerCollator, collatorOptions, registerListFormat, formatList, listOptions, registerLocale, localeTag) => {
+  createCollator, bindCompare, registerCollator, collatorOptions, registerListFormat, formatList, listOptions, registerLocale, localeTag,
+  pluralSelect, pluralKeywords, formatRelativeTime) => {
     'use strict';
     const define = Object.defineProperty, create = Object.create;
     const floor = Math.floor, max = Math.max, min = Math.min, now = Date.now;
@@ -544,6 +545,104 @@
     }}).supportedLocalesOf);
     tag(segProto, 'Intl.Segmenter');
     property(intl, 'Segmenter', Segmenter);
+
+    const pluralSlots = new WeakMap();
+    function PluralRules(locales, options) {
+        if (!new.target) throw new TypeError('Intl.PluralRules requires new');
+        const list = localeList(locales);
+        if (options === null) throw new TypeError('Invalid options');
+        const o = options === undefined ? create(null) : Object(options);
+        option(o, 'localeMatcher', matcher, 'best fit');
+        const type = option(o, 'type', ['cardinal', 'ordinal'], 'cardinal');
+        const minInt = digits(o.minimumIntegerDigits, 1, 21, 1);
+        const minFrac = o.minimumFractionDigits === undefined ? 0 : digits(o.minimumFractionDigits, 0, 20, 0);
+        const maxFrac = o.maximumFractionDigits === undefined ? max(minFrac, 3) : digits(o.maximumFractionDigits, minFrac, 20, 3);
+        const resolved = choose(list, 0);
+        pluralSlots.set(this, {
+            locale: resolved.id, type,
+            minimumIntegerDigits: minInt,
+            minimumFractionDigits: minFrac,
+            maximumFractionDigits: maxFrac
+        });
+    }
+    property(PluralRules.prototype, 'select', ({select(value) {
+        const st = pluralSlots.get(this);
+        if (!st) throw new TypeError('Invalid Intl.PluralRules receiver');
+        return pluralSelect(st.locale, st.type === 'ordinal', +value);
+    }}).select);
+    property(PluralRules.prototype, 'resolvedOptions', ({resolvedOptions() {
+        const st = pluralSlots.get(this);
+        if (!st) throw new TypeError('Invalid Intl.PluralRules receiver');
+        return {
+            locale: st.locale, type: st.type,
+            minimumIntegerDigits: st.minimumIntegerDigits,
+            minimumFractionDigits: st.minimumFractionDigits,
+            maximumFractionDigits: st.maximumFractionDigits,
+            pluralCategories: pluralKeywords(st.locale, st.type === 'ordinal')
+        };
+    }}).resolvedOptions);
+    property(PluralRules, 'supportedLocalesOf', ({supportedLocalesOf(locales) {
+        return supported(locales, arguments[1], 0);
+    }}).supportedLocalesOf);
+    tag(PluralRules.prototype, 'Intl.PluralRules');
+    property(intl, 'PluralRules', PluralRules);
+
+    const relSlots = new WeakMap();
+    const relStyles = ['long', 'short', 'narrow'];
+    const relUnits = {
+        year: 0, years: 0, quarter: 1, quarters: 1, month: 2, months: 2,
+        week: 3, weeks: 3, day: 4, days: 4, hour: 5, hours: 5,
+        minute: 6, minutes: 6, second: 7, seconds: 7
+    };
+    const relSingular = ['year', 'quarter', 'month', 'week', 'day', 'hour', 'minute', 'second'];
+    function RelativeTimeFormat(locales, options) {
+        if (!new.target) throw new TypeError('Intl.RelativeTimeFormat requires new');
+        const list = localeList(locales);
+        if (options === null) throw new TypeError('Invalid options');
+        const o = options === undefined ? create(null) : Object(options);
+        option(o, 'localeMatcher', matcher, 'best fit');
+        const style = option(o, 'style', relStyles, 'long');
+        const numeric = option(o, 'numeric', ['always', 'auto'], 'always');
+        const resolved = choose(list, 0);
+        relSlots.set(this, { locale: resolved.id, style, numeric, styleId: relStyles.indexOf(style) });
+    }
+    property(RelativeTimeFormat.prototype, 'format', ({format(value, unit) {
+        const st = relSlots.get(this);
+        if (!st) throw new TypeError('Invalid Intl.RelativeTimeFormat receiver');
+        const n = +value;
+        if (!Number.isFinite(n)) throw new RangeError('Value must be finite');
+        const u = `${unit}`;
+        if (!Object.hasOwn(relUnits, u)) throw new RangeError('Invalid unit: ' + u);
+        return formatRelativeTime(st.locale, st.styleId, st.numeric === 'auto' ? 1 : 0, n, relUnits[u]);
+    }}).format);
+    property(RelativeTimeFormat.prototype, 'formatToParts', ({formatToParts(value, unit) {
+        const st = relSlots.get(this);
+        if (!st) throw new TypeError('Invalid Intl.RelativeTimeFormat receiver');
+        const n = +value;
+        if (!Number.isFinite(n)) throw new RangeError('Value must be finite');
+        const u = `${unit}`;
+        if (!Object.hasOwn(relUnits, u)) throw new RangeError('Invalid unit: ' + u);
+        const text = formatRelativeTime(st.locale, st.styleId, st.numeric === 'auto' ? 1 : 0, n, relUnits[u]);
+        const unitName = relSingular[relUnits[u]];
+        const m = /\d+/.exec(text);
+        if (!m) return [{ type: 'literal', value: text }];
+        const parts = [];
+        if (m.index > 0) parts.push({ type: 'literal', value: text.slice(0, m.index) });
+        parts.push({ type: 'integer', value: m[0], unit: unitName });
+        if (m.index + m[0].length < text.length) parts.push({ type: 'literal', value: text.slice(m.index + m[0].length) });
+        return parts;
+    }}).formatToParts);
+    property(RelativeTimeFormat.prototype, 'resolvedOptions', ({resolvedOptions() {
+        const st = relSlots.get(this);
+        if (!st) throw new TypeError('Invalid Intl.RelativeTimeFormat receiver');
+        return { locale: st.locale, style: st.style, numeric: st.numeric, numberingSystem: 'latn' };
+    }}).resolvedOptions);
+    property(RelativeTimeFormat, 'supportedLocalesOf', ({supportedLocalesOf(locales) {
+        return supported(locales, arguments[1], 0);
+    }}).supportedLocalesOf);
+    tag(RelativeTimeFormat.prototype, 'Intl.RelativeTimeFormat');
+    property(intl, 'RelativeTimeFormat', RelativeTimeFormat);
+
     property(intl,'Locale',registerLocale());
     property(intl,'getCanonicalLocales',({getCanonicalLocales(locales){return localeList(locales);}}).getCanonicalLocales);
     const NF=intl.NumberFormat;

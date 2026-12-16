@@ -135,12 +135,21 @@ if(NOT CMAKE_CROSSCOMPILING)
     "${aster_root}/tests/accel_toolchain_test.py"
     "${CMAKE_CURRENT_BINARY_DIR}" "$<TARGET_FILE:aster_pbt_natv_test>" "${aster_root}")
 endif()
+option(ASTER_DESKTOP_JSC_EVAL "Build optional macOS JavaScriptCore desktop engine evaluation target (desktop-only)" OFF)
+if(ASTER_DESKTOP_JSC_EVAL AND APPLE AND NOT MCU_OPTIMIZE AND NOT CMAKE_CROSSCOMPILING)
+  find_library(ASTER_JSC_FRAMEWORK JavaScriptCore REQUIRED)
+  add_executable(aster_desktop_jsc_eval "${aster_root}/tests/desktop_jsc_eval.c")
+  target_link_libraries(aster_desktop_jsc_eval PRIVATE aster_pbt_natv aster_quickjs aster_posix "${ASTER_JSC_FRAMEWORK}")
+  target_include_directories(aster_desktop_jsc_eval PRIVATE "${aster_root}/include" "${aster_root}/src/script" "${aster_root}/src/core")
+  target_include_directories(aster_desktop_jsc_eval SYSTEM PRIVATE "${aster_quickjs_source}")
+  target_compile_options(aster_desktop_jsc_eval PRIVATE -Wall -Wextra -Werror)
+endif()
 
 add_library(aster_script STATIC "${aster_root}/src/script/encoding.c" "${aster_root}/src/script/base64.c" "${aster_root}/src/script/link.c"
   "${aster_root}/src/script/runtime.c"
   "${aster_root}/src/script/custom_elements.c" "${aster_root}/src/script/observer.c" "${aster_root}/src/script/wrapper.c" "${aster_root}/src/script/dom.c" "${aster_root}/src/script/node_mutation.c" "${aster_root}/src/script/shadow_tree.c" "${aster_root}/src/script/dialog.c"
   "${aster_root}/src/script/tasks.c" "${aster_root}/src/script/frames.c" "${aster_root}/src/script/web_animations.c" "${aster_root}/src/script/web_effect_binding.c" "${aster_root}/src/script/resize_observer.c" "${aster_root}/src/script/intersection_observer.c" "${aster_root}/src/script/font_set.c" "${aster_root}/src/script/font_binding.c" "${aster_root}/src/script/events.c" "${aster_root}/src/script/event_dispatch.c" "${aster_root}/src/script/event_data.c" "${aster_root}/src/script/input.c" "${aster_root}/src/script/controls.c" "${aster_root}/src/script/select.c" "${aster_root}/src/script/named.c" "${aster_root}/src/script/attributes.c" "${aster_root}/src/script/modules.c"
-  "${aster_root}/src/script/dataset.c" "${aster_root}/src/script/module_graph.c" "${aster_root}/src/script/import_map.c" "${aster_root}/src/script/module_integrity.c" "${aster_root}/src/script/image.c" "${aster_root}/src/script/loading.c" "${aster_root}/src/script/namespace.c" "${aster_root}/src/script/geometry.c" "${aster_root}/src/script/caret_position.c" "${aster_root}/src/script/scroll.c" "${aster_root}/src/script/documents.c" "${aster_root}/src/script/editor_commands.c" "${aster_root}/src/script/window.c" "${aster_root}/src/script/navigator_plugins.c" "${aster_root}/src/script/ui.c" "${aster_root}/src/script/slot.c" "${aster_root}/src/script/media_apis.c")
+  "${aster_root}/src/script/dataset.c" "${aster_root}/src/script/module_graph.c" "${aster_root}/src/script/import_map.c" "${aster_root}/src/script/module_integrity.c" "${aster_root}/src/script/crypto.c" "${aster_root}/src/script/image.c" "${aster_root}/src/script/loading.c" "${aster_root}/src/script/namespace.c" "${aster_root}/src/script/geometry.c" "${aster_root}/src/script/caret_position.c" "${aster_root}/src/script/scroll.c" "${aster_root}/src/script/documents.c" "${aster_root}/src/script/editor_commands.c" "${aster_root}/src/script/window.c" "${aster_root}/src/script/navigator_plugins.c" "${aster_root}/src/script/ui.c" "${aster_root}/src/script/slot.c" "${aster_root}/src/script/media_apis.c")
 
 include("${CMAKE_CURRENT_LIST_DIR}/builtins.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/intl.cmake")
@@ -172,11 +181,27 @@ target_link_libraries(aster_module_engine_test PRIVATE aster_script aster_quickj
 target_include_directories(aster_module_engine_test PRIVATE "${aster_root}/src/script" "${aster_root}/src/dom" "${aster_root}/src/html" "${aster_root}/src/core")
 target_compile_options(aster_module_engine_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_test(NAME aster_module_engine COMMAND aster_module_engine_test)
+add_executable(aster_modern_js_runtime_test "${aster_root}/tests/modern_js_runtime_test.c")
+target_link_libraries(aster_modern_js_runtime_test PRIVATE aster_script aster_quickjs aster_posix)
+target_include_directories(aster_modern_js_runtime_test PRIVATE "${aster_root}/src/script" "${aster_root}/src/dom" "${aster_root}/src/html" "${aster_root}/src/core")
+target_compile_options(aster_modern_js_runtime_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+add_test(NAME aster_modern_js_runtime COMMAND aster_modern_js_runtime_test)
 add_executable(aster_import_map_memory_test "${aster_root}/tests/import_map_memory_test.c")
 target_link_libraries(aster_import_map_memory_test PRIVATE aster_script aster_quickjs aster_posix)
 target_include_directories(aster_import_map_memory_test PRIVATE "${aster_root}/src/script" "${aster_root}/src/dom" "${aster_html}" "${aster_root}/src/core")
 add_test(NAME aster_import_map_memory COMMAND aster_import_map_memory_test)
 add_test(NAME aster_import_map_packages COMMAND "${Python3_EXECUTABLE}" "${aster_root}/tests/import_map_modules.py"
+  "$<TARGET_FILE:aster_document>" "$<IF:$<TARGET_EXISTS:aster_tls_tfpsacrypto>,ON,OFF>")
+add_executable(aster_crypto_digest_test "${aster_root}/tests/crypto_digest_test.c")
+target_link_libraries(aster_crypto_digest_test PRIVATE aster_script aster_quickjs aster_posix)
+target_include_directories(aster_crypto_digest_test PRIVATE "${aster_root}/src/script" "${aster_root}/src/dom" "${aster_html}" "${aster_root}/src/core")
+target_compile_options(aster_crypto_digest_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+set_target_properties(aster_crypto_digest_test PROPERTIES C_EXTENSIONS OFF)
+if(TARGET aster_tls_tfpsacrypto)
+  target_compile_definitions(aster_crypto_digest_test PRIVATE ASTER_TEST_DIGEST=1)
+endif()
+add_test(NAME aster_crypto_digest_native COMMAND aster_crypto_digest_test)
+add_test(NAME aster_subtle_digest_web COMMAND "${Python3_EXECUTABLE}" "${aster_root}/tests/modern_web/subtle_digest.py"
   "$<TARGET_FILE:aster_document>" "$<IF:$<TARGET_EXISTS:aster_tls_tfpsacrypto>,ON,OFF>")
 set(import_map_cache "${ASTER_DEPENDENCY_CACHE}/wpt-import-maps")
 set(import_vector_manifest "${aster_root}/tests/import-maps-vectors-corpus.json")

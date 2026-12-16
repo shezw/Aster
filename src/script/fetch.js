@@ -54,6 +54,30 @@
         }catch(error){return rejected(error);}
         const config=state(request),signal=config.signal;
         if(abort.state(signal).aborted)return rejected(abort.state(signal).reason);
+        if(config.url.startsWith('blob:')){
+            if(config.method!=='GET'&&config.method!=='HEAD')return rejected(new TypeError('Failed to fetch blob URL'));
+            const entry=native.blobRead(config.url);
+            if(!entry)return rejected(new TypeError('Failed to fetch blob URL'));
+            const bytes=new Uint8(entry[0]);
+            const list=[['content-length',String(bytes.length)]];
+            if(entry[1])list.push(['content-type',entry[1]]);
+            const headers=guardedHeaders(list,'immutable');
+            const noBody=config.method==='HEAD';
+            if(observer){
+                setTimeout(()=>{
+                    if(abort.state(signal).aborted){observer.error(abort.state(signal).reason);return;}
+                    observer.headers(200,'OK',config.url,headers);
+                    observer.done(noBody?new Uint8(0).buffer:bytes.buffer);
+                },0);
+                return;
+            }
+            const bodyPromise=noBody?null:PromiseClass.resolve(bytes);
+            const response=makeResponse({status:200,statusText:'OK',headers,url:config.url,redirected:false,type:'basic'},bodyPromise,signal);
+            return PromiseClass.resolve().then(()=>{
+                if(abort.state(signal).aborted)throw abort.state(signal).reason;
+                return response;
+            });
+        }
         if(config.mode==='same-origin'&&origin(config.url)!==origin(resolve(native.base())))return rejected(new TypeError('Cross-origin request blocked'));
         function start(resolveFetch,rejectFetch){
             let id=null,finished=false,headersDone=false,redirects=0,url=config.url,body=config.bytes;

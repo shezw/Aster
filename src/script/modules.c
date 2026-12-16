@@ -162,8 +162,29 @@ static AsterStatus resource_path(AsterScript *s,const char *base,const char *req
     return ASTER_OK;
 }
 
+static bool blob_url_view(AsterStringView src,AsterStringView *trimmed)
+{
+    while(src.length && html_space((unsigned char)src.data[0])){++src.data;--src.length;}
+    while(src.length && html_space((unsigned char)src.data[src.length-1]))--src.length;
+    if(src.length>=5 &&
+       html_lower((unsigned char)src.data[0])=='b' &&
+       html_lower((unsigned char)src.data[1])=='l' &&
+       html_lower((unsigned char)src.data[2])=='o' &&
+       html_lower((unsigned char)src.data[3])=='b' &&
+       src.data[4]==':'){
+        *trimmed=src;
+        return true;
+    }
+    return false;
+}
 AsterStatus script_element_url(AsterScript *s,const char *base,const char *base_override,AsterStringView src,HtmlBuffer *out)
 {
+    AsterStringView blob={0};
+    if(blob_url_view(src,&blob)){
+        if(!html_buffer_append(s->owner,out,"blob:",5) ||
+           !html_buffer_append(s->owner,out,blob.data+5,blob.length-5))return ASTER_NOMEM;
+        return ASTER_OK;
+    }
     AsterStatus st=web_data_url_name(s->owner,src,out);
     if(st!=ASTER_NOT_FOUND)return st;
     HtmlBuffer resolved={0};
@@ -177,7 +198,7 @@ AsterStatus script_module_url(AsterScript *s,const char *base,const char *reques
     if(!request)return ASTER_INVALID;
     HtmlBuffer url={0};
     AsterStatus st=script_import_url(s,base,(AsterStringView){request,strlen(request)},&url);
-    if(st==ASTER_OK && !strncmp(html_string(&url),"data:",5)){
+    if(st==ASTER_OK && (!strncmp(html_string(&url),"data:",5) || !strncmp(html_string(&url),"blob:",5))){
         *out=url;
         return ASTER_OK;
     }
@@ -195,19 +216,81 @@ static char *normalize(JSContext *ctx,const char *base,const char *name,void *op
     } else script_status(ctx,status);
     html_buffer_free(s->owner,&path); return result;
 }
+static bool ascii_ci_equal(AsterStringView value,const char *name)
+{
+    size_t len=strlen(name);
+    if(value.length!=len)return false;
+    for(size_t i=0;i<len;++i)if(html_lower((unsigned char)value.data[i])!=(unsigned char)name[i])return false;
+    return true;
+}
+bool script_json_mime(AsterStringView type)
+{
+    if(!type.data || !type.length)return false;
+    if(ascii_ci_equal(type,"application/json") || ascii_ci_equal(type,"text/json"))return true;
+    const char *slash=memchr(type.data,'/',type.length);
+    if(!slash || slash==type.data)return false;
+    size_t sub_len=type.length-(size_t)(slash-type.data)-1;
+    if(sub_len<6)return false;
+    AsterStringView suffix={type.data+type.length-5,5};
+    return ascii_ci_equal(suffix,"+json");
+}
+int script_parse_module_type(JSContext *ctx,JSValueConst attributes)
+{
+    if(JS_IsUndefined(attributes))return SCRIPT_MODULE_JS;
+    JSPropertyEnum *properties=NULL;uint32_t count=0;
+    if(JS_GetOwnPropertyNames(ctx,&properties,&count,attributes,JS_GPN_ENUM_ONLY|JS_GPN_STRING_MASK)<0)return -1;
+    bool has_type=false;
+    int result=SCRIPT_MODULE_JS;
+    for(uint32_t i=0;i<count;++i){
+        size_t len=0;const char *key=JS_AtomToCStringLen(ctx,&len,properties[i].atom);
+        if(!key){result=-1;break;}
+        if(len==4 && !memcmp(key,"type",4))has_type=true;
+        else{JS_ThrowTypeError(ctx,"Unsupported import attribute '%s'",key);result=-1;}
+        JS_FreeCString(ctx,key);
+        if(result<0)break;
+    }
+    JS_FreePropertyEnum(ctx,properties,count);
+    if(result<0 || !has_type)return result;
+    JSValue val=JS_GetPropertyStr(ctx,attributes,"type");
+    if(JS_IsException(val))return -1;
+    if(!JS_IsString(val)){
+        JS_FreeValue(ctx,val);
+        JS_ThrowTypeError(ctx,"Import attribute 'type' must be a string");
+        return -1;
+    }
+    size_t vlen=0;const char *type=JS_ToCStringLen(ctx,&vlen,val);
+    JS_FreeValue(ctx,val);
+    if(!type)return -1;
+    if(vlen==4 && !memcmp(type,"json",4))result=SCRIPT_MODULE_JSON;
+    else{JS_ThrowTypeError(ctx,"Unsupported module type '%s'",type);result=-1;}
+    JS_FreeCString(ctx,type);
+    return result;
+}
 static int check_attributes(JSContext *ctx,void *opaque,JSValueConst attributes)
 {
     (void)opaque;
     if (JS_IsUndefined(attributes)) return 0;
     JSPropertyEnum *properties=NULL; uint32_t count=0;
     if (JS_GetOwnPropertyNames(ctx,&properties,&count,attributes,JS_GPN_ENUM_ONLY|JS_GPN_STRING_MASK)<0) return -1;
+    int ret=0;
+    for(uint32_t i=0;i<count;++i){
+        size_t len=0;const char *key=JS_AtomToCStringLen(ctx,&len,properties[i].atom);
+        if(!key){ret=-1;break;}
+        if(!(len==4 && !memcmp(key,"type",4))){
+            JS_ThrowTypeError(ctx,"Unsupported import attribute '%s'",key);
+            ret=-1;
+        }
+        JS_FreeCString(ctx,key);
+        if(ret<0)break;
+    }
     JS_FreePropertyEnum(ctx,properties,count);
-    if (!count) return 0;
-    JS_ThrowTypeError(ctx,"Only JavaScript modules without import attributes are enabled"); return -1;
+    return ret;
 }
 static JSModuleDef *load(JSContext *ctx,const char *name,void *opaque,JSValueConst attributes)
 {
-    (void)ctx;(void)attributes;return script_module_cached(opaque,name);
+    int type=script_parse_module_type(ctx,attributes);
+    if(type<0)return NULL;
+    return script_module_cached_typed(opaque,name,(ScriptModuleType)type);
 }
 void script_modules_init(AsterScript *s)
 {

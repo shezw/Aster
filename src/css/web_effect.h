@@ -41,6 +41,7 @@ bool css_web_effect_finished(const CssWebEffect *, uint64_t now);
 void css_web_effect_play(CssWebEffect *, uint64_t now);
 void css_web_effect_pause(CssWebEffect *, uint64_t now);
 void css_web_effect_seek(CssWebEffect *, uint64_t now, double ns);
+void css_web_effect_set_start_time(CssWebEffect *, uint64_t now, double start_ns, bool clear);
 void css_web_effect_rate(CssWebEffect *, uint64_t now, double rate);
 void css_web_effect_cancel(CssWebEffect *);
 void css_web_effect_remove(CssWebEffect *);

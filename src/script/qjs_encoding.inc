@@ -26,6 +26,47 @@ int aster_qjs_encoding_bytes(JSValueConst value, int uint8_only, uint8_t **bytes
     return 0;
 }
 
+int aster_qjs_buffer_source(JSValueConst value, const uint8_t **bytes, size_t *length)
+{
+    if (!JS_IsObject(value)) return -1;
+    JSObject *obj = JS_VALUE_GET_OBJ(value);
+    JSArrayBuffer *buffer;
+    size_t offset = 0, count;
+    if (obj->class_id == JS_CLASS_ARRAY_BUFFER) {
+        buffer = obj->u.array_buffer;
+        count = buffer->byte_length;
+    } else if (obj->class_id >= JS_CLASS_UINT8C_ARRAY && obj->class_id <= JS_CLASS_DATAVIEW) {
+        JSTypedArray *view = obj->u.typed_array;
+        buffer = view->buffer->u.array_buffer;
+        offset = view->offset;
+        count = view->length;
+    } else {
+        return -1;
+    }
+    if (buffer->shared || buffer->max_byte_length >= 0) return -1;
+    if (buffer->detached) {
+        *length = 0;
+        *bytes = NULL;
+        return 0;
+    }
+    if (offset > buffer->byte_length || count > buffer->byte_length - offset) return -1;
+    *length = count;
+    *bytes = count ? buffer->data + offset : NULL;
+    return 0;
+}
+
+JSValue aster_qjs_own_string_name(JSContext *ctx, JSValueConst value)
+{
+    if (!JS_IsObject(value)) return JS_UNDEFINED;
+    JSObject *obj = JS_VALUE_GET_OBJ(value);
+    if (obj->is_exotic || obj->class_id != JS_CLASS_OBJECT) return JS_UNDEFINED;
+    JSProperty *prop;
+    JSShapeProperty *sp = find_own_property(&prop, obj, JS_ATOM_name);
+    if (!sp || (sp->flags & JS_PROP_TMASK) || !JS_IsString(prop->u.value))
+        return JS_UNDEFINED;
+    return JS_DupValue(ctx, prop->u.value);
+}
+
 enum { ASTER_ENCODING_PENDING = 0x110000, ASTER_ENCODING_ERROR };
 
 static uint32_t aster_decode_utf8(AsterDecodeState *s, uint8_t byte, int *consumed)

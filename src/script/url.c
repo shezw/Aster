@@ -1,6 +1,211 @@
 /* Aster | Web IDL bindings for standalone URL objects | 2026-11-25
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "url_internal.h"
+#include <stdio.h>
+
+struct ScriptBlobUrl {
+    struct ScriptBlobUrl *next;
+    char *url;
+    char *type;
+    unsigned char *data;
+    size_t length;
+};
+
+static size_t blob_url_limit(const Aster *a)
+{
+    return (!MCU_OPTIMIZE && a->config.memory_limit == SIZE_MAX) ? 8192u : 256u;
+}
+
+static void free_blob_entry(Aster *a, struct ScriptBlobUrl *e)
+{
+    if (!e) return;
+    aster_free(a, e->url);
+    aster_free(a, e->type);
+    aster_free(a, e->data);
+    aster_free(a, e);
+}
+
+void script_blob_urls_destroy(AsterScript *s)
+{
+    if (!s) return;
+    while (s->blob_urls) {
+        struct ScriptBlobUrl *e = s->blob_urls;
+        s->blob_urls = e->next;
+        free_blob_entry(s->owner, e);
+    }
+    s->blob_url_count = 0;
+}
+
+static size_t blob_base_len(const char *url)
+{
+    const char *hash = strchr(url, '#');
+    return hash ? (size_t)(hash - url) : strlen(url);
+}
+
+AsterStatus script_blob_url_lookup(AsterScript *s, const char *url, const unsigned char **data,
+                                   size_t *length, AsterStringView *type)
+{
+    if (!s || !url || strncmp(url, "blob:", 5))
+        return ASTER_NOT_FOUND;
+    size_t n = blob_base_len(url);
+    for (struct ScriptBlobUrl *e = s->blob_urls; e; e = e->next) {
+        if (strlen(e->url) == n && !memcmp(e->url, url, n)) {
+            if (data) *data = e->data;
+            if (length) *length = e->length;
+            if (type) *type = (AsterStringView){e->type ? e->type : "", e->type ? strlen(e->type) : 0};
+            return ASTER_OK;
+        }
+    }
+    return ASTER_NOT_FOUND;
+}
+
+static void format_blob_uuid(AsterScript *s, char out[37])
+{
+    uint8_t b[16];
+    Aster *a = s->owner;
+    if (a->config.platform.random_bytes &&
+        a->config.platform.random_bytes(a->config.platform.context, b, sizeof(b)) == ASTER_OK) {
+        b[6] = (uint8_t)((b[6] & 0x0fu) | 0x40u);
+        b[8] = (uint8_t)((b[8] & 0x3fu) | 0x80u);
+    } else {
+        uint64_t hi = ++s->blob_serial ^ (s->time_origin * UINT64_C(6364136223846793005));
+        uint64_t lo = (s->blob_serial * UINT64_C(1442695040888963407)) ^ UINT64_C(0x9e3779b97f4a7c15);
+        for (int i = 0; i < 8; ++i) {
+            b[i] = (uint8_t)(hi >> (i * 8));
+            b[8 + i] = (uint8_t)(lo >> (i * 8));
+        }
+        b[6] = (uint8_t)((b[6] & 0x0fu) | 0x40u);
+        b[8] = (uint8_t)((b[8] & 0x3fu) | 0x80u);
+    }
+    snprintf(out, 37,
+             "%02x%02x%02x%02x-%02x%02x-%02x%02x-%02x%02x-%02x%02x%02x%02x%02x%02x",
+             b[0], b[1], b[2], b[3], b[4], b[5], b[6], b[7],
+             b[8], b[9], b[10], b[11], b[12], b[13], b[14], b[15]);
+}
+
+JSValue script_blob_url_register(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)self;
+    AsterScript *s = script_context(ctx);
+    Aster *a = s->owner;
+    if (argc < 4)
+        return JS_ThrowTypeError(ctx, "Invalid blob registration");
+    if (s->blob_url_count >= blob_url_limit(a))
+        return script_status(ctx, ASTER_LIMIT);
+    size_t buf_len = 0;
+    const unsigned char *buf = JS_GetArrayBuffer(ctx, &buf_len, argv[0]);
+    if (!buf && JS_HasException(ctx))
+        return JS_EXCEPTION;
+    uint32_t offset = 0, byte_len = 0;
+    if (JS_ToUint32(ctx, &offset, argv[1]) < 0 || JS_ToUint32(ctx, &byte_len, argv[2]) < 0)
+        return JS_EXCEPTION;
+    if ((size_t)offset > buf_len || (size_t)byte_len > buf_len - (size_t)offset)
+        return JS_ThrowRangeError(ctx, "Blob slice out of range");
+    size_t type_len = 0;
+    const char *type_str = JS_ToCStringLen(ctx, &type_len, argv[3]);
+    if (!type_str)
+        return JS_EXCEPTION;
+    HtmlBuffer origin = {0};
+    AsterStatus st = dom_location_read(s->document, LOC_ORIGIN, &origin);
+    const char *orig = (st == ASTER_OK && origin.length) ? html_string(&origin) : "null";
+    size_t orig_len = (st == ASTER_OK && origin.length) ? origin.length : 4;
+    char uuid[37];
+    format_blob_uuid(s, uuid);
+    size_t url_len = 5 + orig_len + 1 + 36;
+    struct ScriptBlobUrl *e = NULL;
+    if (st == ASTER_OK) {
+        e = aster_allocate(a, sizeof(*e));
+        if (!e) st = ASTER_NOMEM;
+    }
+    if (st == ASTER_OK) {
+        *e = (struct ScriptBlobUrl){0};
+        e->url = aster_allocate(a, url_len + 1);
+        e->type = aster_allocate(a, type_len + 1);
+        if (byte_len)
+            e->data = aster_allocate(a, byte_len);
+        if (!e->url || !e->type || (byte_len && !e->data))
+            st = ASTER_NOMEM;
+    }
+    if (st == ASTER_OK) {
+        memcpy(e->url, "blob:", 5);
+        memcpy(e->url + 5, orig, orig_len);
+        e->url[5 + orig_len] = '/';
+        memcpy(e->url + 5 + orig_len + 1, uuid, 37);
+        if (type_len) memcpy(e->type, type_str, type_len);
+        e->type[type_len] = 0;
+        if (byte_len) memcpy(e->data, buf + offset, byte_len);
+        e->length = byte_len;
+        e->next = s->blob_urls;
+        s->blob_urls = e;
+        ++s->blob_url_count;
+    } else {
+        free_blob_entry(a, e);
+        e = NULL;
+    }
+    html_buffer_free(a, &origin);
+    JS_FreeCString(ctx, type_str);
+    if (st != ASTER_OK)
+        return script_status(ctx, st);
+    return JS_NewStringLen(ctx, e->url, url_len);
+}
+
+JSValue script_blob_url_revoke(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)self;
+    if (!argc)
+        return JS_UNDEFINED;
+    AsterScript *s = script_context(ctx);
+    const char *url = JS_ToCString(ctx, argv[0]);
+    if (!url)
+        return JS_EXCEPTION;
+    if (!strncmp(url, "blob:", 5)) {
+        size_t n = blob_base_len(url);
+        struct ScriptBlobUrl **slot = &s->blob_urls;
+        while (*slot) {
+            struct ScriptBlobUrl *e = *slot;
+            if (strlen(e->url) == n && !memcmp(e->url, url, n)) {
+                *slot = e->next;
+                --s->blob_url_count;
+                free_blob_entry(s->owner, e);
+                break;
+            }
+            slot = &e->next;
+        }
+    }
+    JS_FreeCString(ctx, url);
+    return JS_UNDEFINED;
+}
+
+JSValue script_blob_url_read(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)self;
+    if (!argc)
+        return JS_NULL;
+    AsterScript *s = script_context(ctx);
+    const char *url = JS_ToCString(ctx, argv[0]);
+    if (!url)
+        return JS_EXCEPTION;
+    const unsigned char *data = NULL;
+    size_t length = 0;
+    AsterStringView type = {0};
+    AsterStatus st = script_blob_url_lookup(s, url, &data, &length, &type);
+    JS_FreeCString(ctx, url);
+    if (st != ASTER_OK)
+        return JS_NULL;
+    JSValue arr = JS_NewArray(ctx);
+    if (JS_IsException(arr))
+        return arr;
+    static const unsigned char empty_byte = 0;
+    JSValue ab = JS_NewArrayBufferCopy(ctx, length ? data : &empty_byte, length);
+    JSValue mt = JS_IsException(ab) ? JS_EXCEPTION : JS_NewStringLen(ctx, type.data, type.length);
+    if (JS_IsException(mt) ||
+        JS_SetPropertyUint32(ctx, arr, 0, ab) < 0 ||
+        JS_SetPropertyUint32(ctx, arr, 1, mt) < 0) {
+        JS_FreeValue(ctx, arr);
+        return JS_EXCEPTION;
+    }
+    return arr;
+}
 
 static JSClassID url_class;
 UrlObject *script_url_object(JSValueConst v){return JS_GetOpaque(v,url_class);}
