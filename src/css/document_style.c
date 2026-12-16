@@ -83,10 +83,10 @@ static const char ua_css_states[]=
     "box-shadow:inset 0 1px 0 light-dark(rgba(255,255,255,.22),rgba(255,255,255,.28))}"
     "input[type=submit i]:not(:disabled):hover{background-color:light-dark(#25555e,#82beca);border-color:light-dark(#25555e,#82beca)}"
     "input[type=submit i]:not(:disabled):active{background-color:light-dark(#1c434a,#5a9aa6);border-color:light-dark(#1c434a,#5a9aa6)}"
-    "input:not([type=checkbox i]):not([type=radio i]):not([type=submit i]):not([type=button i]):not([type=reset i]):not([type=range i]):not([type=file i]):not([type=image i]):not([type=color i]):focus,textarea:focus{background-color:light-dark(#fdfdfc,#1d2220);border-color:light-dark(#2f6973,#6eb0bc);outline:2px solid light-dark(rgba(47,105,115,.30),rgba(110,176,188,.35))}"
-    "select:focus{background-color:light-dark(#fdfdfc,#1d2220);border-color:light-dark(#2f6973,#6eb0bc);outline:2px solid light-dark(rgba(47,105,115,.30),rgba(110,176,188,.35))}"
+    "input:not([type=checkbox i],[type=radio i],[type=submit i],[type=button i],[type=reset i],[type=range i],[type=file i],[type=image i],[type=color i]):focus,textarea:focus{background-color:light-dark(#fdfdfc,#1d2220);border-color:light-dark(#2f6973,#6eb0bc);outline:2px solid light-dark(#2f6973,#6eb0bc)}"
+    "select:focus{background-color:light-dark(#fdfdfc,#1d2220);border-color:light-dark(#2f6973,#6eb0bc);outline:2px solid light-dark(#2f6973,#6eb0bc)}"
     "input:user-invalid,textarea:user-invalid,input[aria-invalid=true i],textarea[aria-invalid=true i]{background-color:light-dark(#fdfdfc,#0f1211);border-color:light-dark(#c63d30,#e06b5e)}"
-    "input:user-invalid:focus,textarea:user-invalid:focus,input[aria-invalid=true i]:focus,textarea[aria-invalid=true i]:focus{border-color:light-dark(#c63d30,#e06b5e);outline:2px solid light-dark(rgba(198,61,48,.30),rgba(224,107,94,.32))}"
+    "input:user-invalid:focus,textarea:user-invalid:focus,input[aria-invalid=true i]:focus,textarea[aria-invalid=true i]:focus{border-color:light-dark(#c63d30,#e06b5e);outline:2px solid light-dark(#c63d30,#e06b5e)}"
     "input[type=checkbox i],input[type=radio i]{box-sizing:border-box;width:16px;height:16px;padding:0;"
     "background-color:light-dark(#fdfdfc,#1d2220);border:1px solid light-dark(#b0b9b4,#525e59);border-radius:4px}"
     "input[type=radio i]{border-radius:50%}"
@@ -96,7 +96,7 @@ static const char ua_css_states[]=
     "input:disabled,select:disabled,textarea:disabled{opacity:.55;box-shadow:none}"
     "input[type=checkbox i]:disabled,input[type=radio i]:disabled{opacity:.45}"
     "input[type=checkbox i]:disabled:not(:checked):not(:indeterminate),input[type=radio i]:disabled:not(:checked){background-color:light-dark(#e9ecea,#0f1211);border-color:light-dark(#d7dcd8,#2f3633)}"
-    ":focus-visible{outline:2px solid light-dark(rgba(47,105,115,.30),rgba(110,176,188,.35))}"
+    ":focus-visible{outline:2px solid light-dark(#2f6973,#6eb0bc)}"
     "input[type=range i]{touch-action:pan-y;margin:2px;border:0;padding:0;background-color:transparent;color:light-dark(#2f6973,#6eb0bc);overflow:visible}"
     "input[type=range i]:hover{color:light-dark(#25555e,#82beca)}input[type=range i]:active{color:light-dark(#1c434a,#5a9aa6)}"
     "progress{display:inline-block;width:10em;height:1em;color:light-dark(#2f6973,#6eb0bc)}"
@@ -1964,8 +1964,8 @@ static bool paint_difference(CssDocumentStyle *d,NodeStyle *node,const CssComput
             continue;
         }
         if(i==CSS_OUTLINE_COLOR){
-            bool has_o=old->values[CSS_OUTLINE_STYLE].keyword>1 && old->values[CSS_OUTLINE_WIDTH].data.number>0;
-            bool has_no=next->values[CSS_OUTLINE_STYLE].keyword>1 && next->values[CSS_OUTLINE_WIDTH].data.number>0;
+            bool has_o=old->values[CSS_OUTLINE_STYLE].keyword>0 && old->values[CSS_OUTLINE_WIDTH].data.number>0;
+            bool has_no=next->values[CSS_OUTLINE_STYLE].keyword>0 && next->values[CSS_OUTLINE_WIDTH].data.number>0;
             if(!has_o && !has_no)continue;
             float oa_c[4],na_c[4];
             const float *oc=css_used_rgba(&old->values[i],oa_c),*nc=css_used_rgba(&next->values[i],na_c);

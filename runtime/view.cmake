@@ -826,6 +826,9 @@ foreach(backend cairo thorvg)
         "${aster_root}/tests/modern_web/constraint_feedback.py" "$<TARGET_FILE:aster_view_demo>" "${aster_text_fixtures}/app" "${backend}")
       add_test(NAME aster_placeholder_${backend} COMMAND "${Python3_EXECUTABLE}"
         "${aster_root}/tests/modern_web/placeholder.py" "$<TARGET_FILE:aster_view_demo>" "${aster_text_fixtures}/app" "${backend}")
+      add_test(NAME aster_input_focus_feedback_${backend} COMMAND "${Python3_EXECUTABLE}"
+        "${aster_root}/tests/modern_web/input_focus_feedback.py" "$<TARGET_FILE:aster_view_demo>" "${aster_text_fixtures}/app" "${backend}")
+      set_tests_properties(aster_input_focus_feedback_${backend} PROPERTIES LABELS "budget-8")
       add_test(NAME aster_number_edit_${backend} COMMAND "${Python3_EXECUTABLE}"
         "${aster_root}/tests/modern_web/number_edit.py" "$<TARGET_FILE:aster_view_demo>" "${aster_text_fixtures}/app" "${backend}")
       add_test(NAME aster_show_picker_wpt_${backend} COMMAND "${Python3_EXECUTABLE}"

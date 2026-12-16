@@ -439,8 +439,13 @@ AsterStatus view_control_paint(AsterView *v,uint32_t index,AsterDrawNode *parent
         AsterTextCaret caret;status=aster_text_caret(c->layout,(AsterTextPosition){view_control_byte(n,e->end,true),ASTER_TEXT_DOWNSTREAM},&caret);
         bool bind=true;
         AsterColor ink=sparse_ui_color(n,CSS_CARET_COLOR,&bind);
-        if(bind)ink=t->primary;
-        if(status==ASTER_OK)status=view_fill_rectangle(v,group,x+caret.x,y+caret.y,1.5,caret.height,ink,UINT32_MAX);
+        double caret_x=caret.x;
+        if(caret_x>=clip.x-0.5 && caret_x<=clip.x+clip.width+0.5){
+            if(caret_x+VIEW_CARET_WIDTH>clip.x+clip.width)
+                caret_x=fmax(clip.x,clip.x+clip.width-VIEW_CARET_WIDTH);
+            if(caret_x<clip.x)caret_x=clip.x;
+        }
+        if(status==ASTER_OK)status=view_fill_rectangle(v,group,x+caret_x,y+caret.y,VIEW_CARET_WIDTH,caret.height,ink,bind?index:UINT32_MAX);
     }
     return status;
 }
