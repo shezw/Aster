@@ -114,6 +114,15 @@ if(NOT CMAKE_CROSSCOMPILING)
     "${aster_root}/tests/accel_toolchain_test.py"
     "${CMAKE_CURRENT_BINARY_DIR}" "$<TARGET_FILE:aster_pbt_natv_test>" "${aster_root}")
 endif()
+option(ASTER_DESKTOP_JSC_EVAL "Build optional macOS JavaScriptCore desktop engine evaluation target (desktop-only)" OFF)
+if(ASTER_DESKTOP_JSC_EVAL AND APPLE AND NOT MCU_OPTIMIZE AND NOT CMAKE_CROSSCOMPILING)
+  find_library(ASTER_JSC_FRAMEWORK JavaScriptCore REQUIRED)
+  add_executable(aster_desktop_jsc_eval "${aster_root}/tests/desktop_jsc_eval.c")
+  target_link_libraries(aster_desktop_jsc_eval PRIVATE aster_pbt_natv aster_quickjs aster_posix "${ASTER_JSC_FRAMEWORK}")
+  target_include_directories(aster_desktop_jsc_eval PRIVATE "${aster_root}/include" "${aster_root}/src/script" "${aster_root}/src/core")
+  target_include_directories(aster_desktop_jsc_eval SYSTEM PRIVATE "${aster_quickjs_source}")
+  target_compile_options(aster_desktop_jsc_eval PRIVATE -Wall -Wextra -Werror)
+endif()
 
 add_library(aster_script STATIC "${aster_root}/src/script/encoding.c" "${aster_root}/src/script/base64.c" "${aster_root}/src/script/link.c"
   "${aster_root}/src/script/runtime.c"
