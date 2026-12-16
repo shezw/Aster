@@ -93,7 +93,9 @@ AsterStatus resource_prepare_referrer(Aster *a,const char *source,char **out)
     if(!host_size || host_size>RESOURCE_URL_LIMIT-scheme)return ASTER_INVALID;
     size_t tail=strcspn(end,"#");
     bool root=*end!='/';
-    if(tail>RESOURCE_URL_LIMIT-scheme-host_size || scheme+host_size+tail+root>RESOURCE_URL_LIMIT){tail=0;root=true;}
+    /* W3C Referrer Policy §8.3: strip URLs longer than 4096 bytes to origin. */
+    const size_t referrer_limit=4096u;
+    if(scheme+host_size>referrer_limit || tail>referrer_limit-scheme-host_size || scheme+host_size+tail+root>referrer_limit){tail=0;root=true;}
     char *input=aster_allocate(a,scheme+host_size+tail+root+1);
     if(!input)return ASTER_NOMEM;
     memcpy(input,source,scheme);memcpy(input+scheme,host,host_size);
