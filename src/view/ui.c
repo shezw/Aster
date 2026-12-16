@@ -71,6 +71,12 @@ static void release_notice(DomWidget *widget)
     aster_free(v->owner,notice);
 }
 
+AsterNode *view_ui_validation_control(const AsterView *v,const DomWidget *w)
+{
+    if(!v || !v->ui || !v->ui->validation || &v->ui->validation->widget!=w)return NULL;
+    return v->ui->validation->control;
+}
+
 AsterStatus view_validation_notice(void *context,AsterNode *control,bool *shown)
 {
     AsterView *v=context;

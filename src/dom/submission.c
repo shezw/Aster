@@ -197,7 +197,14 @@ AsterStatus dom_form_submit(AsterNode *form,AsterNode *button,bool direct,bool c
         status=aster_node_retain(button);
         if(status!=ASTER_OK){aster_node_release(form);return status;}
     }
-    bool valid=true,cancelled=false;
+    bool valid=true,cancelled=false,interacted=false;
+    for(AsterNode *n=NULL;(n=dom_form_next_control(form,n));){
+        if((dom_is(n,"input") || dom_is(n,"textarea") || dom_is(n,"select")) && !n->user_interacted){
+            n->user_interacted=true;
+            interacted=true;
+        }
+    }
+    if(interacted)dom_changed(d);
     form->firing_submission=true;
     if(!attribute(form,"novalidate")&&!(button&&attribute(button,"formnovalidate")))
         status=dom_check_validity(form,true,checkpoints,&valid);

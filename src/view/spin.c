@@ -42,6 +42,9 @@ static AsterStatus spin_style(AsterView *v,ViewNode *n,const CssComputed **style
 AsterStatus view_spin_width(AsterView *v,ViewNode *n,double *width)
 {
     *width=0;
+    bool readonly=false;
+    view_control_attr(n->node,"readonly",&readonly);
+    if(readonly || view_disabled(n->node))return ASTER_OK;
     const CssComputed *style;
     AsterStatus status=spin_style(v,n,&style);
     if(status==ASTER_NOT_FOUND)return ASTER_OK;
@@ -49,8 +52,31 @@ AsterStatus view_spin_width(AsterView *v,ViewNode *n,double *width)
     if(css_computed_keyword(style,CSS_DISPLAY,"none") || css_computed_keyword(style,CSS_APPEARANCE,"none"))
         return ASTER_OK;
     double used=css_computed_length(style,CSS_WIDTH,n->box.content_width,0);
-    *width=isnan(used)?26:fmax(0,used);
+    if(!isnan(used)){
+        *width=fmax(0,used);
+        return ASTER_OK;
+    }
+    double pw=n->box.content_width+n->box.padding[VIEW_LEFT]+n->box.padding[VIEW_RIGHT];
+    if(pw>0 && pw<72.0)
+        *width=fmin(26.0,fmin(floor(pw*0.45),fmax(16.0,floor(pw*0.36))));
+    else *width=26.0;
     return ASTER_OK;
+}
+
+/* The stepper is flush inside the inline-end padding box, so only the portion
+ * extending past inline-end padding (plus a small gap) intrudes into content. */
+double view_spin_text_inset(const ViewNode *n)
+{
+    if(!n || !n->control || n->control->spin_width<=0)return 0;
+    bool rtl=css_computed_keyword(n->style,CSS_DIRECTION,"rtl");
+    double end_pad=n->box.padding[rtl?VIEW_LEFT:VIEW_RIGHT];
+    double gap=fmin(end_pad,4.0);
+    double inset=fmax(0.0,n->control->spin_width+gap-end_pad);
+    if(n->box.content_width-inset<18.0 && gap>2.0){
+        gap=fmin(end_pad,2.0);
+        inset=fmax(0.0,n->control->spin_width+gap-end_pad);
+    }
+    return fmin(n->box.content_width,inset);
 }
 
 /* Coordinates in the same untransformed border box used for text and hits.

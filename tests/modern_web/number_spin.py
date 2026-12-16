@@ -93,26 +93,41 @@ def check(binary, fonts, backend, work):
     assert all(r[5] for s in stages.values() for r in s['events'])
 
     (work/'checkpoints.json').write_text(json.dumps(checkpoints))
+    idle_bg, hover_bg, pressed_bg, outline = (253,253,252), (233,236,234), (47,105,115), (215,220,216)
     for name,idx in checkpoints.items():
         raw = (frames/f'{idx}.argb').read_bytes()
         assert len(raw)==240*228*4
         def pixel(x,y):
             i=4*(y*240+x)
             return tuple(raw[i:i+3][::-1])
-        x,y = ((29,189) if name=='rtl' else (184,57) if name=='scrolled' else (184,13))
-        width=15;height=26
-        patch=[pixel(i,j) for j in range(y,y+height) for i in range(x,x+width)]
-        if name in ['idle','css-hidden']:
-            assert all(rgb==(255,255,255) for rgb in patch),(backend,name,set(patch))
+        # Porcelain stepper sits flush inside the 196x32 padding box (width 26).
+        x,y = ((22,186) if name=='rtl' else (180,54) if name=='scrolled' else (180,10))
+        width=26;height=32
+        if name == 'css-hidden':
+            # Avoid the 6px rounded corners; the entire stepper interior must be bare focused #fdfdfc.
+            patch=[pixel(i,j) for j in range(y+4,y+height-4) for i in range(x,x+width-4)]
+            assert all(rgb==idle_bg for rgb in patch),(backend,name,set(patch))
             continue
-        top=(120,)*3 if name=='pressed' else (241,)*3 if name=='scrolled' else (210,)*3
-        assert pixel(x+1,y+2)==top and pixel(x+1,y+height-2)==(241,)*3,(backend,name)
+        rtl = (name == 'rtl')
+        top = pressed_bg if name=='pressed' else hover_bg if name in ('hover','rtl') else idle_bg
+        assert pixel(x+3,y+3)==top and pixel(x+3,y+height-4)==idle_bg,(backend,name,pixel(x+3,y+3),pixel(x+3,y+height-4))
+        vdiv_x = x+width-1 if rtl else x
+        hdiv_y = y+height//2
+        assert pixel(vdiv_x,y+8)==outline and pixel(x+8,hdiv_y)==outline,(backend,name,pixel(vdiv_x,y+8),pixel(x+8,hdiv_y))
         for down in (False,True):
-            top_y=y+(height//2 if down else 0)
-            bg=(241,)*3 if down else top
-            ink=[sum(pixel(i,j)!=bg for i in range(x,x+width)) for j in range(top_y,top_y+height//2)]
-            ink=[n for n in ink if n]
-            assert len(ink)>=3 and max(ink)>=6 and (ink[0]>ink[-1] if down else ink[-1]>ink[0]),(name,ink)
+            r0,r1 = (hdiv_y+1,y+height-2) if down else (y+2,hdiv_y)
+            bg = idle_bg if down else top
+            spans=[]
+            for j in range(r0,r1):
+                xs=[i for i in range(x+2,x+width-2) if pixel(i,j)!=bg]
+                if xs:
+                    spans.append(max(xs)-min(xs)+1)
+            assert len(spans)>=3 and max(spans)>=7 and (spans[0]>spans[-1] if down else spans[-1]>spans[0]),(backend,name,down,spans)
+        if name == 'idle':
+            # Confirm display:none (#css) and readonly (#locked) draw no stepper at all.
+            for hidden_y in (98, 142):
+                hidden_patch=[pixel(i,j) for j in range(hidden_y+4,hidden_y+height-4) for i in range(180,202)]
+                assert all(rgb==hover_bg for rgb in hidden_patch),(backend,hidden_y,set(hidden_patch))
     print(f'{backend}: spin button, hold ({len(held)} input, one change), cancellation, RTL, styles, detach and six frames passed')
 
 

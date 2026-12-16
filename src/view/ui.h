@@ -5,6 +5,7 @@
 #include "view_internal.h"
 #include "../dom/widget.h"
 AsterStatus view_validation_notice(void *,AsterNode *,bool *shown);
+AsterNode *view_ui_validation_control(const AsterView *,const DomWidget *);
 AsterStatus view_ui_request(void *,UiAction,DomWidget *);
 void view_ui_clear(AsterView *);
 AsterStatus view_ui_input(AsterView *,const AsterInput *,bool *used);

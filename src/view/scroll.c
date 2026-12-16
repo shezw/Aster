@@ -233,7 +233,7 @@ AsterStatus view_scroll_layout(AsterView *v)
         if(n->control && n->control->layout){
             AsterTextMetrics m=aster_text_metrics(n->control->layout);
             const AsterTextLine *lines=aster_text_lines(n->control->layout);
-            double trailing=n->control->spin_width;
+            double trailing=view_spin_text_inset(n);
             if(trailing && css_computed_keyword(n->style,CSS_DIRECTION,"rtl"))trailing=0;
             for(size_t j=0;j<m.lines;++j)content_flagged(v,(uint32_t)index,(AsterRect){
                 n->x+n->control->x+lines[j].x,n->y+n->control->y+lines[j].top,
