@@ -331,7 +331,12 @@ bool dom_edit_commit(AsterNode *n)
 {
     if(!n||!n->edit||!n->edit->user_pending)return false;struct DomEdit *e=n->edit;
     bool changed=e->before_user.length!=e->value.length||(e->value.length&&memcmp(html_string(&e->value),html_string(&e->before_user),e->value.length));
-    e->user_pending=false;html_buffer_free(n->document->owner,&e->before_user);return changed;
+    e->user_pending=false;html_buffer_free(n->document->owner,&e->before_user);
+    if((changed || e->number_draft) && !n->user_interacted){
+        n->user_interacted=true;
+        dom_changed(n->document);
+    }
+    return changed;
 }
 AsterStatus dom_edit_attribute(AsterNode *n,AsterNamespace ns,const char *name,DomInputType previous)
 {

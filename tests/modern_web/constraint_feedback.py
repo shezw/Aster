@@ -53,12 +53,18 @@ def run(binary, fonts, backend, work):
             state = '206746' if index == 7 else '962f41' if author_feedback else 'dce4e9'
             assert rgb(frame, 225, 178) == state, (backend, mode, index, state)
             notice = mode in ('native', 'report', 'pattern') and index == 3
-            assert rgb(frame, 120, 230) == ('fafbfc' if notice else 'ffffff'), (mode, index)
+            assert rgb(frame, 120, 230) == ('fdfdfc' if notice else 'ffffff'), (backend, mode, index, rgb(frame, 120, 230))
             if notice:
-                # Check actual ink in the message, excluding its frame and Close button.
+                # Validation notice avoids covering #seat at the top and uses Porcelain warning styling.
+                assert rgb(frame, 150, 220) == 'd98a2b', (backend, mode, rgb(frame, 150, 220))
+                assert rgb(frame, 100, 76) == 'fdfdfc', (backend, mode, 'invalid input occluded')
+                # Check actual ink in the message, excluding its frame, badge and Close button.
                 ink = sum(max(frame[(y*300+x)*4:(y*300+x)*4+3]) < 155
-                          for y in range(206, 236) for x in range(26, 165))
+                          for y in range(230, 266) for x in range(56, 235))
                 assert ink > 120, (backend, mode, ink)
+            if index == 3 and mode in ('index', 'native', 'pattern'):
+                # Failed submission marks #seat :user-invalid with Porcelain vermilion border.
+                assert rgb(frame, 100, 62) == 'c63d30', (backend, mode, rgb(frame, 100, 62))
     print(f'{backend}: 5 validation routes, 20 presented frames, custom state and event checks passed')
 
 

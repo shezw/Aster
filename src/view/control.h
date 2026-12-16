@@ -43,6 +43,7 @@ AsterStatus view_select_text(AsterView *,AsterNode *,const AsterInput *);
 AsterStatus view_select_wheel(AsterView *,AsterNode *,const AsterInput *,bool *);
 
 AsterStatus view_spin_width(AsterView *,ViewNode *,double *);
+double view_spin_text_inset(const ViewNode *);
 AsterStatus view_spin_paint(AsterView *,ViewNode *,AsterDrawNode *,double,double);
 int view_spin_hover_part(const AsterView *,const AsterNode *);
 int view_spin_hit(AsterView *,AsterNode *,double,double);

@@ -27,7 +27,7 @@ AsterStatus view_editor_reveal(AsterView *v,AsterNode *n)
     uint32_t at=n->edit->direction==2?n->edit->start:n->edit->end;AsterTextCaret c;
     status=aster_text_caret(b->control->layout,(AsterTextPosition){view_control_byte(b,at,true),ASTER_TEXT_DOWNSTREAM},&c);if(status!=ASTER_OK)return status;
     double x,y;view_scroll_offset(v,index,&x,&y);double left=c.x,top=c.y;
-    double width=b->box.content_width-b->control->spin_width;
+    double width=b->box.content_width-view_spin_text_inset(b);
     if(left<x)x=left;else if(left+1>x+width)x=left+1-width;
     if(top<y)y=top;else if(top+c.height>y+b->box.content_height)y=top+c.height-b->box.content_height;
     return aster_view_scroll_to(v,n,x,y);

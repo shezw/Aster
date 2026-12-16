@@ -888,6 +888,9 @@ foreach(backend cairo thorvg)
         "${aster_text_fixtures}/app" "${backend}" "${CMAKE_CURRENT_BINARY_DIR}/value-fields-${backend}")
       add_test(NAME aster_number_spin_${backend} COMMAND "${Python3_EXECUTABLE}"
         "${aster_root}/tests/modern_web/number_spin.py" "$<TARGET_FILE:aster_view_demo>" "${aster_text_fixtures}/app" "${backend}")
+      add_test(NAME aster_numeric_form_feedback_${backend} COMMAND "${Python3_EXECUTABLE}"
+        "${aster_root}/tests/modern_web/numeric_form_feedback.py" "$<TARGET_FILE:aster_view_demo>" "${aster_text_fixtures}/app" "${backend}")
+      set_tests_properties(aster_numeric_form_feedback_${backend} PROPERTIES LABELS "budget-8")
       add_test(NAME aster_number_edit_wpt_${backend} COMMAND "${Python3_EXECUTABLE}"
         "${aster_root}/tests/modern_web/number_edit_wpt.py" "$<TARGET_FILE:aster_view_demo>" "${aster_text_fixtures}/app" "${backend}" "${aster_wpt_number_edit}")
       add_test(NAME aster_validity_selectors_${backend} COMMAND "${Python3_EXECUTABLE}"

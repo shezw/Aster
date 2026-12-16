@@ -145,7 +145,7 @@ static AsterStatus control_text_layout(AsterView *v,const ViewNode *n,const CssC
     s->caret_mapping=editable;
     s->nowrap=!area || css_computed_keyword(style,CSS_WHITE_SPACE,"pre") ||
         css_computed_keyword(style,CSS_WHITE_SPACE,"nowrap");
-    s->max_width=(float)fmax(.001,n->box.content_width-n->control->spin_width-view_field_end_width(n));
+    s->max_width=(float)fmax(.001,n->box.content_width-view_spin_text_inset(n)-view_field_end_width(n));
     bool rtl=s->direction==ASTER_DIRECTION_RTL;
     if(css_computed_keyword(style,CSS_TEXT_ALIGN,"center"))s->align=ASTER_TEXT_CENTER;
     else if(css_computed_keyword(style,CSS_TEXT_ALIGN,"right") ||
@@ -201,8 +201,9 @@ AsterStatus view_control_layout(AsterView *v,ViewNode *n,double containing_heigh
         double spin=0;
         status=view_spin_width(v,n,&spin);
         if(status!=ASTER_OK)return status;
-        c->spin_width=(float)fmin(n->box.content_width,spin);
-        if(css_computed_keyword(n->style,CSS_DIRECTION,"rtl"))c->x+=c->spin_width;
+        double pw=n->box.content_width+n->box.padding[VIEW_LEFT]+n->box.padding[VIEW_RIGHT];
+        c->spin_width=(float)fmin(pw,spin);
+        if(css_computed_keyword(n->style,CSS_DIRECTION,"rtl"))c->x+=view_spin_text_inset(n);
     }
     if(field && css_computed_keyword(n->style,CSS_DIRECTION,"rtl"))c->x+=view_field_end_width(n);
     if(!area)c->y+=fmax(0,(n->box.content_height-s.line_height)/2);
@@ -453,7 +454,7 @@ AsterStatus view_control_paint(AsterView *v,uint32_t index,AsterDrawNode *parent
     }
     double sx,sy;view_scroll_offset(v,index,&sx,&sy);
     double cy=n->box.border[VIEW_TOP]+n->box.padding[VIEW_TOP];
-    AsterRect clip={sx,sy+cy-c->y,n->box.content_width-c->spin_width-view_field_end_width(n),n->box.content_height};
+    AsterRect clip={sx,sy+cy-c->y,fmax(0,n->box.content_width-view_spin_text_inset(n)-view_field_end_width(n)),n->box.content_height};
     double x=n->x+c->x,y=n->y+c->y;AsterDrawNode *group=NULL;AsterPath *path=NULL;
     AsterStatus status=aster_draw_group(v->graphics,&group);
     if(status==ASTER_OK)status=aster_draw_append(parent,group);

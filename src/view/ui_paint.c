@@ -311,6 +311,21 @@ UiGeometry view_ui_geometry(const AsterView *v,const DomWidget *w,uint32_t width
     double ph_target=w->keys?320:modal?(w->kind==UI_PROMPT?(spacious?186:176):(spacious?148:142)):(w->kind==UI_TOAST?54:80);
     double ph=fmax(1,fmin(height-2*pad,ph_target));
     double x=(width-pw)/2,y=modal?(height-ph)/2:pad;
+    if (w->kind==UI_TOAST) {
+        AsterNode *ctrl=view_ui_validation_control(v,w);
+        if (ctrl && ctrl->view_slot && ctrl->view_slot<=v->count) {
+            const ViewNode *cn=&v->nodes[ctrl->view_slot-1];
+            if (cn->node==ctrl && cn->has_bounds) {
+                AsterRect box=view_client_bounds(v,ctrl->view_slot-1);
+                double top_end=pad+ph+8;
+                double bottom_y=fmax(pad,(double)height-pad-ph);
+                bool hits_top=box.height>0 && box.y<top_end && box.y+box.height>0;
+                bool hits_bottom=box.height>0 && box.y+box.height>bottom_y-8 && box.y<(double)height;
+                if (hits_top && (!hits_bottom || box.y+box.height*0.5<(double)height*0.5))
+                    y=bottom_y;
+            }
+        }
+    }
     double bh=fmin(spacious?36:34,ph/4),bw=fmin(spacious?84:80,(pw-3*pad)/2),bottom=y+ph-pad-bh;
     UiGeometry g={.panel={x,y,pw,ph},.message={x+pad,y+pad,fmax(1,pw-2*pad),fmax(1,ph-3*pad-bh)},.dock=UI_DOCK_CENTER};
     if (modal) g.primary=(AsterRect){x+pw-pad-bw,bottom,bw,bh};
