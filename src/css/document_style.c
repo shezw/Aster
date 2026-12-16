@@ -87,15 +87,9 @@ static const char ua_css_states[]=
     "select:focus{background-color:light-dark(#fdfdfc,#1d2220);border-color:light-dark(#2f6973,#6eb0bc);outline:2px solid light-dark(rgba(47,105,115,.30),rgba(110,176,188,.35))}"
     "input:user-invalid,textarea:user-invalid,input[aria-invalid=true i],textarea[aria-invalid=true i]{background-color:light-dark(#fdfdfc,#0f1211);border-color:light-dark(#c63d30,#e06b5e)}"
     "input:user-invalid:focus,textarea:user-invalid:focus,input[aria-invalid=true i]:focus,textarea[aria-invalid=true i]:focus{border-color:light-dark(#c63d30,#e06b5e);outline:2px solid light-dark(rgba(198,61,48,.30),rgba(224,107,94,.32))}"
-    "input[type=checkbox i],input[type=radio i]{box-sizing:border-box;width:16px;height:16px;padding:0;"
-    "background-color:light-dark(#fdfdfc,#1d2220);border:1px solid light-dark(#b0b9b4,#525e59);border-radius:4px}"
-    "input[type=radio i]{border-radius:50%}"
-    "input[type=checkbox i]:not(:disabled):hover,input[type=radio i]:not(:disabled):hover,input[type=checkbox i]:focus,input[type=radio i]:focus{border-color:light-dark(#2f6973,#6eb0bc)}"
-    "input[type=checkbox i]:checked,input[type=checkbox i]:indeterminate,input[type=radio i]:checked{background-color:light-dark(#2f6973,#6eb0bc);border-color:light-dark(#2f6973,#6eb0bc);color:light-dark(#fdfdfc,#141716)}"
+    "input[type=checkbox i],input[type=radio i]{appearance:auto;box-sizing:border-box;padding:0;background-color:transparent;border:0;border-radius:0}"
     "button:disabled,input[type=button i]:disabled,input[type=reset i]:disabled{background-color:light-dark(#f4f5f3,#0f1211);border-color:light-dark(#d7dcd8,#2f3633);color:light-dark(#69726e,#808b86);box-shadow:none}"
-    "input:disabled,select:disabled,textarea:disabled{opacity:.55;box-shadow:none}"
-    "input[type=checkbox i]:disabled,input[type=radio i]:disabled{opacity:.45}"
-    "input[type=checkbox i]:disabled:not(:checked):not(:indeterminate),input[type=radio i]:disabled:not(:checked){background-color:light-dark(#e9ecea,#0f1211);border-color:light-dark(#d7dcd8,#2f3633)}"
+    "input:not([type=checkbox i]):not([type=radio i]):disabled,select:disabled,textarea:disabled{opacity:.55;box-shadow:none}"
     ":focus-visible{outline:2px solid light-dark(rgba(47,105,115,.30),rgba(110,176,188,.35))}"
     "input[type=range i]{touch-action:pan-y;margin:2px;border:0;padding:0;background-color:transparent;color:light-dark(#2f6973,#6eb0bc);overflow:visible}"
     "input[type=range i]:hover{color:light-dark(#25555e,#82beca)}input[type=range i]:active{color:light-dark(#1c434a,#5a9aa6)}"
@@ -369,6 +363,9 @@ static void attribute_changed(void *context,AsterNode *node,const char *name,con
     if(!d->generation || d->busy)return;
     uint64_t previous=d->document->revision-1;
     bool is_style=!strcmp(name,"style"),is_class=!strcmp(name,"class"),is_disabled=!strcmp(name,"disabled");
+    if(is_disabled && d->document->view_style_damage &&
+       dom_tree_root(node,false)==d->document->root && dom_name_in(node,"input fieldset"))
+        d->document->view_style_damage(d->document->view,node,0,DOM_DAMAGE_PAINT_REBUILD);
 #if SVG_ENABLE
     bool is_svg_pres=node->ns==ASTER_NS_SVG && svg_is_presentation_attribute(node,name);
 #else

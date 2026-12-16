@@ -25,6 +25,8 @@ AsterNode *view_select_popup_target(const AsterView *);
 AsterStatus view_field_open(AsterView *,AsterNode *,const AsterInput *);
 AsterStatus view_control_arrow(AsterView *,AsterDrawNode *,const AsterRect *,int,AsterColor);
 bool view_choice(const AsterNode *);
+bool view_choice_native(const ViewNode *);
+double view_choice_native_radius(const ViewNode *,double width,double height);
 bool view_input_button(const AsterNode *);
 bool view_select_list(const AsterNode *);
 void view_select_hover(AsterView *,const AsterInput *);

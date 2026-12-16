@@ -19,12 +19,19 @@ static void invalidate_input(AsterView *v,unsigned mask)
 }
 void view_interaction_changed(AsterView *v)
 { invalidate_input(v,UINT8_MAX); }
+static uint32_t node_index(AsterView *v,AsterNode *node);
 void view_state_changed(AsterView *v,AsterNode *node,unsigned mask)
 {
     if(!node)return;
     unsigned changed=mask;
     if((mask&ASTER_STATE_FOCUS) && dom_name_in(node,"input textarea select")){
         view_damage_node(v,node);v->paint_dirty=true;
+    }
+    if((mask&ASTER_STATE_HOVER) && view_choice(node) && !view_disabled(node)){
+        uint32_t idx=node_index(v,node);
+        if(idx!=UINT32_MAX && view_choice_native(&v->nodes[idx])){
+            view_damage_box(v,idx);v->paint_dirty=true;
+        }
     }
     for(AsterNode *n=node;n;n=n->parent ? n->parent : dom_shadow_host(n)){
         if(n->type!=ASTER_NODE_ELEMENT)continue;

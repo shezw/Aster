@@ -1,6 +1,7 @@
 /* Aster | CSS box outlines | 2026-11-25
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "view_internal.h"
+#include "control.h"
 #include "ui_theme.h"
 #include <math.h>
 
@@ -34,6 +35,11 @@ static size_t contour(const ViewNode *node,AsterRect rect,double dx,double dy,As
     if(width<=0 || height<=0)return 0;
     double radii[4][2];
     view_corner_radii(node,radii);
+    if(view_choice_native(node) && !radii[0][0] && !radii[0][1] && !radii[1][0] && !radii[1][1] &&
+       !radii[2][0] && !radii[2][1] && !radii[3][0] && !radii[3][1]){
+        double r=view_choice_native_radius(node,rect.width,rect.height);
+        for(unsigned i=0;i<4;++i)radii[i][0]=radii[i][1]=r;
+    }
     for(unsigned i=0;i<4;++i){
         if(radii[i][0]<=0 || radii[i][1]<=0){radii[i][0]=radii[i][1]=0;continue;}
         radii[i][0]=fmax(0,radii[i][0]+dx);

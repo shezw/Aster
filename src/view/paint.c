@@ -88,19 +88,25 @@ static AsterStatus fill(AsterView *v,AsterDrawNode *parent,AsterPath *p,uint32_t
 static AsterStatus box(AsterView *v,ViewNode *n,uint32_t index,AsterDrawNode *parent,bool background,unsigned edges,const ViewBackgroundSlice *slice,double joined_width)
 {
     if(!css_computed_keyword(n->style,CSS_VISIBILITY,"visible"))return ASTER_OK;
+    bool native_choice=view_choice_native(n);
+    if(native_choice)background=false;
     bool borders=false,mixed=false,styled=false; AsterColor border_color={0};uint8_t border_mask=0;CssProperty border_property=CSS_BORDER_TOP_COLOR;
-    for (unsigned i=0;i<4;++i) if (n->box.border[i]>0) {
+    if(!native_choice)for (unsigned i=0;i<4;++i) if (n->box.border[i]>0) {
         AsterColor candidate=view_paint_color(n->style,(CssProperty)(CSS_BORDER_TOP_COLOR+i));
         styled|=!css_computed_keyword(n->style,(CssProperty)(CSS_BORDER_TOP_STYLE+i),"solid");
         if (borders && memcmp(&border_color,&candidate,sizeof(candidate))) mixed=true;
         border_color=candidate; borders=true;border_mask|=(uint8_t)(1u<<i);border_property=(CssProperty)(CSS_BORDER_TOP_COLOR+i);
     }
-    bool background_visible=view_paint_color(n->style,CSS_BACKGROUND_COLOR).a || view_background_dynamic(n) || view_background_images(n->style);
-    if(!borders && (!background || !background_visible) && !view_shadow_present(n))return ASTER_OK;
+    bool background_visible=background && (view_paint_color(n->style,CSS_BACKGROUND_COLOR).a || view_background_dynamic(n) || view_background_images(n->style));
+    if(!borders && !background_visible && !view_shadow_present(n))return ASTER_OK;
     double r[4][2]; view_corner_radii(n,r);
+    double width=view_box_border_width(&n->box),height=view_box_border_height(&n->box);
+    if(native_choice && !r[0][0] && !r[0][1] && !r[1][0] && !r[1][1] && !r[2][0] && !r[2][1] && !r[3][0] && !r[3][1]){
+        double nr=view_choice_native_radius(n,width,height);
+        for(unsigned i=0;i<4;++i)r[i][0]=r[i][1]=nr;
+    }
     if (!(edges&1)) { r[0][0]=r[0][1]=r[3][0]=r[3][1]=0; }
     if (!(edges&2)) { r[1][0]=r[1][1]=r[2][0]=r[2][1]=0; }
-    double width=view_box_border_width(&n->box),height=view_box_border_height(&n->box);
     bool opaque_background=background && !slice && view_background_border_clip(n->style) && view_paint_color(n->style,CSS_BACKGROUND_COLOR).a==255 && !view_background_dynamic(n);
     AsterStatus status=view_shadow_paint(v,n,index,parent,r,false,opaque_background,edges);
     if(status==ASTER_OK && background && background_visible)status=slice?view_background_fragment(v,n,index,parent,slice->offset,joined_width):view_background_paint(v,n,index,parent,r,false);
@@ -742,9 +748,10 @@ static bool intersects(AsterRect a,AsterRect b)
 static bool box_visible(const AsterView *v,const ViewPaintItem *item,uint32_t canvas,bool *clipped)
 {
     const ViewNode *n=&v->nodes[item->node];const CssComputed *s=n->style;AsterRect clip;*clipped=false;
-    bool ink=(n->box.border[0]>0 || n->box.border[1]>0 || n->box.border[2]>0 || n->box.border[3]>0) ||
+    bool native_choice=view_choice_native(n);
+    bool ink=(!native_choice && (n->box.border[0]>0 || n->box.border[1]>0 || n->box.border[2]>0 || n->box.border[3]>0)) ||
         (s->values[CSS_BOX_SHADOW].kind==CSS_COMPUTED_SHADOW && view_shadow_present(n));
-    if(!ink && item->node!=canvas){
+    if(!ink && !native_choice && item->node!=canvas){
         const CssComputedValue *bg=&s->values[CSS_BACKGROUND_COLOR];
         bool bg_a=(bg->kind==CSS_COMPUTED_COLOR)?(bg->data.color[3]>0.0f):(view_paint_color(s,CSS_BACKGROUND_COLOR).a!=0);
         ink=bg_a ||

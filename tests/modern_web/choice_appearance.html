@@ -1,0 +1,137 @@
+<!doctype html>
+<!-- Aster | Custom-drawn checkbox and radio appearance compatibility | 2026-12-16
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<meta charset="utf-8">
+<title>Choice Appearance Compatibility</title>
+<style>
+html, body { margin: 0; padding: 0; background: #ffffff; font: 12px sans-serif; }
+input, label { position: absolute; margin: 0; }
+.custom {
+  appearance: none;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #182026;
+  padding: 0;
+  background: #276350;
+  color: #ffffff;
+}
+.custom:checked { background: #964262; }
+.custom:indeterminate { background: #4b5d8c; }
+.custom:disabled { background: #707880; border-color: #444b52; }
+.webkit-off { -webkit-appearance: none; }
+.restore-auto { appearance: auto; }
+.minimal {
+  appearance: none;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border: 2px solid #222222;
+  padding: 0;
+}
+#cb { left: 12px; top: 12px; }
+#r1 { left: 52px; top: 12px; }
+#r2 { left: 92px; top: 12px; }
+#minimal { left: 132px; top: 12px; }
+#dyn {
+  left: 172px; top: 12px;
+  box-sizing: border-box; width: 28px; height: 28px;
+  border: 2px solid #182026; padding: 0;
+  background: #276350; color: #ffffff;
+}
+#dyn:checked { background: #964262; }
+#lbl { left: 212px; top: 12px; width: 76px; height: 28px; }
+#ncb { left: 12px; top: 64px; }
+#nrad { left: 42px; top: 64px; }
+#nacc { left: 72px; top: 64px; accent-color: #c63d30; }
+#ndis { left: 102px; top: 64px; }
+#darkwrap {
+  position: absolute; left: 0; top: 104px; width: 300px; height: 44px;
+  color-scheme: dark; background: #141716;
+}
+#dcb { left: 12px; top: 12px; }
+#dcb2 { left: 42px; top: 12px; }
+#drad { left: 72px; top: 12px; }
+#dcustom { left: 112px; top: 8px; }
+#num { left: 12px; top: 164px; width: 72px; height: 24px; }
+#rng { left: 96px; top: 166px; width: 80px; height: 20px; }
+</style>
+<form id="f">
+  <input id="cb" class="custom" type="checkbox" name="cb" value="ok">
+  <input id="r1" class="custom" type="radio" name="rad" value="1" checked>
+  <input id="r2" class="custom" type="radio" name="rad" value="2">
+  <input id="minimal" class="minimal" type="checkbox" checked>
+  <input id="dyn" type="checkbox" checked>
+  <label id="lbl" for="cb">Choice</label>
+  <input id="ncb" type="checkbox">
+  <input id="nrad" type="radio" name="nat" checked>
+  <input id="nacc" type="checkbox" checked>
+  <input id="ndis" type="checkbox" disabled checked>
+  <div id="darkwrap">
+    <input id="dcb" type="checkbox">
+    <input id="dcb2" type="checkbox" checked>
+    <input id="drad" type="radio" name="dark" checked>
+    <input id="dcustom" class="custom" type="checkbox" checked>
+  </div>
+  <input id="num" type="number" value="7">
+  <input id="rng" type="range" value="50">
+</form>
+<script>
+const by = id => document.getElementById(id);
+const cb = by('cb'), r1 = by('r1'), r2 = by('r2'), dyn = by('dyn'), ncb = by('ncb');
+const log = [];
+let submitted = 0;
+by('f').addEventListener('submit', e => { e.preventDefault(); ++submitted; });
+
+function snap(stage) {
+  const cs = el => getComputedStyle(el);
+  log.push({
+    stage,
+    cb: [cb.checked, cb.indeterminate, cs(cb).appearance, cs(cb).webkitAppearance],
+    rad: [r1.checked, r2.checked, cs(r1).appearance],
+    dyn: [dyn.checked, cs(dyn).appearance, cs(dyn).webkitAppearance],
+    ncb: [ncb.checked, cs(ncb).appearance],
+    num: cs(by('num')).appearance,
+    active: document.activeElement ? document.activeElement.id : '',
+    focusVisible: document.activeElement ? document.activeElement.matches(':focus-visible') : false,
+    submitted
+  });
+}
+
+document.addEventListener('keyup', e => {
+  if (e.key === 'F1') snap('initial');
+  if (e.key === 'F2') snap('checked-once');
+  if (e.key === 'F3') snap('unchecked');
+  if (e.key === 'F4') snap('rechecked');
+  if (e.key === 'F5') {
+    dyn.style.appearance = 'none';
+    snap('dyn-none');
+  }
+  if (e.key === 'F6') {
+    dyn.style.removeProperty('appearance');
+    snap('dyn-restored');
+  }
+  if (e.key === 'F7') {
+    dyn.className = 'webkit-off';
+    snap('dyn-webkit-class');
+  }
+  if (e.key === 'F8') {
+    dyn.className = 'webkit-off restore-auto';
+    snap('dyn-class-auto');
+  }
+  if (e.key === 'F9') {
+    cb.indeterminate = true;
+    snap('cb-indeterminate');
+  }
+  if (e.key === 'F10') {
+    cb.indeterminate = false;
+    document.activeElement && document.activeElement.blur();
+    snap('before-tab');
+  }
+  if (e.key === 'F11') {
+    by('f').requestSubmit();
+    snap('after-keys');
+    console.log('CHOICEAPP ' + JSON.stringify(log));
+  }
+});
+</script>
