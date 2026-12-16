@@ -338,6 +338,19 @@ static void step(HttpRequest *r)
  * bound. A larger caller upper bound does not reserve that much memory. */
 size_t net_http_response_limit(const Aster *a)
 {const NetSystem *s=a?a->network:NULL;return s?s->limits.response_bytes:0;}
+enum { HTTP_MAX_PER_HOST = 6 };
+static bool host_busy(const NetSystem *s,const NetURL *u)
+{
+    if(s->limits.requests<=HTTP_MAX_PER_HOST)return false;
+    size_t count=0;
+    for(const HttpRequest *q=s->requests;q;q=q->next){
+        if(q->ready || q->forgotten || q->phase==NET_HTTP_CACHED)continue;
+        if(q->url.port==u->port && q->url.tls==u->tls && !strcmp(q->url.host,u->host)){
+            if(++count>=HTTP_MAX_PER_HOST)return true;
+        }
+    }
+    return false;
+}
 static AsterStatus start_request(Aster *a,const AsterHttpRequest *request,const WebCookieRequest *cookies,const char *method,
                                  AsterHttpCompletion completion,void *context,uint64_t *id,unsigned char **body_recipient)
 {
@@ -369,6 +382,7 @@ static AsterStatus start_request(Aster *a,const AsterHttpRequest *request,const 
     st=net_start_timer(s);if(st!=ASTER_OK){release(r);return st;}
     if(a->closed){release(r);net_stop_if_idle(s);return ASTER_CLOSED;}
     if(http_cache_prepare(r,request,cookies,method))r->phase=NET_HTTP_CACHED;
+    else if(host_busy(s,&r->url))st=ASTER_BUSY;
     else st=http_connect(r,true);
     if(st!=ASTER_OK || a->closed){release(r);net_stop_if_idle(s);return a->closed?ASTER_CLOSED:st;}
     r->next=s->requests;s->requests=r;++s->stats.requests;*id=r->id;

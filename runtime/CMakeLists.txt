@@ -22,6 +22,11 @@ if(MCU_OPTIMIZE OR ESP_PLATFORM OR CMAKE_SYSTEM_NAME STREQUAL "Generic")
   set(aster_desktop_codec_default OFF)
 endif()
 option(WOFF2_ENABLE "Decode WOFF2 web fonts with the bundled Brotli decoder" ${aster_desktop_codec_default})
+set(aster_http_brotli_default ${aster_desktop_codec_default})
+if(MCU_OPTIMIZE)
+  set(aster_http_brotli_default OFF)
+endif()
+option(ASTER_HTTP_BROTLI "Decode Brotli (br) HTTP responses with the bundled Brotli decoder" ${aster_http_brotli_default})
 option(WEBP_ENABLE "Decode still WebP images" ${aster_desktop_codec_default})
 option(ASTER_PBT_JIT_ENABLE "Compile on-device multi-arch PBT JIT emitters into runtime" ${aster_desktop_codec_default})
 option(ENABLE_CMD_CONSOLE "Build the local JavaScript console in the desktop host" OFF)
@@ -58,9 +63,10 @@ add_library(aster STATIC
   "${aster_root}/src/core/media.c"
   "${aster_root}/src/emb/ring.c"
   "${aster_root}/src/resource/resource.c"
-  "${aster_root}/src/resource/url.c" "${aster_root}/src/resource/load.c")
+  "${aster_root}/src/resource/url.c" "${aster_root}/src/resource/load.c"
+  "${aster_root}/src/graphics/vendor_memory.c")
 target_include_directories(aster PUBLIC "${aster_root}/include"
-  PRIVATE "${aster_root}/src/core")
+  PRIVATE "${aster_root}/src/core" "${aster_root}/src/graphics")
 target_link_libraries(aster PRIVATE aster_miniz)
 set_target_properties(aster PROPERTIES C_EXTENSIONS OFF)
 # ESP-IDF can add the runtime directly under its own project.
@@ -131,6 +137,16 @@ if(NOT ESP_PLATFORM AND NOT CMAKE_CROSSCOMPILING)
 endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
+if((NET_ENABLE AND HTTP_ENABLE AND ASTER_HTTP_BROTLI) OR (WOFF2_ENABLE AND NOT ASTER_USE_EXTERNAL_FREETYPE))
+  include("${CMAKE_CURRENT_SOURCE_DIR}/dependencies.cmake")
+  aster_dependency(brotli)
+  file(GLOB aster_brotli_sources "${aster_brotli_source}/c/common/*.c" "${aster_brotli_source}/c/dec/*.c")
+  add_library(aster_brotli STATIC ${aster_brotli_sources})
+  target_include_directories(aster_brotli PUBLIC "${aster_brotli_source}/c/include"
+    PRIVATE "${aster_root}/src/graphics" "${aster_root}/include")
+  target_compile_options(aster_brotli PRIVATE -include "${aster_root}/src/graphics/allocator_redirect.h")
+  target_link_libraries(aster_brotli PRIVATE aster)
+endif()
 if(NET_ENABLE)
   include("${CMAKE_CURRENT_SOURCE_DIR}/net.cmake")
 endif()

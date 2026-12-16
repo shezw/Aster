@@ -5,6 +5,7 @@
 #include "image_candidates.h"
 #include <math.h>
 #include "image_resource.h"
+#include "../resource/resource_internal.h"
 typedef struct DomImageRequest {
     AsterNode *node;
     AsterDocument *document;
@@ -143,7 +144,14 @@ static AsterStatus prepare(AsterNode *n,AsterDocument *d,const Selection *choice
     DomImageRequest *r=aster_allocate(d->owner,sizeof(*r));if(!r)return ASTER_NOMEM;
     *r=(DomImageRequest){.node=n,.document=d,.present=present,.density=choice->candidate.density,.dimension_source=choice->dimension_source};AsterStatus status=aster_node_retain(n);
     if(status!=ASTER_OK){aster_free(d->owner,r);return status;}
-    DomImageOptions options={.url=src,.block_document_load=true};status=dom_image_load_create(d,&options,finish,r,&r->load);
+    bool has_cors=false;
+    AsterStringView cors=dom_control_attr(n,"crossorigin",&has_cors);
+    bool cors_credentials=has_cors && mime_is(cors,"use-credentials");
+    bool anonymous=has_cors && !cors_credentials;
+    AsterStringView ref_attr=dom_control_attr(n,"referrerpolicy",NULL);
+    DomImageOptions options={.url=src,.referrer_policy=resource_referrer_policy(ref_attr.data,ref_attr.length),
+        .block_document_load=true,.anonymous=anonymous,.cors_credentials=cors_credentials};
+    status=dom_image_load_create(d,&options,finish,r,&r->load);
     if(status==ASTER_OK){AsterStringView url=dom_image_load_url(r->load);
         if(!html_buffer_append(d->owner,&r->url,url.data,url.length))status=ASTER_NOMEM;}
     if(status==ASTER_OK){DomImageAsset *asset=dom_image_load_asset(r->load);
@@ -285,8 +293,8 @@ AsterStatus dom_image_attribute(AsterNode *n,AsterNamespace ns,const char *name,
             if(dom_image_input(n)==was_image_input)return ASTER_OK;
             if(!dom_image_input(n)){dom_image_destroy(n);return ASTER_OK;}
         }else if(strcmp(name,"src") || !dom_image_input(n))return ASTER_OK;
-    }else if(!dom_is(n,"img") || (strcmp(name,"src") && strcmp(name,"srcset") && strcmp(name,"sizes")))return ASTER_OK;
-    return refresh(n,!strcmp(name,"src"));
+    }else if(!dom_is(n,"img") || (strcmp(name,"src") && strcmp(name,"srcset") && strcmp(name,"sizes") && strcmp(name,"crossorigin") && strcmp(name,"referrerpolicy")))return ASTER_OK;
+    return refresh(n,!strcmp(name,"src") || !strcmp(name,"crossorigin") || !strcmp(name,"referrerpolicy"));
 }
 void dom_image_destroy(AsterNode *n)
 {

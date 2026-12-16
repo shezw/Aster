@@ -17,13 +17,14 @@ struct DomImageAsset {
 #if SVG_ENABLE && XML_ENABLE
     AsterDocument *vector;
 #endif
-    HtmlBuffer url;
+    HtmlBuffer url,referrer;
     size_t references;
     AsterStatus status;
     AsterDeferred work;
     AsterResourceLoad *download;
     DomImageLoad *waiting;
-    bool remote,remote_initiator,invalid_source,css,anonymous,local_queued;
+    AsterReferrerPolicy referrer_policy;
+    bool remote,remote_initiator,invalid_source,css,anonymous,cors_credentials,local_queued;
 };
 struct DomImageLoad {
     DomImageLoad *next,*waiting_next;
@@ -93,7 +94,7 @@ static void destroy_asset(DomImageAsset *asset)
 #if SVG_ENABLE && XML_ENABLE
     dom_document_destroy(asset->vector);
 #endif
-    html_buffer_free(a,&asset->url);aster_free(a,asset);
+    html_buffer_free(a,&asset->url);html_buffer_free(a,&asset->referrer);aster_free(a,asset);
 }
 void dom_image_cache_trim(AsterDocument *d,size_t remaining)
 {
@@ -119,12 +120,13 @@ void dom_image_asset_release(DomImageAsset *asset)
     }
     destroy_asset(asset);
 }
-static DomImageAsset *find(AsterDocument *d,const char *url,bool anonymous)
+static DomImageAsset *find(AsterDocument *d,const char *url,bool anonymous,bool cors_credentials,AsterReferrerPolicy policy)
 {
     /* Failed requests do not poison a future retry. Completed and in-flight
      * resources share identity; fragment/query stay part of that identity. */
     for(DomImageAsset *r=d->images;r;r=r->next)
-        if(r->anonymous==anonymous && (r->status==ASTER_OK||r->status==ASTER_BUSY)&&!strcmp(html_string(&r->url),url))return r;
+        if(r->anonymous==anonymous && r->cors_credentials==cors_credentials && r->referrer_policy==policy &&
+           (r->status==ASTER_OK||r->status==ASTER_BUSY)&&!strcmp(html_string(&r->url),url))return r;
     return NULL;
 }
 static uint32_t initial_jpeg_max_dim(void)
@@ -244,9 +246,12 @@ static void begin(Aster *a,void *context)
         }
         html_buffer_free(a,&bytes);
         complete(asset,status);
-    }else if(asset->remote){AsterResourceLoadOptions options={.url=html_string(&asset->url),.remote_initiator=asset->remote_initiator};
+    }else if(asset->remote){AsterResourceLoadOptions options={.url=html_string(&asset->url),
+            .referrer=asset->referrer.length?html_string(&asset->referrer):NULL,
+            .referrer_policy=asset->referrer_policy,
+            .remote_initiator=asset->remote_initiator};
         AsterStatus status=dom_load_subresource(asset->document,&options,asset->css?"css":"img",downloaded,asset,&asset->download);
-        if(status==ASTER_OK && asset->anonymous)resource_set_cors(asset->download,false);
+        if(status==ASTER_OK && (asset->anonymous || asset->cors_credentials))resource_set_cors(asset->download,asset->cors_credentials);
         if(status!=ASTER_OK)complete(asset,status);
     }else if(aster_parallel_workers(a)>1u && asset->document){
         ParallelImageItem items[IMG_PAR_BATCH_MAX];
@@ -311,16 +316,26 @@ static bool remote_url(const char *url)
 }
 static AsterStatus source(AsterDocument *d,const DomImageOptions *options,HtmlBuffer *url,bool *remote,bool *initiator)
 {
-    *remote=false;const char *base=options->base?options->base:dom_resource_path(d);
-    *initiator=remote_url(base);
+    *remote=false;
+    const char *doc_base=dom_resource_path(d);
+    const char *base=options->base?options->base:doc_base;
+    *initiator=remote_url(options->base?options->base:doc_base);
     if(!options->url.length)return ASTER_INVALID;
     if(memchr(options->url.data,0,options->url.length))return ASTER_DENIED;
     if(d->script_created||d->inert_template)return ASTER_DENIED;
     AsterStatus inline_status=web_data_url_name(d->owner,options->url,url);
     if(inline_status!=ASTER_NOT_FOUND)return inline_status;
+    HtmlBuffer base_buf={0};
+    if(!options->base && (d->base_element || d->clone_base)){
+        AsterStatus base_st=dom_address_base(d,&base_buf);
+        if(base_st!=ASTER_OK)return base_st;
+        base=html_string(&base_buf);
+    }
     /* Options accept length-delimited strings; callers need no trailing NUL. */
-    HtmlBuffer request={0};if(!html_buffer_append(d->owner,&request,options->url.data,options->url.length))return ASTER_NOMEM;
-    AsterStatus status=dom_resource_name(d->owner,base,html_string(&request),url);html_buffer_free(d->owner,&request);
+    HtmlBuffer request={0};
+    if(!html_buffer_append(d->owner,&request,options->url.data,options->url.length)){html_buffer_free(d->owner,&base_buf);return ASTER_NOMEM;}
+    AsterStatus status=dom_resource_name(d->owner,base,html_string(&request),url);
+    html_buffer_free(d->owner,&request);html_buffer_free(d->owner,&base_buf);
     if(status!=ASTER_OK)return status;*remote=remote_url(html_string(url));
     const AsterPolicy *policy=&d->owner->config.policy;
     if(*remote){if(!policy->network||!policy->remote_resources)return ASTER_DENIED;
@@ -341,10 +356,13 @@ AsterStatus dom_image_load_create(AsterDocument *d,const DomImageOptions *option
     if(status!=ASTER_OK){html_buffer_clear(&url);if(!html_buffer_append(a,&url,options->url.data,options->url.length)){html_buffer_free(a,&url);return ASTER_NOMEM;}}
     DomImageLoad *r=aster_allocate(a,sizeof(*r));if(!r){html_buffer_free(a,&url);return ASTER_NOMEM;}
     *r=(DomImageLoad){.document=d,.callback=callback,.context=context,.pending=options->block_document_load};
-    DomImageAsset *asset=status==ASTER_OK?find(d,html_string(&url),options->anonymous):NULL;bool created=!asset;
+    DomImageAsset *asset=status==ASTER_OK?find(d,html_string(&url),options->anonymous,options->cors_credentials,options->referrer_policy):NULL;bool created=!asset;
     if(asset){AsterStatus st=dom_image_asset_retain(asset);if(st!=ASTER_OK){html_buffer_free(a,&url);aster_free(a,r);return st;}}
-    else{asset=aster_allocate(a,sizeof(*asset));if(!asset){html_buffer_free(a,&url);aster_free(a,r);return ASTER_NOMEM;}
-        *asset=(DomImageAsset){.owner=a,.document=d,.references=1,.url=url,.invalid_source=status!=ASTER_OK,.status=status==ASTER_OK?ASTER_BUSY:status,.remote=remote,.remote_initiator=initiator,.css=options->css,.anonymous=options->anonymous,.next=d->images};
+    else{HtmlBuffer ref={0};
+        if(status==ASTER_OK && remote && options->css && options->base && remote_url(options->base) &&
+           !html_buffer_append(a,&ref,options->base,strlen(options->base))){html_buffer_free(a,&url);aster_free(a,r);return ASTER_NOMEM;}
+        asset=aster_allocate(a,sizeof(*asset));if(!asset){html_buffer_free(a,&ref);html_buffer_free(a,&url);aster_free(a,r);return ASTER_NOMEM;}
+        *asset=(DomImageAsset){.owner=a,.document=d,.references=1,.url=url,.referrer=ref,.invalid_source=status!=ASTER_OK,.status=status==ASTER_OK?ASTER_BUSY:status,.referrer_policy=options->referrer_policy,.remote=remote,.remote_initiator=initiator,.css=options->css,.anonymous=options->anonymous,.cors_credentials=options->cors_credentials,.next=d->images};
         url=(HtmlBuffer){0};d->images=asset;}
     html_buffer_free(a,&url);r->asset=asset;r->next=d->image_loads;d->image_loads=r;if(r->pending)++d->pending_images;
     if(asset->status==ASTER_BUSY){r->waiting_next=asset->waiting;asset->waiting=r;

@@ -64,7 +64,8 @@ static bool directives(const char *p,bool vary,int64_t *max_age,bool *revalidate
         if(vary){
             if(value || !(token_is(name,length,"accept-encoding") || token_is(name,length,"accept") ||
                token_is(name,length,"accept-language") || token_is(name,length,"user-agent") ||
-               token_is(name,length,"origin")))return false;
+               token_is(name,length,"origin") || token_is(name,length,"access-control-request-method") ||
+               token_is(name,length,"access-control-request-headers")))return false;
         }else{
             if(token_is(name,length,"no-store") || token_is(name,length,"private"))return false;
             if(token_is(name,length,"no-cache"))*revalidate=true;
@@ -94,16 +95,31 @@ static bool http_date_value(const char *s)
     return net_http_date(s,&ignored);
 }
 
+static bool has_pragma_no_cache(const char *p)
+{
+    while(*p){
+        while(*p==' ' || *p=='\t' || *p==',')++p;
+        if(!*p)break;
+        const char *name=p;
+        while(net_http_token_char((unsigned char)*p))++p;
+        size_t length=(size_t)(p-name);
+        if(length && token_is(name,length,"no-cache"))return true;
+        while(*p && *p!=',')++p;
+    }
+    return false;
+}
+
 /* -1 is ineligible. Zero retains a validator but requires a network check. */
 static int64_t expires_at(HttpRequest *r,int64_t now)
 {
     int64_t age=0,date=0,expires=0,max_age=-1;
-    bool have_date=false,revalidate=false,validator=false;
+    bool have_date=false,revalidate=false,validator=false,have_cc=false,pragma_no_cache=false;
     for(size_t i=0;i<r->response_fields;++i){
         const char *name=r->fields[i].name,*v=r->fields[i].value;
         if(!strcmp(name,"set-cookie") || !strcmp(name,"set-cookie2") || !strcmp(name,"content-range") ||
-           !strcmp(name,"www-authenticate") || !strcmp(name,"pragma"))return -1;
-        if(!strcmp(name,"cache-control") && !directives(v,false,&max_age,&revalidate))return -1;
+           !strcmp(name,"www-authenticate"))return -1;
+        if(!strcmp(name,"pragma")){if(has_pragma_no_cache(v))pragma_no_cache=true;continue;}
+        if(!strcmp(name,"cache-control")){have_cc=true;if(!directives(v,false,&max_age,&revalidate))return -1;}
         if(!strcmp(name,"vary") && !directives(v,true,&max_age,&revalidate))return -1;
         if(!strcmp(name,"age")){int64_t x=delta(v,strlen(v));if(x<0)return -1;if(x>age)age=x;}
         if(!strcmp(name,"etag") && entity_tag(v))validator=true;
@@ -114,6 +130,7 @@ static int64_t expires_at(HttpRequest *r,int64_t now)
         }
         if(!strcmp(name,"expires") && !net_http_date(v,&expires))expires=0;
     }
+    if(!have_cc && pragma_no_cache)revalidate=true;
     if(now<r->cache_request_time || r->cache_request_time<=0)return -1;
     age+=now-r->cache_request_time;
     if(have_date && now-date>age)age=now-date;

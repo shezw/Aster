@@ -6,7 +6,7 @@ static bool equal(const char *a,const char *b,size_t n)
 AsterStatus net_url_parse(Aster *a,const char *input,NetURL *u)
 {
     *u=(NetURL){0};if(!input)return ASTER_INVALID;
-    size_t n=strlen(input);if(n>4096)return ASTER_LIMIT;
+    size_t n=strlen(input);if(n>16384)return ASTER_LIMIT;
     for(size_t i=0;i<n;++i)if((unsigned char)input[i]<=32 || (unsigned char)input[i]>=127 || input[i]=='\\')return ASTER_INVALID;
     const char *rest=NULL;
     if(n>=7 && equal(input,"http://",7)){rest=input+7;u->port=80;}

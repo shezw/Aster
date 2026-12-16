@@ -56,9 +56,9 @@ struct ScriptModuleGraph {
 static void drive(ScriptModuleGraph *);
 static void settle(ScriptModuleGraph *);
 static size_t module_limit(const Aster *a)
-{return (!MCU_OPTIMIZE && a->config.memory_limit>(size_t)(16u*1024u*1024u))?MODULE_LIMIT_DESKTOP:MODULE_LIMIT_CONSTRAINED;}
+{return (!MCU_OPTIMIZE && aster_budget_tier(a)==ASTER_BUDGET_TIER_DESKTOP)?MODULE_LIMIT_DESKTOP:MODULE_LIMIT_CONSTRAINED;}
 static size_t module_downloads(const Aster *a)
-{return (!MCU_OPTIMIZE && a->config.memory_limit>(size_t)(16u*1024u*1024u))?MODULE_DOWNLOADS_DESKTOP:MODULE_DOWNLOADS_CONSTRAINED;}
+{return (!MCU_OPTIMIZE && aster_budget_tier(a)==ASTER_BUDGET_TIER_DESKTOP)?MODULE_DOWNLOADS_DESKTOP:MODULE_DOWNLOADS_CONSTRAINED;}
 static size_t bucket_index(const char *key,ScriptModuleType type)
 {
     uint32_t h=2166136261u^(uint32_t)type;

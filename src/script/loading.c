@@ -443,7 +443,10 @@ static AsterStatus prepare(void *opaque,AsterHTMLParser *parser,AsterNode *node)
             source->ready=false;
             status=aster_timer_start(s->owner,0,0,read_blob_script,source,&source->task);
         }else if(!module && remote){
-                AsterResourceLoadOptions options={.url=source->name.data,.remote_initiator=!strncmp(base,"http://",7) || !strncmp(base,"https://",8)};
+                AsterStringView ref_attr=aster_node_attribute(node,"referrerpolicy",NULL);
+                AsterResourceLoadOptions options={.url=source->name.data,
+                    .referrer_policy=resource_referrer_policy(ref_attr.data,ref_attr.length),
+                    .remote_initiator=!strncmp(base,"http://",7) || !strncmp(base,"https://",8)};
                 status=dom_load_subresource(s->document,&options,"script",downloaded,source,&source->download);source->ready=false;
                 bool cors;AsterStringView mode=aster_node_attribute(node,"crossorigin",&cors);
                 if(status==ASTER_OK)status=resource_track_navigation_fragment(source->download,source->name.data);

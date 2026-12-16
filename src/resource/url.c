@@ -86,7 +86,8 @@ static AsterStatus absolute(Aster *a,char *input,char **out,bool *remote)
             if(!hostname || hostname>253)return ASTER_INVALID;
             for(size_t i=0;i<hostname;++i)if(!alpha((unsigned char)host[i]) && !(host[i]>='0'&&host[i]<='9') && host[i]!='.' && host[i]!='-')return ASTER_INVALID;
         }
-        if(port_start==authority && authority && host[authority-1]==':')return ASTER_INVALID;
+        /* WHATWG URL Standard permits an empty port (e.g. https://host:/path)
+         * and normalizes it by omitting the colon and default port. */
     }
     unsigned port=0;
     if(port_start<authority)for(size_t i=port_start;i<authority;++i){

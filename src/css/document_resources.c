@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-18
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "../resource/resource_internal.h"
+#include "../resource/data_url.h"
 #include "document_style_internal.h"
 typedef struct CssSheetRequest CssSheetRequest;
 typedef struct CssSheetFile {
@@ -158,7 +159,11 @@ static void imports(CssSheetFile *f)
         AsterStatus status=ASTER_OK;
         if(!value.length)continue;
         if(!html_buffer_append(a,&name,value.data,value.length))status=ASTER_NOMEM;
-        if(status==ASTER_OK)status=dom_resource_name(a,html_string(&f->url),name.data,&url);
+        if(status==ASTER_OK){
+            AsterStatus inline_st=web_data_url_name(a,value,&url);
+            if(inline_st!=ASTER_NOT_FOUND)status=inline_st;
+            else status=dom_resource_name(a,html_string(&f->url),name.data,&url);
+        }
         if(status==ASTER_OK && !cycle(f,html_string(&url)))status=file_new(r,f,&entry->sheet,html_string(&url));
         html_buffer_free(a,&name);html_buffer_free(a,&url);failed(r,status);
         if(status==ASTER_NOMEM || status==ASTER_LIMIT)break;
@@ -253,7 +258,14 @@ static AsterStatus start_sheet(CssSheetFile *f)
 {
     CssSheetRequest *r=f->request;
     CssDocumentStyle *d=r->styles;
+    AsterReferrerPolicy policy=ASTER_REFERRER_DEFAULT;
+    if(!f->parent){
+        AsterStringView attr=aster_node_attribute(r->node,"referrerpolicy",NULL);
+        policy=resource_referrer_policy(attr.data,attr.length);
+    }
     AsterResourceLoadOptions options={.url=html_string(&f->url),
+        .referrer=f->parent?html_string(&f->parent->url):NULL,
+        .referrer_policy=policy,
         .remote_initiator=f->parent?remote(html_string(&f->parent->url)):remote(html_string(&d->document->source_path))};
     AsterStatus status=dom_load_subresource(d->document,&options,f->parent?"css":"link",downloaded,f,&f->download);
     if(status!=ASTER_OK)return status;
@@ -286,7 +298,14 @@ static void drive(CssSheetRequest *r)
     Aster *a=r->styles->owner;
     for(CssSheetFile *f=r->first;f;f=f->next){
         if(f->done || f->download || f->waiting)continue;const char *url=html_string(&f->url);
-        if(remote(url)){
+        if(!strncmp(url,"data:",5)){
+            if(!f->parent)f->opaque=false;
+            HtmlBuffer bytes={0};AsterStringView type={0};
+            AsterStatus status=web_data_url_decode(a,url,&bytes,&type);
+            if(status==ASTER_OK && !web_mime_is(type,"text/css"))status=ASTER_UNSUPPORTED;
+            parsed(f,(const unsigned char *)bytes.data,bytes.length,status);
+            html_buffer_free(a,&bytes);
+        }else if(remote(url)){
             if(r->styles->sheet_wait_head || r->styles->active_sheet_downloads>=css_download_limit(a)){
                 wait_for_slot(f);
             }else{
@@ -319,18 +338,38 @@ static AsterStatus load(CssDocumentStyle *d,AsterNode *node,NodeStyle *data,Aste
     AsterStatus status=html_buffer_append(a,&saved,text.data,text.length)?ASTER_OK:ASTER_NOMEM;
     if(status==ASTER_OK && inline_sheet)status=parse_sheet_cached(d,text.data,text.length,&sheet);
     if(status!=ASTER_OK){css_sheet_destroy(sheet);html_buffer_free(a,&saved);return status;}
-    const char *base=dom_resource_path(d->document);
-    if(inline_sheet && !html_buffer_append(a,&sheet->base,base,strlen(base))){css_sheet_destroy(sheet);html_buffer_free(a,&saved);return ASTER_NOMEM;}
+    const char *doc_base=dom_resource_path(d->document);
+    HtmlBuffer base_buf={0};
+    const char *base=doc_base;
+    if(d->document->base_element || d->document->clone_base){
+        status=dom_address_base(d->document,&base_buf);
+        if(status!=ASTER_OK){css_sheet_destroy(sheet);html_buffer_free(a,&saved);return status;}
+        base=html_string(&base_buf);
+    }
+    if(inline_sheet && !html_buffer_append(a,&sheet->base,base,strlen(base))){html_buffer_free(a,&base_buf);css_sheet_destroy(sheet);html_buffer_free(a,&saved);return ASTER_NOMEM;}
     if(inline_sheet && (!sheet->import_count || d->document->script_created || d->document->inert_template)){
-        css_link_forget(d,data);css_sheet_destroy(data->source.sheet);data->source.sheet=sheet;
+        html_buffer_free(a,&base_buf);css_link_forget(d,data);css_sheet_destroy(data->source.sheet);data->source.sheet=sheet;
         html_buffer_free(a,&data->sheet_source);data->sheet_source=saved;return ASTER_OK;
     }
     CssLinkedSheet *next=aster_allocate(a,sizeof(*next));CssSheetRequest *r=aster_allocate(a,sizeof(*r));
-    if(!next || !r){aster_free(a,next);aster_free(a,r);css_sheet_destroy(sheet);html_buffer_free(a,&saved);return ASTER_NOMEM;}
+    if(!next || !r){html_buffer_free(a,&base_buf);aster_free(a,next);aster_free(a,r);css_sheet_destroy(sheet);html_buffer_free(a,&saved);return ASTER_NOMEM;}
     *next=(CssLinkedSheet){.seen=d->source_generation,.matching=matching};
     *r=(CssSheetRequest){.styles=d,.node=node};
     if(inline_sheet)status=html_buffer_append(a,&next->url,base,strlen(base))?ASTER_OK:ASTER_NOMEM;
-    else {next->href=saved;saved=(HtmlBuffer){0};status=memchr(text.data,0,text.length)?ASTER_INVALID:dom_resource_name(a,base,next->href.data,&next->url);}
+    else {
+        next->href=saved;saved=(HtmlBuffer){0};
+        if(memchr(text.data,0,text.length))status=ASTER_INVALID;
+        else{
+            AsterStatus inline_st=web_data_url_name(a,text,&next->url);
+            if(inline_st!=ASTER_NOT_FOUND)status=inline_st;
+            else{
+                status=dom_resource_name(a,base,next->href.data,&next->url);
+                if(status==ASTER_OK && !remote(html_string(&next->url)) && remote(doc_base) && !a->config.policy.remote_to_local)
+                    status=ASTER_DENIED;
+            }
+        }
+    }
+    html_buffer_free(a,&base_buf);
     r->status=status;
     if(status!=ASTER_NOMEM)status=file_new(r,NULL,&data->source.sheet,html_string(&next->url));
     if(status==ASTER_OK)status=aster_node_retain(node);

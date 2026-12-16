@@ -6,7 +6,7 @@
 #include "timing.h"
 #include "internal.h"
 #include "../core/pbt_format.h"
-enum { RESOURCE_URL_LIMIT=4096 };
+enum { RESOURCE_URL_LIMIT=16384 };
 /* Shared demand-paged app.pbt bundle (1 open + 1 mmap per Aster instance). */
 const PbtMappedFile *aster_pbt_bundle(Aster *a);
 bool aster_pbt_map_local(Aster *a, const char *rel_path, PbtMappedFile *out);
