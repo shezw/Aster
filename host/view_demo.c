@@ -601,7 +601,7 @@ int main(int argc,char **argv)
 #if defined(ASTER_EMB_DEMO)
     bool mock_emb=false;
 #endif
-    const char *app=NULL,*entry=NULL,*dump=NULL,*record=NULL,*replay_path=NULL; unsigned frames=0; uint64_t run_ns=0; bool headless=false,meditation=false,escape_quit=false,spatial_nav=false;
+    const char *app=NULL,*entry=NULL,*dump=NULL,*record=NULL,*replay_path=NULL,*user_agent=NULL; unsigned frames=0; uint64_t run_ns=0; bool headless=false,meditation=false,escape_quit=false,spatial_nav=false,desktop_ua=false;
     int system_fonts_opt=-1; /* -1=auto (desktop interactive), 0=off, 1=on */
     AsterFormFactor form_factor=ASTER_FORM_DESKTOP;
     AsterBackend backend=aster_backend_compiled(ASTER_CAIRO)?ASTER_CAIRO:ASTER_THORVG;
@@ -623,6 +623,8 @@ int main(int argc,char **argv)
         else if (!strcmp(argv[i],"--private-storage"))private_storage=true;
 #endif
         else if (!strcmp(argv[i],"--language") && i+1<argc)language=argv[++i];
+        else if (!strcmp(argv[i],"--user-agent") && i+1<argc)user_agent=argv[++i];
+        else if (!strcmp(argv[i],"--desktop-ua"))desktop_ua=true;
         else if (!strcmp(argv[i],"--entry") && i+1<argc) entry=argv[++i];
         else if (!strcmp(argv[i],"--trace-navigation")) trace_navigation=true;
         else if (!strcmp(argv[i],"--trace-images")) trace_images=true;
@@ -747,10 +749,15 @@ int main(int argc,char **argv)
 #if defined(ASTER_NETWORK_HOST)
         "[--cache-dir directory] [--connect-proxy http://host:port] [--dns-profile system|global|apac] "
 #endif
-        "[--budget-mib 8|16|unlimited] [--reserved bytes] [--headless] [--mock-emb] [--escape-quit] [--trace-navigation] [--trace-boxes selector] [--trace-fragment decoded-name] [--ca roots.pem] [--language BCP47-tag] [--deny-remote-local] [--dump output.argb] [--record events.ainp] [--replay events.ainp | --timed-replay events.ainp] [--frame-trace output.trace [--frame-trace-region X,Y,W,H]]\n",stderr); return 2; }
+        "[--budget-mib 8|16|unlimited] [--reserved bytes] [--headless] [--mock-emb] [--escape-quit] [--trace-navigation] [--trace-boxes selector] [--trace-fragment decoded-name] [--ca roots.pem] [--language BCP47-tag] [--user-agent string | --desktop-ua] [--deny-remote-local] [--dump output.argb] [--record events.ainp] [--replay events.ainp | --timed-replay events.ainp] [--frame-trace output.trace [--frame-trace-region X,Y,W,H]]\n",stderr); return 2; }
     bool url_entry=entry && strstr(entry,"://");
     AsterConfig config; aster_config_init(&config); config.platform=aster_posix_platform();config.memory_limit=memory_limit;
     config.platform.identity.form_factor=form_factor;
+    if (user_agent && *user_agent) {
+        config.user_agent_override=user_agent;
+    } else if (desktop_ua) {
+        config.user_agent_override="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36 Aster/0.1.0";
+    }
     if(aster_posix_apply_environment(&config)!=ASTER_OK){
         fputs("Invalid Aster environment configuration (ASTER_DISABLE_PAGE_TEXT_SELECTION / ASTER_FPS / ASTER_FIXED_JS_FRAMES / ASTER_ALLOW_SCRIPT_FPS)\n",stderr);return 2;
     }
