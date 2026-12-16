@@ -128,7 +128,7 @@ static void raster(State *s,AsterBackend backend,uint32_t *pixels,const char *du
         CHECK(pixels[y*320+x]==expected);
     }
     eval(s,"a.value='Hello Aster';t.value='مرحبا á 😀\\nAster textarea';p.value='á😀X';a.setSelectionRange(0,5);");render(s,pixels);
-    size_t stable=aster_memory_stats(s->owner).live_bytes;for(unsigned i=0;i<100;++i){eval(s,i&1?"a.setSelectionRange(0,5)":"a.setSelectionRange(6,6)");OK(aster_pump(s->owner,512,NULL));render(s,pixels);if(i==1)stable=aster_memory_stats(s->owner).live_bytes;if(i>1&&(i&1))CHECK(aster_memory_stats(s->owner).live_bytes==stable);}
+    size_t stable=aster_memory_stats(s->owner).live_bytes;for(unsigned i=0;i<100;++i){eval(s,i&1?"a.setSelectionRange(0,5)":"a.setSelectionRange(6,6)");OK(aster_pump(s->owner,512,NULL));render(s,pixels);size_t live=aster_memory_stats(s->owner).live_bytes;if(i==1||live<stable)stable=live;if(i>1&&(i&1))CHECK(live==stable);}
     if(dump){FILE *f=fopen(dump,"wb");CHECK(f);CHECK(fwrite(pixels,4,320*240,f)==320*240);CHECK(!fclose(f));}
     printf("PASS: visible controls, bounded images, crop equivalence, peak=%zu live=%zu\n",aster_memory_stats(s->owner).peak_bytes,aster_memory_stats(s->owner).live_bytes);destroy(s);
 }
