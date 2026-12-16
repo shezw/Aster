@@ -187,8 +187,10 @@ static bool capture(AsterView *v,const ViewScrollDraw *record,uint64_t revision,
      * Clamp to viewport bounds when exceeding pixel_width/pixel_height so a
      * full-width pane (1280px) never spills to 1282px past HW max_src_width. */
     AsterBounds extent=device_extent(bounds,v->pixel_ratio);
+    bool clamped=false;
     if (extent.valid && (extent.x2 - extent.x1 > (double)v->pixel_width || extent.y2 - extent.y1 > (double)v->pixel_height)) {
         extent = requested_ink(v, group, extent, (AsterPixelRect){0, 0, v->pixel_width, v->pixel_height});
+        clamped = true;
     }
     size_t overhead=sizeof(ViewGroupBacking)+sizeof(AsterDrawNode)+sizeof(AsterImage);
     size_t room=c->limit-c->layer_bytes-c->group_bytes;
@@ -199,6 +201,7 @@ static bool capture(AsterView *v,const ViewScrollDraw *record,uint64_t revision,
         extent=requested_ink(v,group,extent,region);
         if(!fits(extent,pixels))return false;
     }
+    partial = partial || clamped;
     double x=extent.x1,y=extent.y1,w=extent.x2-x,h=extent.y2-y;
     if(fabs(x)>0x1p20 || fabs(y)>0x1p20)return false;
     size_t required=(size_t)w*(size_t)h*4+overhead;

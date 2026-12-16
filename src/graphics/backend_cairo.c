@@ -49,6 +49,7 @@ typedef struct {
     DeviceRoundClip round_clips[MAX_ROUND_CLIPS];
     unsigned round_clip_count;
     bool non_round_clip;
+    uint8_t round_clip_asymmetric;
     AsterStatus error;
 } CairoState;
 static AsterStatus status(cairo_status_t s)
@@ -278,12 +279,14 @@ static void ensure_cairo_cpu_write(AsterGraphics *g, CairoState *state, cairo_t 
 
 /* Recognize an axis-aligned rectangle (5 cmds) or view_round_rect (10 cmds)
  * and convert its outer box + max corner radii into device space. */
-static bool extract_device_round_clip(const AsterPath *p, const cairo_matrix_t *ctm, DeviceRoundClip *out)
+static bool extract_device_round_clip(const AsterPath *p, const cairo_matrix_t *ctm,
+                                      DeviceRoundClip *out, bool *out_uniform)
 {
     if (!p || !ctm) return false;
     if (fabs(ctm->xy) > 1e-6 || fabs(ctm->yx) > 1e-6 || fabs(ctm->xx) < 1e-6 || fabs(ctm->yy) < 1e-6)
         return false;
     double lx1, ly1, lx2, ly2, lrx = 0.0, lry = 0.0;
+    bool uniform_radii = true;
     if (p->count == 5 &&
         p->commands[0].op == ASTER_MOVE && p->commands[1].op == ASTER_LINE &&
         p->commands[2].op == ASTER_LINE && p->commands[3].op == ASTER_LINE &&
@@ -326,6 +329,11 @@ static bool extract_device_round_clip(const AsterPath *p, const cairo_matrix_t *
             return false;
         lrx = fmax(fmax(rx0, rx1), fmax(rx2, rx3));
         lry = fmax(fmax(ry0, ry1), fmax(ry2, ry3));
+        uniform_radii =
+            fabs(rx0 - lrx) <= 1e-3 && fabs(rx1 - lrx) <= 1e-3 &&
+            fabs(rx2 - lrx) <= 1e-3 && fabs(rx3 - lrx) <= 1e-3 &&
+            fabs(ry0 - lry) <= 1e-3 && fabs(ry1 - lry) <= 1e-3 &&
+            fabs(ry2 - lry) <= 1e-3 && fabs(ry3 - lry) <= 1e-3;
     } else {
         return false;
     }
@@ -337,6 +345,7 @@ static bool extract_device_round_clip(const AsterPath *p, const cairo_matrix_t *
     out->oy2 = fmax(p1y, p2y);
     out->rx = lrx * fabs(ctm->xx) + 1.0;
     out->ry = lry * fabs(ctm->yy) + 1.0;
+    if (out_uniform) *out_uniform = uniform_radii;
     return isfinite(out->ox1) && isfinite(out->oy1) && isfinite(out->ox2) && isfinite(out->oy2);
 }
 
@@ -551,7 +560,7 @@ static void fast_radial_slice(void *user, uint32_t begin, uint32_t end, uint32_t
     fast_radial_rows(j, j->iy0 + (int)begin, j->iy0 + (int)end);
 }
 
-static bool try_fast_concentric_radial(Aster *owner, cairo_t *cr, const AsterPath *p,
+static bool try_fast_concentric_radial(Aster *owner, const CairoState *state, cairo_t *cr, const AsterPath *p,
                                        const AsterBrush *b, double alpha)
 {
     if (!p || !b || b->kind != ASTER_BRUSH_RADIAL || b->stop_count < 2 || !b->stops)
@@ -572,7 +581,8 @@ static bool try_fast_concentric_radial(Aster *owner, cairo_t *cr, const AsterPat
     }
 
     cairo_surface_t *surf = cairo_get_group_target(cr);
-    if (!surf || cairo_surface_get_type(surf) != CAIRO_SURFACE_TYPE_IMAGE ||
+    if (!surf || (state && surf != state->active_cairo_surface) ||
+        cairo_surface_get_type(surf) != CAIRO_SURFACE_TYPE_IMAGE ||
         cairo_image_surface_get_format(surf) != CAIRO_FORMAT_ARGB32)
         return false;
     unsigned char *data = cairo_image_surface_get_data(surf);
@@ -587,7 +597,7 @@ static bool try_fast_concentric_radial(Aster *owner, cairo_t *cr, const AsterPat
     cairo_matrix_t ctm;
     cairo_get_matrix(cr, &ctm);
     DeviceRoundClip drc;
-    if (!extract_device_round_clip(p, &ctm, &drc) || drc.rx > 1.001 || drc.ry > 1.001)
+    if (!extract_device_round_clip(p, &ctm, &drc, NULL) || drc.rx > 1.001 || drc.ry > 1.001)
         return false;
 
     /* Compute device -> pattern affine matrix M = inv(grad_xform) * inv(ctm). */
@@ -671,12 +681,13 @@ static bool try_fast_concentric_radial(Aster *owner, cairo_t *cr, const AsterPat
             double f = (o1 > o0) ? (u - o0) / (o1 - o0) : 0.0;
             AsterColor c0 = b->stops[seg].color, c1 = b->stops[seg + 1].color;
             double a0 = c0.a * alpha, a1 = c1.a * alpha;
-            double r0p = c0.r * a0 / 255.0, g0p = c0.g * a0 / 255.0, b0p = c0.b * a0 / 255.0;
-            double r1p = c1.r * a1 / 255.0, g1p = c1.g * a1 / 255.0, b1p = c1.b * a1 / 255.0;
+            double sr = c0.r + (c1.r - c0.r) * f;
+            double sg = c0.g + (c1.g - c0.g) * f;
+            double sb = c0.b + (c1.b - c0.b) * f;
             pa = a0 + (a1 - a0) * f;
-            pr = r0p + (r1p - r0p) * f;
-            pg = g0p + (g1p - g0p) * f;
-            pb = b0p + (b1p - b0p) * f;
+            pr = sr * pa / 255.0;
+            pg = sg * pa / 255.0;
+            pb = sb * pa / 255.0;
         }
         uint32_t qa = pa <= 0.0 ? 0u : pa >= 255.0 ? 255u : (uint32_t)(pa + 0.5);
         uint32_t qr = pr <= 0.0 ? 0u : pr >= 255.0 ? 255u : (uint32_t)(pr + 0.5);
@@ -705,12 +716,13 @@ static bool try_fast_concentric_radial(Aster *owner, cairo_t *cr, const AsterPat
                 double f = (o1 > o0) ? (u - o0) / (o1 - o0) : 0.0;
                 AsterColor c0 = b->stops[iseg].color, c1 = b->stops[iseg + 1].color;
                 double a0 = c0.a * alpha, a1 = c1.a * alpha;
-                double r0p = c0.r * a0 / 255.0, g0p = c0.g * a0 / 255.0, b0p = c0.b * a0 / 255.0;
-                double r1p = c1.r * a1 / 255.0, g1p = c1.g * a1 / 255.0, b1p = c1.b * a1 / 255.0;
+                double sr = c0.r + (c1.r - c0.r) * f;
+                double sg = c0.g + (c1.g - c0.g) * f;
+                double sb = c0.b + (c1.b - c0.b) * f;
                 pa = a0 + (a1 - a0) * f;
-                pr = r0p + (r1p - r0p) * f;
-                pg = g0p + (g1p - g0p) * f;
-                pb = b0p + (b1p - b0p) * f;
+                pr = sr * pa / 255.0;
+                pg = sg * pa / 255.0;
+                pb = sb * pa / 255.0;
             }
             uint32_t qa = pa <= 0.0 ? 0u : pa >= 255.0 ? 255u : (uint32_t)(pa + 0.5);
             uint32_t qr = pr <= 0.0 ? 0u : pr >= 255.0 ? 255u : (uint32_t)(pr + 0.5);
@@ -808,14 +820,15 @@ static inline uint32_t pack_premul_color(AsterColor c, double alpha)
     return (qa << 24) | (qr << 16) | (qg << 8) | qb;
 }
 
-static bool get_simple_image_clip(cairo_t *cr, cairo_surface_t **out_surf,
+static bool get_simple_image_clip(const CairoState *state, cairo_t *cr, cairo_surface_t **out_surf,
                                   uint32_t **out_pixels, int *out_sw, int *out_sh, int *out_stride_px,
                                   int *out_cx0, int *out_cy0, int *out_cx1, int *out_cy1,
                                   cairo_matrix_t *out_ctm)
 {
     if (cairo_get_operator(cr) != CAIRO_OPERATOR_OVER) return false;
     cairo_surface_t *surf = cairo_get_group_target(cr);
-    if (!surf || cairo_surface_get_type(surf) != CAIRO_SURFACE_TYPE_IMAGE ||
+    if (!surf || (state && surf != state->active_cairo_surface) ||
+        cairo_surface_get_type(surf) != CAIRO_SURFACE_TYPE_IMAGE ||
         cairo_image_surface_get_format(surf) != CAIRO_FORMAT_ARGB32)
         return false;
     unsigned char *data = cairo_image_surface_get_data(surf);
@@ -868,7 +881,7 @@ static bool get_simple_image_clip(cairo_t *cr, cairo_surface_t **out_surf,
 }
 
 /* Fast analytical AA rasterizer for single-segment solid strokes (e.g. ticks, orbit segments). */
-static bool try_fast_line_stroke(cairo_t *cr, const AsterPath *p, const AsterPathStyle *s, double alpha)
+static bool try_fast_line_stroke(const CairoState *state, cairo_t *cr, const AsterPath *p, const AsterPathStyle *s, double alpha)
 {
     if (!p || p->count != 2 || p->commands[0].op != ASTER_MOVE || p->commands[1].op != ASTER_LINE)
         return false;
@@ -881,7 +894,7 @@ static bool try_fast_line_stroke(cairo_t *cr, const AsterPath *p, const AsterPat
     uint32_t *pixels = NULL;
     int sw = 0, sh = 0, stride_px = 0, cx0 = 0, cy0 = 0, cx1 = 0, cy1 = 0;
     cairo_matrix_t ctm;
-    if (!get_simple_image_clip(cr, &surf, &pixels, &sw, &sh, &stride_px, &cx0, &cy0, &cx1, &cy1, &ctm))
+    if (!get_simple_image_clip(state, cr, &surf, &pixels, &sw, &sh, &stride_px, &cx0, &cy0, &cx1, &cy1, &ctm))
         return false;
     if (cx0 >= cx1 || cy0 >= cy1) return true;
 
@@ -1136,7 +1149,8 @@ static bool try_fast_linear_gradient(Aster *owner, const CairoState *state, cair
     }
 
     cairo_surface_t *surf = cairo_get_group_target(cr);
-    if (!surf || cairo_surface_get_type(surf) != CAIRO_SURFACE_TYPE_IMAGE ||
+    if (!surf || (state && surf != state->active_cairo_surface) ||
+        cairo_surface_get_type(surf) != CAIRO_SURFACE_TYPE_IMAGE ||
         cairo_image_surface_get_format(surf) != CAIRO_FORMAT_ARGB32)
         { g_lin_skip_reason = "surf"; return false; }
     unsigned char *data = cairo_image_surface_get_data(surf);
@@ -1151,7 +1165,9 @@ static bool try_fast_linear_gradient(Aster *owner, const CairoState *state, cair
     cairo_matrix_t ctm;
     cairo_get_matrix(cr, &ctm);
     DeviceRoundClip drc;
-    if (!extract_device_round_clip(p, &ctm, &drc)) { g_lin_skip_reason = "shape"; return false; }
+    bool path_uniform = true;
+    if (!extract_device_round_clip(p, &ctm, &drc, &path_uniform) || !path_uniform)
+        { g_lin_skip_reason = "shape"; return false; }
     /* extract_device_round_clip adds +1.0 conservative margin to rx/ry; recover true radius. */
     double true_rx = drc.rx > 1.0 ? (drc.rx - 1.0) : 0.0;
     double true_ry = drc.ry > 1.0 ? (drc.ry - 1.0) : 0.0;
@@ -1214,7 +1230,8 @@ static bool try_fast_linear_gradient(Aster *owner, const CairoState *state, cair
                     (drc.ox1 >= rc.ox1 + rc.rx && drc.ox2 <= rc.ox2 - rc.rx) ||
                     (drc.oy1 >= rc.oy1 + rc.ry && drc.oy2 <= rc.oy2 - rc.ry);
                 if (strictly_outside) continue;
-                if (has_round) { g_lin_skip_reason = "rclip_2"; return false; }
+                bool rc_asym = (state->round_clip_asymmetric & (uint8_t)(1u << ci)) != 0u;
+                if (rc_asym || has_round) { g_lin_skip_reason = "rclip_2"; return false; }
                 has_round = true;
                 rclip = rc;
             }
@@ -1301,10 +1318,13 @@ static bool try_fast_linear_gradient(Aster *owner, const CairoState *state, cair
             if (t < 0.0) t = 0.0; else if (t > 1.0) t = 1.0;
             AsterColor c0 = b->stops[seg].color, c1 = b->stops[seg + 1].color;
             double a0 = c0.a * alpha, a1 = c1.a * alpha;
+            double sr = c0.r + (c1.r - c0.r) * t;
+            double sg = c0.g + (c1.g - c0.g) * t;
+            double sb = c0.b + (c1.b - c0.b) * t;
             pa = a0 + (a1 - a0) * t;
-            pr = (c0.r * a0 + (c1.r * a1 - c0.r * a0) * t) / 255.0;
-            pg = (c0.g * a0 + (c1.g * a1 - c0.g * a0) * t) / 255.0;
-            pb = (c0.b * a0 + (c1.b * a1 - c0.b * a0) * t) / 255.0;
+            pr = sr * pa / 255.0;
+            pg = sg * pa / 255.0;
+            pb = sb * pa / 255.0;
         }
         if (pa < 0.0) pa = 0.0; else if (pa > 255.0) pa = 255.0;
         uint32_t qa = (uint32_t)(pa + 0.5);
@@ -1355,7 +1375,7 @@ static bool try_fast_linear_gradient(Aster *owner, const CairoState *state, cair
 }
 
 /* Fast analytical AA rasterizer for 8-cubic full circles produced by ctx.arc(..., 0, 2*PI). */
-static bool try_fast_circle_fill(cairo_t *cr, const AsterPath *p, const AsterBrush *b, double alpha)
+static bool try_fast_circle_fill(const CairoState *state, cairo_t *cr, const AsterPath *p, const AsterBrush *b, double alpha)
 {
     if (!p || !b || b->kind != ASTER_BRUSH_SOLID) return false;
     if (p->count != 9 && !(p->count == 10 && p->commands[9].op == ASTER_CLOSE)) return false;
@@ -1385,7 +1405,7 @@ static bool try_fast_circle_fill(cairo_t *cr, const AsterPath *p, const AsterBru
     uint32_t *pixels = NULL;
     int sw = 0, sh = 0, stride_px = 0, cx0 = 0, cy0 = 0, cx1 = 0, cy1 = 0;
     cairo_matrix_t ctm;
-    if (!get_simple_image_clip(cr, &surf, &pixels, &sw, &sh, &stride_px, &cx0, &cy0, &cx1, &cy1, &ctm))
+    if (!get_simple_image_clip(state, cr, &surf, &pixels, &sw, &sh, &stride_px, &cx0, &cy0, &cx1, &cy1, &ctm))
         return false;
     if (cx0 >= cx1 || cy0 >= cy1) return true;
 
@@ -1431,7 +1451,7 @@ static bool try_fast_circle_fill(cairo_t *cr, const AsterPath *p, const AsterBru
 }
 
 /* Fast analytical AA rasterizer for 8-cubic full circle strokes (e.g. guide rings). */
-static bool try_fast_circle_stroke(cairo_t *cr, const AsterPath *p, const AsterPathStyle *s, double alpha)
+static bool try_fast_circle_stroke(const CairoState *state, cairo_t *cr, const AsterPath *p, const AsterPathStyle *s, double alpha)
 {
     if (!p || !s || s->dash || s->stroke.kind != ASTER_BRUSH_SOLID || s->stroke_width <= 0.0f)
         return false;
@@ -1461,7 +1481,7 @@ static bool try_fast_circle_stroke(cairo_t *cr, const AsterPath *p, const AsterP
     uint32_t *pixels = NULL;
     int sw = 0, sh = 0, stride_px = 0, cx0 = 0, cy0 = 0, cx1 = 0, cy1 = 0;
     cairo_matrix_t ctm;
-    if (!get_simple_image_clip(cr, &surf, &pixels, &sw, &sh, &stride_px, &cx0, &cy0, &cx1, &cy1, &ctm))
+    if (!get_simple_image_clip(state, cr, &surf, &pixels, &sw, &sh, &stride_px, &cx0, &cy0, &cx1, &cy1, &ctm))
         return false;
     if (cx0 >= cx1 || cy0 >= cy1) return true;
 
@@ -1561,7 +1581,7 @@ static bool flatten_cubic_dev(float x0, float y0, float x1, float y1,
 /* Fast analytical union-of-capsules rasterizer for curved/multi-segment strokes
  * with round caps & round joins (solid or linear gradient). Eliminates Cairo's
  * Bentley-Ottmann tessellator on arcs, ribbons, and splines with zero joint overlap. */
-static bool try_fast_curve_stroke(cairo_t *cr, const AsterPath *p, const AsterPathStyle *s, double alpha)
+static bool try_fast_curve_stroke(const CairoState *state, cairo_t *cr, const AsterPath *p, const AsterPathStyle *s, double alpha)
 {
     if (!p || !s || s->dash || s->stroke_width <= 0.0f) return false;
     if (p->count < 2 || p->count > 64 || p->commands[0].op != ASTER_MOVE) return false;
@@ -1582,7 +1602,7 @@ static bool try_fast_curve_stroke(cairo_t *cr, const AsterPath *p, const AsterPa
     uint32_t *pixels = NULL;
     int sw = 0, sh = 0, stride_px = 0, cx0 = 0, cy0 = 0, cx1 = 0, cy1 = 0;
     cairo_matrix_t ctm;
-    if (!get_simple_image_clip(cr, &surf, &pixels, &sw, &sh, &stride_px, &cx0, &cy0, &cx1, &cy1, &ctm))
+    if (!get_simple_image_clip(state, cr, &surf, &pixels, &sw, &sh, &stride_px, &cx0, &cy0, &cx1, &cy1, &ctm))
         return false;
     if (cx0 >= cx1 || cy0 >= cy1) return true;
 
@@ -1689,10 +1709,13 @@ static bool try_fast_curve_stroke(cairo_t *cr, const AsterPath *p, const AsterPa
                 double f = (o1 > o0) ? (u - o0) / (o1 - o0) : 0.0;
                 AsterColor c0 = b->stops[seg_i].color, c1 = b->stops[seg_i + 1].color;
                 double a0c = c0.a * alpha, a1c = c1.a * alpha;
+                double sr = c0.r + (c1.r - c0.r) * f;
+                double sg = c0.g + (c1.g - c0.g) * f;
+                double sb = c0.b + (c1.b - c0.b) * f;
                 pa = a0c + (a1c - a0c) * f;
-                pr = (c0.r * a0c + (c1.r * a1c - c0.r * a0c) * f) / 255.0;
-                pg = (c0.g * a0c + (c1.g * a1c - c0.g * a0c) * f) / 255.0;
-                pb = (c0.b * a0c + (c1.b * a1c - c0.b * a0c) * f) / 255.0;
+                pr = sr * pa / 255.0;
+                pg = sg * pa / 255.0;
+                pb = sb * pa / 255.0;
             }
             uint32_t qa = pa <= 0.0 ? 0u : pa >= 255.0 ? 255u : (uint32_t)(pa + 0.5);
             uint32_t qr = pr <= 0.0 ? 0u : pr >= 255.0 ? 255u : (uint32_t)(pr + 0.5);
@@ -1787,7 +1810,7 @@ static bool try_hw_solid_rect_fill(AsterGraphics *g, CairoState *state, cairo_t 
     cairo_matrix_t ctm;
     cairo_get_matrix(cr, &ctm);
     DeviceRoundClip drc;
-    if (!extract_device_round_clip(p, &ctm, &drc))
+    if (!extract_device_round_clip(p, &ctm, &drc, NULL))
         return false;
 
     double cx1 = 0.0, cy1 = 0.0, cx2 = (double)dst->width, cy2 = (double)dst->height;
@@ -3072,12 +3095,14 @@ static void render_persp_node(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cai
     cairo_surface_t *prev_pcs = state->parent_cairo_surface;
     unsigned prev_rc = state->round_clip_count;
     bool prev_nrc = state->non_round_clip;
+    uint8_t prev_rc_asym = state->round_clip_asymmetric;
     state->parent_hw_dst = prev_hw;
     state->parent_cairo_surface = prev_cs;
     state->active_hw_dst = hw_src;
     state->active_cairo_surface = gcs;
     state->round_clip_count = 0;
     state->non_round_clip = false;
+    state->round_clip_asymmetric = 0;
 
     for (AsterDrawNode *child = n->first; child; child = child->next)
         draw_node_alpha(gcr, child, depth + 1, state, 1.0, world, false, 0, 0, 0, 0);
@@ -3088,6 +3113,7 @@ static void render_persp_node(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cai
     state->parent_cairo_surface = prev_pcs;
     state->round_clip_count = prev_rc;
     state->non_round_clip = prev_nrc;
+    state->round_clip_asymmetric = prev_rc_asym;
     cairo_surface_flush(gcs);
     cairo_destroy(gcr);
 
@@ -3292,12 +3318,14 @@ static bool try_hw_opacity_group(cairo_t *cr, AsterDrawNode *n, unsigned depth, 
     cairo_surface_t *prev_pcs = state->parent_cairo_surface;
     unsigned prev_rc_count = state->round_clip_count;
     bool prev_non_rc = state->non_round_clip;
+    uint8_t prev_rc_asym = state->round_clip_asymmetric;
     state->parent_hw_dst = prev_hw;
     state->parent_cairo_surface = prev_cs;
     state->active_hw_dst = grp;
     state->active_cairo_surface = gcs;
     state->round_clip_count = 0;
     state->non_round_clip = false;
+    state->round_clip_asymmetric = 0;
 
     if (n->kind == ASTER_NODE_GROUP) {
         for (AsterDrawNode *child = n->first; child; child = child->next)
@@ -3335,6 +3363,7 @@ static bool try_hw_opacity_group(cairo_t *cr, AsterDrawNode *n, unsigned depth, 
     state->parent_cairo_surface = prev_pcs;
     state->round_clip_count = prev_rc_count;
     state->non_round_clip = prev_non_rc;
+    state->round_clip_asymmetric = prev_rc_asym;
     cairo_surface_flush(gcs);
     cairo_destroy(gcr);
 
@@ -3406,13 +3435,14 @@ static void fast_img_blit_slice(void *user, uint32_t begin, uint32_t end, uint32
     }
 }
 
-static bool try_fast_parallel_image_blit(Aster *owner, cairo_t *cr, const AsterImage *img,
+static bool try_fast_parallel_image_blit(Aster *owner, const CairoState *state, cairo_t *cr, const AsterImage *img,
                                          const cairo_matrix_t *ctm)
 {
     if (aster_parallel_workers(owner) <= 1u || !img || !img->pixels) return false;
     if (cairo_get_operator(cr) != CAIRO_OPERATOR_OVER) return false;
     cairo_surface_t *surf = cairo_get_group_target(cr);
-    if (!surf || cairo_surface_get_type(surf) != CAIRO_SURFACE_TYPE_IMAGE ||
+    if (!surf || (state && surf != state->active_cairo_surface) ||
+        cairo_surface_get_type(surf) != CAIRO_SURFACE_TYPE_IMAGE ||
         cairo_image_surface_get_format(surf) != CAIRO_FORMAT_ARGB32)
         return false;
     unsigned char *data = cairo_image_surface_get_data(surf);
@@ -3487,15 +3517,19 @@ static void draw_node_alpha(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cairo
     cairo_save(cr);
     unsigned saved_rc_count = state->round_clip_count;
     bool saved_non_rc = state->non_round_clip;
+    uint8_t saved_rc_asym = state->round_clip_asymmetric;
     cairo_matrix_t matrix = {m.a,m.b,m.c,m.d,m.e,m.f};
     cairo_transform(cr, &matrix);
     if (n->clip) {
         cairo_matrix_t ctm;
         cairo_get_matrix(cr, &ctm);
         DeviceRoundClip drc;
+        bool uniform = true;
         if (!state->non_round_clip && state->round_clip_count < MAX_ROUND_CLIPS &&
-            extract_device_round_clip(n->clip, &ctm, &drc)) {
-            state->round_clips[state->round_clip_count++] = drc;
+            extract_device_round_clip(n->clip, &ctm, &drc, &uniform)) {
+            unsigned idx = state->round_clip_count++;
+            state->round_clips[idx] = drc;
+            if (!uniform) state->round_clip_asymmetric |= (uint8_t)(1u << idx);
         } else {
             state->non_round_clip = true;
         }
@@ -3512,9 +3546,12 @@ static void draw_node_alpha(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cairo
             cairo_matrix_t ctm;
             cairo_get_matrix(cr, &ctm);
             DeviceRoundClip drc;
+            bool uniform = true;
             if (!state->non_round_clip && state->round_clip_count < MAX_ROUND_CLIPS &&
-                extract_device_round_clip(simple_path, &ctm, &drc)) {
-                state->round_clips[state->round_clip_count++] = drc;
+                extract_device_round_clip(simple_path, &ctm, &drc, &uniform)) {
+                unsigned idx = state->round_clip_count++;
+                state->round_clips[idx] = drc;
+                if (!uniform) state->round_clip_asymmetric |= (uint8_t)(1u << idx);
             } else {
                 state->non_round_clip = true;
             }
@@ -3531,6 +3568,7 @@ static void draw_node_alpha(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cairo
         render_persp_node(cr, n, depth, state, eff_alpha, world, has_region, rx1, ry1, rx2, ry2);
         state->round_clip_count = saved_rc_count;
         state->non_round_clip = saved_non_rc;
+        state->round_clip_asymmetric = saved_rc_asym;
         cairo_restore(cr);
         return;
     }
@@ -3543,11 +3581,12 @@ static void draw_node_alpha(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cairo
     bool need_opacity_group = ((eff_alpha < 1.0) && !direct_alpha) || has_blend;
     if (masked || need_opacity_group || complex_clip) {
         AsterBounds b=aster_node_local_bounds(n);
-        if (!b.valid) { state->round_clip_count = saved_rc_count; state->non_round_clip = saved_non_rc; cairo_restore(cr); return; }
+        if (!b.valid) { state->round_clip_count = saved_rc_count; state->non_round_clip = saved_non_rc; state->round_clip_asymmetric = saved_rc_asym; cairo_restore(cr); return; }
         if (need_opacity_group && !masked && !complex_clip) {
             if (try_hw_opacity_group(cr, n, depth, state, eff_alpha, b, world, has_region, rx1, ry1, rx2, ry2)) {
                 state->round_clip_count = saved_rc_count;
                 state->non_round_clip = saved_non_rc;
+                state->round_clip_asymmetric = saved_rc_asym;
                 cairo_restore(cr);
                 return;
             } else if (g_cprof.enabled) {
@@ -3572,14 +3611,23 @@ static void draw_node_alpha(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cairo
         state->parent_cairo_surface = cur_gt;
         state->parent_hw_dst = (cur_gt == state->active_cairo_surface) ? state->active_hw_dst : NULL;
         cairo_push_group(cr);
+        state->round_clip_count = 0;
+        state->non_round_clip = false;
+        state->round_clip_asymmetric = 0;
     }
     cairo_pattern_t *mask=NULL;
     if(masked || complex_clip){
         cairo_push_group_with_content(cr,CAIRO_CONTENT_ALPHA);
+        state->round_clip_count = 0;
+        state->non_round_clip = false;
+        state->round_clip_asymmetric = 0;
         if(masked)draw_node_alpha(cr,n->first,depth+1,state,1.0,world,has_region,rx1,ry1,rx2,ry2);
         else region(cr,n->clip_region);
         mask=cairo_pop_group(cr);
         cairo_push_group(cr);
+        state->round_clip_count = 0;
+        state->non_round_clip = false;
+        state->round_clip_asymmetric = 0;
     }
     if (n->kind == ASTER_NODE_GROUP) {
         double child_alpha = direct_alpha ? eff_alpha : 1.0;
@@ -3609,7 +3657,7 @@ static void draw_node_alpha(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cairo
         } else if (!n->graphics->scope.failed && cairo_status(cr) == CAIRO_STATUS_SUCCESS) {
             ensure_cairo_cpu_write(n->graphics, state, cr);
             if (has_fill && !has_stroke && s->fill.kind == ASTER_BRUSH_RADIAL &&
-                try_fast_concentric_radial(n->graphics->owner, cr, n->path, &s->fill, path_alpha)) {
+                try_fast_concentric_radial(n->graphics->owner, state, cr, n->path, &s->fill, path_alpha)) {
                 if (g_cprof.enabled) {
                     uint64_t df = aster_now_ns(n->graphics->owner) - ts;
                     g_cprof.t_fill_grad += df; g_cprof.n_fill_grad++;
@@ -3623,23 +3671,23 @@ static void draw_node_alpha(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cairo
                     g_cprof.t_path += df; g_cprof.n_path++;
                 }
             } else if (!has_fill && has_stroke && s->stroke.kind == ASTER_BRUSH_SOLID &&
-                       (try_fast_line_stroke(cr, n->path, s, path_alpha) ||
-                        try_fast_circle_stroke(cr, n->path, s, path_alpha) ||
-                        try_fast_curve_stroke(cr, n->path, s, path_alpha))) {
+                       (try_fast_line_stroke(state, cr, n->path, s, path_alpha) ||
+                        try_fast_circle_stroke(state, cr, n->path, s, path_alpha) ||
+                        try_fast_curve_stroke(state, cr, n->path, s, path_alpha))) {
                 if (g_cprof.enabled) {
                     uint64_t df = aster_now_ns(n->graphics->owner) - ts;
                     g_cprof.t_stroke_solid += df; g_cprof.n_stroke_solid++;
                     g_cprof.t_path += df; g_cprof.n_path++;
                 }
             } else if (!has_fill && has_stroke && s->stroke.kind == ASTER_BRUSH_LINEAR &&
-                       try_fast_curve_stroke(cr, n->path, s, path_alpha)) {
+                       try_fast_curve_stroke(state, cr, n->path, s, path_alpha)) {
                 if (g_cprof.enabled) {
                     uint64_t df = aster_now_ns(n->graphics->owner) - ts;
                     g_cprof.t_stroke_grad += df; g_cprof.n_stroke_grad++;
                     g_cprof.t_path += df; g_cprof.n_path++;
                 }
             } else if (has_fill && !has_stroke && s->fill.kind == ASTER_BRUSH_SOLID &&
-                       try_fast_circle_fill(cr, n->path, &s->fill, path_alpha)) {
+                       try_fast_circle_fill(state, cr, n->path, &s->fill, path_alpha)) {
                 if (g_cprof.enabled) {
                     uint64_t df = aster_now_ns(n->graphics->owner) - ts;
                     g_cprof.t_fill_solid += df; g_cprof.n_fill_solid++;
@@ -3698,7 +3746,7 @@ static void draw_node_alpha(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cairo
                 fabs(ctm.xx - 1.0) < 1e-6 && fabs(ctm.yy - 1.0) < 1e-6 &&
                 fabs(ctm.x0 - round(ctm.x0)) < 1e-6 && fabs(ctm.y0 - round(ctm.y0)) < 1e-6;
             if (unit_int && !direct_alpha &&
-                try_fast_parallel_image_blit(n->graphics->owner, cr, i, &ctm)) {
+                try_fast_parallel_image_blit(n->graphics->owner, state, cr, i, &ctm)) {
                 /* Handled directly across worker cores without Pixman. */
             } else {
             cairo_surface_t *surface = cairo_image_surface_create_for_data((unsigned char *)i->pixels,
@@ -3760,6 +3808,7 @@ static void draw_node_alpha(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cairo
     state->parent_cairo_surface = saved_parent_cs;
     state->round_clip_count = saved_rc_count;
     state->non_round_clip = saved_non_rc;
+    state->round_clip_asymmetric = saved_rc_asym;
     cairo_restore(cr);
 }
 static void draw_node(cairo_t *cr, AsterDrawNode *n, unsigned depth, CairoState *state, AsterPixelRect region)
@@ -3812,6 +3861,7 @@ static AsterStatus render(AsterGraphics *g, AsterColor clear, bool clear_target)
     s->active_cairo_surface = s->surface;
     s->round_clip_count = 0;
     s->non_round_clip = false;
+    s->round_clip_asymmetric = 0;
     cairo_save(s->cr);
     if(g->region.width) {
         cairo_rectangle(s->cr,g->region.x,g->region.y,g->region.width,g->region.height);

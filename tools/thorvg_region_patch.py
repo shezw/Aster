@@ -117,6 +117,7 @@ REQUEST = r'''SwSurface* SwRenderer::request(int channelSize, bool square, const
     p->image.ox = -x; p->image.oy = -y;
     p->image.rle = nullptr; p->image.direct = true;
     p->valid = true;
+    p->asterUsed = true;
     cmp->channelSize = p->image.channelSize = channelSize;
     cmp->data = p->image.data;
     return cmp;
@@ -128,6 +129,7 @@ def patch_region(name, text, once):
         text = once(text, '#define _TVG_SW_COMMON_H_', '#define _TVG_SW_COMMON_H_\n#include <cassert>\n#include <cstddef>')
         text = once(text, 'struct SwSurface : RenderSurface\n{', 'struct SwSurface : RenderSurface\n{\n    int32_t asterX = 0, asterY = 0;')
         text = once(text, 'struct SwCompositor : RenderCompositor\n{', 'struct SwCompositor : RenderCompositor\n{\n    size_t asterCapacity = 0;')
+        text = once(text, '    RenderRegion bbox;\n    bool valid;\n};', '    RenderRegion bbox;\n    bool valid;\n    bool asterUsed = false;\n};')
         text = once(text, '#endif /* _TVG_SW_COMMON_H_ */', HELPERS + '\n#endif /* _TVG_SW_COMMON_H_ */')
     elif name == 'tvgSwRenderer.h':
         text = once(text, 'SwSurface* request(int channelSize, bool square);', 'SwSurface* request(int channelSize, bool square, const RenderRegion* region = nullptr);')
@@ -144,9 +146,45 @@ def patch_region(name, text, once):
             before = f'auto {kind} = [](SwShapeTask* task, SwSurface* surface, const RenderRegion& bbox) {{'
             after = f'auto {kind} = [](SwShapeTask* task, SwSurface* surface, const RenderRegion& inputBox) {{\n            auto bbox = RenderRegion::intersect(inputBox, asterSurfaceRegion(surface));\n            if (bbox.invalid()) return;'
             text = once(text, before, after)
+        post_before = '    dirtyRegion.clear();\n    fulldraw = false;\n\n    return true;'
+        post_after = '''    auto vp = viewport();
+    bool fullViewport = surface && vp.min.x <= 0 && vp.min.y <= 0 &&
+                        vp.max.x >= int32_t(surface->w) && vp.max.y >= int32_t(surface->h);
+    ARRAY_FOREACH(p, compositors) {
+        auto c = (*p)->compositor;
+        if (fullViewport && c->valid && !c->asterUsed && c->asterCapacity > 0) {
+            tvg::free(c->image.data);
+            c->image.data = nullptr;
+            c->asterCapacity = 0;
+        }
+        c->asterUsed = false;
+    }
+    dirtyRegion.clear();
+    fulldraw = false;
+
+    return true;'''
+        text = once(text, post_before, post_after)
+    elif name == 'tvgScene.h':
+        # Offscreen children return invalid {{0,0},{0,0}} regions. Merging them
+        # unconditionally dragged pRegion.min to (0,0), expanding right/bottom
+        # clipped groups to full-screen intermediates.
+        text = once(text,
+            '        for (auto paint : paints) {\n            auto region = paint->pImpl->bounds();\n            if (region.min.x < pRegion.min.x) pRegion.min.x = region.min.x;',
+            '        for (auto paint : paints) {\n            auto region = paint->pImpl->bounds();\n            if (region.invalid()) continue;\n            if (region.min.x < pRegion.min.x) pRegion.min.x = region.min.x;')
+        text = once(text,
+            '        vport = RenderRegion::intersect(vport, pRegion);\n        return vport;',
+            '        if (pRegion.invalid()) { vport = {}; return vport; }\n        vport = RenderRegion::intersect(vport, pRegion);\n        return vport;')
+        text = once(text,
+            '        if (!incomposite && impl.cmpFlag) {\n            cmp = renderer->target(bounds(), renderer->colorSpace(), impl.cmpFlag);\n            renderer->beginComposite(cmp, MaskMethod::None, opacity);\n        }',
+            '        if (!incomposite && impl.cmpFlag) {\n            cmp = renderer->target(bounds(), renderer->colorSpace(), impl.cmpFlag);\n            if (!cmp) return true;\n            renderer->beginComposite(cmp, MaskMethod::None, opacity);\n        }')
     elif name == 'tvgPaint.cpp':
         before = 'if (MASK_REGION_MERGING(mData->method)) region.add(PAINT(mData->target)->bounds());'
         text = once(text, before, before + '\n            else if (mData->method == MaskMethod::Alpha || mData->method == MaskMethod::Luma) region.intersect(PAINT(mData->target)->bounds());')
+        # When the mask intersection lies outside the active compositor surface,
+        # target() returns nullptr; do not fall through and draw unmasked content.
+        text = once(text,
+            '        cmp = renderer->target(region, MASK_TO_COLORSPACE(renderer, maskData->method), CompositionFlag::Masking);\n        if (renderer->beginComposite(cmp, MaskMethod::None, 255)) {',
+            '        cmp = renderer->target(region, MASK_TO_COLORSPACE(renderer, maskData->method), CompositionFlag::Masking);\n        if (!cmp) return true;\n        if (renderer->beginComposite(cmp, MaskMethod::None, 255)) {')
     elif name in ('tvgSwRaster.cpp', 'tvgSwRasterC.h', 'tvgSwRasterNeon.h', 'tvgSwRasterAvx.h', 'tvgSwRasterTexmap.h'):
         # More specific mask patterns must precede the general surface pattern.
         text = re.sub(r'((?:ctx\.)?surface->compositor|compositor)->image\.buf8', r'asterMask8(\1->image)', text)
