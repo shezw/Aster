@@ -9,6 +9,8 @@ typedef struct {
 } ViewScrollbar;
 
 bool view_scrollbar_axis(const AsterView *,uint32_t,unsigned,double *,double *);
+bool view_scrollbar_element_classic(const AsterView *,uint32_t);
+double view_scrollbar_classic_intrinsic_width(const AsterView *,uint32_t);
 unsigned view_scrollbar_width(const AsterView *,uint32_t);
 void view_scrollbar_ranges(const AsterView *,uint32_t,float out[2]);
 void view_scrollbar_layout_changed(AsterView *);

@@ -44,23 +44,34 @@ double view_ratio_size(double source,double ratio,bool to_width,double dx,double
 }
 void view_box_height(const CssComputed *s,double containing,double content,ViewBox *box)
 {
+    double sb_h=(double)box->scrollbar[VIEW_TOP]+(double)box->scrollbar[VIEW_BOTTOM];
     double decoration=box->padding[VIEW_TOP]+box->padding[VIEW_BOTTOM]+box->border[VIEW_TOP]+box->border[VIEW_BOTTOM];
     double height=dimension(s,CSS_HEIGHT,containing,decoration,content,content,containing);
-    box->height_definite=!isnan(height) && s->values[CSS_HEIGHT].kind!=CSS_COMPUTED_KEYWORD;
-    if (isnan(height)) {
+    bool indefinite=isnan(height);
+    box->height_definite=!indefinite && s->values[CSS_HEIGHT].kind!=CSS_COMPUTED_KEYWORD;
+    if (indefinite) {
         bool border_box;
         double ratio=view_preferred_ratio(s,0,&border_box);
         if(ratio>0){
             double dx=box->padding[VIEW_LEFT]+box->padding[VIEW_RIGHT]+box->border[VIEW_LEFT]+box->border[VIEW_RIGHT];
-            height=view_ratio_size(box->content_width,ratio,false,dx,decoration,border_box);
+            height=view_ratio_size(view_box_outer_content_width(box),ratio,false,dx,decoration,border_box);
             if(s->values[CSS_MIN_HEIGHT].kind==CSS_COMPUTED_KEYWORD && s->values[CSS_MIN_HEIGHT].keyword==0 &&
                (s->values[CSS_OVERFLOW_Y].keyword==0 || s->values[CSS_OVERFLOW_Y].keyword==2))
                 height=fmax(content,height);
             box->height_definite=true;
+            indefinite=false;
         }else height=content;
     }
     double minimum=dimension(s,CSS_MIN_HEIGHT,containing,decoration,content,content,containing);
     double maximum=dimension(s,CSS_MAX_HEIGHT,containing,decoration,content,content,containing);
+    if (sb_h>0) {
+        double target=clamp_size(indefinite ? content+sb_h : height,minimum,maximum);
+        double alloc=fmin(target,sb_h);
+        box->scrollbar[VIEW_TOP]=0;
+        box->scrollbar[VIEW_BOTTOM]=(float)alloc;
+        box->content_height=fmax(0,target-(double)box->scrollbar[VIEW_BOTTOM]);
+        return;
+    }
     box->content_height=clamp_size(height,minimum,maximum);
 }
 AsterStatus view_box_width(const CssComputed *s,double containing_width,double containing_height,
@@ -122,6 +133,6 @@ AsterStatus view_box_width(const CssComputed *s,double containing_width,double c
     view_box_height(s,containing_height,0,out); return ASTER_OK;
 }
 double view_box_border_width(const ViewBox *box)
-{ return box->content_width+box->padding[VIEW_LEFT]+box->padding[VIEW_RIGHT]+box->border[VIEW_LEFT]+box->border[VIEW_RIGHT]; }
+{ return box->content_width+(double)box->scrollbar[VIEW_LEFT]+(double)box->scrollbar[VIEW_RIGHT]+box->padding[VIEW_LEFT]+box->padding[VIEW_RIGHT]+box->border[VIEW_LEFT]+box->border[VIEW_RIGHT]; }
 double view_box_border_height(const ViewBox *box)
-{ return box->content_height+box->padding[VIEW_TOP]+box->padding[VIEW_BOTTOM]+box->border[VIEW_TOP]+box->border[VIEW_BOTTOM]; }
+{ return box->content_height+(double)box->scrollbar[VIEW_TOP]+(double)box->scrollbar[VIEW_BOTTOM]+box->padding[VIEW_TOP]+box->padding[VIEW_BOTTOM]+box->border[VIEW_TOP]+box->border[VIEW_BOTTOM]; }

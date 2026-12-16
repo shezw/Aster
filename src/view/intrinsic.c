@@ -4,6 +4,7 @@
 #include "control.h"
 #include "grid.h"
 #include "table.h"
+#include "scrollbar.h"
 #include <math.h>
 static double size(const ViewNode *n,CssProperty property,bool minimum,double decoration,double basis)
 {
@@ -150,10 +151,9 @@ static AsterStatus visit(AsterView *v,uint32_t child,uint32_t parent,bool minimu
     }
     return ASTER_OK;
 }
-AsterStatus view_intrinsics(AsterView *v,uint32_t index,unsigned depth)
+static AsterStatus compute_intrinsics(AsterView *v,uint32_t index,unsigned depth)
 {
-    ViewNode *node=&v->nodes[index]; if (node->intrinsics_valid) return ASTER_OK;
-    if (depth>256) return ASTER_LIMIT;
+    ViewNode *node=&v->nodes[index];
     if((!node->pseudo && view_control_supported(node->node)))return view_control_intrinsics(v,node);
     if(view_replaced(node))return view_image_intrinsics(v,node);
     if (!node->pseudo && dom_name_in(node->node,"input select textarea") && !dom_file_input(node->node)) return ASTER_UNSUPPORTED;
@@ -218,4 +218,18 @@ AsterStatus view_intrinsics(AsterView *v,uint32_t index,unsigned depth)
         else node->min_content=node->max_content;
     }
     node->intrinsics_valid=true; return ASTER_OK;
+}
+AsterStatus view_intrinsics(AsterView *v,uint32_t index,unsigned depth)
+{
+    ViewNode *node=&v->nodes[index]; if (node->intrinsics_valid) return ASTER_OK;
+    if (depth>256) return ASTER_LIMIT;
+    AsterStatus status=compute_intrinsics(v,index,depth);
+    if (status==ASTER_OK) {
+        double gutter=view_scrollbar_classic_intrinsic_width(v,index);
+        if (gutter>0.0) {
+            node->min_content+=gutter;
+            node->max_content+=gutter;
+        }
+    }
+    return status;
 }

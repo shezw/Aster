@@ -71,6 +71,11 @@ typedef enum {
     ASTER_FORM_UNSPECIFIED, ASTER_FORM_DESKTOP, ASTER_FORM_MOBILE, ASTER_FORM_EMBEDDED
 } AsterFormFactor;
 
+typedef enum {
+    ASTER_SCROLLBAR_OVERLAY = 0,
+    ASTER_SCROLLBAR_CLASSIC = 1
+} AsterScrollbarMode;
+
 /* Target identity for the User-Agent. All fields are optional.
  * Strings are read only during aster_create. Use printable ASCII excluding
  * the UA delimiters ( ) ; and backslash. */
@@ -235,6 +240,15 @@ typedef struct {
     /* Optional full User-Agent override for desktop web compatibility (printable
      * ASCII, up to 255 bytes). NULL preserves the default Aster/<ver> UA. */
     const char *user_agent_override;
+    /* Element scroll container scrollbar layout policy.
+     * Default ASTER_SCROLLBAR_OVERLAY keeps existing floating overlay tracks
+     * with zero layout reservation. ASTER_SCROLLBAR_CLASSIC reserves track and
+     * stable gutter space in element scroll containers; viewport stays overlay. */
+    AsterScrollbarMode scrollbar_mode;
+    /* Classic scrollbar thickness in CSS px for `scrollbar-width: auto`.
+     * Zero selects 15 CSS px when scrollbar_mode is ASTER_SCROLLBAR_CLASSIC.
+     * Explicit values must be in 1..64. */
+    uint8_t classic_scrollbar_width;
 } AsterConfig;
 
 typedef struct {

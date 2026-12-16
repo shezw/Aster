@@ -83,10 +83,11 @@ typedef struct {
     AsterDrawNode *static_draw; /* Wrapper draw node for --aster-item: static own box. */
     bool ellipsis_hidden,raster_port,clip_dependent,linear_clip_dependent,document_selected;
     bool disclosure_marker,moved_damage,svg_dirty,paragraph_updated,has_bounds,intrinsics_valid,through,has_baseline,inline_metrics,inline_box,laid_out,hit_seen,needs_clear;
-    bool lc_valid,coords_global,hidden_layout_dirty,hidden_tree_dirty,deferred_card_layout;
+    bool lc_valid,lc_inner_valid,lc_inner_hdef,lc_inner_fc,classic_deferred,coords_global,hidden_layout_dirty,hidden_tree_dirty,deferred_card_layout;
     uint8_t lc_ov_flags;
+    uint32_t classic_defer_slot;
     double local_x,local_y;
-    double lc_width,lc_height,lc_ov_w,lc_ov_h;
+    double lc_width,lc_height,lc_ov_w,lc_ov_h,lc_inner_w,lc_inner_h;
 } ViewNode;
 static inline bool view_kw_is(const CssComputed *s,CssProperty p,uint16_t kw)
 { return s->values[p].kind==CSS_COMPUTED_KEYWORD && s->values[p].keyword==kw; }
@@ -254,6 +255,11 @@ struct AsterView {
     unsigned dirty_boundary_count;
     bool attribute_change,range_change,motion_size_overflow,tree_op_overflow,dirty_boundary_overflow;
     uint64_t tree_builds,boxes_laid_out,local_paragraphs,context_reflows,paint_generation,scene_builds;
+    struct ViewClassicDefer *classic_defers;
+    size_t classic_defer_count,classic_defer_capacity;
+    struct ViewClassicMemo *classic_memos;
+    size_t classic_memo_count,classic_memo_capacity;
+    unsigned classic_spec_depth;
     AsterPixelRect damage,awaiting_present;
     ViewRegions pending_regions,present_regions;
     ViewEffectBounds effect_bounds,presented_effects;

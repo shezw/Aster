@@ -416,12 +416,14 @@ static AsterStatus effects(AsterView *v,Effect e,AsterDrawNode *parent,AsterDraw
     }
     bool cx=e.content && view_clips(v,index,0),cy=e.content && view_clips(v,index,1);
     if(index && (cx||cy)){
-        double x=n->x+n->box.border[VIEW_LEFT],y=n->y+n->box.border[VIEW_TOP];
-        double w=n->box.content_width+n->box.padding[VIEW_LEFT]+n->box.padding[VIEW_RIGHT];
-        double h=n->box.content_height+n->box.padding[VIEW_TOP]+n->box.padding[VIEW_BOTTOM];
+        AsterRect port=view_padding_rect(n);
+        double x=port.x,y=port.y,w=port.width,h=port.height;
         double r[4][2];view_corner_radii(n,r);
         const unsigned horizontal[]={VIEW_LEFT,VIEW_RIGHT,VIEW_RIGHT,VIEW_LEFT},vertical[]={VIEW_TOP,VIEW_TOP,VIEW_BOTTOM,VIEW_BOTTOM};
-        for(unsigned i=0;i<4;++i){r[i][0]=fmax(0,r[i][0]-n->box.border[horizontal[i]]);r[i][1]=fmax(0,r[i][1]-n->box.border[vertical[i]]);}
+        for(unsigned i=0;i<4;++i){
+            r[i][0]=fmax(0,r[i][0]-n->box.border[horizontal[i]]-(double)n->box.scrollbar[horizontal[i]]);
+            r[i][1]=fmax(0,r[i][1]-n->box.border[vertical[i]]-(double)n->box.scrollbar[vertical[i]]);
+        }
         if(!cx || !cy){v->motion_clip=true;
             /* This synthetic finite extent is constructed from the viewport. */
             for(uint32_t i=index;i!=UINT32_MAX;i=view_effect_parent(v,i))v->nodes[i].clip_dependent=true;
@@ -773,9 +775,7 @@ static AsterRect strip_overscan_rect(const AsterView *v,uint32_t strip_idx,doubl
     }
     if(vp!=UINT32_MAX){
         const ViewNode *vn=&v->nodes[vp];
-        AsterRect vr={vn->x+vn->box.border[VIEW_LEFT],vn->y+vn->box.border[VIEW_TOP],
-            vn->box.content_width+vn->box.padding[VIEW_LEFT]+vn->box.padding[VIEW_RIGHT],
-            vn->box.content_height+vn->box.padding[VIEW_TOP]+vn->box.padding[VIEW_BOTTOM]};
+        AsterRect vr=view_padding_rect(vn);
         vr=view_client_rect(v,vp,vr);
         left=fmax(left,vr.x);top=fmax(top,vr.y);
         right=fmin(right,vr.x+vr.width);bottom=fmin(bottom,vr.y+vr.height);

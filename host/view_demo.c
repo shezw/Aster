@@ -592,6 +592,9 @@ int main(int argc,char **argv)
 #endif
     bool network=true,remote_local=true,trace_navigation=false,trace_images=false,timed=false;
     bool has_fps_arg=false,has_fixed_js_fps_arg=false,deny_script_fps=false;
+    bool has_sb_mode_arg=false,has_sb_width_arg=false;
+    AsterScrollbarMode sb_mode_arg=ASTER_SCROLLBAR_OVERLAY;
+    uint8_t sb_width_arg=0;
     AsterFpsTier fps_arg=ASTER_FPS_60,fixed_js_fps_arg=ASTER_FPS_60;
     char **click_targets=NULL;size_t click_count=0;
     const char *frame_trace=NULL,*expected_fragment=NULL,*trace_boxes=NULL,*language=NULL,*checkpoint_dir=NULL;
@@ -664,6 +667,26 @@ int main(int argc,char **argv)
             has_fixed_js_fps_arg=true;
         }
         else if (!strcmp(argv[i],"--deny-script-fps"))deny_script_fps=true;
+        else if (!strcmp(argv[i],"--scrollbar-mode") && i+1<argc){
+            const char *m=argv[++i];
+            if (!strcmp(m,"overlay")) sb_mode_arg=ASTER_SCROLLBAR_OVERLAY;
+            else if (!strcmp(m,"classic")) sb_mode_arg=ASTER_SCROLLBAR_CLASSIC;
+            else return 2;
+            has_sb_mode_arg=true;
+        }
+        else if (!strcmp(argv[i],"--classic-scrollbar-width") && i+1<argc){
+            const char *w=argv[++i];
+            if (!*w) return 2;
+            unsigned parsed=0;
+            for (const char *p=w;*p;++p) {
+                if (*p<'0' || *p>'9') return 2;
+                parsed=parsed*10u+(unsigned)(*p-'0');
+                if (parsed>64u) return 2;
+            }
+            if (!parsed) return 2;
+            sb_width_arg=(uint8_t)parsed;
+            has_sb_width_arg=true;
+        }
         else if ((!strcmp(argv[i],"--replay") || !strcmp(argv[i],"--timed-replay")) && i+1<argc && !replay_path) {
             timed=!strcmp(argv[i],"--timed-replay");replay_path=argv[++i];
         }
@@ -752,11 +775,13 @@ int main(int argc,char **argv)
     AsterConfig config; aster_config_init(&config); config.platform=aster_posix_platform();config.memory_limit=memory_limit;
     config.platform.identity.form_factor=form_factor;
     if(aster_posix_apply_environment(&config)!=ASTER_OK){
-        fputs("Invalid Aster environment configuration (ASTER_DISABLE_PAGE_TEXT_SELECTION / ASTER_FPS / ASTER_FIXED_JS_FRAMES / ASTER_ALLOW_SCRIPT_FPS)\n",stderr);return 2;
+        fputs("Invalid Aster environment configuration (ASTER_DISABLE_PAGE_TEXT_SELECTION / ASTER_FPS / ASTER_FIXED_JS_FRAMES / ASTER_ALLOW_SCRIPT_FPS / ASTER_SCROLLBAR_MODE / ASTER_CLASSIC_SCROLLBAR_WIDTH)\n",stderr);return 2;
     }
     if(has_fps_arg){config.fps_tier=fps_arg;config.frame_interval_ns=0;}
     if(has_fixed_js_fps_arg){config.fixed_js_frames=true;config.fixed_js_fps=fixed_js_fps_arg;}
     if(deny_script_fps)config.allow_script_fps_control=false;
+    if(has_sb_mode_arg)config.scrollbar_mode=sb_mode_arg;
+    if(has_sb_width_arg)config.classic_scrollbar_width=sb_width_arg;
 #if defined(ASTER_NETWORK_HOST)
     if(network_cache)config.network_cache_directory=network_cache;
 #ifdef ASTER_DESKTOP_STORAGE

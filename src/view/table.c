@@ -333,8 +333,8 @@ static AsterStatus layout(Table *t,uint32_t index,double containing_width,unsign
         if(ml)table->box.margin[VIEW_LEFT]=free/(mr?2:1);
         if(mr)table->box.margin[VIEW_RIGHT]=free/(ml?2:1);
     }
-    double x=table->box.border[VIEW_LEFT]+table->box.padding[VIEW_LEFT];
-    double y=table->box.border[VIEW_TOP]+table->box.padding[VIEW_TOP],top=y;
+    double x=table->box.border[VIEW_LEFT]+(double)table->box.scrollbar[VIEW_LEFT]+table->box.padding[VIEW_LEFT];
+    double y=table->box.border[VIEW_TOP]+(double)table->box.scrollbar[VIEW_TOP]+table->box.padding[VIEW_TOP],top=y;
     double specified=table->box.height_definite?table->box.content_height:NAN;
     for(uint32_t i=table->first;i!=NO_NODE;i=v->nodes[i].next)if(role(v->nodes+i,CSS_DISPLAY_TABLE_CAPTION)){
         AsterStatus st=view_layout_box(v,i,width,NAN,NULL,depth+1);if(st!=ASTER_OK)return st;

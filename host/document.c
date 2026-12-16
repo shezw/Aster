@@ -95,6 +95,17 @@ int main(int argc,char **argv)
             if (valid) { config.fixed_js_frames=true; config.fixed_js_fps=tier; }
         }
         else if (!strcmp(argv[i],"--deny-script-fps")) config.allow_script_fps_control=false;
+        else if (!strcmp(argv[i],"--scrollbar-mode") && i+1<argc) {
+            const char *m=argv[++i];
+            if (!strcmp(m,"overlay")) config.scrollbar_mode=ASTER_SCROLLBAR_OVERLAY;
+            else if (!strcmp(m,"classic")) config.scrollbar_mode=ASTER_SCROLLBAR_CLASSIC;
+            else valid=false;
+        }
+        else if (!strcmp(argv[i],"--classic-scrollbar-width") && i+1<argc) {
+            size_t w=0;
+            valid=number(argv[++i],&w) && w>=1 && w<=64;
+            if (valid) config.classic_scrollbar_width=(uint8_t)w;
+        }
 #if defined(ASTER_DOCUMENT_VIEW)
         else if (!strcmp(argv[i],"--font") && i+1<argc) font=argv[++i];
         else if (!strcmp(argv[i],"--backend") && i+1<argc) {

@@ -83,9 +83,7 @@ static AsterRect containing_rect(const AsterView *v,uint32_t i)
         return (AsterRect){left,a->rect.y+p->box.border[VIEW_TOP],fmax(0,right-left),
             fmax(0,z->rect.y+z->rect.height-a->rect.y-p->box.border[VIEW_TOP]-p->box.border[VIEW_BOTTOM])};
     }
-    return (AsterRect){p->x+p->box.border[VIEW_LEFT],p->y+p->box.border[VIEW_TOP],
-        p->box.content_width+p->box.padding[VIEW_LEFT]+p->box.padding[VIEW_RIGHT],
-        p->box.content_height+p->box.padding[VIEW_TOP]+p->box.padding[VIEW_BOTTOM]};
+    return view_padding_rect(p);
 }
 /* Solve CSS 2.2's inset + margin + border-box size equation after sizing. Auto
  * margins participate only when both insets are definite; negative horizontal
@@ -130,8 +128,8 @@ static void flex_anchor(AsterView *v,uint32_t index,double *x,double *y)
     double h=view_box_border_height(&n->box)+n->box.margin[VIEW_TOP]+n->box.margin[VIEW_BOTTOM];
     CssProperty cross=css_computed_keyword(n->style,CSS_ALIGN_SELF,"auto") ? CSS_ALIGN_ITEMS : CSS_ALIGN_SELF;
     const CssComputed *cs=cross==CSS_ALIGN_ITEMS ? s : n->style;
-    *x=p->x+p->box.border[VIEW_LEFT]+p->box.padding[VIEW_LEFT]+aligned(col ? cs : s,col ? cross : CSS_JUSTIFY_CONTENT,p->box.content_width-w,col ? rtl^wrap : rtl^rev,rtl);
-    *y=p->y+p->box.border[VIEW_TOP]+p->box.padding[VIEW_TOP]+aligned(col ? s : cs,col ? CSS_JUSTIFY_CONTENT : cross,p->box.content_height-h,col ? rev : wrap,false);
+    *x=p->x+p->box.border[VIEW_LEFT]+(double)p->box.scrollbar[VIEW_LEFT]+p->box.padding[VIEW_LEFT]+aligned(col ? cs : s,col ? cross : CSS_JUSTIFY_CONTENT,p->box.content_width-w,col ? rtl^wrap : rtl^rev,rtl);
+    *y=p->y+p->box.border[VIEW_TOP]+(double)p->box.scrollbar[VIEW_TOP]+p->box.padding[VIEW_TOP]+aligned(col ? s : cs,col ? CSS_JUSTIFY_CONTENT : cross,p->box.content_height-h,col ? rev : wrap,false);
 }
 AsterStatus view_positioned_layout_node(AsterView *v,uint32_t i)
 {

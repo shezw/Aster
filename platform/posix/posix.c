@@ -271,6 +271,24 @@ AsterStatus aster_posix_apply_environment(AsterConfig *config)
         else if (!strcmp(allow_script_fps,"0")) config->allow_script_fps_control=false;
         else return ASTER_INVALID;
     }
+    const char *sb_mode=getenv("ASTER_SCROLLBAR_MODE");
+    if (sb_mode) {
+        if (ascii_ieq(sb_mode,"overlay")) config->scrollbar_mode=ASTER_SCROLLBAR_OVERLAY;
+        else if (ascii_ieq(sb_mode,"classic")) config->scrollbar_mode=ASTER_SCROLLBAR_CLASSIC;
+        else return ASTER_INVALID;
+    }
+    const char *sb_width=getenv("ASTER_CLASSIC_SCROLLBAR_WIDTH");
+    if (sb_width) {
+        if (!*sb_width) return ASTER_INVALID;
+        unsigned parsed=0;
+        for (const char *p=sb_width;*p;++p) {
+            if (*p<'0' || *p>'9') return ASTER_INVALID;
+            parsed=parsed*10u+(unsigned)(*p-'0');
+            if (parsed>64u) return ASTER_INVALID;
+        }
+        if (parsed==0u) return ASTER_INVALID;
+        config->classic_scrollbar_width=(uint8_t)parsed;
+    }
     return ASTER_OK;
 }
 AsterPlatform aster_posix_platform(void)

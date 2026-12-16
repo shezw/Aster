@@ -253,8 +253,8 @@ static bool pseudo_used_value(void *opaque,AsterNode *node,unsigned pseudo,unsig
         if (property>=CSS_PADDING_TOP && property<=CSS_PADDING_LEFT) { *out=n->box.padding[property-CSS_PADDING_TOP]; return true; }
         if (n->kind==VIEW_INLINE) return false;
         bool border=css_computed_keyword(n->style,CSS_BOX_SIZING,"border-box");
-        if (property==CSS_WIDTH) { *out=border ? view_box_border_width(&n->box) : n->box.content_width; return true; }
-        if (property==CSS_HEIGHT) { *out=border ? view_box_border_height(&n->box) : n->box.content_height; return true; }
+        if (property==CSS_WIDTH) { *out=border ? view_box_border_width(&n->box) : view_box_outer_content_width(&n->box); return true; }
+        if (property==CSS_HEIGHT) { *out=border ? view_box_border_height(&n->box) : view_box_outer_content_height(&n->box); return true; }
         return false;
     }
     return false;
@@ -590,12 +590,7 @@ static void diff_compute_transforms_and_clips(const AsterView *v, CssAffine *mat
             if (sx != 0 || sy != 0) pm = css_affine_multiply(pm, (CssAffine){1, 0, 0, 1, -sx, -sy});
             if (ep > 0 && view_clips(v, ep, 0) && view_clips(v, ep, 1)) {
                 const ViewNode *en = &v->nodes[ep];
-                AsterRect cr = {
-                    en->x + en->box.border[VIEW_LEFT],
-                    en->y + en->box.border[VIEW_TOP],
-                    en->box.content_width + en->box.padding[VIEW_LEFT] + en->box.padding[VIEW_RIGHT],
-                    en->box.content_height + en->box.padding[VIEW_TOP] + en->box.padding[VIEW_BOTTOM]
-                };
+                AsterRect cr = view_padding_rect(en);
                 AsterRect sc = view_matrix_rect(mats[ep], cr);
                 double l = fmax(pc.x, sc.x), t = fmax(pc.y, sc.y);
                 double r = fmin(pc.x + pc.width, sc.x + sc.width), b = fmin(pc.y + pc.height, sc.y + sc.height);
@@ -644,6 +639,7 @@ static uint64_t diff_stack_sig(const AsterView *v, uint32_t i, AsterRect clip)
     h = diff_fnv_double(h, clip.y);
     h = diff_fnv_double(h, clip.width);
     h = diff_fnv_double(h, clip.height);
+    for (unsigned s = 0; s < 4; ++s) h = diff_fnv_double(h, (double)n->box.scrollbar[s]);
     return h;
 }
 

@@ -728,6 +728,26 @@ if(ASTER_BACKEND_THORVG)
   add_test(NAME aster_view_input_thorvg COMMAND aster_view_input_test "${aster_text_fixtures}/app" thorvg)
 endif()
 
+add_executable(aster_view_classic_scrollbar_test "${aster_root}/tests/view_classic_scrollbar_test.c")
+target_link_libraries(aster_view_classic_scrollbar_test PRIVATE aster_view aster_script aster_posix)
+target_include_directories(aster_view_classic_scrollbar_test PRIVATE "${aster_root}/src/view" "${aster_root}/src/css" "${aster_root}/src/dom" "${aster_root}/src/html" "${aster_root}/src/core")
+target_compile_options(aster_view_classic_scrollbar_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+if(ASTER_SANITIZE)
+  target_compile_definitions(aster_view_classic_scrollbar_test PRIVATE ASTER_TEST_SANITIZED=1)
+endif()
+add_dependencies(aster_view_classic_scrollbar_test aster_text_fixtures)
+foreach(backend cairo thorvg)
+  string(TOUPPER "${backend}" upper)
+  if(ASTER_BACKEND_${upper})
+    add_test(NAME aster_view_classic_scrollbar_${backend} COMMAND aster_view_classic_scrollbar_test "${aster_text_fixtures}/app" "${backend}")
+    if(TARGET aster_view_demo)
+      add_test(NAME aster_classic_scrollbars_meditation_${backend} COMMAND "${Python3_EXECUTABLE}"
+        "${aster_root}/tests/modern_web/classic_scrollbars.py" "$<TARGET_FILE:aster_view_demo>"
+        "${aster_text_fixtures}/app" "${backend}")
+    endif()
+  endif()
+endforeach()
+
 if(NOT ASTER_HEADLESS_ONLY)
   set(aster_input_fixtures "${CMAKE_CURRENT_BINARY_DIR}/input-fixtures")
   add_custom_command(OUTPUT "${aster_input_fixtures}/ready"

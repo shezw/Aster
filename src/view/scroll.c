@@ -6,7 +6,8 @@
 #include <math.h>
 AsterRect view_padding_rect(const ViewNode *n)
 {
-    return (AsterRect){n->x+n->box.border[VIEW_LEFT],n->y+n->box.border[VIEW_TOP],
+    return (AsterRect){n->x+n->box.border[VIEW_LEFT]+(double)n->box.scrollbar[VIEW_LEFT],
+        n->y+n->box.border[VIEW_TOP]+(double)n->box.scrollbar[VIEW_TOP],
         n->box.content_width+n->box.padding[VIEW_LEFT]+n->box.padding[VIEW_RIGHT],
         n->box.content_height+n->box.padding[VIEW_TOP]+n->box.padding[VIEW_BOTTOM]};
 }

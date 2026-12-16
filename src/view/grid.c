@@ -317,7 +317,7 @@ AsterStatus view_grid_layout(AsterView *v,uint32_t index,double containing_heigh
     Axis axes[2]={0};ViewGridExtent extents[2]={0};ViewGridItem *items=NULL;size_t count=0;
     AsterStatus st=place_items(v,p,extents,&items,&count);
     if(st!=ASTER_OK)return st;
-    double left=p->box.border[VIEW_LEFT]+p->box.padding[VIEW_LEFT],top=p->box.border[VIEW_TOP]+p->box.padding[VIEW_TOP];
+    double left=p->box.border[VIEW_LEFT]+(double)p->box.scrollbar[VIEW_LEFT]+p->box.padding[VIEW_LEFT],top=p->box.border[VIEW_TOP]+(double)p->box.scrollbar[VIEW_TOP]+p->box.padding[VIEW_TOP];
     for(uint32_t i=p->first;i!=UINT32_MAX;i=v->nodes[i].next)if(view_out_of_flow(v->nodes+i)){
         ViewNode *n=v->nodes+i;n->positioning_parent=index;n->x=left;n->y=top;
     }
@@ -353,11 +353,11 @@ AsterStatus view_grid_layout(AsterView *v,uint32_t index,double containing_heigh
         double mt=side_margin(n,VIEW_TOP,width),mb=side_margin(n,VIEW_BOTTOM,width);
         bool stretch=stretch_item(p,n,false) && css_computed_keyword(n->style,CSS_HEIGHT,"auto") &&
             !css_computed_keyword(n->style,CSS_MARGIN_TOP,"auto") && !css_computed_keyword(n->style,CSS_MARGIN_BOTTOM,"auto");
-        double decor=view_box_border_height(&n->box)-n->box.content_height;
+        double decor=view_box_border_height(&n->box)-view_box_outer_content_height(&n->box);
         double expected=fmax(0,height-mt-mb-decor);
-        if(stretch){ViewBox clamped=n->box;view_box_height(n->style,height,expected,&clamped);expected=clamped.content_height;}
+        if(stretch){ViewBox clamped=n->box;memset(clamped.scrollbar,0,sizeof(clamped.scrollbar));view_box_height(n->style,height,expected,&clamped);expected=clamped.content_height;}
         CssComputedKind k=n->style->values[CSS_HEIGHT].kind;
-        if((stretch && fabs(n->box.content_height-expected)>1e-8) || k==CSS_COMPUTED_PERCENT || k==CSS_COMPUTED_EXPRESSION || k==CSS_COMPUTED_LENGTH_BLEND){
+        if((stretch && fabs(view_box_outer_content_height(&n->box)-expected)>1e-8) || k==CSS_COMPUTED_PERCENT || k==CSS_COMPUTED_EXPRESSION || k==CSS_COMPUTED_LENGTH_BLEND){
             ViewOverride final={.width=NAN,.height=stretch?expected:NAN,.formatting_context=true,.height_definite=true,.shrink_width=!stretch_item(p,n,true)};
             st=view_layout_box(v,item->node,width,height,&final,depth+1);if(st!=ASTER_OK)goto done;
         }

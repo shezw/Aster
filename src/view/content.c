@@ -9,6 +9,7 @@
 #include "backdrop.h"
 #include "background_paint.h"
 #include "shadow.h"
+#include "scrollbar.h"
 #include "../css/transition.h"
 #include "../graphics/gfx_internal.h"
 #include <math.h>
@@ -385,6 +386,17 @@ static bool replace_fragment(AsterView *v,ViewNode *box,const ViewParagraph *old
     leaf->bounds=fragment->rect;
     return true;
 }
+static bool in_classic_auto_scroller(const AsterView *v,uint32_t index)
+{
+    if (!v || !v->owner || v->owner->config.scrollbar_mode!=ASTER_SCROLLBAR_CLASSIC) return false;
+    for (uint32_t i=index;i && i!=UINT32_MAX;i=v->nodes[i].parent) {
+        if (view_scrollbar_element_classic(v,i)) {
+            const CssComputed *s=v->nodes[i].style;
+            if (s->values[CSS_OVERFLOW_X].keyword==4 || s->values[CSS_OVERFLOW_Y].keyword==4) return true;
+        }
+    }
+    return false;
+}
 static uint32_t reflow_boundary_for_slot(AsterView *v,uint32_t idx);
 static AsterStatus update_paragraph(AsterView *v,uint32_t index,bool *stable)
 {
@@ -401,7 +413,7 @@ static AsterStatus update_paragraph(AsterView *v,uint32_t index,bool *stable)
     ViewParagraph *replacement=NULL;
     AsterStatus status=view_shape_inline_content(v,index,&replacement);
     if (status!=ASTER_OK) return status;
-    if (same_fragments(old,replacement) || replace_fragment(v,box,old,replacement)) {
+    if (same_fragments(old,replacement) || (!in_classic_auto_scroller(v,index) && replace_fragment(v,box,old,replacement))) {
         for(size_t i=0;i<old->anchor_count;++i)replacement->anchors[i].group=old->anchors[i].group;
         replacement->first_line=old->first_line;
         replacement->x=old->x;
@@ -492,15 +504,16 @@ static AsterStatus reflow_boundary_box(AsterView *v,uint32_t i,bool *done)
     view_damage_node(v,n->node);
     for(uint32_t j=i;j<n->subtree_end;++j){
         v->nodes[j].lc_valid=false;
+        v->nodes[j].lc_inner_valid=false;
         v->nodes[j].intrinsics_valid=false;
     }
     AsterStatus status;
     if(fixed_override){
-        ViewOverride ov={.width=exterior.content_width,
-            .height=exterior.height_definite?exterior.content_height:NAN,
+        double ext_w=view_box_outer_content_width(&exterior);
+        double ext_h=exterior.height_definite?view_box_outer_content_height(&exterior):NAN;
+        ViewOverride ov={.width=ext_w,.height=ext_h,
             .formatting_context=true,.height_definite=exterior.height_definite};
-        status=view_layout_box(v,i,exterior.content_width,
-            exterior.height_definite?exterior.content_height:NAN,&ov,0);
+        status=view_layout_box(v,i,ext_w,ext_h,&ov,0);
     }else{
         status=view_layout_box(v,i,parent->box.content_width,
             parent->box.height_definite?parent->box.content_height:NAN,NULL,0);
@@ -510,6 +523,7 @@ static AsterStatus reflow_boundary_box(AsterView *v,uint32_t i,bool *done)
        fabs(view_box_border_height(&n->box)-view_box_border_height(&exterior))>1e-8 ||
        (!oof && !isolated && !view_orders_items(parent) && (memcmp(&before,&n->before,sizeof(before)) || memcmp(&after,&n->after,sizeof(after)) || through!=n->through)))
         return ASTER_OK;
+    if(memcmp(n->box.scrollbar,exterior.scrollbar,sizeof(exterior.scrollbar))!=0)v->paint_dirty=true;
     n->x=x;n->y=y;n->positioning_parent=pos_parent;n->coords_global=true;
     view_coordinates(v,i,n->subtree_end,true);
     *done=true;
@@ -630,10 +644,12 @@ AsterStatus view_motion_reflow(AsterView *v,bool *reflowed,uint32_t out_boundari
         uint32_t idx=v->motion_size_nodes[k];
         for(uint32_t j=idx;j<v->nodes[idx].subtree_end;++j){
             v->nodes[j].lc_valid=false;
+            v->nodes[j].lc_inner_valid=false;
             v->nodes[j].intrinsics_valid=false;
         }
         for(uint32_t p=v->nodes[idx].parent;p && p!=UINT32_MAX;p=v->nodes[p].parent){
             v->nodes[p].lc_valid=false;
+            v->nodes[p].lc_inner_valid=false;
             v->nodes[p].intrinsics_valid=false;
             bool is_b=false;
             for(unsigned m=0;m<bcount;++m)if(boundaries[m]==p){is_b=true;break;}
@@ -657,14 +673,15 @@ AsterStatus view_motion_reflow(AsterView *v,bool *reflowed,uint32_t out_boundari
                 return ASTER_OK;
             }
         }
-        ViewOverride ov={.width=exterior.content_width,
-            .height=exterior.height_definite?exterior.content_height:NAN,
+        double ext_w=view_box_outer_content_width(&exterior);
+        double ext_h=exterior.height_definite?view_box_outer_content_height(&exterior):NAN;
+        ViewOverride ov={.width=ext_w,.height=ext_h,
             .formatting_context=true,.height_definite=exterior.height_definite};
-        AsterStatus status=view_layout_box(v,i,exterior.content_width,
-            exterior.height_definite?exterior.content_height:NAN,&ov,0);
+        AsterStatus status=view_layout_box(v,i,ext_w,ext_h,&ov,0);
         if(status!=ASTER_OK){if(probe)probe->layout_ns+=aster_now_ns(v->owner)-start;return status;}
         if(fabs(view_box_border_width(&n->box)-view_box_border_width(&exterior))>1e-8 ||
            fabs(view_box_border_height(&n->box)-view_box_border_height(&exterior))>1e-8 ||
+           memcmp(n->box.scrollbar,exterior.scrollbar,sizeof(exterior.scrollbar))!=0 ||
            (!view_out_of_flow(n) && (memcmp(&before,&n->before,sizeof(before)) || memcmp(&after,&n->after,sizeof(after)) || through!=n->through))){
             if(probe)probe->layout_ns+=aster_now_ns(v->owner)-start;
             return ASTER_OK;
@@ -1932,10 +1949,10 @@ AsterStatus view_apply_tree_ops(AsterView *v,uint64_t now,bool *handled)
                 if(idx>=text_bounds[tb] && idx<v->nodes[text_bounds[tb]].subtree_end){in_tb=true;break;}
             if(in_tb)continue;
             for(uint32_t j=idx;j<v->nodes[idx].subtree_end;++j){
-                v->nodes[j].lc_valid=false;v->nodes[j].intrinsics_valid=false;
+                v->nodes[j].lc_valid=false;v->nodes[j].lc_inner_valid=false;v->nodes[j].intrinsics_valid=false;
             }
             for(uint32_t p=v->nodes[idx].parent;p && p!=UINT32_MAX;p=v->nodes[p].parent){
-                v->nodes[p].lc_valid=false;v->nodes[p].intrinsics_valid=false;
+                v->nodes[p].lc_valid=false;v->nodes[p].lc_inner_valid=false;v->nodes[p].intrinsics_valid=false;
                 bool is_b=false;
                 for(unsigned m=0;m<m_bcount;++m)if(m_bounds[m]==p){is_b=true;break;}
                 if(is_b)break;
@@ -1953,14 +1970,15 @@ AsterStatus view_apply_tree_ops(AsterView *v,uint64_t now,bool *handled)
                 if(status!=ASTER_OK)return status;
                 if(fabs(n->min_content-old_min)>1e-8 || fabs(n->max_content-old_max)>1e-8){v->paint_dirty=true;bail=13;goto out_bail;}
             }
-            ViewOverride ov={.width=exterior.content_width,
-                .height=exterior.height_definite?exterior.content_height:NAN,
+            double ext_w=view_box_outer_content_width(&exterior);
+            double ext_h=exterior.height_definite?view_box_outer_content_height(&exterior):NAN;
+            ViewOverride ov={.width=ext_w,.height=ext_h,
                 .formatting_context=true,.height_definite=exterior.height_definite};
-            status=view_layout_box(v,i,exterior.content_width,
-                exterior.height_definite?exterior.content_height:NAN,&ov,0);
+            status=view_layout_box(v,i,ext_w,ext_h,&ov,0);
             if(status!=ASTER_OK)return status;
             if(fabs(view_box_border_width(&n->box)-view_box_border_width(&exterior))>1e-8 ||
                fabs(view_box_border_height(&n->box)-view_box_border_height(&exterior))>1e-8 ||
+               memcmp(n->box.scrollbar,exterior.scrollbar,sizeof(exterior.scrollbar))!=0 ||
                (!view_out_of_flow(n) && (memcmp(&before,&n->before,sizeof(before)) || memcmp(&after,&n->after,sizeof(after)) || through!=n->through))){
                 v->paint_dirty=true;bail=14;goto out_bail;
             }
