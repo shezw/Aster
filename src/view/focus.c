@@ -304,6 +304,7 @@ AsterStatus view_focus(void *opaque,AsterNode *node,bool prevent_scroll,int visi
     unsigned states=ASTER_STATE_FOCUS|ASTER_STATE_FOCUS_WITHIN;
     uint64_t serial=++v->focus_serial;view_state_assign(v,&v->space_target,NULL,ASTER_STATE_ACTIVE);
     view_state_assign(v,&v->focus,NULL,states|(v->focus_visible?ASTER_STATE_FOCUS_VISIBLE:0));
+    v->composition_suppressed=false;
     if(old)status=view_composition_finish(v);
     if(status==ASTER_OK&&old&&v->focus_serial==serial)status=view_editor_commit(v,old);
     if(status==ASTER_OK&&old&&v->focus_serial==serial)status=focus_event(v,old,node,"blur",false);

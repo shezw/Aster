@@ -73,6 +73,7 @@ AsterStatus view_control_paint(AsterView *,uint32_t,AsterDrawNode *);
 uint32_t view_control_byte(const ViewNode *,uint32_t units,bool after);
 uint32_t view_control_units(const ViewNode *,uint32_t byte);
 bool view_editor_usable(AsterView *,AsterNode *,bool edit);
+bool view_contenteditable_usable(AsterView *,AsterNode *);
 AsterStatus view_editor_reveal(AsterView *,AsterNode *);
 AsterStatus view_editor_commit(AsterView *,AsterNode *);
 AsterStatus view_composition_input(AsterView *,AsterNode *,const AsterInput *);

@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-16
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "../dom/editor_commands.h"
+#include "../dom/live_range.h"
 #include "control.h"
 #include "document_selection.h"
 #include "ui.h"
@@ -124,7 +125,7 @@ void view_input_clear_hover(AsterView *v)
 void view_input_clear(AsterView *v)
 {
     view_spin_stop(v);
-    view_select_detach(v,NULL);view_media_detach(v,NULL);view_composition_forget(v);dom_edit_commit(v->focus);
+    view_select_detach(v,NULL);view_media_detach(v,NULL);view_composition_forget(v);v->composition_suppressed=false;dom_edit_commit(v->focus);
     while(v->pointers){ViewPointer *p=v->pointers;v->pointers=p->next;release_pointer(v,p);}
     view_node_assign(&v->focus,NULL);view_node_assign(&v->space_target,NULL);view_node_assign(&v->focus_start,NULL);
     view_ime_notify(v);
@@ -133,7 +134,7 @@ void view_input_detach(AsterView *v,AsterNode *root)
 {
     if(v->spin_node && view_ancestor(root,v->spin_node))view_spin_stop(v);
     view_select_detach(v,root);view_media_detach(v,root);unsigned state_mask=0;
-    if(v->focus&&view_ancestor(root,v->focus)){view_composition_forget(v);dom_edit_commit(v->focus);view_node_assign(&v->focus,NULL);++v->focus_serial;state_mask|=ASTER_STATE_FOCUS_WITHIN;}
+    if(v->focus&&view_ancestor(root,v->focus)){view_composition_forget(v);v->composition_suppressed=false;dom_edit_commit(v->focus);view_node_assign(&v->focus,NULL);++v->focus_serial;state_mask|=ASTER_STATE_FOCUS_WITHIN;}
     if(v->focus_start&&view_ancestor(root,v->focus_start))view_node_assign(&v->focus_start,NULL);
     if(v->space_target&&view_ancestor(root,v->space_target)){view_node_assign(&v->space_target,NULL);state_mask|=ASTER_STATE_ACTIVE;}
     for(ViewPointer *p=v->pointers;p;p=p->next){
@@ -488,8 +489,13 @@ static AsterStatus pointer(AsterView *v,const AsterInput *e)
                         status=view_editor_point(v,target,e,(e->modifiers&ASTER_MOD_SHIFT)!=0,&p->selection_anchor);
                     }
                 }else if(status==ASTER_OK && p->type==ASTER_POINTER_MOUSE && !p->capture &&
-                         !v->owner->config.disable_page_text_selection){
+                         (!v->owner->config.disable_page_text_selection || dom_content_editable(target))){
                     status=view_selection_pointer(v,target,e,(e->modifiers&ASTER_MOD_SHIFT)!=0,&p->document_selecting);
+                    if(status==ASTER_OK && focus && view_contenteditable_usable(v,focus) &&
+                       (!v->document->selection || !view_ancestor(focus,v->document->selection->start.node))){
+                        DomPoint end_pt={focus,dom_point_length(focus)};
+                        status=dom_selection_points(v->document,end_pt,end_pt);
+                    }
                 }
             }
         }
@@ -716,15 +722,16 @@ static AsterStatus keyboard(AsterView *v,const AsterInput *e)
         else if(view_value_field(node) && (!strcmp(e->key,"Enter") || !strcmp(e->key," ") || is_select ||
                 ((e->modifiers&ASTER_MOD_ALT) && !strcmp(e->key,"ArrowDown"))))
             status=view_field_open(v,node,e);
-        else if(view_editor_usable(v,node,false)){
-            bool vertical_escape=v->navigation_mode==ASTER_NAV_SPATIAL && is_arrow &&
+        else if(view_editor_usable(v,node,false) || view_contenteditable_usable(v,node)){
+            bool is_ce=view_contenteditable_usable(v,node);
+            bool vertical_escape=!is_ce && v->navigation_mode==ASTER_NAV_SPATIAL && is_arrow &&
                 (sdir==ASTER_FOCUS_DIR_UP || sdir==ASTER_FOCUS_DIR_DOWN) &&
                 !dom_is(node,"textarea") && dom_input_type(node)!=DOM_INPUT_NUMBER &&
                 !view_composition_active(v);
             if(vertical_escape){
                 status=view_focus_spatial(v,sdir,NULL);
             }else{
-                bool enter=!strcmp(e->key,"Enter") && dom_is(node,"input") && !view_composition_active(v);
+                bool enter=!is_ce && !strcmp(e->key,"Enter") && dom_is(node,"input") && !view_composition_active(v);
                 status=view_editor_key(v,node,e);
                 if(status==ASTER_OK && enter && view_editor_usable(v,node,false)){
                     AsterNode *button=dom_form_default_button(node->form_owner);
@@ -825,7 +832,7 @@ AsterStatus view_input(void *opaque,const AsterInput *e)
         const DomUIEvent event={.kind=DOM_UI_FOCUS};status=view_ui_event(v,NULL,v->window_focused?"focus":"blur",&event,NULL);
     }else if(e->type>=ASTER_COMPOSITION_START&&e->type<=ASTER_COMPOSITION_END){
         AsterNode *target=key_target(v);if(target)(void)aster_node_retain(target);
-        if(view_control_supported(target)||view_composition_active(v))status=view_composition_input(v,target,e);
+        if(view_control_supported(target)||view_contenteditable_usable(v,target)||view_composition_active(v))status=view_composition_input(v,target,e);
         else {const char *names[]={"compositionstart","compositionupdate","compositionend"};status=emit(v,NULL,target,NULL,e,names[e->type-ASTER_COMPOSITION_START],DOM_UI_COMPOSITION,true,e->type==ASTER_COMPOSITION_START,NULL);}
         aster_node_release(target);
     }

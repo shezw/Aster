@@ -216,7 +216,7 @@ struct AsterView {
     bool fragment_geometry_changed;
     uint64_t focus_serial;
     int32_t next_pointer;
-    bool keyboard_focus,focus_visible,window_focused,text_cancelled,animated_outline_stroke;
+    bool keyboard_focus,focus_visible,window_focused,text_cancelled,composition_suppressed,animated_outline_stroke;
     struct ViewUI *ui;
     AsterStatus (*wait_dialog)(void *,AsterView *);
     void *dialog_context;

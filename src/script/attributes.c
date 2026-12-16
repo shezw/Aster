@@ -701,6 +701,57 @@ static JSValue reflected_set(JSContext *ctx, JSValueConst self, JSValueConst val
     return script_status(ctx, status);
 }
 
+static JSValue content_editable_get(JSContext *ctx, JSValueConst self)
+{
+    AsterNode *node = script_node(ctx, self);
+    if (!node) return JS_EXCEPTION;
+    if (node->type != ASTER_NODE_ELEMENT || node->ns != ASTER_NS_HTML)
+        return JS_ThrowTypeError(ctx, "HTMLElement receiver required");
+    bool present = false;
+    AsterStringView v = aster_node_attribute(node, "contenteditable", &present);
+    if (!present) return JS_NewString(ctx, "inherit");
+    if (!v.length || ascii_keyword(v.data, v.length, "true")) return JS_NewString(ctx, "true");
+    if (ascii_keyword(v.data, v.length, "false")) return JS_NewString(ctx, "false");
+    if (ascii_keyword(v.data, v.length, "plaintext-only")) return JS_NewString(ctx, "plaintext-only");
+    return JS_NewString(ctx, "inherit");
+}
+
+static JSValue content_editable_set(JSContext *ctx, JSValueConst self, JSValueConst value)
+{
+    AsterNode *node = script_node(ctx, self);
+    if (!node) return JS_EXCEPTION;
+    if (node->type != ASTER_NODE_ELEMENT || node->ns != ASTER_NS_HTML)
+        return JS_ThrowTypeError(ctx, "HTMLElement receiver required");
+    size_t len = 0;
+    const char *text = JS_ToCStringLen(ctx, &len, value);
+    if (!text) return JS_EXCEPTION;
+    AsterStatus status = ASTER_OK;
+    if (ascii_keyword(text, len, "inherit")) status = aster_node_remove_attribute(node, "contenteditable");
+    else if (ascii_keyword(text, len, "true")) status = aster_node_set_attribute(node, "contenteditable", "true", 4);
+    else if (ascii_keyword(text, len, "false")) status = aster_node_set_attribute(node, "contenteditable", "false", 5);
+    else if (ascii_keyword(text, len, "plaintext-only")) status = aster_node_set_attribute(node, "contenteditable", "plaintext-only", 14);
+    else {
+        JS_FreeCString(ctx, text);
+        return script_dom_error(ctx, "SyntaxError", "Invalid contentEditable value");
+    }
+    JS_FreeCString(ctx, text);
+    if (status == ASTER_OK) {
+        AsterScript *script = script_context(ctx);
+        script_custom_flush(script);
+        status = script_sync(script);
+    }
+    return script_status(ctx, status);
+}
+
+static JSValue is_content_editable_get(JSContext *ctx, JSValueConst self)
+{
+    AsterNode *node = script_node(ctx, self);
+    if (!node) return JS_EXCEPTION;
+    if (node->type != ASTER_NODE_ELEMENT || node->ns != ASTER_NS_HTML)
+        return JS_ThrowTypeError(ctx, "HTMLElement receiver required");
+    return JS_NewBool(ctx, dom_content_editable(node));
+}
+
 static JSValue illegal_constructor(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
 {
     (void)self; (void)argc; (void)argv;
@@ -730,11 +781,13 @@ int script_attributes_init(AsterScript *s, JSValueConst state)
     JSCFunctionListEntry global_attrs[] = {
         JS_CGETSET_DEF("hidden", hidden_get, hidden_set),
         JS_CGETSET_MAGIC_DEF("dir", dir_get, dir_set, 0),
+        JS_CGETSET_DEF("contentEditable", content_editable_get, content_editable_set),
+        JS_CGETSET_DEF("isContentEditable", is_content_editable_get, NULL),
         JS_CGETSET_MAGIC_DEF("dir", dir_get, dir_set, 1),
     };
-    for (size_t i = 0; i < 3; ++i) global_attrs[i].prop_flags |= JS_PROP_ENUMERABLE;
-    if (JS_SetPropertyFunctionList(ctx, s->prototypes[4], global_attrs, 2) < 0 ||
-        JS_SetPropertyFunctionList(ctx, s->prototypes[1], global_attrs + 2, 1) < 0) return -1;
+    for (size_t i = 0; i < 5; ++i) global_attrs[i].prop_flags |= JS_PROP_ENUMERABLE;
+    if (JS_SetPropertyFunctionList(ctx, s->prototypes[4], global_attrs, 4) < 0 ||
+        JS_SetPropertyFunctionList(ctx, s->prototypes[1], global_attrs + 4, 1) < 0) return -1;
 
     JS_NewClassID(&named_map_class);
     JSClassDef cls = {

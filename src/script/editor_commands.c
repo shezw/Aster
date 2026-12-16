@@ -213,18 +213,26 @@ static JSValue command(JSContext *ctx,JSValueConst self,int argc,JSValueConst *a
     if(!name)return JS_EXCEPTION;
     DomEditCommand id=dom_edit_command_name(name,length);
     JS_FreeCString(ctx,name);
+    const char *val_str="";
+    size_t val_len=0;
+    bool free_val=false;
     if(kind==EXECUTE && argc>2 && !JS_IsUndefined(argv[2])){
-        JSValue value=JS_ToString(ctx,argv[2]);if(JS_IsException(value))return value;JS_FreeValue(ctx,value);
+        val_str=JS_ToCStringLen(ctx,&val_len,argv[2]);
+        if(!val_str)return JS_EXCEPTION;
+        free_val=true;
     }
     AsterDocument *d=node->document;
-    if(d->xml_kind && d->xml_kind!=3)
+    if(d->xml_kind && d->xml_kind!=3){
+        if(free_val)JS_FreeCString(ctx,val_str);
         return script_dom_error(ctx,"InvalidStateError","Editing commands require an HTML or XHTML document");
-    if(kind==VALUE)return JS_NewString(ctx,"");
-    if(kind==SUPPORTED)return JS_NewBool(ctx,dom_edit_command_supported(d,id));
-    if(kind==ENABLED)return JS_NewBool(ctx,dom_edit_command_enabled(d,id));
-    if(kind!=EXECUTE)return JS_FALSE;
+    }
+    if(kind==VALUE){if(free_val)JS_FreeCString(ctx,val_str);return JS_NewString(ctx,"");}
+    if(kind==SUPPORTED){if(free_val)JS_FreeCString(ctx,val_str);return JS_NewBool(ctx,dom_edit_command_supported(d,id));}
+    if(kind==ENABLED){if(free_val)JS_FreeCString(ctx,val_str);return JS_NewBool(ctx,dom_edit_command_enabled(d,id));}
+    if(kind!=EXECUTE){if(free_val)JS_FreeCString(ctx,val_str);return JS_FALSE;}
     bool performed=false;
-    AsterStatus status=dom_edit_command_run(d,id,false,&performed);
+    AsterStatus status=dom_edit_command_run_value(d,id,(AsterStringView){val_str,val_len},false,&performed);
+    if(free_val)JS_FreeCString(ctx,val_str);
     return status==ASTER_OK?JS_NewBool(ctx,performed):script_status(ctx,status);
 }
 #define METHOD(name,length,fn,id) {name,JS_PROP_C_W_E,JS_DEF_CFUNC,id,.u.func={length,JS_CFUNC_generic_magic,{.generic_magic=fn}}}
