@@ -9,6 +9,8 @@
 
 /* Soft limit on batching ordinary tasks in an interactive host turn. */
 #define HOST_TASK_BATCH_NS UINT64_C(8000000)
+/* Soft turn budget for interactive/responsive aster_pump_turn scheduling. */
+#define HOST_TURN_BUDGET_NS UINT64_C(4000000)
 
 typedef struct {
     struct HostPage *active;
@@ -20,8 +22,12 @@ typedef struct {
     bool network, mock_emb, cleanup_failed, proxy_bypass_loopback;
     int dns_profile; /* 0=default(compile-time), 1=system, 2=global, 3=apac */
     void (*wait_tick)(void *ctx, bool navigating);
+    void (*wait_sleep)(void *ctx, uint64_t delay_ns);
     void (*on_page_rebound)(void *ctx, struct HostPage *page);
     void *wait_tick_ctx;
+    uint64_t turn_budget_ns;
+    size_t turn_max_microtasks;
+    bool use_turn_budget;
 } HostPageSetup;
 
 typedef struct HostPage {

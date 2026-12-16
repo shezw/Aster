@@ -524,6 +524,13 @@ add_test(NAME aster_script_turn_budget COMMAND aster_script_turn_budget_test)
 add_test(NAME aster_script_turn_budget_cli COMMAND "${Python3_EXECUTABLE}"
   "${aster_root}/tests/script_turn_budget_cli.py" "$<TARGET_FILE:aster_document>" ${aster_document_test_stack})
 
+add_executable(aster_latency_scheduling_test "${aster_root}/tests/latency_scheduling_test.c")
+target_link_libraries(aster_latency_scheduling_test PRIVATE aster_script aster_posix)
+target_compile_definitions(aster_latency_scheduling_test PRIVATE ASTER_TEST_STACK_LIMIT=$<IF:$<BOOL:${ASTER_SANITIZE}>,4194304,1048576>)
+target_compile_options(aster_latency_scheduling_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+set_target_properties(aster_latency_scheduling_test PROPERTIES C_EXTENSIONS OFF)
+add_test(NAME aster_latency_scheduling COMMAND aster_latency_scheduling_test "${CMAKE_CURRENT_BINARY_DIR}/latency-scheduling-tmp")
+
 add_test(NAME aster_frame_interfaces COMMAND "${Python3_EXECUTABLE}" "${aster_root}/tests/cssom.py"
   "$<TARGET_FILE:aster_document>" "${CMAKE_CURRENT_BINARY_DIR}/frame-results.json" --suite frames --stack-limit ${aster_form_stack})
 

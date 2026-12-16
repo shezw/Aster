@@ -253,11 +253,34 @@ static AsterStatus wait_entry(HostPage *page,HostDisplay *host,bool headless,con
             if(!headless){bool activity;status=aster_sdl_poll(host,&activity);}
 #endif
         }
-        if(status==ASTER_OK)status=aster_pump_for(page->owner,256,headless?UINT64_MAX:HOST_TASK_BATCH_NS,&delay);
+        if(status==ASTER_OK){
+            bool use_turn=page->setup && page->setup->use_turn_budget;
+            if(!headless || use_turn){
+                AsterTurnBudget tb;
+                aster_turn_budget_init(&tb);
+                tb.max_tasks=256;
+                tb.max_microtasks=page->setup?page->setup->turn_max_microtasks:0;
+                uint64_t budget=(page->setup && page->setup->turn_budget_ns)?page->setup->turn_budget_ns:HOST_TURN_BUDGET_NS;
+                uint64_t interval=aster_get_frame_interval_ns(page->owner);
+                if(interval!=UINT64_MAX && interval/2<budget)budget=interval/2;
+                tb.time_budget_ns=budget;
+                AsterTurnReport tr={0};
+                (void)aster_pump_turn(page->owner,&tb,&tr);
+                status=tr.status;
+                delay=tr.next_delay_ns;
+            }else{
+                status=aster_pump_for(page->owner,256,UINT64_MAX,&delay);
+            }
+        }
         if(status!=ASTER_OK)return status;
         if(!*ready && !host->quit){
             if(delay>16000000)delay=16000000;
-            if(delay)host_sleep_ns(delay);
+            if(delay){
+                if(page->setup && page->setup->wait_sleep)
+                    page->setup->wait_sleep(page->setup->wait_tick_ctx,delay);
+                else
+                    host_sleep_ns(delay);
+            }
         }
     }
     return supersedable && (host->quit || page->url || page->closing)?ASTER_CANCELLED:ASTER_OK;
