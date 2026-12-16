@@ -205,7 +205,13 @@ static AsterStatus query_node(void *opaque,AsterNode *node)
 static AsterStatus flush_style(void *opaque,bool layout)
 {
     AsterView *v=opaque; if(layout)geometry_read(v,"resolved-style");
-    if (layout || (!v->dirty && v->revision==v->document->revision)) return aster_view_update(v);
+    bool state_preserve=!v->window_pending && !v->image_layout_dirty && v->count &&
+        css_document_geometry_stable(v->styles) && v->revision==v->document->revision &&
+        v->layout_environment==css_document_environment_revision(v->styles) &&
+        v->layout_geometry==css_document_geometry_revision(v->styles) &&
+        v->layout_width==v->width && v->layout_height==v->height &&
+        !v->styles->dirty;
+    if (layout || (!v->dirty && v->revision==v->document->revision) || state_preserve) return aster_view_update(v);
     Aster *a=v->owner; if (a->closed) return ASTER_CLOSED; if (v->busy) return ASTER_BUSY;
     view_scroll_anchor_prepare(v);
     if(view_commit_text_style(v))return ASTER_OK;

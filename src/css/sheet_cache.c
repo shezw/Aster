@@ -299,6 +299,26 @@ static bool serialize_sheet(ByteBuf *out,CssSheet *sheet)
     return bb_align8(out);
 }
 
+static void rebuild_rule_hints(CssSheet *sheet)
+{
+    for(size_t i=0;i<sheet->rule_count;++i){
+        CssRule *rule=&sheet->rules[i];
+        rule->has_bg_color=0;
+        rule->has_box_shadow=0;
+        rule->has_inset_shadow=0;
+        rule->has_outset_shadow=0;
+        if(!rule->selector || !rule->selector->subject_states)continue;
+        for(uint32_t j=0;j<rule->declaration_count;++j){
+            uint32_t di=rule->first_declaration+j;
+            if(di>=sheet->declaration_count)break;
+            CssSpan name=sheet->declarations[di].name;
+            if(css_equal(&sheet->syntax,name,"background-color",true) ||
+               css_equal(&sheet->syntax,name,"background",true))rule->has_bg_color=1;
+            if(css_equal(&sheet->syntax,name,"box-shadow",true))
+                css_sheet_classify_box_shadow(&sheet->syntax,sheet->declarations[di].value,rule);
+        }
+    }
+}
 AsterStatus css_astc_bundle_serialize(Aster *owner,const char *const *sources,const size_t *lengths,
                                       CssSheet *const *sheets,size_t count,
                                       unsigned char **out_bytes,size_t *out_size)
@@ -510,6 +530,7 @@ static AsterStatus deserialize_sheet(Aster *owner,const unsigned char *payload,s
         css_selector_compute_static_flags(s);
     }
     aster_free(owner,sel_indices);
+    rebuild_rule_hints(sheet);
 
     if(sh.pseudo_block_count){
         sheet->pseudo_blocks=aster_allocate(owner,(size_t)sh.pseudo_block_count*sizeof(CssPseudoRuleBlock));
@@ -1479,6 +1500,7 @@ static AsterStatus deserialize_pbt_sheet(Aster *owner,const unsigned char *paylo
         css_selector_compute_static_flags(s);
     }
     aster_free(owner,has_sel);
+    rebuild_rule_hints(sheet);
 
     if(pb_count){
         sheet->pseudo_blocks=aster_allocate(owner,(size_t)pb_count*sizeof(CssPseudoRuleBlock));

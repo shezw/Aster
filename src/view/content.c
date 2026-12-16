@@ -296,6 +296,8 @@ void view_changes_clear(AsterView *v)
     v->changed_first=0;
     v->motion_size_count=0;
     v->bg_grad_count=0;
+    v->shadow_dirty_count=0;
+    v->bg_check_count=0;
     v->control_change_count=0;
     for(unsigned i=0;i<v->tree_op_count;++i){
         aster_node_release(v->tree_ops[i].parent);
@@ -609,7 +611,7 @@ static bool boundary_has_own_ink(const AsterView *v,uint32_t i)
 {
     const ViewNode *n=&v->nodes[i];
     if(!n->style)return true;
-    if(n->paragraphs || view_replaced(n) || n->control || view_shadow_present(n) ||
+    if(n->paragraphs || view_replaced(n) || n->control || view_shadow_present(n) || view_shadow_dynamic(n) ||
        view_background_images(n->style) || view_background_dynamic(n) ||
        view_paint_color(n->style,CSS_BACKGROUND_COLOR).a!=0 ||
        (n->style->values[CSS_OUTLINE_STYLE].keyword!=0 && view_outline_width(n)>0) ||

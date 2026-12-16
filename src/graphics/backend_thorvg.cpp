@@ -173,6 +173,13 @@ static Tvg_Paint region(const AsterClip *clip)
     if(clip->kind==ASTER_CLIP_TRANSFORM_NODE){auto m=clip->transform;Tvg_Matrix matrix={m.a,m.c,m.e,m.b,m.d,m.f,0,0,1};check(tvg_paint_set_transform(paint,&matrix));}
     return paint;
 }
+static bool node_empty_group(const AsterDrawNode *n)
+{
+    if (n->kind != ASTER_NODE_GROUP || n->mask_source) return false;
+    for (const AsterDrawNode *c = n->first; c; c = c->next)
+        if (!node_empty_group(c)) return false;
+    return true;
+}
 static Tvg_Paint update_node(AsterDrawNode *n, unsigned depth)
 {
     if (depth > 256) throw TvgError{TVG_RESULT_INVALID_ARGUMENT};
@@ -248,6 +255,7 @@ static Tvg_Paint update_node(AsterDrawNode *n, unsigned depth)
     }
     n->cached_revision = n->revision;
     for (auto c = n->first; c; c = c->next) {
+        if (node_empty_group(c)) continue;
         Tvg_Paint child = update_node(c,depth+1);
         if (fresh) {
             if(c->mask_source)check(tvg_paint_set_mask_method(p,child,TVG_MASK_METHOD_ALPHA));

@@ -323,7 +323,7 @@ AsterStatus css_motion_sample_node(CssDocumentStyle *d,NodeStyle *n,uint64_t now
                 d->document->view_style_damage(d->document->view,n->node,n->pseudo,DOM_DAMAGE_MOTION_SIZE);
         }else{
             CssMotionMask added_color=(s->animation_active & ~old_active) & CSS_MOTION_COLOR_MASK;
-            if((added_color & 8u) && (n->background_states || (s->animation_inherited & 8u) || had_solid_bg))added_color&=~8u;
+            if((added_color & 8u) && (n->background_states || n->bg_color_states || (s->animation_inherited & 8u) || had_solid_bg))added_color&=~8u;
             if((added_color & 4u) && had_in_place_fg){
                 float new_fg_rgba[4];
                 const float *new_fg=css_used_rgba(&values[CSS_COLOR],new_fg_rgba);

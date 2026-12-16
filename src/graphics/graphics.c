@@ -703,6 +703,7 @@ void aster_draw_clear_children(AsterDrawNode *parent)
     if (g->backend != ASTER_CAIRO) g->ops->reset(g);
     while (parent->first) destroy_subtree_resources(parent->first);
     ++parent->revision;
+    aster_draw_invalidate_bounds(parent);
     g->topology_changed = true;
 }
 AsterStatus aster_draw_transform(AsterDrawNode *n, AsterTransform m)

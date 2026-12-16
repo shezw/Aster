@@ -13,6 +13,57 @@ static AsterStatus reserve(Aster *a,void *old,size_t count,size_t *capacity,size
     void *next=aster_reallocate(a,old,cap*size); if (!next) return ASTER_NOMEM;
     *out=next; *capacity=cap; return ASTER_OK;
 }
+void css_sheet_classify_box_shadow(const CssSyntax *syntax,CssRange value,CssRule *rule)
+{
+    rule->has_box_shadow=1;
+    bool has_layer=false,layer_inset=false,layer_none=false;
+    uint32_t depth=0;
+    for(uint32_t t=value.begin;t<=value.end && t<syntax->count;++t){
+        if(t==value.end){
+            if(has_layer && !layer_none){
+                if(layer_inset)rule->has_inset_shadow=1;
+                else rule->has_outset_shadow=1;
+            }
+            return;
+        }
+        const CssToken *tok=&syntax->tokens[t];
+        if(tok->kind==CSS_FUNCTION && css_equal(syntax,tok->text,"var",true)){
+            rule->has_inset_shadow=1;rule->has_outset_shadow=1;return;
+        }
+        if(tok->kind==CSS_FUNCTION || tok->kind==CSS_OPEN_PAREN ||
+           tok->kind==CSS_OPEN_SQUARE || tok->kind==CSS_OPEN_CURLY){
+            if(!depth){has_layer=true;layer_none=false;}
+            ++depth;
+            continue;
+        }
+        if(tok->kind==CSS_CLOSE_PAREN || tok->kind==CSS_CLOSE_SQUARE ||
+           tok->kind==CSS_CLOSE_CURLY){
+            if(depth)--depth;
+            continue;
+        }
+        if(depth)continue;
+        if(tok->kind==CSS_COMMA){
+            if(has_layer && !layer_none){
+                if(layer_inset)rule->has_inset_shadow=1;
+                else rule->has_outset_shadow=1;
+            }
+            has_layer=false;layer_inset=false;layer_none=false;
+            continue;
+        }
+        if(tok->kind==CSS_SPACE)continue;
+        if(tok->kind==CSS_IDENT && css_equal(syntax,tok->text,"inset",true))layer_inset=true;
+        else if(!has_layer && tok->kind==CSS_IDENT &&
+                (css_equal(syntax,tok->text,"none",true) || css_equal(syntax,tok->text,"initial",true) ||
+                 css_equal(syntax,tok->text,"unset",true) || css_equal(syntax,tok->text,"revert",true)))
+            layer_none=true;
+        else layer_none=false;
+        has_layer=true;
+    }
+    if(has_layer && !layer_none){
+        if(layer_inset)rule->has_inset_shadow=1;
+        else rule->has_outset_shadow=1;
+    }
+}
 static AsterStatus append_declaration(CssSheet *sheet,uint32_t rule,const CssItem *item)
 {
     void *array; AsterStatus status=reserve(sheet->owner,sheet->declarations,sheet->declaration_count,
@@ -36,12 +87,20 @@ static AsterStatus append_declaration(CssSheet *sheet,uint32_t rule,const CssIte
     if(!css_equal(&sheet->syntax,item->name,"background-color",true) &&
        !css_equal(&sheet->syntax,item->name,"transform",true) &&
        !css_equal(&sheet->syntax,item->name,"transition-duration",true))sheet->rules[rule].local_effect_only=false;
+    if(css_equal(&sheet->syntax,item->name,"background-color",true) ||
+       css_equal(&sheet->syntax,item->name,"background",true))sheet->rules[rule].has_bg_color=1;
+    if(css_equal(&sheet->syntax,item->name,"box-shadow",true))
+        css_sheet_classify_box_shadow(&sheet->syntax,item->prelude,&sheet->rules[rule]);
     return ASTER_OK;
 }
 static AsterStatus declarations(CssSheet *sheet,CssRange range,uint32_t rule,CssParseMode mode)
 {
     CssItem item; sheet->rules[rule].first_declaration=(uint32_t)sheet->declaration_count;
     sheet->rules[rule].local_effect_only=true;
+    sheet->rules[rule].has_bg_color=0;
+    sheet->rules[rule].has_box_shadow=0;
+    sheet->rules[rule].has_inset_shadow=0;
+    sheet->rules[rule].has_outset_shadow=0;
     while (css_next_item(&sheet->syntax,&range,mode,&item)) {
         if (item.kind!=CSS_DECLARATION) continue;
         AsterStatus status=append_declaration(sheet,rule,&item);

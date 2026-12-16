@@ -48,7 +48,7 @@ typedef struct NodeStyle {
     struct NodeStyle *style_next,*style_parent;
     union { struct NodeStyle *pseudos; struct NodeStyle *pseudo_next; };
     CssPseudo pseudo;
-    uint8_t background_states,other_states;
+    uint8_t background_states,other_states,bg_color_states,shadow_states;
     CssNodeMotion *motion;
     bool window_candidate,window_open,window_explicit;
     bool rendered; /* Motion eligibility; own animated display may still be none. */

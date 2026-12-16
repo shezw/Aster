@@ -473,6 +473,24 @@ void view_damage_style(void *opaque,AsterNode *node,unsigned pseudo,unsigned sco
                 else v->paint_dirty=true;
             }
         }
+    }else if(scope==DOM_DAMAGE_BOX_SHADOW){
+        if(!view_hidden_by_opacity(v,index)){
+            bool seen=false;
+            for(unsigned k=0;k<v->shadow_dirty_count;++k)if(v->shadow_dirty_nodes[k]==index){seen=true;break;}
+            if(!seen){
+                if(v->shadow_dirty_count<8)v->shadow_dirty_nodes[v->shadow_dirty_count++]=index;
+                else v->paint_dirty=true;
+            }
+        }
+    }else if(scope==DOM_DAMAGE_BG_DYNAMIC){
+        if(!view_hidden_by_opacity(v,index)){
+            bool seen=false;
+            for(unsigned k=0;k<v->bg_check_count;++k)if(v->bg_check_nodes[k]==index){seen=true;break;}
+            if(!seen){
+                if(v->bg_check_count<8)v->bg_check_nodes[v->bg_check_count++]=index;
+                else v->paint_dirty=true;
+            }
+        }
     }else if(scope==DOM_DAMAGE_MOTION_SIZE || scope==DOM_DAMAGE_GEOMETRY){
         bool seen=false;
         for(unsigned k=0;k<v->motion_size_count;++k)if(v->motion_size_nodes[k]==index){seen=true;break;}

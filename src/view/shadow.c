@@ -1,6 +1,9 @@
 /* Aster | A S T E R | 2026-11-19
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "shadow.h"
+#include "background_paint.h"
+#include "control.h"
+#include "../css/document_style.h"
 #include "../css/shadow.h"
 #include "../graphics/gfx_internal.h"
 #include "../graphics/shadow_mask.h"
@@ -13,6 +16,13 @@ struct ViewShadowDraw {
     double x,y;
     AsterColor color;
     bool inset;
+};
+struct ViewShadowSlot {
+    struct ViewShadowSlot *next;
+    AsterDrawNode *outset;
+    AsterDrawNode *inset;
+    uint32_t node;
+    bool background;
 };
 struct ViewShadowMaskEntry {
     ViewShadowMaskEntry *prev,*next;
@@ -101,6 +111,24 @@ static AsterStatus shadow_mask_acquire(AsterView *v,const AsterShadowShape *shap
 static const CssShadowList *shadows(const ViewNode *n)
 {return n->style->values[CSS_BOX_SHADOW].kind==CSS_COMPUTED_SHADOW?n->style->values[CSS_BOX_SHADOW].data.shadow:NULL;}
 bool view_shadow_present(const ViewNode *n){return shadows(n)!=NULL;}
+uint8_t view_shadow_dynamic_mask(const ViewNode *n)
+{
+    if(!view_node_real(n))return 0;
+    uint8_t subject=css_document_shadow_subject(n->node);
+    if(!subject)return 0;
+    uint8_t mask=(uint8_t)(subject&3u);
+    const CssShadowList *list=shadows(n);
+    if(list)for(size_t i=0;i<list->count;++i)mask|=(uint8_t)(list->items[i].inset?1u:2u);
+    return mask;
+}
+AsterStatus view_shadow_bind_slot(AsterView *v,uint32_t index,AsterDrawNode *outset,AsterDrawNode *inset,bool background)
+{
+    struct ViewShadowSlot *slot=aster_allocate(v->owner,sizeof(*slot));
+    if(!slot)return ASTER_NOMEM;
+    *slot=(struct ViewShadowSlot){.next=v->shadow_slots,.outset=outset,.inset=inset,.node=index,.background=background};
+    v->shadow_slots=slot;
+    return ASTER_OK;
+}
 AsterRect view_shadow_bounds(const ViewNode *n,AsterRect box)
 {
     const CssShadowList *list=shadows(n);if(!list)return box;
@@ -269,13 +297,7 @@ AsterStatus view_shadow_paint(AsterView *v,const ViewNode *n,uint32_t index,Aste
     for(size_t i=list->count;i>0;--i)if(list->items[i-1].inset==inset){AsterStatus status=paint_one(v,n,index,parent,radius,&list->items[i-1],opaque_background,edges,limit);if(status!=ASTER_OK)return status;}
     return ASTER_OK;
 }
-AsterStatus view_shadow_colors(AsterView *v)
-{
-    for(struct ViewShadowDraw *r=v->shadow_draws;r;r=r->next){AsterColor color=view_paint_color(v->nodes[r->node].style,CSS_COLOR);if(!memcmp(&color,&r->color,sizeof(color)))continue;
-        AsterStatus status=aster_shadow_image_recolor(r->image,&r->mask,r->x,r->y,r->inset,color);if(status!=ASTER_OK)return status;r->color=color;}
-    return ASTER_OK;
-}
-void view_shadow_unlink_subtree(AsterView *v,uint32_t first,uint32_t end)
+static void unlink_shadow_draws_range(AsterView *v,uint32_t first,uint32_t end)
 {
     struct ViewShadowDraw **link=&v->shadow_draws;
     while(*link){
@@ -284,9 +306,93 @@ void view_shadow_unlink_subtree(AsterView *v,uint32_t first,uint32_t end)
         else link=&r->next;
     }
 }
+static AsterStatus repaint_shadow_slot(AsterView *v,struct ViewShadowSlot *slot)
+{
+    uint32_t index=slot->node;
+    if(index>=v->count || !v->nodes[index].style){v->paint_dirty=true;return ASTER_OK;}
+    const ViewNode *n=&v->nodes[index];
+    const CssShadowList *list=shadows(n);
+    bool need_outset=false,need_inset=false;
+    if(list)for(size_t i=0;i<list->count;++i){
+        if(list->items[i].inset)need_inset=true;
+        else need_outset=true;
+    }
+    if((need_outset && !slot->outset) || (need_inset && !slot->inset)){
+        v->paint_dirty=true;return ASTER_OK;
+    }
+    if(slot->outset)view_paint_colors_unlink_draw(v,slot->outset);
+    if(slot->inset)view_paint_colors_unlink_draw(v,slot->inset);
+    unlink_shadow_draws_range(v,index,index+1);
+    if(slot->outset)aster_draw_clear_children(slot->outset);
+    if(slot->inset)aster_draw_clear_children(slot->inset);
+    if(!css_computed_keyword(n->style,CSS_VISIBILITY,"visible"))return ASTER_OK;
+    double r[4][2];view_corner_radii(n,r);
+    if(view_choice_native(n) && !r[0][0] && !r[0][1] && !r[1][0] && !r[1][1] && !r[2][0] && !r[2][1] && !r[3][0] && !r[3][1]){
+        double nr=view_choice_native_radius(n,view_box_border_width(&n->box),view_box_border_height(&n->box));
+        for(unsigned i=0;i<4;++i)r[i][0]=r[i][1]=nr;
+    }
+    bool bg_anim=view_paint_color_active(n->style,CSS_BACKGROUND_COLOR) || (n->style->animation_inherited&8u);
+    bool opaque_background=slot->background && view_background_border_clip(n->style) &&
+        view_paint_color(n->style,CSS_BACKGROUND_COLOR).a==255 && !bg_anim;
+    AsterStatus status=ASTER_OK;
+    if(slot->outset)status=view_shadow_paint(v,n,index,slot->outset,r,false,opaque_background,VIEW_EDGE_LEFT|VIEW_EDGE_RIGHT);
+    if(status==ASTER_OK && slot->inset)status=view_shadow_paint(v,n,index,slot->inset,r,true,opaque_background,VIEW_EDGE_LEFT|VIEW_EDGE_RIGHT);
+    if(status!=ASTER_OK){
+        if(slot->outset)view_paint_colors_unlink_draw(v,slot->outset);
+        if(slot->inset)view_paint_colors_unlink_draw(v,slot->inset);
+        unlink_shadow_draws_range(v,index,index+1);
+        if(slot->outset)aster_draw_clear_children(slot->outset);
+        if(slot->inset)aster_draw_clear_children(slot->inset);
+        v->paint_dirty=true;
+    }
+    return status;
+}
+AsterStatus view_shadow_colors(AsterView *v)
+{
+    if(v->shadow_dirty_count){
+        uint8_t handled=0;
+        for(struct ViewShadowSlot *s=v->shadow_slots;s;s=s->next){
+            for(unsigned k=0;k<v->shadow_dirty_count;++k){
+                if(v->shadow_dirty_nodes[k]==s->node){
+                    handled|=(uint8_t)(1u<<k);
+                    AsterStatus status=repaint_shadow_slot(v,s);
+                    if(status!=ASTER_OK){v->shadow_dirty_count=0;return status;}
+                    break;
+                }
+            }
+        }
+        for(unsigned k=0;k<v->shadow_dirty_count;++k)if(!(handled&(1u<<k))){v->paint_dirty=true;break;}
+        v->shadow_dirty_count=0;
+        if(v->paint_dirty)return ASTER_OK;
+    }
+    for(struct ViewShadowDraw *r=v->shadow_draws;r;r=r->next){AsterColor color=view_paint_color(v->nodes[r->node].style,CSS_COLOR);if(!memcmp(&color,&r->color,sizeof(color)))continue;
+        AsterStatus status=aster_shadow_image_recolor(r->image,&r->mask,r->x,r->y,r->inset,color);if(status!=ASTER_OK)return status;r->color=color;}
+    return ASTER_OK;
+}
+void view_shadow_unlink_subtree(AsterView *v,uint32_t first,uint32_t end)
+{
+    unlink_shadow_draws_range(v,first,end);
+    struct ViewShadowSlot **slink=&v->shadow_slots;
+    while(*slink){
+        struct ViewShadowSlot *s=*slink;
+        if(s->node>=first && s->node<end){*slink=s->next;aster_free(v->owner,s);}
+        else slink=&s->next;
+    }
+    for(unsigned k=0;k<v->shadow_dirty_count;){
+        if(v->shadow_dirty_nodes[k]>=first && v->shadow_dirty_nodes[k]<end)
+            v->shadow_dirty_nodes[k]=v->shadow_dirty_nodes[--v->shadow_dirty_count];
+        else ++k;
+    }
+}
 void view_shadow_remap_nodes(AsterView *v,uint32_t pos,int32_t delta)
 {
     for(struct ViewShadowDraw *r=v->shadow_draws;r;r=r->next)if(r->node>=pos)r->node=(uint32_t)((int32_t)r->node+delta);
+    for(struct ViewShadowSlot *s=v->shadow_slots;s;s=s->next)if(s->node>=pos)s->node=(uint32_t)((int32_t)s->node+delta);
+    for(unsigned k=0;k<v->shadow_dirty_count;++k)if(v->shadow_dirty_nodes[k]>=pos)v->shadow_dirty_nodes[k]=(uint32_t)((int32_t)v->shadow_dirty_nodes[k]+delta);
 }
 void view_shadow_clear(AsterView *v)
-{while(v->shadow_draws){struct ViewShadowDraw *r=v->shadow_draws;v->shadow_draws=r->next;aster_shadow_mask_clear(&r->mask);aster_free(v->owner,r);}}
+{
+    while(v->shadow_draws){struct ViewShadowDraw *r=v->shadow_draws;v->shadow_draws=r->next;aster_shadow_mask_clear(&r->mask);aster_free(v->owner,r);}
+    while(v->shadow_slots){struct ViewShadowSlot *s=v->shadow_slots;v->shadow_slots=s->next;aster_free(v->owner,s);}
+    v->shadow_dirty_count=0;
+}

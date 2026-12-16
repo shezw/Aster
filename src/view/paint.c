@@ -98,7 +98,8 @@ static AsterStatus box(AsterView *v,ViewNode *n,uint32_t index,AsterDrawNode *pa
         border_color=candidate; borders=true;border_mask|=(uint8_t)(1u<<i);border_property=(CssProperty)(CSS_BORDER_TOP_COLOR+i);
     }
     bool background_visible=background && (view_paint_color(n->style,CSS_BACKGROUND_COLOR).a || view_background_dynamic(n) || view_background_images(n->style));
-    if(!borders && !background_visible && !view_shadow_present(n))return ASTER_OK;
+    uint8_t shadow_mask=(!slice && !v->filter_root && edges==(VIEW_EDGE_LEFT|VIEW_EDGE_RIGHT)) ? view_shadow_dynamic_mask(n) : 0;
+    if(!borders && !background_visible && !view_shadow_present(n) && !shadow_mask)return ASTER_OK;
     double r[4][2]; view_corner_radii(n,r);
     double width=view_box_border_width(&n->box),height=view_box_border_height(&n->box);
     if(native_choice && !r[0][0] && !r[0][1] && !r[1][0] && !r[1][1] && !r[2][0] && !r[2][1] && !r[3][0] && !r[3][1]){
@@ -107,10 +108,22 @@ static AsterStatus box(AsterView *v,ViewNode *n,uint32_t index,AsterDrawNode *pa
     }
     if (!(edges&1)) { r[0][0]=r[0][1]=r[3][0]=r[3][1]=0; }
     if (!(edges&2)) { r[1][0]=r[1][1]=r[2][0]=r[2][1]=0; }
-    bool opaque_background=background && !slice && view_background_border_clip(n->style) && view_paint_color(n->style,CSS_BACKGROUND_COLOR).a==255 && !view_background_dynamic(n);
-    AsterStatus status=view_shadow_paint(v,n,index,parent,r,false,opaque_background,edges);
+    bool bg_anim=view_paint_color_active(n->style,CSS_BACKGROUND_COLOR) || (n->style->animation_inherited&8u);
+    bool opaque_background=background && !slice && view_background_border_clip(n->style) && view_paint_color(n->style,CSS_BACKGROUND_COLOR).a==255 && !bg_anim;
+    AsterDrawNode *outset_slot=NULL,*inset_slot=NULL;
+    AsterStatus status=ASTER_OK;
+    if(shadow_mask & 2u){
+        status=aster_draw_group(v->graphics,&outset_slot);
+        if(status==ASTER_OK)status=aster_draw_append(parent,outset_slot);
+    }
+    if(status==ASTER_OK)status=view_shadow_paint(v,n,index,outset_slot?outset_slot:parent,r,false,opaque_background,edges);
     if(status==ASTER_OK && background && background_visible)status=slice?view_background_fragment(v,n,index,parent,slice->offset,joined_width):view_background_paint(v,n,index,parent,r,false);
-    if(status==ASTER_OK)status=view_shadow_paint(v,n,index,parent,r,true,opaque_background,edges);
+    if(status==ASTER_OK && (shadow_mask & 1u)){
+        status=aster_draw_group(v->graphics,&inset_slot);
+        if(status==ASTER_OK)status=aster_draw_append(parent,inset_slot);
+    }
+    if(status==ASTER_OK && shadow_mask)status=view_shadow_bind_slot(v,index,outset_slot,inset_slot,background);
+    if(status==ASTER_OK)status=view_shadow_paint(v,n,index,inset_slot?inset_slot:parent,r,true,opaque_background,edges);
     if(status==ASTER_OK && (styled || mixed))return view_styled_border(v,n,index,parent,r);
     if (status==ASTER_OK && borders) {
         AsterPathCommand commands[20];
@@ -367,10 +380,10 @@ AsterStatus view_paint_motion(AsterView *v)
         if(status!=ASTER_OK)return status;
     }
     AsterStatus status=view_shadow_colors(v);
-    if(status==ASTER_OK)status=view_text_shadow_colors(v);
-    if(status==ASTER_OK)status=view_background_motion(v);
-    if(status==ASTER_OK)status=view_paint_colors(v);
-    if(status==ASTER_OK && v->strip_count)status=view_strip_update_window(v);
+    if(status==ASTER_OK && !v->paint_dirty)status=view_text_shadow_colors(v);
+    if(status==ASTER_OK && !v->paint_dirty)status=view_background_motion(v);
+    if(status==ASTER_OK && !v->paint_dirty)status=view_paint_colors(v);
+    if(status==ASTER_OK && !v->paint_dirty && v->strip_count)status=view_strip_update_window(v);
     return status;
 }
 typedef struct {uint32_t index;bool content;} Effect;
@@ -750,7 +763,8 @@ static bool box_visible(const AsterView *v,const ViewPaintItem *item,uint32_t ca
     const ViewNode *n=&v->nodes[item->node];const CssComputed *s=n->style;AsterRect clip;*clipped=false;
     bool native_choice=view_choice_native(n);
     bool ink=(!native_choice && (n->box.border[0]>0 || n->box.border[1]>0 || n->box.border[2]>0 || n->box.border[3]>0)) ||
-        (s->values[CSS_BOX_SHADOW].kind==CSS_COMPUTED_SHADOW && view_shadow_present(n));
+        (s->values[CSS_BOX_SHADOW].kind==CSS_COMPUTED_SHADOW && view_shadow_present(n)) ||
+        view_shadow_dynamic(n);
     if(!ink && !native_choice && item->node!=canvas){
         const CssComputedValue *bg=&s->values[CSS_BACKGROUND_COLOR];
         bool bg_a=(bg->kind==CSS_COMPUTED_COLOR)?(bg->data.color[3]>0.0f):(view_paint_color(s,CSS_BACKGROUND_COLOR).a!=0);

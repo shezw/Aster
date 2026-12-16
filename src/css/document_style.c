@@ -3,6 +3,7 @@
 #include "sparse_style.h"
 #include "prof_internal.h"
 #include "background.h"
+#include "shadow.h"
 #include "document_style_internal.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -817,7 +818,13 @@ bool css_document_style_needs_update(const CssDocumentStyle *d)
 bool css_document_local_pending(const CssDocumentStyle *d)
 {return d && d->state_count && !d->attribute_scope_has_state && !d->interaction_states && !d->dirty && !d->animation_dirty && d->revision==d->document->revision;}
 bool css_document_background_subject(const AsterNode *n)
-{const NodeStyle *s=n?n->style_data:NULL;return s && s->background_states;}
+{const NodeStyle *s=n?n->style_data:NULL;return s && (s->background_states || s->bg_color_states);}
+uint8_t css_document_shadow_subject(const AsterNode *n)
+{
+    const NodeStyle *s=n?n->style_data:NULL;
+    if(!s || !(s->shadow_states&0x3fu))return 0;
+    return (uint8_t)(((s->shadow_states>>6)&3u)|4u);
+}
 static bool record_state_invalidation_scope(CssDocumentStyle *d,AsterNode *n,unsigned raw_state)
 {
     if(d->inv_has_has || d->relational_attributes || d->document->shadow_count ||
@@ -1556,14 +1563,34 @@ static inline AsterStatus apply_rule_at(CssSheet *sheet,ApplySheet *request,size
         if(!tree && !request->part_count && !request->host &&
            !css_selector_may_match_ancestors(rule->selector,node,&request->ancestors))return ASTER_OK;
         specificity=0;
+        CssInputReads rule_reads={0};
+        CssInputReads *target_reads=(!request->pseudo && node->style_data && rule->selector->subject_states &&
+            (rule->has_bg_color || rule->has_box_shadow)) ? &rule_reads : reads;
         bool matched=!request->parts_only && css_rule_specificity(rule->selector,node,&d->selectors,request->host,tree,
-                                          request->pseudo,d->validity_memo,reads,&specificity,&status);
+                                          request->pseudo,d->validity_memo,target_reads,&specificity,&status);
         if(rule->selector->has_parts)for(size_t j=0;j<request->part_count && status==ASTER_OK;++j){
             uint64_t weight;
             if(css_part_specificity(rule->selector,&request->parts[j],&d->selectors,request->host,
-                                    request->pseudo,d->validity_memo,reads,&weight,&status)){
+                                    request->pseudo,d->validity_memo,target_reads,&weight,&status)){
                 if(!matched || weight>specificity)specificity=weight;
                 matched=true;
+            }
+        }
+        if(target_reads==&rule_reads){
+            if(reads){
+                reads->own|=rule_reads.own;
+                reads->external|=rule_reads.external;
+                reads->values|=rule_reads.values;
+            }
+            uint8_t hit=(uint8_t)(rule_reads.own & rule->selector->subject_states);
+            if(hit){
+                NodeStyle *entry=node->style_data;
+                if(rule->has_bg_color)entry->bg_color_states|=hit;
+                if(rule->has_box_shadow){
+                    entry->shadow_states|=hit;
+                    if(rule->has_inset_shadow)entry->shadow_states|=0x40u;
+                    if(rule->has_outset_shadow)entry->shadow_states|=0x80u;
+                }
             }
         }
         if(status!=ASTER_OK)return status;
@@ -1887,12 +1914,20 @@ static bool style_hidden_by_opacity(const NodeStyle *n)
     }
     return false;
 }
+static bool shadow_list_has_outset(const CssComputed *s)
+{
+    if(!s || s->values[CSS_BOX_SHADOW].kind!=CSS_COMPUTED_SHADOW)return false;
+    const CssShadowList *list=s->values[CSS_BOX_SHADOW].data.shadow;
+    if(!list)return false;
+    for(size_t i=0;i<list->count;++i)if(!list->items[i].inset)return true;
+    return false;
+}
 static bool paint_difference(CssDocumentStyle *d,NodeStyle *node,const CssComputed *old,const CssComputed *next)
 {
     if(!old){d->paint_fast_only=false;return true;}
     bool notify=d->document->view_style_damage!=NULL;
     bool hidden_anc=style_hidden_by_opacity(node->style_parent);
-    bool changed=false,fast_ok=!node->pseudo && (node->node->view_slot!=0 || node->node->ns==ASTER_NS_SVG),bg_grad=false,geom_only=false;
+    bool changed=false,fast_ok=!node->pseudo && (node->node->view_slot!=0 || node->node->ns==ASTER_NS_SVG),bg_grad=false,bg_dynamic=false,box_shadow=false,geom_only=false;
     unsigned scope=DOM_DAMAGE_PAINT;
     if(old->values!=next->values)
     for(unsigned i=0;i<CSS_CORE_PROPERTY_COUNT;++i) {
@@ -1932,10 +1967,20 @@ static bool paint_difference(CssDocumentStyle *d,NodeStyle *node,const CssComput
         if(i==CSS_BACKGROUND_COLOR){
             float oa_c[4],na_c[4];
             const float *oc=css_used_rgba(&old->values[i],oa_c),*nc=css_used_rgba(&next->values[i],na_c);
-            bool shadow_ok=(old->values[CSS_BOX_SHADOW].kind!=CSS_COMPUTED_SHADOW && next->values[CSS_BOX_SHADOW].kind!=CSS_COMPUTED_SHADOW) ||
-                ((oc[3]>=1.f)==(nc[3]>=1.f));
-            if(!(oc[3]>0 && nc[3]>0 && shadow_ok))
+            bool bg_bound=!node->pseudo && !dom_name_in(node->node,"html body") &&
+                (!dom_is(node->node,"input") || (dom_input_type(node->node)!=DOM_INPUT_CHECKBOX && dom_input_type(node->node)!=DOM_INPUT_RADIO)) &&
+                (node->background_states || node->bg_color_states || (old->animation_inherited&8u) || (old->animation_active&8u));
+            bool has_outset=shadow_list_has_outset(old) || shadow_list_has_outset(next);
+            bool opacity_edge=(oc[3]>=1.f)!=(nc[3]>=1.f);
+            bool shadow_ok=!has_outset || !opacity_edge;
+            if(!shadow_ok && !node->pseudo && !dom_name_in(node->node,"html body") && (node->shadow_states&0x80u)){
+                box_shadow=true;
+                shadow_ok=true;
+            }
+            if(!((bg_bound || (oc[3]>0 && nc[3]>0)) && shadow_ok))
                 fast_ok=false;
+            else if(bg_bound && (oc[3]<=0 || nc[3]<=0))
+                bg_dynamic=true;
             continue;
         }
         if(i==CSS_BACKGROUND_IMAGE){
@@ -1983,6 +2028,17 @@ static bool paint_difference(CssDocumentStyle *d,NodeStyle *node,const CssComput
                 fast_ok=false;
             continue;
         }
+        if(i==CSS_BOX_SHADOW){
+            bool has_outset=shadow_list_has_outset(old) || shadow_list_has_outset(next);
+            if(!node->pseudo && !dom_name_in(node->node,"html body") && node->shadow_states!=0){
+                box_shadow=true;
+                if(has_outset)scope=DOM_DAMAGE_TRANSFORM;
+            }else{
+                fast_ok=false;
+                scope=DOM_DAMAGE_TRANSFORM;
+            }
+            continue;
+        }
         if(!local_paint_change(i,&old->values[i],&next->values[i])){
             if(!node->pseudo && node->node->view_slot && topology_preserving_geometry(old,next)){
                 scope=DOM_DAMAGE_GEOMETRY;
@@ -1994,7 +2050,7 @@ static bool paint_difference(CssDocumentStyle *d,NodeStyle *node,const CssComput
             break;
         }
         fast_ok=false;
-        if(i==CSS_TRANSFORM_ORIGIN || i==CSS_BOX_SHADOW || i==CSS_TEXT_SHADOW ||
+        if(i==CSS_TRANSFORM_ORIGIN || i==CSS_TEXT_SHADOW ||
             (i>=CSS_OUTLINE_COLOR && i<=CSS_OUTLINE_OFFSET)){scope=DOM_DAMAGE_TRANSFORM;continue;}
     }
 #if SVG_ENABLE
@@ -2021,6 +2077,8 @@ static bool paint_difference(CssDocumentStyle *d,NodeStyle *node,const CssComput
         }else{
             if(geom_only)d->paint_fast_only=false;
             if(bg_grad && !hidden_anc)d->document->view_style_damage(d->document->view,node->node,node->pseudo,DOM_DAMAGE_BG_GRADIENT);
+            if(box_shadow && !hidden_anc)d->document->view_style_damage(d->document->view,node->node,node->pseudo,DOM_DAMAGE_BOX_SHADOW);
+            if(bg_dynamic && !hidden_anc)d->document->view_style_damage(d->document->view,node->node,node->pseudo,DOM_DAMAGE_BG_DYNAMIC);
         }
         d->document->view_style_damage(d->document->view,node->node,node->pseudo,scope);
     }
@@ -2750,6 +2808,8 @@ static AsterStatus sibling_style(CssDocumentStyle *d,NodeStyle *data,NodeStyle *
         data->input_reads=peer->input_reads;
         data->background_states=peer->background_states;
         data->other_states=peer->other_states;
+        data->bg_color_states=peer->bg_color_states;
+        data->shadow_states=peer->shadow_states;
     }
     if(env->font_local_demand && (!parent || (parent->rendered && !css_computed_keyword(parent->computed,CSS_DISPLAY,"none"))) &&
        !css_computed_keyword(peer->computed,CSS_DISPLAY,"none") && peer->computed->values[CSS_FONT_SIZE].data.number>0){
@@ -3141,7 +3201,7 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
                                 (desc_unaffected && (cached || vis_pe_fast || vars_fast));
                 reused=unaffected;
                 if(!reused){
-                    data->background_states=data->other_states=0;
+                    data->background_states=data->other_states=data->bg_color_states=data->shadow_states=0;
                 }
                 if((cached || vis_pe_fast || vars_fast) && !reused){
                     status=apply_reuse(d,CSS_ORIGIN_UA,n,&scan);
@@ -3292,7 +3352,7 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
             }
             reused=unaffected || pass1_reused || fast_inline_used;
             if(!reused){
-                data->background_states=data->other_states=0;
+                data->background_states=data->other_states=data->bg_color_states=data->shadow_states=0;
                 /* Clear only before a complete base and pseudo scan. */
                 if(!pass && !input_changes && !scope_active && !vis_pe_fast && !vars_fast)data->input_reads=(CssInputReads){0};
             }

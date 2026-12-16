@@ -142,15 +142,165 @@ static void transformed_button(Aster *a,AsterView *v,AsterScript *s,AsterDrawTar
         "fx.addEventListener('click',e=>{retainedEvent=e;fx.style.left='16px';"
         "assert(e.offsetX===8);fx.style.left='18px';assert(e.offsetX===8)});");
     establish(v,frame);
-    uint64_t generation=v->styles->generation;
+    uint64_t generation=v->styles->generation,scenes=v->scene_builds,boxes=v->boxes_laid_out;
     AsterInput mouse={.type=ASTER_POINTER_DOWN,.pointer_type=ASTER_POINTER_MOUSE,.pointer_id=1,.buttons=1,.x=24,.y=18};
-    OK(aster_input_post(a,&mouse));OK(aster_pump(a,64,NULL));
+    AsterPixelRect damage;
+    OK(aster_input_post(a,&mouse));OK(aster_pump(a,64,NULL));OK(aster_view_render_changes(v,frame,false,&damage));
     eval(s,"assert(fx.getBoundingClientRect().left===14)");
-    CHECK(v->styles->generation==generation);
-    compare(v,frame,ref);
+    CHECK(damage.width && damage.width<frame.width && v->styles->generation==generation && v->boxes_laid_out==boxes && v->scene_builds==scenes);
+    aster_view_presented(v);compare(v,frame,ref);
     mouse.type=ASTER_POINTER_UP;mouse.buttons=0;
     OK(aster_input_post(a,&mouse));OK(aster_pump(a,64,NULL));
     eval(s,"assert(retainedEvent && retainedEvent.offsetX===retainedEvent.pageX && fx.getBoundingClientRect().left===18)");
+    compare(v,frame,ref);
+}
+static void press_cancel_and_switch(Aster *a,AsterView *v,AsterScript *s,AsterDrawTarget frame,AsterDrawTarget ref)
+{
+    /* Default UA buttons, submit controls, touch controls with outset shadows,
+     * cancel (direct + touch pan), multi-touch, rapid switching, dynamic class
+     * fail-safe, and shadow-repaint OOM recovery. */
+    eval(s,"document.body.innerHTML='<style>"
+        "#ua{position:absolute;left:8px;top:8px;width:64px;height:28px}"
+        "#sub{position:absolute;left:80px;top:8px;width:64px;height:28px}"
+        "#card{position:absolute;left:8px;top:48px;width:64px;height:28px;border:1px solid #334;background:transparent}"
+        "#card:active{background:#0ea5e9;box-shadow:0 3px 6px rgba(14,165,233,0.45)}"
+        "#bystander{position:absolute;left:168px;top:8px;width:64px;height:28px}"
+        ".hot{background:#16a34a;box-shadow:0 2px 4px rgba(0,0,0,0.3)}.hot:active{background:#dc2626}"
+        "</style><button id=ua>UA</button><input id=sub type=submit value=Go>"
+        "<div id=card role=button>Tap</div><input id=bystander type=text value=OK>"
+        "<div id=late style=\"position:absolute;left:168px;top:48px;width:40px;height:24px;background:transparent\"></div>';"
+        "globalThis.pLog=[];"
+        "for(const id of ['ua','sub','card']){const el=document.getElementById(id);"
+        "el.addEventListener('pointerdown',()=>pLog.push(id+':d:'+getComputedStyle(el).backgroundColor));"
+        "el.addEventListener('pointerup',()=>pLog.push(id+':u:'+getComputedStyle(el).backgroundColor));"
+        "el.addEventListener('pointercancel',()=>pLog.push(id+':c:'+getComputedStyle(el).backgroundColor));"
+        "el.addEventListener('click',()=>pLog.push(id+':k'));}");
+    establish(v,frame);
+    AsterPixelRect dmg;
+    uint64_t g=v->styles->generation,b=v->boxes_laid_out,sc=v->scene_builds,tr=v->tree_builds;
+    AsterInput ev={.type=ASTER_POINTER_DOWN,.pointer_type=ASTER_POINTER_TOUCH,.pointer_id=10,.buttons=1,.x=24,.y=20};
+    OK(aster_input_post(a,&ev));OK(aster_pump(a,64,NULL));OK(aster_view_render_changes(v,frame,false,&dmg));
+    CHECK(dmg.width && dmg.x+dmg.width<168 && v->styles->generation==g && v->boxes_laid_out==b && v->scene_builds==sc && v->tree_builds==tr);
+    aster_view_presented(v);compare(v,frame,ref);
+
+    establish(v,frame);g=v->styles->generation;b=v->boxes_laid_out;sc=v->scene_builds;tr=v->tree_builds;
+    ev.type=ASTER_POINTER_CANCEL;ev.buttons=0;
+    OK(aster_input_post(a,&ev));OK(aster_pump(a,64,NULL));OK(aster_view_render_changes(v,frame,false,&dmg));
+    CHECK(dmg.width && dmg.x+dmg.width<168 && v->styles->generation==g && v->boxes_laid_out==b && v->scene_builds==sc && v->tree_builds==tr);
+    aster_view_presented(v);compare(v,frame,ref);
+
+    establish(v,frame);g=v->styles->generation;b=v->boxes_laid_out;sc=v->scene_builds;tr=v->tree_builds;
+    ev=(AsterInput){.type=ASTER_POINTER_DOWN,.pointer_type=ASTER_POINTER_TOUCH,.pointer_id=11,.buttons=1,.x=100,.y=20};
+    OK(aster_input_post(a,&ev));OK(aster_pump(a,64,NULL));OK(aster_view_render_changes(v,frame,false,&dmg));
+    CHECK(dmg.width && dmg.x>=78 && dmg.x+dmg.width<168 && v->styles->generation==g && v->boxes_laid_out==b && v->scene_builds==sc && v->tree_builds==tr);
+    aster_view_presented(v);compare(v,frame,ref);
+
+    establish(v,frame);g=v->styles->generation;b=v->boxes_laid_out;sc=v->scene_builds;tr=v->tree_builds;
+    ev.type=ASTER_POINTER_UP;ev.buttons=0;
+    OK(aster_input_post(a,&ev));OK(aster_pump(a,64,NULL));OK(aster_view_render_changes(v,frame,false,&dmg));
+    CHECK(dmg.width && dmg.x>=78 && dmg.x+dmg.width<168 && v->styles->generation==g && v->boxes_laid_out==b && v->scene_builds==sc && v->tree_builds==tr);
+    aster_view_presented(v);compare(v,frame,ref);
+
+    /* Touch control with transparent->solid bg + outset box-shadow */
+    establish(v,frame);g=v->styles->generation;b=v->boxes_laid_out;sc=v->scene_builds;tr=v->tree_builds;
+    ev=(AsterInput){.type=ASTER_POINTER_DOWN,.pointer_type=ASTER_POINTER_TOUCH,.pointer_id=12,.buttons=1,.x=24,.y=60};
+    OK(aster_input_post(a,&ev));OK(aster_pump(a,64,NULL));OK(aster_view_render_changes(v,frame,false,&dmg));
+    CHECK(dmg.width && dmg.x+dmg.width<168 && v->styles->generation==g && v->boxes_laid_out==b && v->scene_builds==sc && v->tree_builds==tr);
+    aster_view_presented(v);compare(v,frame,ref);
+
+    establish(v,frame);g=v->styles->generation;b=v->boxes_laid_out;sc=v->scene_builds;tr=v->tree_builds;
+    ev.type=ASTER_POINTER_UP;ev.buttons=0;
+    OK(aster_input_post(a,&ev));OK(aster_pump(a,64,NULL));OK(aster_view_render_changes(v,frame,false,&dmg));
+    CHECK(dmg.width && dmg.x+dmg.width<168 && v->styles->generation==g && v->boxes_laid_out==b && v->scene_builds==sc && v->tree_builds==tr);
+    aster_view_presented(v);compare(v,frame,ref);
+
+    eval(s,"assert(pLog.indexOf('ua:k')===-1 && pLog.indexOf('sub:k')>=0 && pLog.indexOf('card:k')>=0);"
+        "assert(pLog[0]==='ua:d:rgb(223, 228, 225)' && pLog[1]!=='ua:c:rgb(223, 228, 225)');"
+        "assert(pLog.indexOf('card:d:rgb(14, 165, 233)')>=0 && pLog.indexOf('card:u:rgba(0, 0, 0, 0)')>=0);");
+
+    /* Fail-safe: element newly gains class with both opaque bg & :active rule */
+    establish(v,frame);
+    eval(s,"document.getElementById('late').className='hot';");
+    OK(aster_view_render_changes(v,frame,false,&dmg));CHECK(dmg.width);
+    aster_view_presented(v);compare(v,frame,ref);
+
+    /* Touch-pan cancel must clear :active BEFORE firing pointercancel */
+    eval(s,"document.body.innerHTML='<style>"
+        "#sc{position:absolute;left:4px;top:4px;width:140px;height:60px;overflow:auto}"
+        "#pb{width:100px;height:32px;margin:8px;background:#ffffff;border:1px solid #333}#pb:active{background:#ef4444}"
+        "#tl{height:220px}</style><div id=sc><button id=pb>Drag</button><div id=tl></div></div>';"
+        "globalThis.panCancelBg='';globalThis.panClicks=0;var pb=document.getElementById('pb');"
+        "pb.addEventListener('pointercancel',()=>{panCancelBg=getComputedStyle(pb).backgroundColor;});"
+        "pb.addEventListener('click',()=>{panClicks++;});");
+    establish(v,frame);
+    ev=(AsterInput){.type=ASTER_POINTER_DOWN,.pointer_type=ASTER_POINTER_TOUCH,.pointer_id=20,.buttons=1,.x=40,.y=24};
+    OK(aster_input_post(a,&ev));OK(aster_pump(a,64,NULL));
+    OK(aster_view_render_changes(v,frame,false,&dmg));aster_view_presented(v);
+    ev.type=ASTER_POINTER_MOVE;ev.y=0;
+    OK(aster_input_post(a,&ev));OK(aster_pump(a,64,NULL));
+    ev.type=ASTER_POINTER_UP;ev.buttons=0;
+    OK(aster_input_post(a,&ev));OK(aster_pump(a,64,NULL));
+    eval(s,"assert(panCancelBg==='rgb(255, 255, 255)' && panClicks===0);");
+    compare(v,frame,ref);
+
+    /* Multi-touch concurrent press, selective cancel, rapid single-turn switch, 24 cycles */
+    eval(s,"document.body.innerHTML='<style>.k{position:absolute;top:12px;width:56px;height:32px}"
+        "#kA{left:8px}#kB{left:76px}#kC{left:144px}"
+        "#kA:active{background:#dc2626;color:#fff}#kB:active{background:#2563eb;color:#fff}#kC:active{background:#16a34a;color:#fff}"
+        "</style><button id=kA class=k>A</button><button id=kB class=k>B</button><button id=kC class=k>C</button>';");
+    establish(v,frame);g=v->styles->generation;b=v->boxes_laid_out;sc=v->scene_builds;tr=v->tree_builds;
+    AsterInput tA={.type=ASTER_POINTER_DOWN,.pointer_type=ASTER_POINTER_TOUCH,.pointer_id=30,.buttons=1,.x=24,.y=24};
+    AsterInput tB={.type=ASTER_POINTER_DOWN,.pointer_type=ASTER_POINTER_TOUCH,.pointer_id=31,.buttons=1,.x=92,.y=24};
+    OK(aster_input_post(a,&tA));OK(aster_input_post(a,&tB));OK(aster_pump(a,64,NULL));
+    OK(aster_view_render_changes(v,frame,false,&dmg));
+    CHECK(dmg.width && dmg.x+dmg.width<144 && v->styles->generation==g && v->boxes_laid_out==b && v->scene_builds==sc && v->tree_builds==tr);
+    aster_view_presented(v);compare(v,frame,ref);
+
+    establish(v,frame);g=v->styles->generation;b=v->boxes_laid_out;sc=v->scene_builds;tr=v->tree_builds;
+    tA.type=ASTER_POINTER_CANCEL;tA.buttons=0;
+    OK(aster_input_post(a,&tA));OK(aster_pump(a,64,NULL));
+    OK(aster_view_render_changes(v,frame,false,&dmg));
+    CHECK(dmg.width && dmg.x+dmg.width<76 && v->styles->generation==g && v->boxes_laid_out==b && v->scene_builds==sc && v->tree_builds==tr);
+    aster_view_presented(v);compare(v,frame,ref);
+
+    establish(v,frame);g=v->styles->generation;b=v->boxes_laid_out;sc=v->scene_builds;tr=v->tree_builds;
+    tB.type=ASTER_POINTER_UP;tB.buttons=0;
+    AsterInput tC={.type=ASTER_POINTER_DOWN,.pointer_type=ASTER_POINTER_TOUCH,.pointer_id=32,.buttons=1,.x=160,.y=24};
+    OK(aster_input_post(a,&tB));OK(aster_input_post(a,&tC));OK(aster_pump(a,64,NULL));
+    OK(aster_view_render_changes(v,frame,false,&dmg));
+    CHECK(dmg.width && dmg.x>=70 && v->styles->generation==g && v->boxes_laid_out==b && v->scene_builds==sc && v->tree_builds==tr);
+    aster_view_presented(v);compare(v,frame,ref);
+
+    tC.type=ASTER_POINTER_UP;tC.buttons=0;
+    OK(aster_input_post(a,&tC));OK(aster_pump(a,64,NULL));
+    OK(aster_view_render_changes(v,frame,false,&dmg));aster_view_presented(v);
+
+    g=v->styles->generation;b=v->boxes_laid_out;sc=v->scene_builds;tr=v->tree_builds;
+    for(unsigned c=0;c<24;++c){
+        float xs[3]={24.f,92.f,160.f};
+        AsterInput dn={.type=ASTER_POINTER_DOWN,.pointer_type=ASTER_POINTER_TOUCH,.pointer_id=200+c,.buttons=1,.x=xs[c%3],.y=24};
+        OK(aster_input_post(a,&dn));OK(aster_pump(a,64,NULL));
+        OK(aster_view_render_changes(v,frame,false,&dmg));CHECK(dmg.width);aster_view_presented(v);
+        dn.type=(c%4==3)?ASTER_POINTER_CANCEL:ASTER_POINTER_UP;dn.buttons=0;
+        OK(aster_input_post(a,&dn));OK(aster_pump(a,64,NULL));
+        OK(aster_view_render_changes(v,frame,false,&dmg));CHECK(dmg.width);aster_view_presented(v);
+    }
+    CHECK(v->styles->generation==g && v->boxes_laid_out==b && v->scene_builds==sc && v->tree_builds==tr);
+    aster_script_collect(s);
+
+    /* OOM recovery during in-place shadow repaint */
+    TestMemory *memory=a->config.platform.context;
+    AsterInput oom_dn={.type=ASTER_POINTER_DOWN,.pointer_type=ASTER_POINTER_TOUCH,.pointer_id=300,.buttons=1,.x=24,.y=24};
+    OK(aster_input_post(a,&oom_dn));OK(aster_pump(a,64,NULL));
+    memory->fail_at=memory->calls+1;
+    AsterStatus oom_st=aster_view_render_changes(v,frame,false,&dmg);
+    memory->fail_at=0;
+    CHECK(oom_st==ASTER_OK || oom_st==ASTER_NOMEM);
+    OK(aster_view_render_changes(v,frame,false,&dmg));aster_view_presented(v);
+    compare(v,frame,ref);
+    oom_dn.type=ASTER_POINTER_UP;oom_dn.buttons=0;
+    OK(aster_input_post(a,&oom_dn));OK(aster_pump(a,64,NULL));
+    OK(aster_view_render_changes(v,frame,false,&dmg));aster_view_presented(v);
     compare(v,frame,ref);
 }
 /* Compare the incremental target to a new scene at the same clock, without
@@ -426,6 +576,7 @@ int main(int argc,char **argv)
     CHECK(aster_view_render_changes(v,invalid,false,&bad)==ASTER_INVALID);
     OK(aster_view_render_changes(v,frame,false,&bad));CHECK(bad.width==frame.width);aster_view_presented(v);
     button_feedback(a,v,s,frame,ref);transformed_button(a,v,s,frame,ref);
+    press_cancel_and_switch(a,v,s,frame,ref);
     retained_motion(a,v,s,frame,ref);
     visibility_pane_toggle(a,v,s,frame,ref);
     progress_geometry(v,s,frame,ref);

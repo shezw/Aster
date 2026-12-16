@@ -11,21 +11,31 @@ void view_node_assign(AsterNode **slot,AsterNode *node)
     if(node)(void)aster_node_retain(node); /* Bounded interaction references, no allocation. */
     aster_node_release(*slot);*slot=node;
 }
+static uint32_t node_index(AsterView *v,AsterNode *node);
+static bool focus_paints_native(AsterView *v,AsterNode *node)
+{
+    if(!node)return false;
+    if(dom_edit_text_field(node) || dom_is(node,"select"))return true;
+    if(view_choice(node)){
+        uint32_t idx=node_index(v,node);
+        if(idx!=UINT32_MAX && view_choice_native(&v->nodes[idx]))return true;
+    }
+    return false;
+}
 static void invalidate_input(AsterView *v,unsigned mask)
 {
     view_damage_node(v,v->focus);
-    if(v->focus && dom_name_in(v->focus,"input textarea select"))v->paint_dirty=true;
+    if(focus_paints_native(v,v->focus))v->paint_dirty=true;
     v->dirty=true;
     css_document_style_interaction(v->styles,mask);
 }
 void view_interaction_changed(AsterView *v)
 { invalidate_input(v,UINT8_MAX); }
-static uint32_t node_index(AsterView *v,AsterNode *node);
 void view_state_changed(AsterView *v,AsterNode *node,unsigned mask)
 {
     if(!node)return;
     unsigned changed=mask;
-    if((mask&ASTER_STATE_FOCUS) && dom_name_in(node,"input textarea select")){
+    if((mask&ASTER_STATE_FOCUS) && focus_paints_native(v,node)){
         view_damage_node(v,node);v->paint_dirty=true;
     }
     if((mask&ASTER_STATE_HOVER) && view_choice(node) && !view_disabled(node)){

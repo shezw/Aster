@@ -233,17 +233,23 @@ void view_paint_colors_unlink_range(AsterView *v,uint32_t first,uint32_t end)
         if(r->node>=first && r->node<end){*tlink=r->next;if(r->owned)aster_text_layout_destroy(r->layout);aster_free(v->owner,r);}
         else tlink=&r->next;
     }
+    for(unsigned k=0;k<v->bg_check_count;){
+        if(v->bg_check_nodes[k]>=first && v->bg_check_nodes[k]<end)
+            v->bg_check_nodes[k]=v->bg_check_nodes[--v->bg_check_count];
+        else ++k;
+    }
 }
 void view_paint_colors_remap_nodes(AsterView *v,uint32_t pos,int32_t delta)
 {
     for(ViewColorDraw *r=v->color_draws;r;r=r->next)if(r->node>=pos)r->node=(uint32_t)((int32_t)r->node+delta);
     for(ViewTextDraw *r=v->text_draws;r;r=r->next)if(r->node>=pos)r->node=(uint32_t)((int32_t)r->node+delta);
+    for(unsigned k=0;k<v->bg_check_count;++k)if(v->bg_check_nodes[k]>=pos)v->bg_check_nodes[k]=(uint32_t)((int32_t)v->bg_check_nodes[k]+delta);
 }
 void view_paint_colors_clear(AsterView *v)
 {
     while(v->color_draws){ViewColorDraw *r=v->color_draws;v->color_draws=r->next;aster_free(v->owner,r);}
     while(v->text_draws){ViewTextDraw *r=v->text_draws;v->text_draws=r->next;if(r->owned)aster_text_layout_destroy(r->layout);aster_free(v->owner,r);}
-    aster_free(v->owner,v->text_paints);v->text_paints=NULL;v->text_paint_capacity=0;v->text_paints_dirty=false;v->paint_canvas=UINT32_MAX;
+    aster_free(v->owner,v->text_paints);v->text_paints=NULL;v->text_paint_capacity=0;v->text_paints_dirty=false;v->paint_canvas=UINT32_MAX;v->bg_check_count=0;
 }
 static AsterStatus ensure_text_paints_cap(AsterView *v,size_t count)
 {
@@ -754,11 +760,19 @@ AsterStatus view_paint_colors(AsterView *v)
             v->paint_dirty=true;return ASTER_OK;
         }
     }
+    uint8_t bg_checked=0;
     for(ViewColorDraw *r=v->color_draws;r;r=r->next){
+        if(r->property==CSS_BACKGROUND_COLOR)
+            for(unsigned k=0;k<v->bg_check_count;++k)if(v->bg_check_nodes[k]==r->node)bg_checked|=(uint8_t)(1u<<k);
         AsterColor c=view_paint_color(v->nodes[r->node].style,r->property);if(same(c,r->color))continue;
         AsterColor ink=r->shade?view_bevel_color(c,r->shade<0):c;
         AsterStatus status=aster_graphics_recolor(r->draw,r->stroke,ink);
         if(status!=ASTER_OK)return status;r->color=c;
+    }
+    if(v->bg_check_count){
+        for(unsigned k=0;k<v->bg_check_count;++k)if(!(bg_checked&(1u<<k))){v->paint_dirty=true;break;}
+        v->bg_check_count=0;
+        if(v->paint_dirty)return ASTER_OK;
     }
     for(ViewTextDraw *r=v->text_draws;r;r=r->next){
         AsterColor c=view_paint_color(v->nodes[r->node].style,CSS_COLOR);if(same(c,r->color))continue;

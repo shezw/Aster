@@ -25,6 +25,7 @@ void css_document_style_interaction(CssDocumentStyle *,unsigned changed_states);
 bool css_document_state_change(CssDocumentStyle *,AsterNode *,unsigned);
 bool css_document_local_pending(const CssDocumentStyle *);
 bool css_document_background_subject(const AsterNode *);
+uint8_t css_document_shadow_subject(const AsterNode *);
 uint64_t css_document_geometry_revision(const CssDocumentStyle *);
 bool css_document_geometry_stable(const CssDocumentStyle *);
 bool css_document_paint_fast_only(const CssDocumentStyle *);

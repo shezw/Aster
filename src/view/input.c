@@ -306,6 +306,7 @@ static AsterStatus begin_pan(AsterView *v,ViewPointer *p,AsterNode *target,Aster
     p->pan.armed=false;
     p->selecting=false;
     p->buttons=0;
+    view_state_assign(v,&p->down,NULL,ASTER_STATE_ACTIVE);
     view_node_assign(&p->pan.container,container);
     AsterInput cancel=*e;
     cancel.type=ASTER_POINTER_CANCEL;
@@ -323,7 +324,6 @@ static AsterStatus begin_pan(AsterView *v,ViewPointer *p,AsterNode *target,Aster
         dom_edit_commit(p->range);
         view_node_assign(&p->range,NULL);
     }
-    view_state_assign(v,&p->down,NULL,ASTER_STATE_ACTIVE);
     if (status==ASTER_OK) status=view_pan_drag(v,&p->pan,e);
     return status;
 }

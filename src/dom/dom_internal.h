@@ -371,7 +371,7 @@ static inline void dom_binding_changed(AsterNode *n)
     if (n && n->binding && n->document->owner->binding_changed)
         n->document->owner->binding_changed(n->binding);
 }
-enum { DOM_DAMAGE_GLOBAL, DOM_DAMAGE_PAINT, DOM_DAMAGE_PAINT_REBUILD, DOM_DAMAGE_TRANSFORM, DOM_DAMAGE_BACKGROUND, DOM_DAMAGE_MOTION_SIZE, DOM_DAMAGE_GEOMETRY, DOM_DAMAGE_BG_GRADIENT };
+enum { DOM_DAMAGE_GLOBAL, DOM_DAMAGE_PAINT, DOM_DAMAGE_PAINT_REBUILD, DOM_DAMAGE_TRANSFORM, DOM_DAMAGE_BACKGROUND, DOM_DAMAGE_MOTION_SIZE, DOM_DAMAGE_GEOMETRY, DOM_DAMAGE_BG_GRADIENT, DOM_DAMAGE_BOX_SHADOW, DOM_DAMAGE_BG_DYNAMIC };
 static inline void dom_changed(AsterDocument *d) { ++d->revision; ++d->sheet_changes; ++d->owner->document_revision; }
 static inline void dom_changed_dom(AsterDocument *d) { ++d->revision; ++d->owner->document_revision; }
 void dom_text_changed(AsterDocument *,AsterNode *parent,AsterNode *child);

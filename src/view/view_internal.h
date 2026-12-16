@@ -197,6 +197,7 @@ struct AsterView {
     struct ViewRangeDraw *range_draws;
     ViewTextDraw *text_draws;
     struct ViewShadowDraw *shadow_draws;
+    struct ViewShadowSlot *shadow_slots;
     struct ViewTextShadowDraw *text_shadow_draws;
     struct ViewBackgroundResource *background_resources;
     struct ViewBackgroundDraw *background_draws;
@@ -250,6 +251,10 @@ struct AsterView {
     unsigned motion_size_count;
     uint32_t bg_grad_nodes[8];
     unsigned bg_grad_count;
+    uint32_t shadow_dirty_nodes[8];
+    unsigned shadow_dirty_count;
+    uint32_t bg_check_nodes[8];
+    unsigned bg_check_count;
     uint32_t control_change_nodes[8];
     unsigned control_change_count;
     struct { AsterNode *parent,*child; bool inserted; } tree_ops[32];

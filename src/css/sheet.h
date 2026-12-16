@@ -20,6 +20,10 @@ typedef struct {
     unsigned condition_matches:1;
     unsigned excluded_by_group:1;
     unsigned local_effect_only:1;
+    unsigned has_bg_color:1;
+    unsigned has_box_shadow:1;
+    unsigned has_inset_shadow:1;
+    unsigned has_outset_shadow:1;
     uint32_t parent,first_declaration,declaration_count;
     AsterSelector *selector;
     CssRange prelude;
@@ -67,6 +71,7 @@ struct CssSheet {
     uint32_t patch_entry_count,patch_entry_capacity;
 };
 uint32_t css_rule_enclosing_layer(const CssSheet *,const CssRule *);
+void css_sheet_classify_box_shadow(const CssSyntax *,CssRange,CssRule *);
 AsterStatus css_import_parse(CssSheet *,CssRange);
 /* Syntax/selector layer only. Property grammar and at-rule conditions are
  * validated by the style compiler before any CSSOM/computed-style exposure. */
