@@ -7,7 +7,7 @@
 static const struct { const char *name; uint32_t rgb; } named[]={
 #include "color_names.inc"
 };
-static float clamp(double value) { return (float)fmax(0,fmin(1,value)); }
+static float clamp(double value) { return isnan(value) ? 0.f : (float)fmax(0,fmin(1,value)); }
 static bool hex_color(AsterStringView text,CssColor *color)
 {
     size_t length=text.length;
@@ -32,36 +32,67 @@ static bool hex_color(AsterStringView text,CssColor *color)
 }
 static bool ident(const CssSyntax *s,const CssToken *t,const char *value)
 { return t->kind==CSS_IDENT && css_equal(s,t->text,value,true); }
-static bool component(const CssSyntax *s,const CssToken *t,CssColorSpace space,unsigned channel,bool legacy,float *out,bool *missing)
+static bool component(const CssSyntax *s,uint32_t *pos,uint32_t end,CssColorSpace space,unsigned channel,bool legacy,float *out,bool *missing,bool *is_percentage)
 {
+    uint32_t start=*pos,stop=css_skip(s,start);
+    if (stop>end) return false;
+    *pos=stop;
+    const CssToken *t=&s->tokens[start];
+    if (is_percentage) *is_percentage=false;
     if (!legacy && ident(s,t,"none")) { *out=0; *missing=true; return true; }
-    double value=t->number;
-    if (channel==3) {
-        if (t->kind!=CSS_NUMBER && t->kind!=CSS_PERCENTAGE) return false;
-        *out=clamp(t->kind==CSS_PERCENTAGE ? value/100 : value); return true;
-    }
-    if (((space==CSS_HSL || space==CSS_HWB) && channel==0) || (space==CSS_OKLCH && channel==2)) {
+    bool angle_channel=((space==CSS_HSL || space==CSS_HWB) && channel==0) || (space==CSS_OKLCH && channel==2);
+    double value=0;
+    bool pct=false;
+    if (t->kind==CSS_FUNCTION) {
+        CssNumeric n;
+        if (angle_channel) {
+            if (!css_numeric(s,(CssRange){start,stop},CSS_ANGLE_VALUE,false,NULL,&n) &&
+                !css_numeric(s,(CssRange){start,stop},CSS_NUMBER_VALUE,false,NULL,&n)) return false;
+            value=isfinite(n.value) ? fmod(n.value,360) : 0;
+            if (value<0) value+=360;
+            *out=(float)value;
+            return true;
+        }
+        const CssNumericContext ctx={.percent_basis=100.0};
+        if (!css_numeric(s,(CssRange){start,stop},CSS_NUMBER_OR_PERCENTAGE_VALUE,true,&ctx,&n)) return false;
+        value=n.value;
+        pct=n.percentage;
+    } else if (angle_channel) {
+        value=t->number;
         if (t->kind==CSS_DIMENSION) {
             if (css_equal(s,t->text,"turn",true)) value=fmod(value,1)*360;
             else if (css_equal(s,t->text,"rad",true)) value=fmod(value,6.2831853071795864769)*180/3.14159265358979323846;
             else if (css_equal(s,t->text,"grad",true)) value=fmod(value,400)*0.9;
             else if (!css_equal(s,t->text,"deg",true)) return false;
         } else if (t->kind!=CSS_NUMBER) return false;
-        value=fmod(value,360); if (value<0) value+=360; *out=(float)value; return true;
+        value=isfinite(value) ? fmod(value,360) : 0;
+        if (value<0) value+=360;
+        *out=(float)value;
+        return true;
+    } else {
+        if (t->kind!=CSS_NUMBER && t->kind!=CSS_PERCENTAGE) return false;
+        value=t->number;
+        pct=t->kind==CSS_PERCENTAGE;
     }
-    if (t->kind!=CSS_NUMBER && t->kind!=CSS_PERCENTAGE) return false;
+    if (is_percentage) *is_percentage=pct;
+    if (channel==3) {
+        *out=clamp(pct ? value/100 : value); return true;
+    }
     if (css_ok_space(space)) {
-        if (channel==0) *out=clamp(t->kind==CSS_PERCENTAGE ? value/100 : value);
+        if (channel==0) *out=clamp(pct ? value/100 : value);
         else {
-            if (t->kind==CSS_PERCENTAGE) value*=0.004;
+            if (pct) value*=0.004;
+            if (isnan(value)) value=0;
             if (space==CSS_OKLCH) value=fmax(0,value);
             *out=(float)fmin(FLT_MAX,fmax(-FLT_MAX,value));
         }
         return true;
     }
-    if (legacy && space==CSS_HSL && t->kind!=CSS_PERCENTAGE) return false;
-    if (space==CSS_HWB) *out=(float)fmin(FLT_MAX,fmax(0,value/100));
-    else *out=clamp(value/(space!=CSS_SRGB || t->kind==CSS_PERCENTAGE ? 100 : 255));
+    if (legacy && space==CSS_HSL && !pct) return false;
+    if (space==CSS_HWB) {
+        if (isnan(value)) value=0;
+        *out=(float)fmin(FLT_MAX,fmax(0,value/100));
+    } else *out=clamp(value/(space!=CSS_SRGB || pct ? 100 : 255));
     return true;
 }
 bool css_color_for_scheme(const CssSyntax *s,CssRange r,bool dark,CssColor *out)
@@ -110,14 +141,14 @@ bool css_color_for_scheme(const CssSyntax *s,CssRange r,bool dark,CssColor *out)
     bool legacy=false;
     for (uint32_t at=i;at<end;at=css_skip(s,at)) if (s->tokens[at].kind==CSS_COMMA) legacy=true;
     if (legacy && (color.space==CSS_HWB || css_ok_space(color.space))) return false;
-    CssTokenKind first=CSS_EOF;
+    bool first_pct=false;
     for (unsigned channel=0;channel<3;++channel) {
         if (i==end) return false;
-        token=&s->tokens[i++]; bool missing=false;
+        bool missing=false,is_pct=false;
+        if (!component(s,&i,end,color.space,channel,legacy,&color.c[channel],&missing,&is_pct)) return false;
         if (color.space==CSS_SRGB && legacy) {
-            if (!channel) first=token->kind; else if (first!=token->kind) return false;
+            if (!channel) first_pct=is_pct; else if (first_pct!=is_pct) return false;
         }
-        if (!component(s,token,color.space,channel,legacy,&color.c[channel],&missing)) return false;
         if (missing) color.missing|=1u<<channel;
         uint32_t next=css_space(s,i,end);
         if (channel<2) {
@@ -128,7 +159,7 @@ bool css_color_for_scheme(const CssSyntax *s,CssRange r,bool dark,CssColor *out)
     if (i<end) {
         if (legacy ? s->tokens[i].kind!=CSS_COMMA : !(s->tokens[i].kind==CSS_DELIM && css_equal(s,s->tokens[i].text,"/",false))) return false;
         i=css_space(s,i+1,end); if (i==end) return false; bool missing=false;
-        if (!component(s,&s->tokens[i++],color.space,3,legacy,&color.alpha,&missing)) return false;
+        if (!component(s,&i,end,color.space,3,legacy,&color.alpha,&missing,NULL)) return false;
         if (missing) color.missing|=8;
         i=css_space(s,i,end);
     }

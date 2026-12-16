@@ -432,6 +432,14 @@ AsterStatus view_prepare_paint(AsterView *); /* Caller holds the view busy guard
 AsterStatus view_geometry(AsterView *);
 AsterStatus view_geometry_range(AsterView *,uint32_t,uint32_t);
 bool view_has_transform(const ViewNode *);
+bool view_has_clip_path(const ViewNode *);
+bool view_has_clip_rect(const ViewNode *);
+bool view_has_clip_shape(const ViewNode *);
+bool view_clip_path_empty(const ViewNode *);
+AsterStatus view_clip_shape_apply(AsterView *,uint32_t,AsterDrawNode *,AsterDrawNode **);
+bool view_clip_path_contains(const AsterView *,uint32_t,double local_x,double local_y);
+bool view_clip_rect_contains(const AsterView *,uint32_t,double local_x,double local_y);
+bool view_clip_shape_contains(const AsterView *,uint32_t,double local_x,double local_y);
 bool view_contains_contents(const ViewNode *);
 bool view_contains_paint(const ViewNode *);
 bool view_window_candidate(void *,AsterNode *,const CssComputed *,const CssComputed *,CssWindowCursor *,bool *);

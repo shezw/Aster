@@ -22,7 +22,8 @@ static bool context(const AsterView *v,uint32_t i)
     if(s->sparse){
         if(view_contains_contents(n) || view_has_mask(s) ||
            css_computed_keyword(s,CSS_ISOLATION,"isolate") ||
-           !css_computed_keyword(s,CSS_MIX_BLEND_MODE,"normal"))return true;
+           !css_computed_keyword(s,CSS_MIX_BLEND_MODE,"normal") ||
+           !css_computed_keyword(s,CSS_CLIP_PATH,"none"))return true;
     }
     if(s->aster.scroll_effect)return true;
     if(n->parent!=UINT32_MAX && v->nodes[n->parent].style && v->nodes[n->parent].style->aster.scroll_trailing)return true;

@@ -10,7 +10,7 @@ static bool attribute(CssProperty p,const AsterNode *node)
     switch(p){
     case CSS_COLOR:case CSS_OPACITY:case CSS_DISPLAY:case CSS_VISIBILITY:case CSS_OVERFLOW:
     case CSS_TRANSFORM:case CSS_TRANSFORM_ORIGIN:case CSS_FONT_SIZE:case CSS_FONT_FAMILY:
-    case CSS_FONT_WEIGHT:case CSS_FONT_STYLE:case CSS_POINTER_EVENTS:return true;
+    case CSS_FONT_WEIGHT:case CSS_FONT_STYLE:case CSS_POINTER_EVENTS:case CSS_CLIP_PATH:return true;
     case CSS_WIDTH:case CSS_HEIGHT:return svg_element(node,"svg") || svg_element(node,"rect") || svg_element(node,"symbol") || svg_element(node,"use");
     default:return false;
     }

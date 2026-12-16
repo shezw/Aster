@@ -22,7 +22,7 @@ add_library(aster_view STATIC
   "${aster_root}/src/view/ellipsis.c" "${aster_root}/src/view/paragraph.c" "${aster_root}/src/view/document_selection.c" "${aster_root}/src/view/range_geometry.c" "${aster_root}/src/view/intrinsic.c"
   "${aster_root}/src/view/field_picker.c" "${aster_root}/src/view/control.c" "${aster_root}/src/view/editor.c" "${aster_root}/src/view/composition.c" "${aster_root}/src/view/layout.c" "${aster_root}/src/view/paint.c" "${aster_root}/src/view/paint_color.c" "${aster_root}/src/view/geometry.c" "${aster_root}/src/view/hit.c" "${aster_root}/src/view/focus.c" "${aster_root}/src/view/input.c" "${aster_root}/src/view/metrics.c" "${aster_root}/src/view/scroll.c" "${aster_root}/src/view/scroll_events.c" "${aster_root}/src/view/scroll_anchor.c"
   "${aster_root}/src/view/transform.c" "${aster_root}/src/view/stack.c" "${aster_root}/src/view/position.c" "${aster_root}/src/view/sticky.c" "${aster_root}/src/view/flex.c" "${aster_root}/src/view/flex_resolve.c" "${aster_root}/src/view/grid.c" "${aster_root}/src/view/grid_place.c"
-  "${aster_root}/src/view/table.c")
+  "${aster_root}/src/view/table.c" "${aster_root}/src/view/clip_shape.c")
 if(BACKDROP_FILTER_ENABLE)
   target_sources(aster_view PRIVATE "${aster_root}/src/view/backdrop.c")
 endif()

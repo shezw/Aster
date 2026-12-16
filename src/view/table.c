@@ -17,13 +17,17 @@ typedef struct {
 typedef struct {
     size_t occupied_until;
     double min, max, percent, x, width;
-    bool constrained;
+    const CssComputed *col_style;
+    uint32_t fixed_cell;
+    unsigned fixed_span;
+    bool constrained, col_fixed;
 } Column;
 typedef struct {
     AsterView *view;
     Row *rows; Cell *cells; Column *cols;
     size_t row_count, cell_count, col_count, row_cap, cell_cap, col_cap;
     double dx,dy,min,max;
+    bool fixed;
 } Table;
 
 static bool role(const ViewNode *n,CssTableDisplay display)
@@ -113,6 +117,12 @@ static double decoration(const ViewNode *n,bool horizontal,double basis)
     return css_computed_length(n->style,pad,basis,0)+css_computed_length(n->style,pad2,basis,0)+
         css_computed_length(n->style,border,basis,0)+css_computed_length(n->style,border2,basis,0);
 }
+static bool has_definite_width(const CssComputed *s)
+{
+    if(!s)return false;
+    CssComputedKind k=s->values[CSS_WIDTH].kind;
+    return k==CSS_COMPUTED_NUMBER || k==CSS_COMPUTED_PERCENT || k==CSS_COMPUTED_EXPRESSION;
+}
 static AsterStatus col_hints(Table *t,uint32_t i,const ViewNode *parent)
 {
     ViewNode *n=&t->view->nodes[i];
@@ -132,7 +142,15 @@ static AsterStatus col_hints(Table *t,uint32_t i,const ViewNode *parent)
     for(size_t c=begin;c<t->col_count;++c){
         Column *col=&t->cols[c];
         if(w->kind==CSS_COMPUTED_NUMBER){col->min=col->max=w->data.number;col->constrained=true;}
-        if(w->kind==CSS_COMPUTED_PERCENT)col->percent=w->data.number;
+        else if(w->kind==CSS_COMPUTED_PERCENT)col->percent=w->data.number;
+        else if(w->kind==CSS_COMPUTED_EXPRESSION){
+            double px=0,pct=0;bool linear=false;
+            if(css_numeric_affine(w->data.expression,&px,&pct,&linear)==ASTER_OK && linear){
+                if(pct>0)col->percent=fmax(col->percent,pct);
+                if(px>0){col->min=fmax(col->min,px);col->max=fmax(col->max,px);if(pct==0)col->constrained=true;}
+            }
+        }
+        if(has_definite_width(s)){col->col_style=s;col->col_fixed=true;}
     }
     return ASTER_OK;
 }
@@ -172,12 +190,15 @@ static void spread_span(Table *t,const Cell *cell,bool maximum)
         else{start[c].min+=extra;start[c].max=fmax(start[c].min,start[c].max);}
     }
 }
-static AsterStatus measure(Table *t,uint32_t index,unsigned depth)
+static AsterStatus measure(Table *t,uint32_t index,unsigned depth,bool allow_fixed)
 {
     AsterView *v=t->view;
-    t->dx=css_computed_length(v->nodes[index].style,CSS_BORDER_SPACING,0,0);
-    t->dy=css_computed_length(v->nodes[index].style,CSS_BORDER_SPACING,0,1);
+    const ViewNode *tn=&v->nodes[index];
+    t->dx=css_computed_length(tn->style,CSS_BORDER_SPACING,0,0);
+    t->dy=css_computed_length(tn->style,CSS_BORDER_SPACING,0,1);
+    t->fixed=allow_fixed && css_computed_keyword(tn->style,CSS_TABLE_LAYOUT,"fixed") && has_definite_width(tn->style);
     AsterStatus st=collect(t,index);if(st!=ASTER_OK)return st;
+    for(size_t c=0;c<t->col_count;++c)t->cols[c].fixed_cell=NO_NODE;
     size_t group_end=0;
     for(size_t r=0;r<t->row_count;++r){
         Row *rr=&t->rows[r];size_t c=0;
@@ -185,22 +206,43 @@ static AsterStatus measure(Table *t,uint32_t index,unsigned depth)
         for(size_t j=rr->first;j<rr->end;++j){
             Cell *item=t->cells+j;ViewNode *n=v->nodes+item->node;
             while(c<t->col_count && t->cols[c].occupied_until>r)++c;
+            size_t prev_cols=t->col_count;
             st=columns(t,c+item->columns);if(st!=ASTER_OK)return st;
+            for(size_t nc=prev_cols;nc<t->col_count;++nc)t->cols[nc].fixed_cell=NO_NODE;
             item->column=(uint32_t)c;
             if(!item->rows || item->rows>group_end-r)item->rows=(uint32_t)(group_end-r);
             for(unsigned k=0;k<item->columns;++k)t->cols[c+k].occupied_until=r+item->rows;
+            if(t->fixed){
+                if(r==0 && has_definite_width(n->style)){
+                    for(unsigned k=0;k<item->columns;++k){
+                        Column *col=t->cols+c+k;
+                        if(!col->col_fixed && col->fixed_cell==NO_NODE){
+                            col->fixed_cell=item->node;col->fixed_span=item->columns;
+                        }
+                    }
+                }
+                c+=item->columns;
+                continue;
+            }
             st=view_intrinsics(v,item->node,depth+1);if(st!=ASTER_OK)return st;
             double edge=decoration(n,true,0);
             item->min=fmax(n->min_content+edge,view_intrinsic_outer_width(n,VIEW_MIN_CONTENT_WIDTH));
             item->max=fmax(item->min,view_intrinsic_outer_width(n,VIEW_MAX_CONTENT_WIDTH));
             if(item->columns==1){
                 Column *col=t->cols+c;col->min=fmax(col->min,item->min);col->max=fmax(col->max,item->max);
-                if(n->style->values[CSS_WIDTH].kind==CSS_COMPUTED_NUMBER)col->constrained=true;
-                if(n->style->values[CSS_WIDTH].kind==CSS_COMPUTED_PERCENT)col->percent=fmax(col->percent,n->style->values[CSS_WIDTH].data.number);
+                const CssComputedValue *cw=n->style->values+CSS_WIDTH;
+                if(cw->kind==CSS_COMPUTED_NUMBER)col->constrained=true;
+                else if(cw->kind==CSS_COMPUTED_PERCENT)col->percent=fmax(col->percent,cw->data.number);
+                else if(cw->kind==CSS_COMPUTED_EXPRESSION){
+                    double px=0,pct=0;bool linear=false;
+                    if(css_numeric_affine(cw->data.expression,&px,&pct,&linear)==ASTER_OK && linear && pct>0)
+                        col->percent=fmax(col->percent,pct);
+                }
             }
             c+=item->columns;
         }
     }
+    if(t->fixed){t->min=t->max=t->col_count?(t->col_count+1)*t->dx:0;return ASTER_OK;}
     for(size_t j=0;j<t->cell_count;++j)if(t->cells[j].columns>1){
         spread_span(t,t->cells+j,false);spread_span(t,t->cells+j,true);
     }
@@ -219,9 +261,61 @@ static void release(Table *t)
 }
 AsterStatus view_table_intrinsics(AsterView *v,uint32_t index,unsigned depth)
 {
-    Table t={.view=v};AsterStatus st=measure(&t,index,depth);
+    Table t={.view=v};AsterStatus st=measure(&t,index,depth,false);
     if(st==ASTER_OK){ViewNode *n=v->nodes+index;n->min_content=t.min;n->max_content=t.max;n->intrinsics_valid=true;}
     release(&t);return st;
+}
+
+static void size_columns_fixed(Table *t,double *table_width)
+{
+    if(!t->col_count)return;
+    double spacing=(t->col_count+1)*t->dx;
+    double inner=fmax(0,*table_width-spacing);
+    double fixed_sum=0,pct_sum=0;
+    size_t auto_count=0;
+    for(size_t c=0;c<t->col_count;++c){
+        Column *col=&t->cols[c];
+        const CssComputed *s=NULL;
+        const ViewNode *cn=NULL;
+        unsigned sp=1;
+        if(col->col_fixed){s=col->col_style;}
+        else if(col->fixed_cell!=NO_NODE){cn=&t->view->nodes[col->fixed_cell];s=cn->style;sp=col->fixed_span?col->fixed_span:1;}
+        if(!s){col->width=-1;++auto_count;continue;}
+        double w=css_computed_length(s,CSS_WIDTH,inner,0);
+        if(!isfinite(w)){col->width=-1;++auto_count;continue;}
+        if(cn && !css_computed_keyword(s,CSS_BOX_SIZING,"border-box"))w+=decoration(cn,true,inner);
+        w=fmax(0,(w-(sp-1)*t->dx)/(double)sp);
+        col->width=w;
+        if(s->values[CSS_WIDTH].kind==CSS_COMPUTED_PERCENT || s->values[CSS_WIDTH].kind==CSS_COMPUTED_EXPRESSION){
+            col->percent=1.0;pct_sum+=w;
+        }else{
+            col->percent=0.0;fixed_sum+=w;
+        }
+    }
+    if(fixed_sum>inner){
+        *table_width=fixed_sum+spacing;
+        for(size_t c=0;c<t->col_count;++c)if(t->cols[c].width<0 || t->cols[c].percent>0)t->cols[c].width=0;
+    }else if(fixed_sum+pct_sum>inner && pct_sum>0){
+        double scale=fmax(0,inner-fixed_sum)/pct_sum;
+        for(size_t c=0;c<t->col_count;++c){
+            if(t->cols[c].width<0)t->cols[c].width=0;
+            else if(t->cols[c].percent>0)t->cols[c].width*=scale;
+        }
+    }else{
+        double free=fmax(0,inner-fixed_sum-pct_sum);
+        if(auto_count){
+            double share=free/(double)auto_count;
+            for(size_t c=0;c<t->col_count;++c)if(t->cols[c].width<0)t->cols[c].width=share;
+        }else if(free>0){
+            double total=fixed_sum+pct_sum;
+            for(size_t c=0;c<t->col_count;++c)
+                t->cols[c].width+=total>0 ? free*(t->cols[c].width/total) : free/(double)t->col_count;
+        }
+    }
+    double x=0;
+    for(size_t c=0;c<t->col_count;++c){
+        t->cols[c].x=x;x+=t->cols[c].width+t->dx;
+    }
 }
 
 /* Allocate space in intrinsic order: minima, percentage requests, preferred
@@ -325,7 +419,8 @@ static void align_cell(AsterView *v,uint32_t i,double height,double baseline)
 static AsterStatus layout(Table *t,uint32_t index,double containing_width,unsigned depth)
 {
     AsterView *v=t->view;ViewNode *table=v->nodes+index;
-    double width=fmax(table->box.content_width,t->min);
+    double width=t->fixed ? table->box.content_width : fmax(table->box.content_width,t->min);
+    if(t->fixed)size_columns_fixed(t,&width);
     table->box.content_width=width;
     if(table->kind==VIEW_BLOCK && !view_floats(v,index) && !view_out_of_flow(table)){
         bool ml=css_computed_keyword(table->style,CSS_MARGIN_LEFT,"auto"),mr=css_computed_keyword(table->style,CSS_MARGIN_RIGHT,"auto");
@@ -341,7 +436,7 @@ static AsterStatus layout(Table *t,uint32_t index,double containing_width,unsign
         v->nodes[i].positioning_parent=index;v->nodes[i].x=x;v->nodes[i].y=y;
         y+=view_box_border_height(&v->nodes[i].box);
     }
-    size_columns(t,width);
+    if(!t->fixed)size_columns(t,width);
     AsterStatus st=size_rows(t,width,specified,depth);
     if(st!=ASTER_OK)return st;
     double used=t->row_count?(t->row_count+1)*t->dy:0;
@@ -383,7 +478,7 @@ static AsterStatus layout(Table *t,uint32_t index,double containing_width,unsign
 }
 AsterStatus view_table_layout(AsterView *v,uint32_t index,double containing_width,unsigned depth)
 {
-    Table t={.view=v};AsterStatus st=measure(&t,index,depth);
+    Table t={.view=v};AsterStatus st=measure(&t,index,depth,true);
     if(st==ASTER_OK)st=layout(&t,index,containing_width,depth);
     release(&t);return st;
 }

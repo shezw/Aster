@@ -8,6 +8,10 @@
 #include "background.h"
 #include "grid_tracks.h"
 #include "grid_areas.h"
+#include "clip_shape.h"
+#if SVG_ENABLE
+#include "../svg/style.h"
+#endif
 #include <assert.h>
 #include <string.h>
 struct CssValueBlock {
@@ -267,6 +271,7 @@ static inline uint32_t value_hash32(uint32_t h,const CssComputedValue *v,unsigne
     case CSS_COMPUTED_POSITION:h64=css_position_hash(h64,&v->data.position->value);return (uint32_t)(h64^(h64>>32));
     case CSS_COMPUTED_BACKGROUND:h64=v->data.background->hash;return mix32(h,(uint32_t)(h64^(h64>>32)));
     case CSS_COMPUTED_SHADOW:h64=v->data.shadow->hash;return mix32(h,(uint32_t)(h64^(h64>>32)));
+    case CSS_COMPUTED_CLIP_SHAPE:h64=css_clip_shape_hash(v->data.clip_shape);return mix32(h,(uint32_t)(h64^(h64>>32)));
     case CSS_COMPUTED_RATIO:{
         uint32_t w[4];memcpy(w,v->data.ratio,16);
         return mix32(mix32(mix32(mix32(h,w[0]),w[1]),w[2]),w[3]);
@@ -313,6 +318,7 @@ static inline bool value_equal(const CssComputedValue *a,const CssComputedValue 
     case CSS_COMPUTED_POSITION:return a->data.position==b->data.position || css_position_equal(&a->data.position->value,&b->data.position->value);
     case CSS_COMPUTED_BACKGROUND:return a->data.background==b->data.background || css_background_equal(a->data.background,b->data.background);
     case CSS_COMPUTED_SHADOW:return a->data.shadow==b->data.shadow || css_shadow_equal(a->data.shadow,b->data.shadow);
+    case CSS_COMPUTED_CLIP_SHAPE:return a->data.clip_shape==b->data.clip_shape || css_clip_shape_equal(a->data.clip_shape,b->data.clip_shape);
     case CSS_COMPUTED_RATIO:{
         uint64_t x[2],y[2];memcpy(x,a->data.ratio,16);memcpy(y,b->data.ratio,16);return x[0]==y[0] && x[1]==y[1];
     }
@@ -322,7 +328,8 @@ static inline bool value_equal(const CssComputedValue *a,const CssComputedValue 
     case CSS_COMPUTED_EXPRESSION:return a->data.expression==b->data.expression || css_numeric_equal(a->data.expression,b->data.expression);
     case CSS_COMPUTED_TRANSFORM:return a->data.transform==b->data.transform;
 #if SVG_ENABLE
-    case CSS_COMPUTED_PAINT:return a->data.paint==b->data.paint;
+    case CSS_COMPUTED_PAINT:{const SvgComputedPaint *x=a->data.paint,*y=b->data.paint;
+        return x==y || (x && y && x->length==y->length && x->has_fallback==y->has_fallback && !memcmp(x->url,y->url,x->length) && value_equal(&x->fallback,&y->fallback,depth+1));}
 #endif
     default:return true;
     }

@@ -14,8 +14,7 @@ static const CssComputedValue initial[CSS_SVG_PROPERTY_COUNT]={
     [CSS_STROKE_LINEJOIN-CSS_FILL]={.kind=CSS_COMPUTED_KEYWORD},
     [CSS_STROKE_MITERLIMIT-CSS_FILL]={.kind=CSS_COMPUTED_NUMBER,.data.number=4},
     [CSS_STOP_COLOR-CSS_FILL]={.kind=CSS_COMPUTED_COLOR,.data.color={0,0,0,1}},
-    [CSS_STOP_OPACITY-CSS_FILL]={.kind=CSS_COMPUTED_NUMBER,.data.number=1},
-    [CSS_CLIP_PATH-CSS_FILL]={.kind=CSS_COMPUTED_KEYWORD}
+    [CSS_STOP_OPACITY-CSS_FILL]={.kind=CSS_COMPUTED_NUMBER,.data.number=1}
 };
 const CssComputedValue *svg_style_value(const CssComputed *s,CssProperty p)
 {return p>=CSS_FILL && p<CSS_PHYSICAL_COUNT?(s && s->svg?s->svg->values:initial)+(p-CSS_FILL):NULL;}

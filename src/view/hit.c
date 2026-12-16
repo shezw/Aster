@@ -19,9 +19,21 @@ static bool rounded_contains(AsterRect r,const double radii[4][2],double x,doubl
 }
 static bool clips(AsterView *v,uint32_t index,double x,double y)
 {
+    for(uint32_t p=index;p && p!=UINT32_MAX;p=v->nodes[p].parent){
+        if(!view_has_clip_path(&v->nodes[p]))continue;
+        double px=x,py=y;
+        if(!view_local_point(v,p,&px,&py) || !view_clip_path_contains(v,p,px,py))return false;
+    }
+    if(index && view_has_clip_rect(&v->nodes[index])){
+        double lx=x,ly=y;
+        if(!view_local_point(v,index,&lx,&ly) || !view_clip_rect_contains(v,index,lx,ly))return false;
+    }
     for(uint32_t p=view_effect_parent(v,index);p && p!=UINT32_MAX;p=view_effect_parent(v,p)){
-        bool cx=view_clips(v,p,0),cy=view_clips(v,p,1);if(!cx&&!cy)continue;
+        bool cx=view_clips(v,p,0),cy=view_clips(v,p,1),cr=view_has_clip_rect(&v->nodes[p]);
+        if(!cx&&!cy&&!cr)continue;
         double px=x,py=y;if(!view_local_point(v,p,&px,&py))return false;
+        if(cr && !view_clip_rect_contains(v,p,px,py))return false;
+        if(!cx&&!cy)continue;
         const ViewNode *n=&v->nodes[p];AsterRect r=view_padding_rect(n);
         if((cx&&(px<r.x||px>=r.x+r.width))||(cy&&(py<r.y||py>=r.y+r.height)))return false;
         if(cx&&cy){

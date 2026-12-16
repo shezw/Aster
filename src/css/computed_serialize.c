@@ -9,6 +9,7 @@
 #include "background.h"
 #include "grid_tracks.h"
 #include "grid_areas.h"
+#include "clip_shape.h"
 #if SVG_ENABLE
 #include "../svg/style.h"
 #endif
@@ -32,6 +33,7 @@ AsterStatus css_value_serialize(const CssComputed *s,CssProperty p,const CssComp
     }
     case CSS_COMPUTED_FILTER:return css_filter_serialize(v->data.filter,css_used_rgba(&s->values[CSS_COLOR], (float[4]){0}),out);
     case CSS_COMPUTED_SHADOW:return css_shadow_serialize(v->data.shadow,css_used_rgba(&s->values[CSS_COLOR], (float[4]){0}),p==CSS_TEXT_SHADOW,out);
+    case CSS_COMPUTED_CLIP_SHAPE:return css_clip_shape_serialize(a,v->data.clip_shape,out);
 #if SVG_ENABLE
     case CSS_COMPUTED_PAINT:return svg_paint_serialize(s,p,v->data.paint,out);
 #endif

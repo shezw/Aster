@@ -75,7 +75,7 @@ static AsterStatus contents(Builder *b,AsterNode *target,const CssComputed *styl
 static AsterStatus resolve(Builder *b,const CssComputed *source,SvgViewport vp,SvgBounds bounds,unsigned depth,AsterClip **out)
 {
     *out=NULL;if(++b->visited>65536 || depth>64)return ASTER_LIMIT;
-    const CssComputedValue *value=svg_style_value(source,CSS_CLIP_PATH);
+    const CssComputedValue *value=css_computed_value(source,CSS_CLIP_PATH);
     if(value->kind!=CSS_COMPUTED_PAINT)return ASTER_OK;
     const SvgComputedPaint *paint=value->data.paint;AsterNode *target=NULL;
     AsterStatus status=svg_reference_find(b->context->references,(AsterStringView){paint->url,paint->length},&target);

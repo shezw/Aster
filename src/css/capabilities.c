@@ -38,7 +38,7 @@ static bool supported(const CssSyntax *s,const CssAssignment *a)
     if (a->pending || (!a->literal && css_wide(s,a->value)!=CSS_WIDE_NONE)) return true;
     switch (css_box_physical(a->property,false)) {
     case CSS_OVERFLOW_X: case CSS_OVERFLOW_Y:
-        return keyword(s,a,"visible") || keyword(s,a,"hidden") || keyword(s,a,"clip") || keyword(s,a,"auto") || keyword(s,a,"scroll");
+        return keyword(s,a,"visible") || keyword(s,a,"hidden") || keyword(s,a,"clip") || keyword(s,a,"auto") || keyword(s,a,"scroll") || keyword(s,a,"overlay");
     case CSS_VISIBILITY: return !keyword(s,a,"collapse");
     case CSS_TEXT_ALIGN: return !keyword(s,a,"justify");
     case CSS_TEXT_TRANSFORM: return keyword(s,a,"none");
