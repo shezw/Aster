@@ -203,9 +203,11 @@ static void test_shadow_and_toplayer(const char *app, AsterBackend backend)
         "host.focus();"
         "ok(document.activeElement===host,'delegatesFocus host active');"
         "ok(sr.activeElement===sr.getElementById('sb'),'delegatesFocus inner active');"
+#if SVG_ENABLE
         "const rect=document.getElementById('srect');"
         "rect.focus();ok(rect.tabIndex===0 && document.activeElement===rect,'SVGElement focus');"
         "rect.blur();ok(document.activeElement!==rect,'SVGElement blur');"
+#endif
     );
     /* Click padding inside delegatesFocus shadow root -> focuses #sb */
     click_at(&h, 25, 58);
