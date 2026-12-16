@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-21
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "view_internal.h"
+#include "control.h"
 #include "prof_internal.h"
 #include "aster/acc2d.h"
 #include "../graphics/gfx_internal.h"
@@ -138,7 +139,7 @@ bool view_node_screen_rect(const AsterView *v,uint32_t index,AsterPixelRect *out
     const ViewNode *n=&v->nodes[index];
     if(!n->has_bounds)return true;
     bool ok=true;
-    AsterPixelRect acc=visible_rect_pixels(v,index,view_shadow_bounds(n,view_outline_bounds(n,n->bounds)),&ok);
+    AsterPixelRect acc=visible_rect_pixels(v,index,view_range_bounds(n,view_shadow_bounds(n,view_outline_bounds(n,n->bounds))),&ok);
     if(!ok)return false;
     for(const ViewParagraph *p=n->paragraphs;p;p=p->next){
         for(size_t i=0;i<p->count;++i){
@@ -263,7 +264,7 @@ void view_damage_box(AsterView *v,uint32_t index)
          * outside that box. Keep the conservative fallback for it. */
         if(view_svg(n) && !(view_clips(v,i,0) && view_clips(v,i,1))){view_damage_reason(v,"svg");return;}
         if((n->control || view_replaced(n)) && n->style->values[CSS_TEXT_SHADOW].kind==CSS_COMPUTED_SHADOW){view_damage_reason(v,"text-shadow");return;}
-        view_damage_visible_bounds(v,i,view_shadow_bounds(n,view_outline_bounds(n,n->bounds)));
+        view_damage_visible_bounds(v,i,view_range_bounds(n,view_shadow_bounds(n,view_outline_bounds(n,n->bounds))));
         if(i>index && n->transform && !n->control && !view_svg(n) &&
            view_clips(v,i,0) && view_clips(v,i,1)){
             i=n->subtree_end-1;
