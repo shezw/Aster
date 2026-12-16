@@ -1137,6 +1137,7 @@ done:
     if (styles!=stack_styles) aster_free(t->owner,styles);
     work_free(t->owner,&w); aster_vendor_leave(previous);
     if (s!=ASTER_OK) aster_text_layout_destroy(l); else {
+        if (span_count > 1u && l->metrics.glyphs > 32u) text_layout_build_span_ranges(l);
         if(!space && !replay && !vertical)text_layout_cache_put(t,utf8,length,paragraph,spans,span_count,hidden,hidden_count,l);*out=l;
     }
     return s;

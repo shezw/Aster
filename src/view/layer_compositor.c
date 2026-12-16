@@ -4,8 +4,11 @@
 #include "view_internal.h"
 #include "prof_internal.h"
 #include "scrollbar.h"
+#include "ui_theme.h"
+#include "shadow.h"
 #include "background_paint.h"
 #include "filter_layer.h"
+#include "../css/document_style_internal.h"
 #include "../canvas/paint.h"
 #include "../dom/image.h"
 #include "../core/media_internal.h"
@@ -58,6 +61,37 @@ typedef struct {
     int32_t direct_ox, direct_oy;
 } ViewCompLayer;
 
+typedef struct {
+    bool valid;
+    uint64_t doc_rev;
+    uint64_t style_serial;
+    uint64_t geom_rev;
+    uint64_t anim_serial;
+    uint64_t tree_builds;
+    uint64_t boxes_laid_out;
+    uint64_t local_paragraphs;
+    uint64_t context_reflows;
+    uint64_t image_change_gen;
+    size_t view_count;
+    uint32_t tw, th;
+    double pixel_ratio;
+    bool has_base_hash;
+    uint64_t base_hash;
+    bool has_overlay_scan;
+    bool has_any_overlay_candidate;
+    bool has_force_scroll;
+    bool has_sw;
+    uint32_t sw_idx;
+    bool sw_static_ok;
+    uint64_t sw_content_hash;
+    uint64_t sw_outside_hash;
+    unsigned sw_fixed_cnt;
+    uint32_t sw_fixed_idx[4];
+    uint32_t sw_top_excl;
+    uint32_t sw_bot_excl;
+    AsterColor sw_bg;
+} LayerCompEpochCache;
+
 struct ViewLayerCompState {
     ViewLayerSurface *surf_first, *surf_last;
     size_t surf_bytes;
@@ -70,6 +104,7 @@ struct ViewLayerCompState {
     const AsterNode *scroll_outside_node[LAYER_COMP_MAX_SCROLL_TRACK];
     uint64_t scroll_outside_hash[LAYER_COMP_MAX_SCROLL_TRACK];
     unsigned scroll_outside_count;
+    LayerCompEpochCache epoch;
     ViewLayerCompTelemetry telemetry;
 #if ASTER_INSPECTOR_ENABLE
     ViewLayerSnap last_layers[LAYER_COMP_MAX_LAYERS];
@@ -1155,6 +1190,10 @@ static void check_scroll_paint_order_walk(ScrollOrderCheck *ctx, uint32_t group_
         const ViewPaintItem *it = &v->paint_items[pi];
         if (!it->visible) continue;
         if (it->kind == VIEW_PAINT_GROUP) {
+            if (it->node >= ctx->s_idx && it->node < ctx->s_end) {
+                ctx->seen_s = true;
+                continue;
+            }
             check_scroll_paint_order_walk(ctx, it->node, depth + 1);
             continue;
         }
@@ -1189,6 +1228,104 @@ static void check_scroll_paint_order_walk(ScrollOrderCheck *ctx, uint32_t group_
     }
 }
 
+static const AsterUiTheme *scroll_bar_theme(const AsterView *v, uint32_t s_idx)
+{
+    uint32_t si = s_idx ? s_idx : v->nodes[0].first;
+    const CssComputed *st = (si != UINT32_MAX && si < v->count) ? v->nodes[si].style : NULL;
+    return aster_ui_theme_for_style(v, st);
+}
+
+static bool epoch_cache_can_use(const AsterView *v)
+{
+    if (!v || !v->document || !v->styles) return false;
+    if (v->styles->motion_active || v->styles->motion_count) return false;
+    if (v->canvas_draws || v->has_sticky || v->sticky_count) return false;
+    if (v->strip_count || v->has_standalone_cards || v->has_deferred_card_layout) return false;
+    if (v->media_states || v->range_draws || v->document_highlight) return false;
+#if SVG_ENABLE
+    if (v->svg_dirty) return false;
+#endif
+    return true;
+}
+
+static bool epoch_cache_matches(const LayerCompEpochCache *ec, const AsterView *v, uint32_t tw, uint32_t th)
+{
+    return ec->valid &&
+        ec->doc_rev == v->document->revision &&
+        ec->style_serial == v->styles->computed_serial &&
+        ec->geom_rev == v->styles->geometry_revision &&
+        ec->anim_serial == v->styles->animation_serial &&
+        ec->tree_builds == v->tree_builds &&
+        ec->boxes_laid_out == v->boxes_laid_out &&
+        ec->local_paragraphs == v->local_paragraphs &&
+        ec->context_reflows == v->context_reflows &&
+        ec->image_change_gen == v->image_change_gen &&
+        ec->view_count == v->count &&
+        ec->tw == tw && ec->th == th &&
+        ec->pixel_ratio == v->pixel_ratio;
+}
+
+static void epoch_cache_init(LayerCompEpochCache *ec, const AsterView *v, uint32_t tw, uint32_t th)
+{
+    memset(ec, 0, sizeof(*ec));
+    ec->valid = true;
+    ec->doc_rev = v->document->revision;
+    ec->style_serial = v->styles->computed_serial;
+    ec->geom_rev = v->styles->geometry_revision;
+    ec->anim_serial = v->styles->animation_serial;
+    ec->tree_builds = v->tree_builds;
+    ec->boxes_laid_out = v->boxes_laid_out;
+    ec->local_paragraphs = v->local_paragraphs;
+    ec->context_reflows = v->context_reflows;
+    ec->image_change_gen = v->image_change_gen;
+    ec->view_count = v->count;
+    ec->tw = tw;
+    ec->th = th;
+    ec->pixel_ratio = v->pixel_ratio;
+}
+
+static uint64_t mix_scroll_offsets(uint64_t h, const AsterView *v, uint32_t skip_idx,
+                                   uint32_t range_lo, uint32_t range_hi, bool invert_range)
+{
+    if (!h) return 0;
+    for (const ViewScroll *sc = v->scrolls; sc; sc = sc->next) {
+        uint32_t idx = (sc->node == v->document->root) ? 0u
+            : (sc->node && sc->node->view_slot && sc->node->view_slot <= v->count
+               ? sc->node->view_slot - 1u : UINT32_MAX);
+        if (idx == UINT32_MAX || idx == skip_idx) continue;
+        bool in_range = (idx >= range_lo && idx < range_hi);
+        if (invert_range ? in_range : !in_range) continue;
+        double sx = 0.0, sy = 0.0;
+        view_scroll_offset(v, idx, &sx, &sy);
+        h = fnv_mix(h, &idx, sizeof(idx));
+        h = fnv_mix(h, &sx, sizeof(sx));
+        h = fnv_mix(h, &sy, sizeof(sy));
+    }
+    return h ? h : 1u;
+}
+
+static uint64_t compute_base_fingerprint_cached(const AsterView *v, ViewLayerCompState *st,
+                                                uint32_t tw, uint32_t th,
+                                                const uint32_t *excl_idx, unsigned excl_cnt)
+{
+    uint64_t raw = 0;
+    if (excl_cnt == 0 && epoch_cache_can_use(v)) {
+        if (!epoch_cache_matches(&st->epoch, v, tw, th)) {
+            epoch_cache_init(&st->epoch, v, tw, th);
+        }
+        if (st->epoch.has_base_hash) {
+            raw = st->epoch.base_hash;
+        } else {
+            raw = compute_base_fingerprint(v, NULL, 0);
+            st->epoch.base_hash = raw;
+            st->epoch.has_base_hash = true;
+        }
+    } else {
+        raw = compute_base_fingerprint(v, excl_idx, excl_cnt);
+    }
+    return mix_scroll_offsets(raw, v, UINT32_MAX, 0, (uint32_t)v->count, false);
+}
+
 static uint64_t compute_scroll_outside_hash(const AsterView *v, uint32_t s_idx)
 {
     uint64_t h = compute_base_fingerprint(v, &s_idx, 1);
@@ -1207,8 +1344,39 @@ static uint64_t compute_scroll_outside_hash(const AsterView *v, uint32_t s_idx)
     return h ? h : 1u;
 }
 
+static bool scroll_bar_draws_match(const AsterView *v, uint32_t s_idx)
+{
+    const AsterUiTheme *sb_theme = scroll_bar_theme(v, s_idx);
+    for (unsigned axis = 0; axis < 2; ++axis) {
+        ViewScrollbar bar;
+        if (!view_scrollbar_geometry(v, s_idx, axis, &bar)) continue;
+        if (bar.travel <= 0.0) return false;
+        bool found_pair = false;
+        for (const ViewScrollDraw *r = v->scroll_draws; r; r = r->next) {
+            if (r->node == s_idx && r->kind == (uint8_t)(3u + axis) && r->draw) {
+                if (sb_theme->scrollbar_track.a == 0u) {
+                    found_pair = true;
+                    break;
+                }
+                const AsterDrawNode *tr = r->draw->prev;
+                if (tr && tr->kind == ASTER_NODE_PATH && tr->style.fill.kind == ASTER_BRUSH_SOLID &&
+                    tr->style.fill.color.r == sb_theme->scrollbar_track.r &&
+                    tr->style.fill.color.g == sb_theme->scrollbar_track.g &&
+                    tr->style.fill.color.b == sb_theme->scrollbar_track.b &&
+                    tr->style.fill.color.a == sb_theme->scrollbar_track.a) {
+                    found_pair = true;
+                    break;
+                }
+            }
+        }
+        if (!found_pair) return false;
+    }
+    return true;
+}
+
 static bool scroll_window_eligible(const AsterView *v, uint32_t s_idx,
-                                   uint32_t tw, uint32_t th,
+                                   uint32_t tw, uint32_t th, bool subtree_verified,
+                                   bool require_int_scroll,
                                    AsterPixelRect *out_vp, int32_t *out_sx, int32_t *out_sy,
                                    AsterColor *out_bg)
 {
@@ -1241,7 +1409,17 @@ static bool scroll_window_eligible(const AsterView *v, uint32_t s_idx,
         (n->style->animation_active & (1u | CSS_MOTION_TRANSFORM_MASK)))
         return false;
 
-    /* Check ancestor chain for clean translation and solid opaque background. */
+    /* Verify integer device-pixel scroll offset first (cheap reject). */
+    double ratio = v->pixel_ratio > 0.0 ? v->pixel_ratio : 1.0;
+    double sx = 0.0, sy = 0.0;
+    view_scroll_offset(v, s_idx, &sx, &sy);
+    double dsx = sx * ratio, dsy = sy * ratio;
+    if (require_int_scroll && (fabs(dsx - round(dsx)) > 1e-3 || fabs(dsy - round(dsy)) > 1e-3))
+        return false;
+
+    AsterRect vp_css = view_client_rect(v, s_idx, port);
+
+    /* Check ancestor chain for clean translation, rectangular overflow:hidden clips, and opaque bg. */
     bool self_opaque = false;
     bool found_opaque = false;
     AsterColor resolved_bg = { 255, 255, 255, 255 };
@@ -1254,7 +1432,33 @@ static bool scroll_window_eligible(const AsterView *v, uint32_t s_idx,
                 pn->style->values[CSS_OPACITY].data.number < 1.0 ||
                 (pn->style->animation_active & (1u | CSS_MOTION_TRANSFORM_MASK)))
                 return false;
-            if (p != 0 && (view_clips(v, p, 0) || view_clips(v, p, 1))) return false;
+            if (p != 0) {
+                bool cx = view_clips(v, p, 0), cy = view_clips(v, p, 1);
+                if (cx || cy) {
+                    if (view_user_scrollable(v, p, 0) || view_user_scrollable(v, p, 1) || pn->scroll)
+                        return false;
+                    double pr[4][2];
+                    view_corner_radii(pn, pr);
+                    for (unsigned k = 0; k < 4; ++k) {
+                        if (pr[k][0] > 0.0 || pr[k][1] > 0.0) return false;
+                    }
+                    AsterRect ac = view_client_rect(v, p, view_padding_rect(pn));
+                    if (cx) {
+                        double x0 = fmax(vp_css.x, ac.x);
+                        double x1 = fmin(vp_css.x + vp_css.width, ac.x + ac.width);
+                        if (x1 <= x0) return false;
+                        vp_css.x = x0;
+                        vp_css.width = x1 - x0;
+                    }
+                    if (cy) {
+                        double y0 = fmax(vp_css.y, ac.y);
+                        double y1 = fmin(vp_css.y + vp_css.height, ac.y + ac.height);
+                        if (y1 <= y0) return false;
+                        vp_css.y = y0;
+                        vp_css.height = y1 - y0;
+                    }
+                }
+            }
         }
         if (!found_opaque) {
             if (view_background_images(pn->style)) return false;
@@ -1273,23 +1477,17 @@ static bool scroll_window_eligible(const AsterView *v, uint32_t s_idx,
     for (const ViewScrollDraw *r = v->scroll_draws; r; r = r->next) {
         if (r->kind == 1 && view_sticky_tracks(v, r->node, s_idx)) return false;
     }
-    for (uint32_t j = s_idx + 1; j < n->subtree_end; ++j) {
-        const ViewNode *cn = &v->nodes[j];
-        if (!cn->style) continue;
-        if (css_computed_keyword(cn->style, CSS_POSITION, "fixed")) return false;
-        if (cn->sticky_slot) return false;
-        uint32_t ep = view_effect_parent(v, j);
-        if (ep != UINT32_MAX && (ep < s_idx || ep >= n->subtree_end)) return false;
+    if (!subtree_verified) {
+        for (uint32_t j = s_idx + 1; j < n->subtree_end; ++j) {
+            const ViewNode *cn = &v->nodes[j];
+            if (!cn->style) continue;
+            if (css_computed_keyword(cn->style, CSS_POSITION, "fixed")) return false;
+            if (cn->sticky_slot) return false;
+            uint32_t ep = view_effect_parent(v, j);
+            if (ep != UINT32_MAX && (ep < s_idx || ep >= n->subtree_end)) return false;
+        }
     }
 
-    /* Verify integer device-pixel scroll offset & integer viewport box inside screen. */
-    double ratio = v->pixel_ratio > 0.0 ? v->pixel_ratio : 1.0;
-    double sx = 0.0, sy = 0.0;
-    view_scroll_offset(v, s_idx, &sx, &sy);
-    double dsx = sx * ratio, dsy = sy * ratio;
-    if (fabs(dsx - round(dsx)) > 1e-3 || fabs(dsy - round(dsy)) > 1e-3) return false;
-
-    AsterRect vp_css = view_client_rect(v, s_idx, port);
     double px0 = vp_css.x * ratio, py0 = vp_css.y * ratio;
     double px1 = (vp_css.x + vp_css.width) * ratio, py1 = (vp_css.y + vp_css.height) * ratio;
     if (fabs(px0 - round(px0)) > 1e-3 || fabs(py0 - round(py0)) > 1e-3 ||
@@ -1300,25 +1498,7 @@ static bool scroll_window_eligible(const AsterView *v, uint32_t s_idx,
     if (ix0 < 0 || iy0 < 0 || ix1 > (int32_t)tw || iy1 > (int32_t)th) return false;
     if (ix1 - ix0 < 32 || iy1 - iy0 < 32) return false;
 
-    /* Ensure every drawn scrollbar track has a paired thumb in scroll_draws so we can hide both cleanly. */
-    for (unsigned axis = 0; axis < 2; ++axis) {
-        ViewScrollbar bar;
-        if (!view_scrollbar_geometry(v, s_idx, axis, &bar)) continue;
-        if (bar.travel <= 0.0) return false;
-        bool found_pair = false;
-        for (const ViewScrollDraw *r = v->scroll_draws; r; r = r->next) {
-            if (r->node == s_idx && r->kind == (uint8_t)(3u + axis) && r->draw && r->draw->prev) {
-                const AsterDrawNode *tr = r->draw->prev;
-                if (tr->kind == ASTER_NODE_PATH && tr->style.fill.kind == ASTER_BRUSH_SOLID &&
-                    tr->style.fill.color.r == 124 && tr->style.fill.color.g == 130 &&
-                    tr->style.fill.color.b == 136 && tr->style.fill.color.a == 80) {
-                    found_pair = true;
-                    break;
-                }
-            }
-        }
-        if (!found_pair) return false;
-    }
+    if (!scroll_bar_draws_match(v, s_idx)) return false;
 
     /* Check paint order: nothing outside s_idx overlaps vp_css after s_idx (or behind if transparent). */
     ScrollOrderCheck ord = {
@@ -1340,11 +1520,196 @@ static bool scroll_window_eligible(const AsterView *v, uint32_t s_idx,
     return true;
 }
 
+/* Analyze root viewport (s_idx == 0) ScrollWindowLayer eligibility & docked static fixed bars. */
+static bool root_scroll_window_analyze_static(const AsterView *v, uint32_t tw, uint32_t th,
+                                              unsigned *out_fixed_cnt, uint32_t out_fixed_idx[4],
+                                              uint32_t *out_top_excl, uint32_t *out_bot_excl,
+                                              AsterColor *out_bg)
+{
+    *out_fixed_cnt = 0;
+    *out_top_excl = 0;
+    *out_bot_excl = th;
+    *out_bg = (AsterColor){ 255, 255, 255, 255 };
+    if (!v || !v->count || !v->nodes[0].node || v->nodes[0].first == UINT32_MAX) return false;
+    if (v->has_sticky || v->sticky_count || v->media_states || v->range_draws || v->document_highlight)
+        return false;
+    if (!view_user_scrollable(v, 0, 0) && !view_user_scrollable(v, 0, 1)) return false;
+
+    const ViewNode *html = &v->nodes[v->nodes[0].first];
+    if (html->style && (html->style->aster.layer == ASTER_LAYER_NONE ||
+                        html->style->aster.container != ASTER_CONTAINER_NONE))
+        return false;
+
+    AsterRect port = view_padding_rect(&v->nodes[0]);
+    AsterRect area = {0};
+    if (!view_scroll_area(v, 0, &area)) return false;
+    if (area.width <= port.width + 0.5 && area.height <= port.height + 0.5) return false;
+
+    if (v->paint_canvas != UINT32_MAX && v->paint_canvas < v->count && v->nodes[v->paint_canvas].style) {
+        const CssComputed *cs = v->nodes[v->paint_canvas].style;
+        if (view_background_images(cs) || view_paint_color_active(cs, CSS_BACKGROUND_COLOR)) return false;
+        AsterColor cbg = view_paint_color(cs, CSS_BACKGROUND_COLOR);
+        if (cbg.a == 255u) *out_bg = cbg;
+        else if (cbg.a > 0u) return false;
+    }
+
+    double ratio = v->pixel_ratio > 0.0 ? v->pixel_ratio : 1.0;
+    uint32_t top_excl = 0, bot_excl = th;
+    unsigned fixed_cnt = 0;
+    bool has_scroll_pos_z = false;
+    double max_scroll_z = 0.0;
+    double min_fixed_z = 1e30;
+    bool all_fixed_have_z = true;
+
+    for (uint32_t j = 1; j < v->count; ) {
+        const ViewNode *cn = &v->nodes[j];
+        if (!cn->style) { ++j; continue; }
+        if (cn->style->values[CSS_OPACITY].data.number <= 0.0 && !(cn->style->animation_active & 1u)) {
+            j = cn->subtree_end;
+            continue;
+        }
+        if (cn->control || cn->sticky_slot) return false;
+        if (cn->style->values[CSS_BACKGROUND_IMAGE].kind == CSS_COMPUTED_BACKGROUND &&
+            view_background_images(cn->style)) {
+            const CssBackgroundList *att = view_background_list(cn->style, CSS_BACKGROUND_ATTACHMENT);
+            if (att) {
+                for (size_t k = 0; k < att->count; ++k) {
+                    if (att->items[k].keyword == CSS_BACKGROUND_FIXED) return false;
+                }
+            }
+        }
+        if (view_viewport_fixed(v, j)) {
+            if (fixed_cnt >= 4u) return false;
+            if (cn->transform || view_has_filter(cn) || view_has_backdrop(cn) ||
+                view_has_mask(cn->style) || cn->style->values[CSS_OPACITY].data.number < 1.0 ||
+                (cn->style->animation_active & (1u | CSS_MOTION_TRANSFORM_MASK)))
+                return false;
+            if (view_shadow_present(cn) || view_outline_width(cn) > 0.0) return false;
+            double fr[4][2];
+            view_corner_radii(cn, fr);
+            for (unsigned k = 0; k < 4; ++k) {
+                if (fr[k][0] > 0.0 || fr[k][1] > 0.0) return false;
+            }
+            if (view_background_images(cn->style) ||
+                view_paint_color(cn->style, CSS_BACKGROUND_COLOR).a != 255u)
+                return false;
+            double bw = view_box_border_width(&cn->box), bh = view_box_border_height(&cn->box);
+            double bx0 = cn->x * ratio, by0 = cn->y * ratio;
+            double bx1 = (cn->x + bw) * ratio, by1 = (cn->y + bh) * ratio;
+            if (bx0 > 0.5 || bx1 < (double)tw - 0.5) return false;
+            bool clips_y = view_clips(v, j, 1);
+            for (uint32_t d = j + 1; d < cn->subtree_end; ++d) {
+                const ViewNode *dn = &v->nodes[d];
+                if (!dn->style) continue;
+                if (dn->control || dn->sticky_slot || dn->transform ||
+                    view_has_filter(dn) || view_has_backdrop(dn))
+                    return false;
+                if (!clips_y && dn->has_bounds &&
+                    (dn->bounds.y < cn->y - 0.5 || dn->bounds.y + dn->bounds.height > cn->y + bh + 0.5))
+                    return false;
+            }
+            if (by0 <= 0.5 && by1 > 0.0 && by1 <= (double)th * 0.4) {
+                uint32_t ex = (uint32_t)ceil(by1);
+                if (ex > top_excl) top_excl = ex;
+            } else if (by1 >= (double)th - 0.5 && by0 < (double)th && (double)th - by0 <= (double)th * 0.4) {
+                uint32_t ex = (uint32_t)floor(by0);
+                if (ex < bot_excl) bot_excl = ex;
+            } else {
+                return false;
+            }
+            if (cn->stack_context == j && cn->style->values[CSS_Z_INDEX].kind == CSS_COMPUTED_NUMBER) {
+                double fz = cn->style->values[CSS_Z_INDEX].data.number;
+                if (fz < min_fixed_z) min_fixed_z = fz;
+            } else {
+                all_fixed_have_z = false;
+            }
+            out_fixed_idx[fixed_cnt++] = j;
+            j = cn->subtree_end;
+            continue;
+        }
+        if (cn->stack_context == j && cn->style->values[CSS_Z_INDEX].kind == CSS_COMPUTED_NUMBER) {
+            double sz = cn->style->values[CSS_Z_INDEX].data.number;
+            if (!has_scroll_pos_z || sz > max_scroll_z) {
+                max_scroll_z = sz;
+                has_scroll_pos_z = true;
+            }
+        }
+        ++j;
+    }
+
+    if (fixed_cnt > 0) {
+        if (!all_fixed_have_z && has_scroll_pos_z && max_scroll_z >= 0.0) return false;
+        if (all_fixed_have_z && (min_fixed_z < 0.0 || (has_scroll_pos_z && max_scroll_z >= min_fixed_z)))
+            return false;
+    }
+    if (bot_excl <= top_excl || bot_excl - top_excl < 64u) return false;
+    *out_fixed_cnt = fixed_cnt;
+    *out_top_excl = top_excl;
+    *out_bot_excl = bot_excl;
+    return true;
+}
+
+static uint64_t compute_fixed_bars_hash(const AsterView *v, const uint32_t *fixed_idx, unsigned fixed_cnt)
+{
+    uint64_t h = UINT64_C(14695981039346656037);
+    double pr = v->pixel_ratio;
+    h = fnv_mix(h, &v->pixel_width, sizeof(v->pixel_width));
+    h = fnv_mix(h, &v->pixel_height, sizeof(v->pixel_height));
+    h = fnv_mix(h, &pr, sizeof(pr));
+    for (unsigned k = 0; k < fixed_cnt; ++k) {
+        uint64_t sh = compute_subtree_fingerprint(v, fixed_idx[k], false);
+        if (!sh) return 0;
+        const ViewNode *fn = &v->nodes[fixed_idx[k]];
+        h = fnv_mix(h, &sh, sizeof(sh));
+        h = fnv_mix(h, &fn->x, sizeof(fn->x));
+        h = fnv_mix(h, &fn->y, sizeof(fn->y));
+    }
+    return h ? h : 1u;
+}
+
 static void record_scroll_outside_hashes(const AsterView *v, ViewLayerCompState *st,
                                          uint32_t tw, uint32_t th)
 {
     st->scroll_outside_count = 0;
     if (!v->has_user_scrollable) return;
+    /* Record root viewport fixed-bar outside hash if applicable. */
+    if (v->nodes[0].node && (view_user_scrollable(v, 0, 0) || view_user_scrollable(v, 0, 1))) {
+        unsigned fcnt = 0;
+        uint32_t fidx[4] = {0};
+        uint32_t top_excl = 0, bot_excl = th;
+        AsterColor cbg = { 255, 255, 255, 255 };
+        bool ok = false;
+        if (epoch_cache_can_use(v) && epoch_cache_matches(&st->epoch, v, tw, th) &&
+            st->epoch.has_sw && st->epoch.sw_idx == 0) {
+            ok = st->epoch.sw_static_ok;
+            fcnt = st->epoch.sw_fixed_cnt;
+            memcpy(fidx, st->epoch.sw_fixed_idx, sizeof(fidx));
+            top_excl = st->epoch.sw_top_excl;
+            bot_excl = st->epoch.sw_bot_excl;
+            cbg = st->epoch.sw_bg;
+        } else {
+            ok = root_scroll_window_analyze_static(v, tw, th, &fcnt, fidx, &top_excl, &bot_excl, &cbg);
+            if (epoch_cache_can_use(v)) {
+                if (!epoch_cache_matches(&st->epoch, v, tw, th)) epoch_cache_init(&st->epoch, v, tw, th);
+                st->epoch.has_sw = true;
+                st->epoch.sw_idx = 0;
+                st->epoch.sw_static_ok = ok;
+                st->epoch.sw_fixed_cnt = fcnt;
+                memcpy(st->epoch.sw_fixed_idx, fidx, sizeof(fidx));
+                st->epoch.sw_top_excl = top_excl;
+                st->epoch.sw_bot_excl = bot_excl;
+                st->epoch.sw_bg = cbg;
+            }
+        }
+        if (ok && (top_excl > 0 || bot_excl < th)) {
+            uint64_t fhash = compute_fixed_bars_hash(v, fidx, fcnt);
+            if (fhash && st->scroll_outside_count < LAYER_COMP_MAX_SCROLL_TRACK) {
+                st->scroll_outside_node[st->scroll_outside_count] = v->nodes[0].node;
+                st->scroll_outside_hash[st->scroll_outside_count] = fhash;
+                ++st->scroll_outside_count;
+            }
+        }
+    }
     for (uint32_t i = 1; i < v->count && st->scroll_outside_count < LAYER_COMP_MAX_SCROLL_TRACK; ++i) {
         const ViewNode *n = &v->nodes[i];
         if (!n->style || !n->node) continue;
@@ -1352,8 +1717,9 @@ static void record_scroll_outside_hashes(const AsterView *v, ViewLayerCompState 
         AsterPixelRect vp;
         int32_t sx, sy;
         AsterColor bg;
-        if (!scroll_window_eligible(v, i, tw, th, &vp, &sx, &sy, &bg)) continue;
+        if (!scroll_window_eligible(v, i, tw, th, false, false, &vp, &sx, &sy, &bg)) continue;
         uint64_t oh = compute_scroll_outside_hash(v, i);
+        oh = mix_scroll_offsets(oh, v, i, i, n->subtree_end, true);
         if (!oh) continue;
         st->scroll_outside_node[st->scroll_outside_count] = n->node;
         st->scroll_outside_hash[st->scroll_outside_count] = oh;
@@ -1433,17 +1799,18 @@ static AsterStatus render_scroll_window_strips(AsterView *v, uint32_t s_idx,
     AsterImage *img = sw->image;
 
     /* Temporarily hide scrollbar tracks & thumbs so sw holds pure scrollable content. */
+    const AsterUiTheme *sb_theme = scroll_bar_theme(v, s_idx);
     AsterDrawNode *hidden[4];
     uint8_t hidden_op[4];
     unsigned hidden_cnt = 0;
-    for (const ViewScrollDraw *r = v->scroll_draws; r && hidden_cnt + 2 <= 4; r = r->next) {
+    for (const ViewScrollDraw *r = v->scroll_draws; r && hidden_cnt < 4; r = r->next) {
         if (r->node == s_idx && r->kind >= 3 && r->draw) {
             hidden[hidden_cnt] = r->draw;
             hidden_op[hidden_cnt] = r->draw->opacity;
             r->draw->opacity = 0;
             aster_draw_invalidate_bounds(r->draw);
             ++hidden_cnt;
-            if (r->draw->prev) {
+            if (sb_theme->scrollbar_track.a != 0u && r->draw->prev && hidden_cnt < 4) {
                 hidden[hidden_cnt] = r->draw->prev;
                 hidden_op[hidden_cnt] = r->draw->prev->opacity;
                 r->draw->prev->opacity = 0;
@@ -1508,14 +1875,53 @@ static AsterStatus try_render_scroll_window(AsterView *v, ViewLayerCompState *st
     AsterGraphics *g = v->graphics;
     ViewCompositor *c = &v->compositor;
 
-    /* Find the eligible scrollable container that matches `req`. */
+    /* Find the eligible scrollable container (nested first, then root viewport) matching `req`. */
+    bool found = false;
     uint32_t best_idx = 0;
     AsterPixelRect best_vp = {0};
     int32_t best_sx = 0, best_sy = 0;
-    AsterColor best_bg = { 255, 255, 255, 255 };
     uint64_t best_outside = 0;
+    uint64_t best_sw_hash = 0;
+    bool best_outside_ok = true;
+    unsigned best_fixed_cnt = 0;
+    uint32_t best_fixed_idx[4] = {0};
+    bool can_epoch = epoch_cache_can_use(v);
+    bool epoch_hit = can_epoch && epoch_cache_matches(&st->epoch, v, tw, th);
 
-    for (uint32_t i = 1; i < v->count; ++i) {
+    /* Collect active nested scroller candidates in O(#scrolls + #surfaces) instead of O(v->count). */
+    uint32_t cand_idx[16];
+    unsigned cand_cnt = 0;
+    for (const ViewScroll *sc = v->scrolls; sc && cand_cnt < 16u; sc = sc->next) {
+        if (!sc->node || sc->node == v->document->root) continue;
+        if (!sc->node->view_slot || sc->node->view_slot > v->count) continue;
+        uint32_t idx = sc->node->view_slot - 1u;
+        if (idx == 0) continue;
+        bool dup = false;
+        for (unsigned k = 0; k < cand_cnt; ++k) if (cand_idx[k] == idx) { dup = true; break; }
+        if (!dup) cand_idx[cand_cnt++] = idx;
+    }
+    for (const ViewLayerSurface *sf = st->surf_first; sf && cand_cnt < 16u; sf = sf->next) {
+        if (!sf->is_scroll_window || !sf->owner || sf->owner == v->nodes[0].node) continue;
+        if (!sf->owner->view_slot || sf->owner->view_slot > v->count) continue;
+        uint32_t idx = sf->owner->view_slot - 1u;
+        if (idx == 0) continue;
+        bool dup = false;
+        for (unsigned k = 0; k < cand_cnt; ++k) if (cand_idx[k] == idx) { dup = true; break; }
+        if (!dup) cand_idx[cand_cnt++] = idx;
+    }
+    if (!epoch_hit || !st->epoch.has_overlay_scan || st->epoch.has_force_scroll) {
+        for (uint32_t i = 1; i < v->count && cand_cnt < 16u; ++i) {
+            const ViewNode *n = &v->nodes[i];
+            if (!n->style || !n->node || n->style->aster.layer != ASTER_LAYER_FORCE) continue;
+            if (!view_user_scrollable(v, i, 0) && !view_user_scrollable(v, i, 1)) continue;
+            bool dup = false;
+            for (unsigned k = 0; k < cand_cnt; ++k) if (cand_idx[k] == i) { dup = true; break; }
+            if (!dup) cand_idx[cand_cnt++] = i;
+        }
+    }
+
+    for (unsigned ci = 0; ci < cand_cnt; ++ci) {
+        uint32_t i = cand_idx[ci];
         const ViewNode *n = &v->nodes[i];
         if (!n->style || !n->node) continue;
         if (!view_user_scrollable(v, i, 0) && !view_user_scrollable(v, i, 1)) continue;
@@ -1528,14 +1934,16 @@ static AsterStatus try_render_scroll_window(AsterView *v, ViewLayerCompState *st
         if (!n->scroll && !existing_sw && n->style->aster.layer != ASTER_LAYER_FORCE)
             continue;
 
+        bool cached_i = epoch_hit && st->epoch.has_sw && st->epoch.sw_idx == i && st->epoch.sw_static_ok;
         AsterPixelRect vp;
         int32_t sx, sy;
         AsterColor bg;
-        if (!scroll_window_eligible(v, i, tw, th, &vp, &sx, &sy, &bg)) continue;
+        if (!scroll_window_eligible(v, i, tw, th, cached_i, true, &vp, &sx, &sy, &bg)) continue;
 
         /* Ensure req does not ask to repaint mutated pixels outside vp. */
         bool inside_only = rect_covers(vp, req);
-        uint64_t oh = compute_scroll_outside_hash(v, i);
+        uint64_t oh_raw = cached_i ? st->epoch.sw_outside_hash : compute_scroll_outside_hash(v, i);
+        uint64_t oh = mix_scroll_offsets(oh_raw, v, i, i, n->subtree_end, true);
         bool outside_ok = inside_only ||
             (st->last_frame_single_base &&
              st->last_target_w == tw && st->last_target_h == th &&
@@ -1546,21 +1954,126 @@ static AsterStatus try_render_scroll_window(AsterView *v, ViewLayerCompState *st
 
         AsterPixelRect hit;
         if (!intersect_px(vp, req, &hit)) continue;
+
+        uint64_t sw_raw = cached_i ? st->epoch.sw_content_hash : compute_subtree_fingerprint(v, i, false);
+        if (!sw_raw) continue;
+        if (can_epoch && !cached_i) {
+            if (!epoch_hit) { epoch_cache_init(&st->epoch, v, tw, th); epoch_hit = true; }
+            st->epoch.has_sw = true;
+            st->epoch.sw_idx = i;
+            st->epoch.sw_static_ok = true;
+            st->epoch.sw_content_hash = sw_raw;
+            st->epoch.sw_outside_hash = oh_raw;
+            st->epoch.sw_bg = bg;
+        }
+        uint64_t sw_hash = mix_scroll_offsets(sw_raw, v, i, i, n->subtree_end, false);
+        sw_hash = fnv_mix(sw_hash, &bg, sizeof(bg));
+        if (!sw_hash) sw_hash = 1u;
+
+        found = true;
         best_idx = i;
         best_vp = vp;
         best_sx = sx;
         best_sy = sy;
-        best_bg = bg;
         best_outside = oh;
+        best_sw_hash = sw_hash;
+        best_outside_ok = true;
         break;
     }
-    if (!best_idx) return ASTER_OK;
+
+    /* Check root viewport ScrollWindowLayer (s_idx == 0) with docked static fixed bar exclusion. */
+    if (!found && v->nodes[0].node &&
+        (view_user_scrollable(v, 0, 0) || view_user_scrollable(v, 0, 1))) {
+        ViewLayerSurface *existing = find_surface(st, v->nodes[0].node);
+        bool existing_sw = existing && existing->is_scroll_window;
+        if (v->nodes[0].scroll || existing_sw) {
+            double ratio = v->pixel_ratio > 0.0 ? v->pixel_ratio : 1.0;
+            double sx = 0.0, sy = 0.0;
+            view_scroll_offset(v, 0, &sx, &sy);
+            double dsx = sx * ratio, dsy = sy * ratio;
+            if (fabs(dsx - round(dsx)) <= 1e-3 && fabs(dsy - round(dsy)) <= 1e-3 &&
+                scroll_bar_draws_match(v, 0)) {
+                bool cached_root = epoch_hit && st->epoch.has_sw && st->epoch.sw_idx == 0;
+                bool static_ok = false;
+                unsigned fcnt = 0;
+                uint32_t fidx[4] = {0};
+                uint32_t top_excl = 0, bot_excl = th;
+                AsterColor cbg = { 255, 255, 255, 255 };
+                if (cached_root) {
+                    static_ok = st->epoch.sw_static_ok;
+                    fcnt = st->epoch.sw_fixed_cnt;
+                    memcpy(fidx, st->epoch.sw_fixed_idx, sizeof(fidx));
+                    top_excl = st->epoch.sw_top_excl;
+                    bot_excl = st->epoch.sw_bot_excl;
+                    cbg = st->epoch.sw_bg;
+                } else {
+                    static_ok = root_scroll_window_analyze_static(v, tw, th, &fcnt, fidx,
+                                                                  &top_excl, &bot_excl, &cbg);
+                    if (can_epoch) {
+                        if (!epoch_hit) { epoch_cache_init(&st->epoch, v, tw, th); epoch_hit = true; }
+                        st->epoch.has_sw = true;
+                        st->epoch.sw_idx = 0;
+                        st->epoch.sw_static_ok = static_ok;
+                        st->epoch.sw_fixed_cnt = fcnt;
+                        memcpy(st->epoch.sw_fixed_idx, fidx, sizeof(fidx));
+                        st->epoch.sw_top_excl = top_excl;
+                        st->epoch.sw_bot_excl = bot_excl;
+                        st->epoch.sw_bg = cbg;
+                        st->epoch.sw_content_hash = 0;
+                        st->epoch.sw_outside_hash = 0;
+                    }
+                }
+                if (static_ok && bot_excl > top_excl) {
+                    AsterPixelRect vp = { 0, top_excl, tw, bot_excl - top_excl };
+                    AsterPixelRect hit;
+                    if (intersect_px(vp, req, &hit)) {
+                        uint64_t sw_raw = (cached_root && st->epoch.sw_content_hash)
+                            ? st->epoch.sw_content_hash
+                            : compute_base_fingerprint(v, fidx, fcnt);
+                        uint64_t oh = 0;
+                        if (fcnt > 0) {
+                            oh = (cached_root && st->epoch.sw_outside_hash)
+                                ? st->epoch.sw_outside_hash
+                                : compute_fixed_bars_hash(v, fidx, fcnt);
+                        }
+                        if (sw_raw && (fcnt == 0 || oh)) {
+                            if (can_epoch && st->epoch.has_sw && st->epoch.sw_idx == 0) {
+                                st->epoch.sw_content_hash = sw_raw;
+                                st->epoch.sw_outside_hash = oh;
+                            }
+                            uint64_t sw_hash = mix_scroll_offsets(sw_raw, v, 0, 1, (uint32_t)v->count, false);
+                            sw_hash = fnv_mix(sw_hash, &cbg, sizeof(cbg));
+                            if (!sw_hash) sw_hash = 1u;
+                            bool inside_only = rect_covers(vp, req);
+                            bool outside_ok = inside_only ||
+                                (st->last_frame_single_base &&
+                                 st->last_target_w == tw && st->last_target_h == th &&
+                                 st->last_pixel_ratio == v->pixel_ratio &&
+                                 v->retained_target.pixels == g->target.pixels &&
+                                 lookup_scroll_outside_hash(st, v->nodes[0].node, oh));
+                            found = true;
+                            best_idx = 0;
+                            best_vp = vp;
+                            best_sx = (int32_t)lround(dsx);
+                            best_sy = (int32_t)lround(dsy);
+                            best_outside = oh;
+                            best_sw_hash = sw_hash;
+                            best_outside_ok = outside_ok;
+                            best_fixed_cnt = fcnt;
+                            memcpy(best_fixed_idx, fidx, sizeof(fidx));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if (!found) return ASTER_OK;
+    (void)best_fixed_cnt;
+    (void)best_fixed_idx;
 
     const ViewNode *sn = &v->nodes[best_idx];
-    uint64_t sw_hash = compute_subtree_fingerprint(v, best_idx, false);
+    uint64_t sw_hash = best_sw_hash;
     if (!sw_hash) return ASTER_OK;
-    sw_hash = fnv_mix(sw_hash, &best_bg, sizeof(best_bg));
-    if (!sw_hash) sw_hash = 1u;
 
     bool lprof_rec = ASTER_PROF_CUR(v->owner) != NULL;
     uint64_t t0 = (lcomp_prof_enabled() || lprof_rec) ? aster_now_ns(v->owner) : 0;
@@ -1664,8 +2177,30 @@ static AsterStatus try_render_scroll_window(AsterView *v, ViewLayerCompState *st
     }
     c->locked = prev_locked;
 
+    /* For root viewport with docked fixed top/bottom chrome, render outside chrome bands if mutated or target not retained. */
+    if (status == ASTER_OK && best_idx == 0 && !best_outside_ok) {
+        if (best_vp.y > 0) {
+            AsterPixelRect top_band = { 0, 0, tw, best_vp.y };
+            if (intersect_px(top_band, req, &top_band)) {
+                view_paint_cache_prepare(v, top_band);
+                status = aster_graphics_render_region(g, (AsterColor){ 255, 255, 255, 255 }, top_band);
+                view_paint_cache_restore(v);
+            }
+        }
+        uint32_t vp_bot = best_vp.y + best_vp.height;
+        if (status == ASTER_OK && vp_bot < th) {
+            AsterPixelRect bot_band = { 0, vp_bot, tw, th - vp_bot };
+            if (intersect_px(bot_band, req, &bot_band)) {
+                view_paint_cache_prepare(v, bot_band);
+                status = aster_graphics_render_region(g, (AsterColor){ 255, 255, 255, 255 }, bot_band);
+                view_paint_cache_restore(v);
+            }
+        }
+    }
+
     /* Render live translucent scrollbars directly over the thin track strips on g->target. */
     double ratio = v->pixel_ratio > 0.0 ? v->pixel_ratio : 1.0;
+    AsterPixelRect sb_clip = (best_idx == 0) ? req : blit_dst;
     for (unsigned axis = 0; axis < 2 && status == ASTER_OK; ++axis) {
         ViewScrollbar bar;
         if (!view_scrollbar_geometry(v, best_idx, axis, &bar)) continue;
@@ -1680,7 +2215,7 @@ static AsterStatus try_render_scroll_window(AsterView *v, ViewLayerCompState *st
         if (sy1 > (int32_t)th) sy1 = (int32_t)th;
         if (sx1 <= sx0 || sy1 <= sy0) continue;
         AsterPixelRect sb_rect = { (uint32_t)sx0, (uint32_t)sy0, (uint32_t)(sx1 - sx0), (uint32_t)(sy1 - sy0) };
-        if (!intersect_px(sb_rect, blit_dst, &sb_rect)) continue;
+        if (!intersect_px(sb_rect, sb_clip, &sb_rect)) continue;
         view_paint_cache_prepare(v, sb_rect);
         status = aster_graphics_render_region(g, (AsterColor){ 255, 255, 255, 255 }, sb_rect);
         view_paint_cache_restore(v);
@@ -1689,7 +2224,7 @@ static AsterStatus try_render_scroll_window(AsterView *v, ViewLayerCompState *st
     if (status == ASTER_OK) {
         tel->layer_count = 1;
         tel->scroll_window_layers = 1;
-        if (sn->style->aster.layer == ASTER_LAYER_FORCE) ++tel->policy_forced_layers;
+        if (sn->style && sn->style->aster.layer == ASTER_LAYER_FORCE) ++tel->policy_forced_layers;
         tel->live_bytes = st->surf_bytes;
         st->telemetry = *tel;
         st->last_frame_single_base = true;
@@ -1761,6 +2296,7 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
     if (!st || st->active_rendering) return ASTER_OK;
 
     AsterGraphics *g = v->graphics;
+    if (g->backend == ASTER_GPU && !g->target.pixels && !g->target_surface) return ASTER_OK;
     AsterDrawNode *root = aster_graphics_root(g);
     if (!root || !root->first) return ASTER_OK;
 
@@ -1783,76 +2319,91 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
     uint64_t req_area = (uint64_t)req.width * (uint64_t)req.height;
     uint64_t screen_area_all = (uint64_t)tw * (uint64_t)th;
 
-    for (uint32_t i = 1; i < v->count && promoted_cnt < LAYER_COMP_MAX_PROMOTED; ) {
-        const ViewNode *n = &v->nodes[i];
-        if (!n->style) { ++i; continue; }
-        if (n->style->values[CSS_OPACITY].data.number <= 0 && !(n->style->animation_active & 1)) {
-            i = n->subtree_end;
-            continue;
-        }
-        uint8_t lpol = n->style->aster.layer;
-        bool is_oof = view_out_of_flow(n);
-        bool has_z = n->stack_context == i && !css_computed_keyword(n->style, CSS_Z_INDEX, "auto");
-        bool anim_layer = (n->style->animation_active & (1u | CSS_MOTION_TRANSFORM_MASK)) != 0;
-        bool docked_chrome = is_oof && has_z && !anim_layer && is_static_docked_chrome(v, n, tw, th);
-        bool std_candidate = is_oof && (has_z || anim_layer) && !docked_chrome;
-        bool force_candidate = (lpol == ASTER_LAYER_FORCE) &&
-            !(view_user_scrollable(v, i, 0) || view_user_scrollable(v, i, 1));
-        bool page_candidate = (lpol == ASTER_LAYER_PAGE) &&
-            !(view_user_scrollable(v, i, 0) || view_user_scrollable(v, i, 1));
-        if (page_candidate && n->z_draw && draw_has_leaves(n->z_draw) && !is_inside_strip_card(v, i)) {
-            /* Keep in-page interactions (drag strip, dial drag, button/canvas updates)
-             * on the fast partial-rect / strip-cache path whenever a settled page mutates.
-             * Promote when fading, when a cached snapshot already matches, or on a full-screen
-             * initial capture of an uncached settled page. */
-            bool is_fading = anim_layer || n->z_draw->opacity < 255u;
-            if (!is_fading) {
-                ViewLayerSurface *existing_pg = find_surface(st, n->node);
-                uint64_t pg_hash = existing_pg && existing_pg->valid
-                    ? compute_subtree_fingerprint(v, i, true) : 0u;
-                if (existing_pg && existing_pg->valid && pg_hash && existing_pg->content_hash == pg_hash) {
-                    /* Exact cached hit: keep promoted. */
-                } else if (existing_pg) {
-                    free_surface(c, existing_pg);
-                    page_candidate = false;
-                } else if (req_area < screen_area_all) {
-                    page_candidate = false;
+    bool can_ec_ov = epoch_cache_can_use(v);
+    bool ec_ov_hit = can_ec_ov && epoch_cache_matches(&st->epoch, v, tw, th) && st->epoch.has_overlay_scan;
+    if (!ec_ov_hit || st->epoch.has_any_overlay_candidate) {
+        bool seen_any_ov = false;
+        bool seen_force_scroll = false;
+        for (uint32_t i = 1; i < v->count && promoted_cnt < LAYER_COMP_MAX_PROMOTED; ) {
+            const ViewNode *n = &v->nodes[i];
+            if (!n->style) { ++i; continue; }
+            if (n->style->values[CSS_OPACITY].data.number <= 0 && !(n->style->animation_active & 1)) {
+                i = n->subtree_end;
+                continue;
+            }
+            uint8_t lpol = n->style->aster.layer;
+            bool is_oof = n->style->values[CSS_POSITION].keyword >= CSS_POSITION_ABSOLUTE &&
+                          n->style->values[CSS_POSITION].keyword <= CSS_POSITION_FIXED;
+            bool has_z = n->stack_context == i && !css_computed_keyword(n->style, CSS_Z_INDEX, "auto");
+            bool anim_layer = (n->style->animation_active & (1u | CSS_MOTION_TRANSFORM_MASK)) != 0;
+            bool docked_chrome = is_oof && has_z && !anim_layer && is_static_docked_chrome(v, n, tw, th);
+            bool std_candidate = is_oof && (has_z || anim_layer) && !docked_chrome;
+            bool is_scroll_node = (lpol == ASTER_LAYER_FORCE || lpol == ASTER_LAYER_PAGE) &&
+                (view_user_scrollable(v, i, 0) || view_user_scrollable(v, i, 1));
+            if (lpol == ASTER_LAYER_FORCE && is_scroll_node) seen_force_scroll = true;
+            bool force_candidate = (lpol == ASTER_LAYER_FORCE) && !is_scroll_node;
+            bool page_candidate = (lpol == ASTER_LAYER_PAGE) && !is_scroll_node;
+            if (std_candidate || force_candidate || page_candidate) seen_any_ov = true;
+            if (page_candidate && n->z_draw && draw_has_leaves(n->z_draw) && !is_inside_strip_card(v, i)) {
+                /* Keep in-page interactions (drag strip, dial drag, button/canvas updates)
+                 * on the fast partial-rect / strip-cache path whenever a settled page mutates.
+                 * Promote when fading, when a cached snapshot already matches, or on a full-screen
+                 * initial capture of an uncached settled page. */
+                bool is_fading = anim_layer || n->z_draw->opacity < 255u;
+                if (!is_fading) {
+                    ViewLayerSurface *existing_pg = find_surface(st, n->node);
+                    uint64_t pg_hash = existing_pg && existing_pg->valid
+                        ? compute_subtree_fingerprint(v, i, true) : 0u;
+                    if (existing_pg && existing_pg->valid && pg_hash && existing_pg->content_hash == pg_hash) {
+                        /* Exact cached hit: keep promoted. */
+                    } else if (existing_pg) {
+                        free_surface(c, existing_pg);
+                        page_candidate = false;
+                    } else if (req_area < screen_area_all) {
+                        page_candidate = false;
+                    }
                 }
             }
-        }
-        if (lpol == ASTER_LAYER_NONE) {
-            if (std_candidate && n->z_draw && draw_has_leaves(n->z_draw) && !is_inside_strip_card(v, i)) {
-                ++tel.policy_blocked_layers;
+            if (lpol == ASTER_LAYER_NONE) {
+                if (std_candidate && n->z_draw && draw_has_leaves(n->z_draw) && !is_inside_strip_card(v, i)) {
+                    ++tel.policy_blocked_layers;
+                }
+                ++i;
+                continue;
+            }
+            if (docked_chrome && !force_candidate && !page_candidate &&
+                n->z_draw && draw_has_leaves(n->z_draw) && !is_inside_strip_card(v, i) &&
+                chrome_cnt < 4u) {
+                double tx = 0.0, ty = 0.0;
+                if (ancestor_chain_clean(v, n->z_draw, &tx, &ty) &&
+                    is_pure_translation(n->z_draw->transform)) {
+                    chrome_draw[chrome_cnt] = n->z_draw;
+                    chrome_idx[chrome_cnt] = i;
+                    ++chrome_cnt;
+                    i = n->subtree_end;
+                    continue;
+                }
+            }
+            if (n->z_draw && draw_has_leaves(n->z_draw) && (std_candidate || force_candidate || page_candidate) &&
+                !is_inside_strip_card(v, i)) {
+                double tx = 0.0, ty = 0.0;
+                if (ancestor_chain_clean(v, n->z_draw, &tx, &ty) &&
+                    is_pure_translation(n->z_draw->transform)) {
+                    promoted_draw[promoted_cnt] = n->z_draw;
+                    promoted_idx[promoted_cnt] = i;
+                    ++promoted_cnt;
+                    i = n->subtree_end;
+                    continue;
+                }
             }
             ++i;
-            continue;
         }
-        if (docked_chrome && !force_candidate && !page_candidate &&
-            n->z_draw && draw_has_leaves(n->z_draw) && !is_inside_strip_card(v, i) &&
-            chrome_cnt < 4u) {
-            double tx = 0.0, ty = 0.0;
-            if (ancestor_chain_clean(v, n->z_draw, &tx, &ty) &&
-                is_pure_translation(n->z_draw->transform)) {
-                chrome_draw[chrome_cnt] = n->z_draw;
-                chrome_idx[chrome_cnt] = i;
-                ++chrome_cnt;
-                i = n->subtree_end;
-                continue;
-            }
+        if (can_ec_ov && promoted_cnt < LAYER_COMP_MAX_PROMOTED) {
+            if (!epoch_cache_matches(&st->epoch, v, tw, th)) epoch_cache_init(&st->epoch, v, tw, th);
+            st->epoch.has_overlay_scan = true;
+            st->epoch.has_any_overlay_candidate = seen_any_ov;
+            st->epoch.has_force_scroll = seen_force_scroll;
         }
-        if (n->z_draw && draw_has_leaves(n->z_draw) && (std_candidate || force_candidate || page_candidate) &&
-            !is_inside_strip_card(v, i)) {
-            double tx = 0.0, ty = 0.0;
-            if (ancestor_chain_clean(v, n->z_draw, &tx, &ty) &&
-                is_pure_translation(n->z_draw->transform)) {
-                promoted_draw[promoted_cnt] = n->z_draw;
-                promoted_idx[promoted_cnt] = i;
-                ++promoted_cnt;
-                i = n->subtree_end;
-                continue;
-            }
-        }
-        ++i;
     }
 
     if (promoted_cnt > 1) {
@@ -1888,7 +2439,7 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
         }
     }
 
-    uint64_t base_hash = compute_base_fingerprint(v, promoted_idx, promoted_cnt);
+    uint64_t base_hash = compute_base_fingerprint_cached(v, st, tw, th, promoted_idx, promoted_cnt);
 
     /* Fast path A: 0 overlays active right now.
      * - If BaseLayer is still warm from a just-closed modal/overlay and matches
@@ -2407,6 +2958,7 @@ void view_layer_comp_trim(ViewCompositor *c)
     st->surf_bytes = 0;
     st->last_frame_single_base = false;
     st->scroll_outside_count = 0;
+    st->epoch.valid = false;
     c->locked = locked;
 }
 

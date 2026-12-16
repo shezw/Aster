@@ -45,6 +45,10 @@ typedef struct ViewScroll {
     struct ViewScroll *next;
     AsterNode *node; /* Retained only while an offset is nonzero. */
     double x,y;
+    double clamp_raw_x,clamp_raw_y,clamp_x,clamp_y;
+    uint64_t clamp_gen;
+    uint32_t clamp_node;
+    bool clamp_valid;
     ViewScrollMotion *motion;
     struct ViewScrollPhysics *physics;
     AsterNode *anchor; /* Retained across replacement of the layout tree. */
@@ -65,6 +69,7 @@ typedef struct {
     uint32_t paint_order,paint_group,stack_context,paint_begin,paint_end;
     uint32_t fragment_first,fragment_last;
     uint32_t geometry_content;
+    uint32_t text_run_first,text_run_last;
     ViewNodeKind kind;
     CssPseudo pseudo;
     ViewBox box;
@@ -149,7 +154,7 @@ enum { VIEW_DAMAGE_LIMIT=ASTER_VIEW_MAX_PRESENT_REGIONS };
 typedef struct { AsterPixelRect rects[VIEW_DAMAGE_LIMIT]; unsigned count; } ViewRegions;
 typedef struct { AsterPixelRect rects[VIEW_DAMAGE_LIMIT]; unsigned count; bool unknown; } ViewEffectBounds;
 typedef struct ViewTextImageEntry {
-    struct ViewTextImageEntry *prev,*next;
+    struct ViewTextImageEntry *prev,*next,*hash_next;
     AsterTextLayout *layout;
     AsterImage *image;
     uint32_t rgba;
@@ -199,6 +204,7 @@ struct AsterView {
     struct ViewBackgroundDraw *background_draws;
     AsterTextPaint *text_paints;
     size_t text_paint_capacity;
+    bool text_paints_dirty;
     uint32_t paint_canvas;
     ViewPointer *pointers;
     ViewPointer *hover_mouse; /* The one located mouse. Touch never needs stationary hover work. */
@@ -229,6 +235,8 @@ struct AsterView {
     AsterNavigationMode navigation_mode;
     char dialog_release_key[32];
     ViewScroll *scrolls;
+    uint64_t scroll_clamp_gen;
+    struct ViewClipCache *clip_cache;
     uint32_t overscan_node; /* Zero when there is no retained element scrollport. */
     uint16_t overscan_pixels;
     bool has_ellipsis,building_overscan,overscan_ready,has_raster_ports;
@@ -253,7 +261,7 @@ struct AsterView {
     struct { AsterNode *node; uint8_t flags; } dirty_boundaries[16];
     unsigned dirty_boundary_count;
     bool attribute_change,range_change,motion_size_overflow,tree_op_overflow,dirty_boundary_overflow;
-    uint64_t tree_builds,boxes_laid_out,local_paragraphs,context_reflows,paint_generation,scene_builds;
+    uint64_t tree_builds,boxes_laid_out,local_paragraphs,context_reflows,paint_generation,scene_builds,image_change_gen;
     AsterPixelRect damage,awaiting_present;
     ViewRegions pending_regions,present_regions;
     ViewEffectBounds effect_bounds,presented_effects;
@@ -280,6 +288,8 @@ struct AsterView {
     ViewShadowMaskEntry *shadow_first,*shadow_last;
     size_t shadow_bytes;
     ViewTextImageEntry *text_img_first,*text_img_last;
+    ViewTextImageEntry **text_img_buckets;
+    size_t text_img_bucket_count;
     size_t text_img_bytes;
     unsigned text_img_count;
     AsterNode *last_overscan_dom;
@@ -332,6 +342,16 @@ AsterStatus view_paint_colors(AsterView *);
 void view_paint_colors_unlink_draw(AsterView *,const AsterDrawNode *root);
 void view_paint_colors_clear(AsterView *);
 AsterStatus view_text_paints(AsterView *,ViewParagraph *,uint32_t,bool opaque);
+typedef struct ViewClipCacheEntry {
+    uint32_t key;
+    uint8_t fringe;
+    bool valid;
+    bool has_clip;
+    AsterRect rect;
+} ViewClipCacheEntry;
+typedef struct ViewClipCache {
+    ViewClipCacheEntry entries[64];
+} ViewClipCache;
 void view_raster_clipped(AsterView *,uint32_t node);
 bool view_paint_screen_clip(const AsterView *,uint32_t,bool fringe,AsterRect *);
 bool view_paint_visible_clip(const AsterView *,uint32_t,bool fringe,AsterRect *);

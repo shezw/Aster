@@ -132,6 +132,7 @@ struct AsterText {
 typedef struct { uint32_t begin,end,line; float leading,trailing; uint8_t level; bool paragraph_rtl; } TextCaretCell;
 typedef struct { size_t count; uint32_t length; TextCaretCell cells[]; } TextCaretMap;
 typedef struct { uint32_t line,box; float shift; } TextVerticalPosition;
+typedef struct { uint32_t first,end; float min_y,max_y; } TextSpanGlyphRange;
 struct AsterTextLayout {
     AsterTextLayout *next, *prev;
     AsterText *text;
@@ -143,8 +144,11 @@ struct AsterTextLayout {
     TextCaretMap *carets;
     TextVerticalPosition *vertical;
     size_t vertical_count,vertical_capacity;
+    TextSpanGlyphRange *span_ranges;
+    uint32_t span_range_count;
     size_t references;
 };
+void text_layout_build_span_ranges(AsterTextLayout *l);
 /* Slots never move: FreeType retains the address of the embedded stream. */
 static inline AsterFont *aster_font(AsterText *t,uint32_t id)
 {

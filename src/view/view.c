@@ -1056,7 +1056,8 @@ AsterStatus aster_view_update(AsterView *v)
             if(status!=ASTER_OK || !v->window_pending){if(status==ASTER_OK)v->dirty=false;goto done;}
         }
     }
-    if(v->dirty_boundary_count && !v->dirty_boundary_overflow && !v->paint_dirty){
+    if(v->dirty_boundary_count && !v->dirty_boundary_overflow &&
+       (!v->paint_dirty || (v->damage_all && v->damage_reason && !strcmp(v->damage_reason,"scroll")))){
         bool bnd_handled=false;
         status=view_apply_dirty_boundaries(v,&bnd_handled);
         if(status!=ASTER_OK){view_tree_clear(v);goto done;}

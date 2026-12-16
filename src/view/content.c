@@ -1210,7 +1210,7 @@ static AsterStatus rebuild_dirty_boundary(AsterView *v,AsterNode *b_node,uint8_t
     if(dom_tree_root(b_node,true)!=v->document->root)return ASTER_OK;
     uint32_t b=b_node->view_slot-1;
     ViewNode *bn=&v->nodes[b];
-    if(!bn->z_draw || !bn->laid_out || !bn->style)return ASTER_OK;
+    if((!v->paint_dirty && !bn->z_draw) || !bn->laid_out || !bn->style)return ASTER_OK;
     view_damage_box(v,b);
     if(!(flags & VIEW_DIRTY_TREE) && v->changed_first && v->changed_first!=UINT32_MAX){
         uint32_t end=bn->subtree_end;
@@ -1582,10 +1582,12 @@ static AsterStatus finish_local_paint(AsterView *v,
 AsterStatus view_apply_dirty_boundaries(AsterView *v,bool *handled)
 {
     *handled=false;
+    bool scroll_only_damage=v && v->damage_all && v->damage_reason && !strcmp(v->damage_reason,"scroll");
     if(!v || !v->count || !v->dirty_boundary_count || v->dirty_boundary_overflow ||
        v->tree_op_count || v->tree_op_overflow || v->dirty_subtree_count ||
        v->range_change || v->motion_size_overflow || !v->retained_target.pixels ||
-       v->damage_all || v->paint_dirty || v->overscan_ready || v->picker ||
+       (v->damage_all && !scroll_only_damage) || (v->paint_dirty && !scroll_only_damage) ||
+       v->overscan_ready || v->picker ||
        v->filters || v->backdrop_painted || v->ui || v->has_sticky || v->has_windows ||
        v->window_pending || v->image_layout_dirty || v->document_highlight ||
        v->layout_width!=v->width || v->layout_height!=v->height ||
@@ -1607,7 +1609,7 @@ AsterStatus view_apply_dirty_boundaries(AsterView *v,bool *handled)
         if(!bn || !bn->view_slot || bn->view_slot>v->count)return ASTER_OK;
         if(dom_tree_root(bn,true)!=v->document->root)return ASTER_OK;
         uint32_t b=bn->view_slot-1;
-        if(!v->nodes[b].z_draw)return ASTER_OK;
+        if(!v->paint_dirty && !v->nodes[b].z_draw)return ASTER_OK;
         bool absorbed=false;
         for(unsigned k=0;k<b_cnt;){
             uint32_t eb=b_nodes[k]->view_slot-1;
@@ -1618,6 +1620,7 @@ AsterStatus view_apply_dirty_boundaries(AsterView *v,bool *handled)
         if(!absorbed){b_nodes[b_cnt]=bn;b_flags[b_cnt]=fl;++b_cnt;}
     }
 
+    if(v->paint_dirty)view_paint_clear(v);
     AsterNode *dirty_z[32]; unsigned dirty_z_count=0;
     AsterNode *geom_roots[32]; unsigned geom_root_count=0;
     bool need_full_tr=false;
@@ -1633,6 +1636,7 @@ AsterStatus view_apply_dirty_boundaries(AsterView *v,bool *handled)
 
     bool z_changed=css_document_paint_z_changed(v->styles);
     css_document_paint_fast_reset(v->styles);
+    if(v->paint_dirty)view_paint_clear(v);
     AsterNode *z_groups[16]; uint8_t z_phases[16]; unsigned z_key_count=0;
     if(z_changed){
         for(size_t pi=0;pi<v->paint_count;++pi){
@@ -1682,7 +1686,8 @@ AsterStatus view_apply_tree_ops(AsterView *v,uint64_t now,bool *handled)
         bail=1;goto out_bail;
     }
     bool entry_paint_dirty=v->paint_dirty;
-    if(!v->retained_target.pixels || v->damage_all || v->overscan_ready ||
+    bool scroll_only_damage=v->damage_all && v->damage_reason && !strcmp(v->damage_reason,"scroll");
+    if(!v->retained_target.pixels || (v->damage_all && !scroll_only_damage) || v->overscan_ready ||
        v->picker || v->filters || v->backdrop_painted || v->ui || v->has_sticky || v->has_windows ||
        v->window_pending || v->image_layout_dirty || v->document_highlight){bail=2;goto out_bail;}
     if(v->layout_width!=v->width || v->layout_height!=v->height ||
@@ -1730,7 +1735,9 @@ AsterStatus view_apply_tree_ops(AsterView *v,uint64_t now,bool *handled)
         v->window_pending=true;v->paint_dirty=true;v->covered_revision=0;
         bail=6;goto out_bail;
     }
-    if(v->dirty_boundary_overflow || (!entry_paint_dirty && v->paint_dirty) || v->motion_size_overflow || v->damage_all ||
+    bool still_scroll_only=scroll_only_damage && v->damage_reason && !strcmp(v->damage_reason,"scroll");
+    if(v->dirty_boundary_overflow || (!entry_paint_dirty && v->paint_dirty) || v->motion_size_overflow ||
+       (v->damage_all && !still_scroll_only) ||
        v->styles->defaults_dirty || v->styles->web_effects || v->styles->animation_dirty){
         bail=6;goto out_bail;
     }
@@ -1792,7 +1799,7 @@ AsterStatus view_apply_tree_ops(AsterView *v,uint64_t now,bool *handled)
         uint32_t b=bn->view_slot-1;
         if(node_is_being_removed(v,op_is_remove,b))continue;
         if(dom_tree_root(bn,true)!=v->document->root){bail=10;goto out_bail;}
-        if(!v->nodes[b].z_draw){bail=10;goto out_bail;}
+        if(!v->paint_dirty && !v->nodes[b].z_draw){bail=10;goto out_bail;}
         bool absorbed=false;
         for(unsigned k=0;k<b_cnt;){
             uint32_t eb=b_nodes[k]->view_slot-1;
@@ -1870,6 +1877,7 @@ AsterStatus view_apply_tree_ops(AsterView *v,uint64_t now,bool *handled)
 
     bool z_changed=css_document_paint_z_changed(v->styles);
     css_document_paint_fast_reset(v->styles);
+    if(v->paint_dirty)view_paint_clear(v);
 
     AsterNode *z_groups[16]; uint8_t z_phases[16]; unsigned z_key_count=0;
     if(z_changed){
@@ -1883,6 +1891,7 @@ AsterStatus view_apply_tree_ops(AsterView *v,uint64_t now,bool *handled)
         }
     }
 
+    if(v->paint_dirty)view_paint_clear(v);
     AsterNode *dirty_z[32]; unsigned dirty_z_count=0;
     AsterNode *mounted_overlays[32]; unsigned mounted_count=0;
     AsterNode *geom_roots[32]; unsigned geom_root_count=0;

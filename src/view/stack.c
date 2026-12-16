@@ -136,7 +136,7 @@ AsterStatus view_paint_order(AsterView *v)
 {
     AsterStatus status=preorder(v);if(status!=ASTER_OK)return status;
     v->has_ellipsis=false;v->paint_count=0;v->nodes[0].paint_group=v->nodes[0].stack_context=0;
-    for(uint32_t i=0;i<v->count;++i){v->nodes[i].paint_begin=v->nodes[i].paint_end=0;v->nodes[i].geometry_content=UINT32_MAX;}
+    for(uint32_t i=0;i<v->count;++i){v->nodes[i].paint_begin=v->nodes[i].paint_end=0;v->nodes[i].geometry_content=UINT32_MAX;v->nodes[i].text_run_first=UINT32_MAX;v->nodes[i].text_run_last=0;}
     status=add(v,0,0,VIEW_PAINT_SCROLLBAR,7,NULL);
     bool has_details=v->document->details_elements!=0;
     for(uint32_t i=1;i<v->count && status==ASTER_OK;++i){
@@ -178,7 +178,16 @@ AsterStatus view_paint_order(AsterView *v)
         for(ViewParagraph *p=v->nodes[i].paragraphs;p && status==ASTER_OK;p=p->next){
             if(serial==UINT32_MAX)return ASTER_LIMIT;
             for(size_t r=0;r<p->count && status==ASTER_OK;++r){uint32_t at=p->runs[r].node;ViewNode *n=&v->nodes[at];
-                if(n->kind==VIEW_TEXT && n->geometry_content!=serial){n->geometry_content=serial;status=add(v,at,n->paint_group,VIEW_PAINT_TEXT,4,p);}}
+                if(n->kind==VIEW_TEXT){
+                    if(n->geometry_content!=serial){
+                        n->geometry_content=serial;
+                        n->text_run_first=n->text_run_last=(uint32_t)r;
+                        status=add(v,at,n->paint_group,VIEW_PAINT_TEXT,4,p);
+                    }else{
+                        n->text_run_last=(uint32_t)r;
+                    }
+                }
+            }
             if(status==ASTER_OK && v->nodes[i].style && v->nodes[i].style->values[CSS_TEXT_OVERFLOW].keyword==1 && view_clips(v,i,0)){
                 v->has_ellipsis=true;
                 status=add(v,i,v->nodes[i].paint_group,VIEW_PAINT_ELLIPSIS,4,p);
