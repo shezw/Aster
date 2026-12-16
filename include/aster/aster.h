@@ -309,7 +309,9 @@ typedef enum {
     ASTER_TURN_PENDING_NONE       = 0,
     ASTER_TURN_PENDING_MICROTASKS = 1u << 0,
     ASTER_TURN_PENDING_TASKS      = 1u << 1,
-    ASTER_TURN_PENDING_RENDER     = 1u << 2
+    ASTER_TURN_PENDING_RENDER     = 1u << 2,
+    ASTER_TURN_PENDING_INPUT      = 1u << 3,
+    ASTER_TURN_PENDING_IDLE       = 1u << 4
 } AsterTurnPendingFlags;
 
 /* Host-selected soft budget for a single aster_pump_turn call.
@@ -319,6 +321,7 @@ typedef struct {
     size_t max_tasks;        /* Required (>= 1). Max ordinary tasks / render callbacks per turn. */
     size_t max_microtasks;   /* Max microtask jobs per turn; 0 disables count-based yielding. */
     uint64_t time_budget_ns; /* Soft turn time budget in ns; 0 or UINT64_MAX disables time yielding. */
+    bool prioritize_input;   /* Bounded input priority + fast render handoff (default true via init). */
 } AsterTurnBudget;
 
 typedef struct {
@@ -327,7 +330,9 @@ typedef struct {
     uint32_t pending;        /* Bitmask of AsterTurnPendingFlags. */
     size_t tasks_run;
     size_t microtasks_run;
+    size_t inputs_run;
     uint64_t elapsed_ns;
+    uint64_t max_input_latency_ns; /* Max enqueue-to-dispatch latency for inputs dispatched this turn. */
     uint64_t next_delay_ns;  /* 0 when yielded/ready; UINT64_MAX when idle. */
     bool had_script_exception; /* Uncaught JS error; distinct from ASTER_TURN_LIMIT hard interrupt. */
 } AsterTurnReport;

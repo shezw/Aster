@@ -58,10 +58,13 @@ typedef struct AsterTurnContext {
     size_t max_microtasks;
     size_t microtasks_run;
     size_t tasks_run;
+    size_t inputs_run;
     uint64_t turn_start_ns;
     uint64_t time_budget_ns;
     uint64_t turn_deadline_ns;
     uint64_t elapsed_ns;
+    uint64_t max_input_latency_ns;
+    bool prioritize_input;
     bool yielded;
     bool had_exception;
 } AsterTurnContext;
@@ -182,6 +185,11 @@ struct Aster {
     /* Optional per-turn scheduling budget context (appended for ABI stability). */
     AsterTurnContext *turn_ctx;
     bool (*script_checkpoint_pending)(void *script);
+    AsterTimer *timers_tail;
+    uint8_t input_streak;
+    uint64_t last_input_dispatch_latency_ns;
+    AsterStatus (*script_idle)(void *script, size_t *remaining, uint64_t idle_deadline_ns, bool timed_out_only);
+    uint64_t (*script_idle_delay)(void *script, bool *has_timed_out);
 };
 enum { ASTER_FRAME_EVENTS, ASTER_FRAME_CALLBACKS, ASTER_FRAME_LAYOUT, ASTER_FRAME_RESIZE };
 /* Render operations share a frozen snapshot; performance.now/timers use the
@@ -237,6 +245,8 @@ bool aster_sync_ensure_parallel_locks(Aster *instance);
 void aster_sync_shutdown(Aster *instance);
 bool aster_turn_yielded(const Aster *instance);
 bool aster_turn_budget_exhausted(const Aster *instance);
+bool aster_turn_input_pending(const Aster *instance);
+uint64_t aster_turn_remaining_ns(const Aster *instance);
 #ifdef __cplusplus
 }
 #endif

@@ -494,6 +494,7 @@ void aster_close(Aster *a)
         a->timers = t->next;
         aster_free(a, t);
     }
+    a->timers_tail = NULL;
     if (a->executing_timer) a->executing_timer->cancelled = true;
     if (a->script_close) a->script_close(a->script);
     if (a->storage_close) a->storage_close(a);

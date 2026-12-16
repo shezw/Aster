@@ -111,6 +111,13 @@ AsterStatus aster_input_modal_one(Aster *a,AsterStatus (*route)(void *,const Ast
 AsterStatus aster_input_dispatch_one(Aster *a)
 {
     AsterInputPacket *p=pop(a);
+    uint64_t now=aster_now_ns(a);
+    uint64_t lat=(p->input.timestamp_ns && now>=p->input.timestamp_ns) ? (now-p->input.timestamp_ns) : 0;
+    a->last_input_dispatch_latency_ns=lat;
+    if (a->turn_ctx) {
+        ++a->turn_ctx->inputs_run;
+        if (lat > a->turn_ctx->max_input_latency_ns) a->turn_ctx->max_input_latency_ns = lat;
+    }
     AsterStatus status=a->view_input ? a->view_input(a->view,&p->input) : ASTER_OK;
     if (!a->closed && a->input_handler) a->input_handler(a,&p->input,a->input_context);
     aster_free(a,p); return a->closed ? ASTER_CLOSED : status;
