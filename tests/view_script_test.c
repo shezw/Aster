@@ -29,7 +29,12 @@ int main(int argc,char **argv)
             "innerWidth='app override';if(innerWidth!=='app override')throw Error('replaceable width');"
             "Object.defineProperty(window,'innerWidth',dims)");
         OK(aster_view_resize(view,800,480));
-        evaluate(script,"if(innerWidth!==800 || innerHeight!==480)throw Error('live viewport')");
+        evaluate(script,"if(innerWidth!==800 || innerHeight!==480)throw Error('live viewport');"
+            "for(const [proto,prop] of [[Node.prototype,'appendChild'],[Element.prototype,'setAttribute'],[Element.prototype,'setAttributeNS'],[Document.prototype,'createElement'],[Document.prototype,'createElementNS'],[CharacterData.prototype,'data']]){"
+            "  const d=Object.getOwnPropertyDescriptor(proto,prop);"
+            "  if(!d||!d.enumerable)throw Error('WebIDL prototype property not enumerable: '+prop);"
+            "  if(!Object.keys(proto).includes(prop))throw Error('Object.keys missing: '+prop);"
+            "}");
         const char html[]="<!doctype html><style>body{margin:0}#box{display:flex;width:200px;height:40px}#a,#b{flex:1}</style>"
             "<div id=box><div id=a></div><div id=b></div></div>"
             "<script>if(document.getElementById('b').getBoundingClientRect().x!==100)throw Error('parser-time layout');</script>";

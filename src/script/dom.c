@@ -699,13 +699,17 @@ static JSValue normalize(JSContext *ctx,JSValueConst self,int argc,JSValueConst 
     AsterStatus status=script_sync(script_context(ctx));
     return status==ASTER_OK?JS_UNDEFINED:script_status(ctx,status);
 }
+#define DOM_CFUNC_DEF(name, length, func1) { name, JS_PROP_C_W_E, JS_DEF_CFUNC, 0, .u = { .func = { length, JS_CFUNC_generic, { .generic = func1 } } } }
+#define DOM_CFUNC_MAGIC_DEF(name, length, func1, magic) { name, JS_PROP_C_W_E, JS_DEF_CFUNC, magic, .u = { .func = { length, JS_CFUNC_generic_magic, { .generic_magic = func1 } } } }
+#define DOM_CGETSET_DEF(name, fgetter, fsetter) { name, JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE, JS_DEF_CGETSET, 0, .u = { .getset = { .get = { .getter = fgetter }, .set = { .setter = fsetter } } } }
+#define DOM_CGETSET_MAGIC_DEF(name, fgetter, fsetter, magic) { name, JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE, JS_DEF_CGETSET_MAGIC, magic, .u = { .getset = { .get = { .getter_magic = fgetter }, .set = { .setter_magic = fsetter } } } }
 static const JSCFunctionListEntry character_functions[]={
-    JS_CGETSET_DEF("length",character_length,NULL),
-    JS_CFUNC_MAGIC_DEF("substringData",2,character_method,CHAR_SUBSTRING),
-    JS_CFUNC_MAGIC_DEF("appendData",1,character_method,CHAR_APPEND),
-    JS_CFUNC_MAGIC_DEF("insertData",2,character_method,CHAR_INSERT),
-    JS_CFUNC_MAGIC_DEF("deleteData",2,character_method,CHAR_DELETE),
-    JS_CFUNC_MAGIC_DEF("replaceData",3,character_method,CHAR_REPLACE)
+    DOM_CGETSET_DEF("length",character_length,NULL),
+    DOM_CFUNC_MAGIC_DEF("substringData",2,character_method,CHAR_SUBSTRING),
+    DOM_CFUNC_MAGIC_DEF("appendData",1,character_method,CHAR_APPEND),
+    DOM_CFUNC_MAGIC_DEF("insertData",2,character_method,CHAR_INSERT),
+    DOM_CFUNC_MAGIC_DEF("deleteData",2,character_method,CHAR_DELETE),
+    DOM_CFUNC_MAGIC_DEF("replaceData",3,character_method,CHAR_REPLACE)
 };
 static inline AsterNode *fast_node_elem(AsterScript *s,JSContext *ctx,JSValueConst v)
 {
@@ -1009,49 +1013,49 @@ static JSValue dom_remove_attribute_fn(JSContext *ctx,JSValueConst self,int argc
     return JS_UNDEFINED;
 }
 static const JSCFunctionListEntry properties[]={
-    JS_CFUNC_DEF("normalize",0,normalize),
-    JS_CGETSET_MAGIC_DEF("prefix",get,NULL,P_PREFIX), JS_CGETSET_MAGIC_DEF("defaultView",get,NULL,P_VIEW),
-    JS_CGETSET_MAGIC_DEF("target",get,NULL,P_TARGET),
-    JS_CGETSET_DEF("nodeType",dom_get_node_type_fn,NULL), JS_CGETSET_MAGIC_DEF("nodeName",get,NULL,P_NAME),
-    JS_CGETSET_MAGIC_DEF("tagName",get,NULL,P_NAME), JS_CGETSET_MAGIC_DEF("localName",get,NULL,P_LOCAL),
-    JS_CGETSET_MAGIC_DEF("namespaceURI",get,NULL,P_NS), JS_CGETSET_MAGIC_DEF("ownerDocument",get,NULL,P_OWNER),
-    JS_CGETSET_DEF("parentNode",dom_get_parent_node_fn,NULL), JS_CGETSET_DEF("firstChild",dom_get_first_child_fn,NULL),
-    JS_CGETSET_MAGIC_DEF("lastChild",get,NULL,P_LAST), JS_CGETSET_DEF("nextSibling",dom_get_next_sibling_fn,NULL),
-    JS_CGETSET_MAGIC_DEF("previousSibling",get,NULL,P_PREV),
+    DOM_CFUNC_DEF("normalize",0,normalize),
+    DOM_CGETSET_MAGIC_DEF("prefix",get,NULL,P_PREFIX), DOM_CGETSET_MAGIC_DEF("defaultView",get,NULL,P_VIEW),
+    DOM_CGETSET_MAGIC_DEF("target",get,NULL,P_TARGET),
+    DOM_CGETSET_DEF("nodeType",dom_get_node_type_fn,NULL), DOM_CGETSET_MAGIC_DEF("nodeName",get,NULL,P_NAME),
+    DOM_CGETSET_MAGIC_DEF("tagName",get,NULL,P_NAME), DOM_CGETSET_MAGIC_DEF("localName",get,NULL,P_LOCAL),
+    DOM_CGETSET_MAGIC_DEF("namespaceURI",get,NULL,P_NS), DOM_CGETSET_MAGIC_DEF("ownerDocument",get,NULL,P_OWNER),
+    DOM_CGETSET_DEF("parentNode",dom_get_parent_node_fn,NULL), DOM_CGETSET_DEF("firstChild",dom_get_first_child_fn,NULL),
+    DOM_CGETSET_MAGIC_DEF("lastChild",get,NULL,P_LAST), DOM_CGETSET_DEF("nextSibling",dom_get_next_sibling_fn,NULL),
+    DOM_CGETSET_MAGIC_DEF("previousSibling",get,NULL,P_PREV),
     {"parentElement",JS_PROP_CONFIGURABLE|JS_PROP_ENUMERABLE,JS_DEF_CGETSET_MAGIC,P_PARENT_ELEMENT,.u.getset={.get.getter_magic=get}},
     {"firstElementChild",JS_PROP_CONFIGURABLE|JS_PROP_ENUMERABLE,JS_DEF_CGETSET_MAGIC,P_FIRST_ELEMENT,.u.getset={.get.getter_magic=get}},
     {"lastElementChild",JS_PROP_CONFIGURABLE|JS_PROP_ENUMERABLE,JS_DEF_CGETSET_MAGIC,P_LAST_ELEMENT,.u.getset={.get.getter_magic=get}},
     {"childElementCount",JS_PROP_CONFIGURABLE|JS_PROP_ENUMERABLE,JS_DEF_CGETSET_MAGIC,P_CHILD_ELEMENT_COUNT,.u.getset={.get.getter_magic=get}},
     {"nextElementSibling",JS_PROP_CONFIGURABLE|JS_PROP_ENUMERABLE,JS_DEF_CGETSET_MAGIC,P_NEXT_ELEMENT,.u.getset={.get.getter_magic=get}},
     {"previousElementSibling",JS_PROP_CONFIGURABLE|JS_PROP_ENUMERABLE,JS_DEF_CGETSET_MAGIC,P_PREV_ELEMENT,.u.getset={.get.getter_magic=get}},
-    JS_CGETSET_MAGIC_DEF("documentElement",get,NULL,P_DOCUMENT_ELEMENT),
-    JS_CGETSET_MAGIC_DEF("body",get,NULL,P_BODY), JS_CGETSET_MAGIC_DEF("head",get,NULL,P_HEAD),
-    JS_CGETSET_MAGIC_DEF("textContent",get,set,P_TEXT), JS_CGETSET_MAGIC_DEF("nodeValue",get,set,P_VALUE),
-    JS_CGETSET_MAGIC_DEF("contentWindow",get,NULL,P_FRAME_CONTEXT), JS_CGETSET_MAGIC_DEF("contentDocument",get,NULL,P_FRAME_CONTEXT),
-    JS_CGETSET_MAGIC_DEF("data",get,set,P_VALUE), JS_CGETSET_MAGIC_DEF("content",get,NULL,P_CONTENT),
-    JS_CGETSET_MAGIC_DEF("title",get,set,P_TITLE), JS_CGETSET_MAGIC_DEF("id",get,set,P_ID), JS_CGETSET_DEF("className",dom_get_class_name_fn,dom_set_class_name_fn),
-    JS_CGETSET_MAGIC_DEF("size",get,set,P_SIZE), JS_CGETSET_MAGIC_DEF("isConnected",get,NULL,P_CONNECTED),
-    JS_CGETSET_MAGIC_DEF("hidden",get,NULL,P_HIDDEN), JS_CGETSET_MAGIC_DEF("visibilityState",get,NULL,P_VISIBILITY_STATE),
-    JS_CGETSET_MAGIC_DEF("readyState",get,NULL,P_READY), JS_CGETSET_MAGIC_DEF("currentScript",get,NULL,P_CURRENT_SCRIPT),
+    DOM_CGETSET_MAGIC_DEF("documentElement",get,NULL,P_DOCUMENT_ELEMENT),
+    DOM_CGETSET_MAGIC_DEF("body",get,NULL,P_BODY), DOM_CGETSET_MAGIC_DEF("head",get,NULL,P_HEAD),
+    DOM_CGETSET_MAGIC_DEF("textContent",get,set,P_TEXT), DOM_CGETSET_MAGIC_DEF("nodeValue",get,set,P_VALUE),
+    DOM_CGETSET_MAGIC_DEF("contentWindow",get,NULL,P_FRAME_CONTEXT), DOM_CGETSET_MAGIC_DEF("contentDocument",get,NULL,P_FRAME_CONTEXT),
+    DOM_CGETSET_MAGIC_DEF("data",get,set,P_VALUE), DOM_CGETSET_MAGIC_DEF("content",get,NULL,P_CONTENT),
+    DOM_CGETSET_MAGIC_DEF("title",get,set,P_TITLE), DOM_CGETSET_MAGIC_DEF("id",get,set,P_ID), DOM_CGETSET_DEF("className",dom_get_class_name_fn,dom_set_class_name_fn),
+    DOM_CGETSET_MAGIC_DEF("size",get,set,P_SIZE), DOM_CGETSET_MAGIC_DEF("isConnected",get,NULL,P_CONNECTED),
+    DOM_CGETSET_MAGIC_DEF("hidden",get,NULL,P_HIDDEN), DOM_CGETSET_MAGIC_DEF("visibilityState",get,NULL,P_VISIBILITY_STATE),
+    DOM_CGETSET_MAGIC_DEF("readyState",get,NULL,P_READY), DOM_CGETSET_MAGIC_DEF("currentScript",get,NULL,P_CURRENT_SCRIPT),
     {"innerText",JS_PROP_CONFIGURABLE|JS_PROP_ENUMERABLE,JS_DEF_CGETSET_MAGIC,P_INNER_TEXT,
      .u.getset={.get.getter_magic=get,.set.setter_magic=set}},
     {"outerText",JS_PROP_CONFIGURABLE|JS_PROP_ENUMERABLE,JS_DEF_CGETSET_MAGIC,P_OUTER_TEXT,
      .u.getset={.get.getter_magic=get,.set.setter_magic=set}},
-    JS_CGETSET_MAGIC_DEF("innerHTML",get,set,P_INNER), JS_CGETSET_MAGIC_DEF("outerHTML",get,set,P_OUTER),
-    JS_CFUNC_DEF("appendChild",1,dom_append_child_fn), JS_CFUNC_DEF("insertBefore",2,dom_insert_before_fn),
-    JS_CFUNC_DEF("removeChild",1,dom_remove_child_fn),
-    JS_CFUNC_MAGIC_DEF("replaceChild",2,method,M_REPLACE), JS_CFUNC_DEF("createElement",1,dom_create_element_fn),
-    JS_CFUNC_DEF("createTextNode",1,dom_create_text_fn), JS_CFUNC_MAGIC_DEF("createComment",1,method,M_CREATE_COMMENT),
-    JS_CFUNC_MAGIC_DEF("createDocumentFragment",0,method,M_CREATE_FRAGMENT), JS_CFUNC_MAGIC_DEF("getElementById",1,method,M_GET_ID),
-    JS_CFUNC_MAGIC_DEF("querySelector",1,method,M_QUERY), JS_CFUNC_MAGIC_DEF("querySelectorAll",1,method,M_QUERY_ALL),
-    JS_CFUNC_MAGIC_DEF("matches",1,method,M_MATCHES), JS_CFUNC_MAGIC_DEF("closest",1,method,M_CLOSEST),
-    JS_CFUNC_DEF("setAttribute",2,dom_set_attribute_fn),
-    JS_CFUNC_DEF("getAttribute",1,dom_get_attribute_fn), JS_CFUNC_MAGIC_DEF("hasAttribute",1,method,M_HAS_ATTR),
-    JS_CFUNC_DEF("removeAttribute",1,dom_remove_attribute_fn), JS_CFUNC_MAGIC_DEF("contains",1,method,M_CONTAINS),
-    JS_CFUNC_MAGIC_DEF("hasChildNodes",0,method,M_HAS_CHILDREN),
-    JS_CFUNC_MAGIC_DEF("cloneNode",0,method,M_CLONE),
-    JS_CFUNC_MAGIC_DEF("isEqualNode",1,method,M_EQUAL_NODE), JS_CFUNC_MAGIC_DEF("isSameNode",1,method,M_SAME_NODE),
-    JS_CFUNC_MAGIC_DEF("write",1,method,M_WRITE), JS_CFUNC_MAGIC_DEF("writeln",1,method,M_WRITELN)
+    DOM_CGETSET_MAGIC_DEF("innerHTML",get,set,P_INNER), DOM_CGETSET_MAGIC_DEF("outerHTML",get,set,P_OUTER),
+    DOM_CFUNC_DEF("appendChild",1,dom_append_child_fn), DOM_CFUNC_DEF("insertBefore",2,dom_insert_before_fn),
+    DOM_CFUNC_DEF("removeChild",1,dom_remove_child_fn),
+    DOM_CFUNC_MAGIC_DEF("replaceChild",2,method,M_REPLACE), DOM_CFUNC_DEF("createElement",1,dom_create_element_fn),
+    DOM_CFUNC_DEF("createTextNode",1,dom_create_text_fn), DOM_CFUNC_MAGIC_DEF("createComment",1,method,M_CREATE_COMMENT),
+    DOM_CFUNC_MAGIC_DEF("createDocumentFragment",0,method,M_CREATE_FRAGMENT), DOM_CFUNC_MAGIC_DEF("getElementById",1,method,M_GET_ID),
+    DOM_CFUNC_MAGIC_DEF("querySelector",1,method,M_QUERY), DOM_CFUNC_MAGIC_DEF("querySelectorAll",1,method,M_QUERY_ALL),
+    DOM_CFUNC_MAGIC_DEF("matches",1,method,M_MATCHES), DOM_CFUNC_MAGIC_DEF("closest",1,method,M_CLOSEST),
+    DOM_CFUNC_DEF("setAttribute",2,dom_set_attribute_fn),
+    DOM_CFUNC_DEF("getAttribute",1,dom_get_attribute_fn), DOM_CFUNC_MAGIC_DEF("hasAttribute",1,method,M_HAS_ATTR),
+    DOM_CFUNC_DEF("removeAttribute",1,dom_remove_attribute_fn), DOM_CFUNC_MAGIC_DEF("contains",1,method,M_CONTAINS),
+    DOM_CFUNC_MAGIC_DEF("hasChildNodes",0,method,M_HAS_CHILDREN),
+    DOM_CFUNC_MAGIC_DEF("cloneNode",0,method,M_CLONE),
+    DOM_CFUNC_MAGIC_DEF("isEqualNode",1,method,M_EQUAL_NODE), DOM_CFUNC_MAGIC_DEF("isSameNode",1,method,M_SAME_NODE),
+    DOM_CFUNC_MAGIC_DEF("write",1,method,M_WRITE), DOM_CFUNC_MAGIC_DEF("writeln",1,method,M_WRITELN)
 };
 static JSValue log_message(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv,int error)
 {
@@ -1392,7 +1396,7 @@ int script_dom_init(AsterScript *s)
     }
     JS_SetClassProto(ctx,s->node_class,JS_DupValue(ctx,s->prototypes[0]));
     JS_SetClassProto(ctx,s->exotic_node_class,JS_DupValue(ctx,s->prototypes[0]));
-    static const JSCFunctionListEntry text_methods[]={JS_CFUNC_DEF("splitText",1,split_text)};
+    static const JSCFunctionListEntry text_methods[]={DOM_CFUNC_DEF("splitText",1,split_text)};
     if(JS_SetPropertyFunctionList(ctx,s->prototypes[9],text_methods,1)<0)goto done;
     JSValue compare_position=JS_NewCFunctionMagic(ctx,method,"compareDocumentPosition",1,JS_CFUNC_generic_magic,M_COMPARE_POSITION);
     if(JS_IsException(compare_position) ||
@@ -1400,13 +1404,13 @@ int script_dom_init(AsterScript *s)
     JSValue adjacent=JS_NewCFunction(ctx,insert_adjacent_html,"insertAdjacentHTML",2);
     if(JS_IsException(adjacent) ||
        JS_DefinePropertyValueStr(ctx,s->prototypes[3],"insertAdjacentHTML",adjacent,JS_PROP_C_W_E)<0)goto done;
-    static const JSCFunctionListEntry unsafe_el[]={JS_CFUNC_DEF("setHTMLUnsafe",1,set_html_unsafe)};
-    static const JSCFunctionListEntry inner[]={JS_CGETSET_MAGIC_DEF("innerHTML",get,set,P_INNER),JS_CFUNC_DEF("setHTMLUnsafe",1,set_html_unsafe)};
+    static const JSCFunctionListEntry unsafe_el[]={DOM_CFUNC_DEF("setHTMLUnsafe",1,set_html_unsafe)};
+    static const JSCFunctionListEntry inner[]={DOM_CGETSET_MAGIC_DEF("innerHTML",get,set,P_INNER),DOM_CFUNC_DEF("setHTMLUnsafe",1,set_html_unsafe)};
     static const JSCFunctionListEntry template_shadow[]={
-        JS_CGETSET_MAGIC_DEF("shadowRootMode",template_shadow_get,template_shadow_set,TEMPLATE_SHADOW_MODE),
-        JS_CGETSET_MAGIC_DEF("shadowRootDelegatesFocus",template_shadow_get,template_shadow_set,TEMPLATE_SHADOW_FOCUS),
-        JS_CGETSET_MAGIC_DEF("shadowRootClonable",template_shadow_get,template_shadow_set,TEMPLATE_SHADOW_CLONABLE),
-        JS_CGETSET_MAGIC_DEF("shadowRootSerializable",template_shadow_get,template_shadow_set,TEMPLATE_SHADOW_SERIALIZABLE)
+        DOM_CGETSET_MAGIC_DEF("shadowRootMode",template_shadow_get,template_shadow_set,TEMPLATE_SHADOW_MODE),
+        DOM_CGETSET_MAGIC_DEF("shadowRootDelegatesFocus",template_shadow_get,template_shadow_set,TEMPLATE_SHADOW_FOCUS),
+        DOM_CGETSET_MAGIC_DEF("shadowRootClonable",template_shadow_get,template_shadow_set,TEMPLATE_SHADOW_CLONABLE),
+        DOM_CGETSET_MAGIC_DEF("shadowRootSerializable",template_shadow_get,template_shadow_set,TEMPLATE_SHADOW_SERIALIZABLE)
     };
     if(JS_SetPropertyFunctionList(ctx,s->prototypes[3],unsafe_el,1)<0 ||
        JS_SetPropertyFunctionList(ctx,s->prototypes[7],template_shadow,sizeof(template_shadow)/sizeof(*template_shadow))<0 ||
@@ -1431,10 +1435,10 @@ int script_dom_init(AsterScript *s)
     const int named_prototypes[]={17,24,SCRIPT_IFRAME,SCRIPT_EMBED,SCRIPT_OBJECT};
     for(size_t i=0;i<sizeof(named_prototypes)/sizeof(named_prototypes[0]);++i){
         int proto=named_prototypes[i];
-        const JSCFunctionListEntry prop[]={JS_CGETSET_MAGIC_DEF("name",reflected_name,set_reflected_name,proto)};
+        const JSCFunctionListEntry prop[]={DOM_CGETSET_MAGIC_DEF("name",reflected_name,set_reflected_name,proto)};
         if(JS_SetPropertyFunctionList(ctx,s->prototypes[proto],prop,1)<0)goto done;
     }
-    const JSCFunctionListEntry object_props[]={JS_CGETSET_DEF("contentDocument",object_document,NULL)};
+    static const JSCFunctionListEntry object_props[]={DOM_CGETSET_DEF("contentDocument",object_document,NULL)};
     if(JS_SetPropertyFunctionList(ctx,s->prototypes[SCRIPT_OBJECT],object_props,1)<0)goto done;
     {
         JSValue document=script_wrap(s,s->document->root);
