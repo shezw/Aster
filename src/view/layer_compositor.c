@@ -9,6 +9,8 @@
 #include "background_paint.h"
 #include "filter_layer.h"
 #include "../css/document_style_internal.h"
+#include "../css/shadow.h"
+#include "../css/transition.h"
 #include "../canvas/paint.h"
 #include "../dom/image.h"
 #include "../core/media_internal.h"
@@ -661,6 +663,53 @@ static uint64_t compute_base_fingerprint(const AsterView *v, const uint32_t *exc
     return h ? h : 1u;
 }
 
+static uint64_t hash_draw_subtree_content(uint64_t h, const AsterDrawNode *root)
+{
+    if (!root) return h;
+    uint32_t count = 0;
+    for (const AsterDrawNode *d = root->first; d; ) {
+        uint8_t kind = (uint8_t)d->kind;
+        uint8_t op = d->opacity;
+        uint8_t flags = (uint8_t)((d->clip != NULL ? 1u : 0u) |
+                                  (d->clip_region != NULL ? 2u : 0u) |
+                                  (d->mask_source ? 4u : 0u));
+        h = fnv_mix(h, &kind, sizeof(kind));
+        h = fnv_mix(h, &op, sizeof(op));
+        h = fnv_mix(h, &flags, sizeof(flags));
+        h = fnv_mix(h, &d->revision, sizeof(d->revision));
+        h = fnv_mix(h, &d->transform, sizeof(d->transform));
+        if (d->image) {
+            uintptr_t ip = (uintptr_t)d->image;
+            h = fnv_mix(h, &ip, sizeof(ip));
+            h = fnv_mix(h, &d->image->revision, sizeof(d->image->revision));
+        }
+        if (d->path) h = fnv_mix(h, &d->path->revision, sizeof(d->path->revision));
+        if (d->clip) h = fnv_mix(h, &d->clip->revision, sizeof(d->clip->revision));
+        ++count;
+        if (d->first) { d = d->first; continue; }
+        while (d != root && !d->next) d = d->parent;
+        if (d == root) break;
+        d = d->next;
+    }
+    return fnv_mix(h, &count, sizeof(count));
+}
+
+static bool is_non_isolated_transform_transition(const ViewNode *n)
+{
+    if (!n || !n->style) return false;
+    if (n->style->values[CSS_OPACITY].data.number < 1.0 || (n->style->animation_active & 1u))
+        return false;
+    if (n->style->animation_active & CSS_MOTION_TRANSFORM_MASK)
+        return true;
+    if (n->style->motion) {
+        CssTransitionParameters timing = {0};
+        if ((css_transition_match(n->style, CSS_TRANSFORM, &timing) && timing.duration > 0) ||
+            (css_transition_match(n->style, CSS_TRANSLATE, &timing) && timing.duration > 0))
+            return true;
+    }
+    return false;
+}
+
 static uint64_t compute_subtree_fingerprint(const AsterView *v, uint32_t root_idx, bool ignore_root_opacity)
 {
     if (root_idx >= v->count) return 0;
@@ -671,13 +720,20 @@ static uint64_t compute_subtree_fingerprint(const AsterView *v, uint32_t root_id
     bool ok = true;
     for (uint32_t j = root_idx; j < rn->subtree_end; ++j) {
         if (j == root_idx && ignore_root_opacity) {
-            /* Plane opacity is applied during compositing, not baked into surface pixels. */
+            /* Plane opacity is applied during compositing, not baked into surface pixels.
+             * Still include all non-opacity root visual state (box-shadow, visibility,
+             * borders, sparse properties, and retained draw-subtree content) so in-place
+             * shadow/color/clip updates invalidate cached surfaces immediately. */
             const ViewNode *n = &v->nodes[j];
+            if (n->control) return 0;
             uintptr_t ptr = (uintptr_t)n->node;
+            uint16_t vis_kw = n->style->values[CSS_VISIBILITY].keyword;
             double bw = view_box_border_width(&n->box), bh = view_box_border_height(&n->box);
             h = fnv_mix(h, &ptr, sizeof(ptr));
+            h = fnv_mix(h, &vis_kw, sizeof(vis_kw));
             h = fnv_mix(h, &bw, sizeof(bw));
             h = fnv_mix(h, &bh, sizeof(bh));
+            h = fnv_mix(h, n->box.border, sizeof(n->box.border));
             if (n->transform) {
                 uint8_t ht = 1;
                 h = fnv_mix(h, &ht, 1);
@@ -685,6 +741,20 @@ static uint64_t compute_subtree_fingerprint(const AsterView *v, uint32_t root_id
             }
             h = fnv_mix(h, &n->style->values[CSS_COLOR].data.color, sizeof(n->style->values[CSS_COLOR].data.color));
             h = fnv_mix(h, &n->style->values[CSS_BACKGROUND_COLOR].data.color, sizeof(n->style->values[CSS_BACKGROUND_COLOR].data.color));
+            const CssComputedValue *bs = &n->style->values[CSS_BOX_SHADOW];
+            uint8_t bs_kind = (uint8_t)bs->kind;
+            uint64_t bs_hash = (bs->kind == CSS_COMPUTED_SHADOW && bs->data.shadow) ? bs->data.shadow->hash : 0u;
+            h = fnv_mix(h, &bs_kind, sizeof(bs_kind));
+            h = fnv_mix(h, &bs_hash, sizeof(bs_hash));
+            for (unsigned side = 0; side < 4; ++side) {
+                uint16_t bsk = n->style->values[CSS_BORDER_TOP_STYLE + side].keyword;
+                h = fnv_mix(h, &bsk, sizeof(bsk));
+                h = fnv_mix(h, &n->style->values[CSS_BORDER_TOP_COLOR + side].data.color,
+                            sizeof(n->style->values[CSS_BORDER_TOP_COLOR + side].data.color));
+            }
+            uintptr_t sparse_ptr = (uintptr_t)n->style->sparse;
+            h = fnv_mix(h, &sparse_ptr, sizeof(sparse_ptr));
+            h = hash_draw_subtree_content(h, n->z_draw);
             continue;
         }
         h = hash_view_node(h, v, j, rn->x, rn->y, &ok);
@@ -2335,9 +2405,10 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
             bool is_oof = n->style->values[CSS_POSITION].keyword >= CSS_POSITION_ABSOLUTE &&
                           n->style->values[CSS_POSITION].keyword <= CSS_POSITION_FIXED;
             bool has_z = n->stack_context == i && !css_computed_keyword(n->style, CSS_Z_INDEX, "auto");
-            bool anim_layer = (n->style->animation_active & (1u | CSS_MOTION_TRANSFORM_MASK)) != 0;
+            bool anim_layer = (n->style->animation_active & 1u) != 0;
             bool docked_chrome = is_oof && has_z && !anim_layer && is_static_docked_chrome(v, n, tw, th);
-            bool std_candidate = is_oof && (has_z || anim_layer) && !docked_chrome;
+            bool std_candidate = is_oof && (has_z || anim_layer) && !docked_chrome &&
+                !is_non_isolated_transform_transition(n);
             bool is_scroll_node = (lpol == ASTER_LAYER_FORCE || lpol == ASTER_LAYER_PAGE) &&
                 (view_user_scrollable(v, i, 0) || view_user_scrollable(v, i, 1));
             if (lpol == ASTER_LAYER_FORCE && is_scroll_node) seen_force_scroll = true;
@@ -2674,6 +2745,10 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
         int32_t sox = (int32_t)bx0, soy = (int32_t)by0;
         uint64_t shash = compute_subtree_fingerprint(v, idx, true);
         if (!shash) return ASTER_OK;
+        int32_t phase_x = (int32_t)lround(((n->x + base_tx) * ratio - (double)sox) * 256.0);
+        int32_t phase_y = (int32_t)lround(((n->y + base_ty) * ratio - (double)soy) * 256.0);
+        shash = fnv_mix(shash, &phase_x, sizeof(phase_x));
+        shash = fnv_mix(shash, &phase_y, sizeof(phase_y));
         if (peeled_backdrop) {
             uint8_t tag = 0x5Au;
             shash = fnv_mix(shash, &tag, 1);
@@ -2737,7 +2812,7 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
                 uint64_t a = (uint64_t)layers[i].screen_rect.width * layers[i].screen_rect.height;
                 if (a > max_ov_area) max_ov_area = a;
                 const ViewNode *ln = &v->nodes[layers[i].view_index];
-                if (ln->style && (ln->style->animation_active & (1u | CSS_MOTION_TRANSFORM_MASK)))
+                if (ln->style && (ln->style->animation_active & 1u))
                     any_anim = true;
             }
             bool tiny_solid_only = (tel.policy_forced_layers == 0 &&

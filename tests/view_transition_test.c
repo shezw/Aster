@@ -158,6 +158,137 @@ static void button_damage(State *s,uint32_t *pixels,bool overflow)
     evaluate(s,"check(document.getElementById('key').getBoundingClientRect().left===80,'released transform')");
     free(reference);
 }
+static void visible_nonwhite_x(const uint32_t *pixels,unsigned *min_x,unsigned *max_x)
+{
+    unsigned lo=320,hi=0;
+    for(unsigned y=0;y<240;++y)for(unsigned x=0;x<320;++x){
+        if(pixels[y*320+x]!=0xffffffffu){if(x<lo)lo=x;if(x>hi)hi=x;}
+    }
+    *min_x=lo;*max_x=hi;
+}
+static void button_inset_transition_parity(State *s,uint32_t *pixels)
+{
+    typedef struct {uint64_t dt_ns;int ev;AsterPointerType pt;float x,y;bool active;} Step;
+    static const Step fast_seq[]={
+        {50000000,-1,ASTER_POINTER_MOUSE,0,0,false},
+        {50000000,ASTER_POINTER_DOWN,ASTER_POINTER_MOUSE,100,75,true},
+        {30000000,-1,ASTER_POINTER_MOUSE,0,0,true},
+        {0,ASTER_POINTER_UP,ASTER_POINTER_MOUSE,100,75,false},
+        {15000000,-1,ASTER_POINTER_MOUSE,0,0,false},
+        {10000000,ASTER_POINTER_DOWN,ASTER_POINTER_MOUSE,100,75,true},
+        {40000000,-1,ASTER_POINTER_MOUSE,0,0,true},
+        {0,ASTER_POINTER_CANCEL,ASTER_POINTER_MOUSE,100,75,false},
+        {30000000,-1,ASTER_POINTER_MOUSE,0,0,false},
+        {120000000,-1,ASTER_POINTER_MOUSE,0,0,false},
+    };
+    const char *const cases[]={
+        /* UA Porcelain button with transform transition + active inset shadow. */
+        "document.body.innerHTML='<style>#key{position:absolute;left:80px;top:60px;width:64px;height:40px;"
+            "border:0;padding:0;background:#aaa;transition:transform 100ms linear}"
+            "#key:active{transform:translateX(8px)}</style><button id=key></button>'",
+        /* z-index:2 button with blurred inset shadow (tests prealloc_transform & stacking context). */
+        "document.body.innerHTML='<style>#key{position:absolute;z-index:2;left:80px;top:60px;width:64px;height:40px;"
+            "border:0;padding:0;border-radius:8px;background:#ccc;box-shadow:inset 0 2px 0 rgba(255,255,255,.9);"
+            "transition:transform 100ms linear}"
+            "#key:active{transform:translateX(12px);box-shadow:inset 0 4px 8px rgba(0,0,0,.6)}</style><button id=key></button>'",
+        /* CSS translate property + clipped rounded parent container. */
+        "document.body.innerHTML='<style>#wrap{position:absolute;left:70px;top:50px;width:72px;height:52px;"
+            "overflow:hidden;border-radius:10px;background:#eee}"
+            "#key{position:absolute;left:10px;top:10px;width:64px;height:40px;border:0;padding:0;border-radius:6px;"
+            "background:#88a;box-shadow:inset 0 1px 0 rgba(255,255,255,.9);transition:translate 100ms linear}"
+            "#key:active{translate:14px 4px;box-shadow:inset 0 3px 6px rgba(0,0,0,.5)}</style>"
+            "<div id=wrap><button id=key></button></div>'",
+        /* Explicit --aster-layer:force button: same-timestamp reversal/cancel must invalidate inset shadow. */
+        "document.body.innerHTML='<style>#key{position:absolute;left:80px;top:60px;width:64px;height:40px;"
+            "border:0;padding:0;border-radius:8px;background:#ccc;--aster-layer:force;"
+            "box-shadow:inset 0 2px 0 rgba(255,255,255,.9);transition:transform 100ms linear}"
+            "#key:active{transform:translateX(10px);box-shadow:inset 0 4px 8px rgba(0,0,0,.6)}</style><button id=key></button>'",
+        /* Cubic-bezier overshoot in negative X/Y with clip-path. */
+        "document.body.innerHTML='<style>#key{position:absolute;left:80px;top:60px;width:64px;height:40px;"
+            "border:0;padding:0;border-radius:8px;background:#aaa;clip-path:inset(1px round 6px);"
+            "box-shadow:inset 0 1px 0 rgba(255,255,255,.9);transition:transform 100ms cubic-bezier(.34,1.56,.64,1)}"
+            "#key:active{transform:translate(-10px,-4px);box-shadow:inset 0 3px 6px rgba(0,0,0,.55)}</style><button id=key></button>'",
+    };
+    AsterDrawTarget target={pixels,320,240,320};
+    uint32_t *reference=calloc(320*240,sizeof(*reference));CHECK(reference);
+    for(unsigned c=0;c<sizeof(cases)/sizeof(*cases);++c){
+        evaluate(s,cases[c]);
+        for(unsigned i=0;i<sizeof(fast_seq)/sizeof(*fast_seq);++i){
+            s->now+=fast_seq[i].dt_ns;
+            if(fast_seq[i].ev>=0){
+                AsterInput e={.type=(AsterInputType)fast_seq[i].ev,.pointer_type=fast_seq[i].pt,
+                    .pointer_id=1,.x=fast_seq[i].x,.y=fast_seq[i].y,.button=0,
+                    .buttons=fast_seq[i].ev==ASTER_POINTER_DOWN};
+                OK(aster_input_post(s->owner,&e));
+            }
+            pump(s);AsterPixelRect damage={0};
+            OK(aster_view_render_changes(s->view,target,i==0,&damage));aster_view_presented(s->view);
+            /* Partial damage must remain bounded to the local button/wrapper region. */
+            if(i && damage.width)CHECK(damage.width<=120 && damage.height<=80);
+            render(s,reference);
+            CHECK(!memcmp(pixels,reference,320*240*sizeof(*pixels)));
+            if(c==0 || c==1 || c==3){
+                uint32_t btn_idx=0;
+                for(uint32_t k=1;k<s->view->count;++k)
+                    if(s->view->nodes[k].node && dom_is(s->view->nodes[k].node,"button")){btn_idx=k;break;}
+                CHECK(btn_idx!=0);
+                AsterRect booked=view_client_bounds(s->view,btn_idx);
+                unsigned vx0=0,vx1=0;visible_nonwhite_x(pixels,&vx0,&vx1);
+                unsigned ex0=(unsigned)floor(booked.x),ex1=(unsigned)ceil(booked.x+booked.width)-1u;
+                CHECK(vx0+1u>=ex0 && vx0<=ex0+1u);
+                CHECK(vx1+1u>=ex1 && vx1<=ex1+1u);
+                /* Verify hit-test agrees with booked position and inset shadow reflects active state. */
+                char js[512];
+                snprintf(js,sizeof(js),
+                    "var b=document.getElementById('key'),r=b.getBoundingClientRect();"
+                    "check(Math.abs(r.left-%.4f)<.05,'booked left');"
+                    "check(document.elementFromPoint(r.left+4,r.top+20)===b,'hit inside booked');"
+                    "check(document.elementFromPoint(r.left-3,r.top+20)!==b,'miss outside booked');",
+                    booked.x);
+                evaluate(s,js);
+                if(c==1 || c==3){
+                    /* Top inner pixel (x=booked.x+32, y=61): dark when active, bright highlight when inactive. */
+                    uint32_t sample=pixels[61*320+(unsigned)lround(booked.x)+32];
+                    unsigned lum=(sample>>16)&255u;
+                    if(fast_seq[i].active)CHECK(lum<175u);
+                    else CHECK(lum>210u);
+                }
+            }
+        }
+        evaluate(s,"near(document.getElementById('key').getBoundingClientRect().left,80,'settled left');");
+    }
+    /* Touch press + touch-pan cancel inside a scrollable container. */
+    evaluate(s,"document.body.innerHTML='<style>#sc{position:absolute;left:20px;top:20px;width:200px;height:160px;overflow-y:auto;background:#eee}"
+        "#in{height:400px;position:relative}"
+        "#key{position:absolute;left:40px;top:40px;width:64px;height:40px;border:0;padding:0;border-radius:8px;background:#ccc;"
+        "box-shadow:inset 0 1px 0 rgba(255,255,255,.9);transition:transform 100ms linear}"
+        "#key:active{transform:translateX(10px);box-shadow:inset 0 3px 6px rgba(0,0,0,.55)}</style>"
+        "<div id=sc><div id=in><button id=key></button></div></div>'");
+    static const Step touch_seq[]={
+        {50000000,-1,ASTER_POINTER_TOUCH,0,0,false},
+        {50000000,ASTER_POINTER_DOWN,ASTER_POINTER_TOUCH,80,75,true},
+        {40000000,-1,ASTER_POINTER_TOUCH,0,0,true},
+        {20000000,ASTER_POINTER_MOVE,ASTER_POINTER_TOUCH,80,50,false},
+        {30000000,-1,ASTER_POINTER_TOUCH,0,0,false},
+        {30000000,ASTER_POINTER_UP,ASTER_POINTER_TOUCH,80,40,false},
+        {120000000,-1,ASTER_POINTER_TOUCH,0,0,false},
+    };
+    for(unsigned i=0;i<sizeof(touch_seq)/sizeof(*touch_seq);++i){
+        s->now+=touch_seq[i].dt_ns;
+        if(touch_seq[i].ev>=0){
+            AsterInput e={.type=(AsterInputType)touch_seq[i].ev,.pointer_type=ASTER_POINTER_TOUCH,
+                .pointer_id=1,.x=touch_seq[i].x,.y=touch_seq[i].y,.button=0,
+                .buttons=(touch_seq[i].ev==ASTER_POINTER_DOWN || touch_seq[i].ev==ASTER_POINTER_MOVE)};
+            OK(aster_input_post(s->owner,&e));
+        }
+        pump(s);AsterPixelRect damage={0};
+        OK(aster_view_render_changes(s->view,target,i==0,&damage));aster_view_presented(s->view);
+        render(s,reference);
+        CHECK(!memcmp(pixels,reference,320*240*sizeof(*pixels)));
+    }
+    evaluate(s,"near(document.getElementById('key').getBoundingClientRect().left,60,'touch-pan cancelled button returned');");
+    free(reference);
+}
 static void fixed_descendant(State *s,uint32_t *pixels)
 {
     evaluate(s,"document.body.innerHTML='<div id=outer style=\"position:absolute;left:70px;top:40px;width:90px;height:50px\">"
@@ -188,7 +319,7 @@ int main(int argc,char **argv)
     create(&s,backend);quotas(&s,pixels);dispose(&s);CHECK(aster_memory_stats(s.owner).live_bytes==baseline);
     create(&s,backend);queue_failures(&s,pixels);dispose(&s);CHECK(aster_memory_stats(s.owner).live_bytes==baseline);
     create(&s,backend);realm(&s,pixels);dispose(&s);CHECK(aster_memory_stats(s.owner).live_bytes==baseline);
-    create(&s,backend);button_damage(&s,pixels,false);button_damage(&s,pixels,true);fixed_descendant(&s,pixels);
+    create(&s,backend);button_damage(&s,pixels,false);button_damage(&s,pixels,true);button_inset_transition_parity(&s,pixels);fixed_descendant(&s,pixels);
     dispose(&s);CHECK(aster_memory_stats(s.owner).live_bytes==baseline);
     create(&s,backend);render(&s,pixels);evaluate(&s,"box.ontransitionrun=()=>console.log('close');box.style.opacity='0';");render(&s,pixels);
     CHECK(aster_pump(s.owner,64,NULL)==ASTER_CLOSED);CHECK(!s.errors);
