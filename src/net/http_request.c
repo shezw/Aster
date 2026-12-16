@@ -37,7 +37,12 @@ AsterStatus http_build(HttpRequest *r,const AsterHttpRequest *request,const char
         if(request->headers[i].name && case_equal(request->headers[i].name,"range"))negotiate=false;
     if(!append(r,method) || !append(r," ") || !append(r,r->url.target) || !append(r," HTTP/1.1\r\nHost: ") || !append(r,r->url.authority) ||
        (!r->keep_alive && !append(r,"\r\nConnection: close")) ||
-       !append(r,negotiate?"\r\nAccept-Encoding: gzip, deflate\r\n":"\r\nAccept-Encoding: identity\r\n"))return r->status;
+#if defined(ASTER_HTTP_BROTLI) && ASTER_HTTP_BROTLI
+       !append(r,negotiate?"\r\nAccept-Encoding: gzip, deflate, br\r\n":"\r\nAccept-Encoding: identity\r\n")
+#else
+       !append(r,negotiate?"\r\nAccept-Encoding: gzip, deflate\r\n":"\r\nAccept-Encoding: identity\r\n")
+#endif
+       )return r->status;
     bool agent=false,language=false;
     for(size_t i=0;i<request->header_count;++i){
         const AsterHttpHeader *h=&request->headers[i];if(!token(h->name) || !h->value)return ASTER_INVALID;

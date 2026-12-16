@@ -148,7 +148,7 @@ eq((await fetch(BASE+'/redirect',{redirect:'manual'})).type,'opaqueredirect');
 await reject(fetch(BASE+'/redirect',{redirect:'error'}));await wait(5);await reject(fetch(BASE+'/loop'));await wait(5);
 await reject(fetch(BASE+'/local-redirect'));await wait(5);const gz=await fetch(BASE+'/compressed');eq(gz.headers.get('content-encoding'),'gzip');eq(await gz.text(),'compressed');
 const badCoding=await fetch(BASE+'/bad-coding');await reject(badCoding.text());
-eq(await (await fetch(BASE+'/negotiation')).text(),'gzip, deflate');
+const negotiated=await (await fetch(BASE+'/negotiation')).text();eq(negotiated==='gzip, deflate'||negotiated==='gzip, deflate, br',true);
 eq(await (await fetch(BASE+'/negotiation',{headers:{Range:'bytes=0-4'}})).text(),'identity');await wait(5);
 let c=new AbortController(),reason={cancel:true},promise=fetch(BASE+'/delay',{signal:c.signal});c.abort(reason);
 await promise.then(()=>{throw Error('not aborted');},e=>eq(e,reason));await wait(5);

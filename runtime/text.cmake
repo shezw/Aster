@@ -36,11 +36,8 @@ else()
   target_compile_options(freetype PRIVATE -include "${aster_gfx}/allocator_redirect.h")
 
   if(WOFF2_ENABLE)
-    # Keep FreeType's host library discovery disabled. Compile only the pinned
-    # decoder and account its working buffers to the active text allocator.
-    aster_dependency(brotli)
-    file(GLOB aster_brotli_sources "${aster_brotli_source}/c/common/*.c" "${aster_brotli_source}/c/dec/*.c")
-    target_sources(freetype PRIVATE ${aster_brotli_sources})
+    # Keep FreeType's host library discovery disabled. Reuse the shared pinned
+    # Brotli decoder with its working buffers accounted to the active allocator.
     target_include_directories(freetype PRIVATE "${aster_brotli_source}/c/include")
     target_compile_definitions(freetype PRIVATE FT_CONFIG_OPTION_USE_BROTLI)
   endif()
@@ -83,6 +80,9 @@ target_sources(aster_text PRIVATE "${aster_text_src}/bidi_icu.c")
 target_include_directories(aster_text PRIVATE "${aster_text_config}")
 if(NOT MCU_OPTIMIZE)
   target_link_libraries(aster_text PRIVATE aster_harfbuzz)
+endif()
+if(WOFF2_ENABLE AND TARGET aster_brotli)
+  target_link_libraries(aster_text PRIVATE aster_brotli)
 endif()
 target_compile_options(aster_text PRIVATE -Wall -Wextra -Wpedantic -Werror)
 set_target_properties(aster_text PROPERTIES C_EXTENSIONS OFF)

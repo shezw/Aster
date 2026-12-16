@@ -2,9 +2,12 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "net_internal.h"
 #include "miniz.h"
+#if defined(ASTER_HTTP_BROTLI) && ASTER_HTTP_BROTLI
+#include <brotli/decode.h>
+#endif
 
 typedef struct {const unsigned char *data;size_t size;} Bytes;
-typedef enum {CODING_UNKNOWN,CODING_IDENTITY,CODING_GZIP,CODING_DEFLATE} Coding;
+typedef enum {CODING_UNKNOWN,CODING_IDENTITY,CODING_GZIP,CODING_DEFLATE,CODING_BROTLI} Coding;
 
 static uint32_t little32(const unsigned char *p)
 {return (uint32_t)p[0]|((uint32_t)p[1]<<8)|((uint32_t)p[2]<<16)|((uint32_t)p[3]<<24);}
@@ -92,6 +95,70 @@ static AsterStatus decode_layer(HttpRequest *r,Coding coding)
     return status;
 }
 
+#if defined(ASTER_HTTP_BROTLI) && ASTER_HTTP_BROTLI
+static void *brotli_alloc(void *opaque,size_t size)
+{return aster_allocate(opaque,size);}
+static void brotli_free(void *opaque,void *address)
+{aster_free(opaque,address);}
+
+static AsterStatus decode_brotli(HttpRequest *r)
+{
+    Aster *a=r->system->owner;
+    uint64_t failures=a->memory.allocation_failures;
+    BrotliDecoderState *decoder=BrotliDecoderCreateInstance(brotli_alloc,brotli_free,a);
+    if(!decoder)return ASTER_NOMEM;
+    NetBuffer out={0};
+    const uint8_t *next_in=(const uint8_t *)r->body.data;
+    size_t avail_in=r->body.length;
+    AsterStatus status=ASTER_OK;
+    for(;;){
+        uint8_t probe=0;
+        uint8_t *next_out=NULL;
+        size_t avail_out=0;
+        bool at_limit=out.length==r->response_limit;
+        if(at_limit){
+            next_out=&probe;
+            avail_out=1;
+        }else{
+            if(out.length==out.capacity){
+                size_t grow=out.capacity?out.capacity:4096u;
+                size_t want=grow>r->response_limit-out.length?r->response_limit:out.length+grow;
+                if(!net_buffer_reserve(a,&out,want,r->response_limit,&status))break;
+            }
+            next_out=(uint8_t *)out.data+out.length;
+            avail_out=out.capacity-out.length;
+        }
+        size_t before_out=avail_out;
+        BrotliDecoderResult res=BrotliDecoderDecompressStream(decoder,&avail_in,&next_in,&avail_out,&next_out,NULL);
+        size_t produced=before_out-avail_out;
+        if(at_limit){
+            if(produced){status=ASTER_LIMIT;break;}
+        }else{
+            out.length+=produced;
+        }
+        if(res==BROTLI_DECODER_RESULT_SUCCESS){
+            if(avail_in)status=ASTER_CORRUPT;
+            break;
+        }
+        if(res==BROTLI_DECODER_RESULT_NEEDS_MORE_OUTPUT)continue;
+        if(res==BROTLI_DECODER_RESULT_NEEDS_MORE_INPUT){status=ASTER_CORRUPT;break;}
+        status=(a->memory.allocation_failures!=failures ||
+                BrotliDecoderGetErrorCode(decoder)==BROTLI_DECODER_ERROR_ALLOC_CONTEXT_MODES ||
+                BrotliDecoderGetErrorCode(decoder)==BROTLI_DECODER_ERROR_ALLOC_TREE_GROUPS ||
+                BrotliDecoderGetErrorCode(decoder)==BROTLI_DECODER_ERROR_ALLOC_CONTEXT_MAP ||
+                BrotliDecoderGetErrorCode(decoder)==BROTLI_DECODER_ERROR_ALLOC_RING_BUFFER_1 ||
+                BrotliDecoderGetErrorCode(decoder)==BROTLI_DECODER_ERROR_ALLOC_RING_BUFFER_2 ||
+                BrotliDecoderGetErrorCode(decoder)==BROTLI_DECODER_ERROR_ALLOC_BLOCK_TYPE_TREES)
+               ?ASTER_NOMEM:ASTER_CORRUPT;
+        break;
+    }
+    BrotliDecoderDestroyInstance(decoder);
+    if(status==ASTER_OK){net_buffer_free(a,&r->body);r->body=out;}
+    else net_buffer_free(a,&out);
+    return status;
+}
+#endif
+
 static bool token_is(const char *start,size_t length,const char *expected)
 {
     if(strlen(expected)!=length)return false;
@@ -110,6 +177,9 @@ static Coding coding_of(const char *start,const char *end)
     if(!length || token_is(start,length,"identity"))return CODING_IDENTITY;
     if(token_is(start,length,"gzip") || token_is(start,length,"x-gzip"))return CODING_GZIP;
     if(token_is(start,length,"deflate"))return CODING_DEFLATE;
+#if defined(ASTER_HTTP_BROTLI) && ASTER_HTTP_BROTLI
+    if(token_is(start,length,"br"))return CODING_BROTLI;
+#endif
     return CODING_UNKNOWN;
 }
 
@@ -134,7 +204,12 @@ AsterStatus http_decode_content(HttpRequest *r)
                 Coding coding=coding_of(start,end);
                 if(coding==CODING_UNKNOWN)return ASTER_OK;
                 if(pass && coding!=CODING_IDENTITY){
-                    AsterStatus status=decode_layer(r,coding);if(status!=ASTER_OK)return status;
+#if defined(ASTER_HTTP_BROTLI) && ASTER_HTTP_BROTLI
+                    AsterStatus status=coding==CODING_BROTLI?decode_brotli(r):decode_layer(r,coding);
+#else
+                    AsterStatus status=decode_layer(r,coding);
+#endif
+                    if(status!=ASTER_OK)return status;
                 }
                 if(start==value)break;
                 end=start-1;

@@ -212,6 +212,7 @@ else()
   )
   set(_aster_static_vendor_targets
     aster_miniz
+    aster_brotli
     aster_dtoa
     aster_unicode
     aster_quickjs
@@ -395,6 +396,9 @@ else()
   set(_links_core aster_miniz)
   if(NET_ENABLE)
     list(APPEND _links_core aster_llhttp)
+    if(HTTP_ENABLE AND ASTER_HTTP_BROTLI)
+      list(APPEND _links_core aster_brotli)
+    endif()
     if(TLS_ENABLE)
       list(APPEND _links_core aster_tls_mbedtls aster_tls_x509 aster_tls_tfpsacrypto aster_tls_builtin)
     endif()
@@ -405,9 +409,18 @@ else()
     string(APPEND _aster_targets_content
       "set_property(TARGET Aster::_vendor_aster_quickjs PROPERTY INTERFACE_LINK_LIBRARIES \"Aster::core;Aster::_vendor_aster_dtoa;Aster::_vendor_aster_unicode;m\")\n")
   endif()
-  if(TARGET freetype AND NOT ASTER_USE_EXTERNAL_FREETYPE)
+  if(TARGET aster_brotli)
     string(APPEND _aster_targets_content
-      "set_property(TARGET Aster::_vendor_freetype PROPERTY INTERFACE_LINK_LIBRARIES \"Aster::core;m\")\n")
+      "set_property(TARGET Aster::_vendor_aster_brotli PROPERTY INTERFACE_LINK_LIBRARIES \"Aster::core\")\n")
+  endif()
+  if(TARGET freetype AND NOT ASTER_USE_EXTERNAL_FREETYPE)
+    if(WOFF2_ENABLE AND TARGET aster_brotli)
+      string(APPEND _aster_targets_content
+        "set_property(TARGET Aster::_vendor_freetype PROPERTY INTERFACE_LINK_LIBRARIES \"Aster::_vendor_aster_brotli;Aster::core;m\")\n")
+    else()
+      string(APPEND _aster_targets_content
+        "set_property(TARGET Aster::_vendor_freetype PROPERTY INTERFACE_LINK_LIBRARIES \"Aster::core;m\")\n")
+    endif()
   endif()
   if(TARGET aster_icu_bidi_properties)
     if(APPLE)

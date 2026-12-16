@@ -10,7 +10,7 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${aster_root}/to
 execute_process(COMMAND "${Python3_EXECUTABLE}" "${aster_root}/tools/prepare_pixel_kernels.py"
   "${aster_pillow_source}" "${aster_cairo_rows_source}" "${aster_pixel_kernels}" COMMAND_ERROR_IS_FATAL ANY)
 add_library(aster_bitmap STATIC "${aster_root}/src/image/bitmap.c"
-  "${aster_root}/src/image/decode.c" "${aster_root}/src/image/jpeg_decode.c" "${aster_root}/src/image/png_decode.c" "${aster_root}/src/image/jpeg_metadata.c" "${aster_root}/src/graphics/vendor_memory.c")
+  "${aster_root}/src/image/decode.c" "${aster_root}/src/image/jpeg_decode.c" "${aster_root}/src/image/png_decode.c" "${aster_root}/src/image/jpeg_metadata.c")
 target_sources(aster_bitmap PRIVATE "${aster_root}/src/image/oriented_row.cpp" "${aster_root}/src/image/pixel_rows.c")
 target_include_directories(aster_bitmap SYSTEM PRIVATE "${aster_eigen_source}" "${aster_pixel_kernels}" "${aster_pillow_source}/src/libImaging")
 target_include_directories(aster_bitmap PRIVATE "${aster_root}/src/core" "${aster_root}/src/graphics")
