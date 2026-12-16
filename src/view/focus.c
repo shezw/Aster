@@ -59,16 +59,21 @@ static uint32_t node_index(AsterView *v,AsterNode *node)
         if(view_node_real(&v->nodes[i]) && v->nodes[i].node==node)return i;}
     return UINT32_MAX;
 }
-bool view_focusable(AsterView *v,AsterNode *node)
+static bool focus_blocked_by_ancestors(AsterView *v,const AsterNode *node)
 {
-    if(!node||node->document!=v->document||node->type!=ASTER_NODE_ELEMENT||view_disabled(node)||!view_ancestor(v->document->root,node))return false;
-    if(!dom_dialog_allows(v->document,node))return false;
-    if(!v->document->top_modal && !dom_fullscreen_allows(v->document,node))return false;
-    for(AsterNode *p=node;p;p=p->parent){
-        if(p->ns==ASTER_NS_HTML && has(p,"inert"))return false;
-        if(p->parent && dom_is(p->parent,"details") && !has(p->parent,"open") && !dom_summary_owner(p))return false;
+    if(!node||node->document!=v->document||node->type!=ASTER_NODE_ELEMENT||view_disabled(node)||!view_ancestor(v->document->root,node))return true;
+    if(!dom_dialog_allows(v->document,node))return true;
+    if(!v->document->top_modal && !dom_fullscreen_allows(v->document,node))return true;
+    for(const AsterNode *p=node;p;p=p->parent?p->parent:dom_shadow_host(p)){
+        if(p->ns==ASTER_NS_HTML && has(p,"inert"))return true;
+        if(p->parent && dom_is(p->parent,"details") && !has(p->parent,"open") && !dom_summary_owner(p))return true;
         if(dom_modal(p) || dom_fullscreen(p))break;
     }
+    return false;
+}
+bool view_focusable(AsterView *v,AsterNode *node)
+{
+    if(focus_blocked_by_ancestors(v,node))return false;
     AsterStringView type=aster_node_attribute(node,"type",NULL);
     if(dom_is(node,"input")&&(type.length==6 && (type.data[0]|32)=='h' && (type.data[1]|32)=='i' && (type.data[2]|32)=='d' && (type.data[3]|32)=='d' && (type.data[4]|32)=='e' && (type.data[5]|32)=='n'))return false;
     int32_t ignored;if(!dom_tab_attribute(node,&ignored)&&!dom_default_focus(node) && !dom_is(node,"dialog") && !dom_editing_host(node))return false;
@@ -77,6 +82,61 @@ bool view_focusable(AsterView *v,AsterNode *node)
 #endif
     uint32_t index=node_index(v,node);
     return index!=UINT32_MAX&&v->nodes[index].has_bounds&&css_computed_keyword(v->nodes[index].style,CSS_VISIBILITY,"visible");
+}
+static AsterNode *delegate_focus_inner(AsterView *v,AsterNode *host,unsigned depth)
+{
+    if(!host || depth>32 || !host->shadow || !host->shadow->delegates_focus || dom_shadow_host(host))return NULL;
+    if(v->focus && view_ancestor(host,v->focus) && view_focusable(v,v->focus))return v->focus;
+    AsterNode *root=host->shadow->root;
+    for(AsterNode *n=root->first;n;){
+        if(n->type==ASTER_NODE_ELEMENT){
+            if(n->shadow && n->shadow->delegates_focus && !dom_shadow_host(n)){
+                AsterNode *inner=delegate_focus_inner(v,n,depth+1);
+                if(inner)return inner;
+            }
+            if(view_focusable(v,n))return n;
+        }
+        if(!dom_details_closed_content(n)){
+            AsterNode *child=dom_flat_first(n);
+            if(child){n=child;continue;}
+        }
+        while(n && n!=root){
+            AsterNode *next=dom_flat_next(n);
+            if(next){n=next;goto next_node;}
+            n=dom_flat_parent(n);
+        }
+        n=NULL;
+    next_node:;
+    }
+    return NULL;
+}
+AsterNode *view_focus_delegate(AsterView *v,AsterNode *node)
+{
+    return delegate_focus_inner(v,node,0);
+}
+void view_focus_fixup(AsterView *v)
+{
+    if(!v || !v->focus || v->owner->closed)return;
+    AsterNode *cur=v->focus;
+    bool keep=!focus_blocked_by_ancestors(v,cur);
+    if(keep){
+#if SVG_ENABLE
+        if(cur->ns==ASTER_NS_SVG)keep=view_svg_focusable(v,cur);
+        else
+#endif
+        {
+            uint32_t idx=node_index(v,cur);
+            if(idx==UINT32_MAX)keep=v->has_windows;
+            else keep=v->nodes[idx].has_bounds && css_computed_keyword(v->nodes[idx].style,CSS_VISIBILITY,"visible");
+        }
+    }
+    if(keep)return;
+    unsigned states=ASTER_STATE_FOCUS|ASTER_STATE_FOCUS_WITHIN|(v->focus_visible?ASTER_STATE_FOCUS_VISIBLE:0);
+    view_composition_forget(v);
+    dom_edit_commit(cur);
+    ++v->focus_serial;
+    view_state_assign(v,&v->focus,NULL,states);
+    view_ime_notify(v);
 }
 AsterStatus view_dialog_focus(void *opaque,AsterNode *dialog)
 {
@@ -101,7 +161,8 @@ AsterStatus view_dialog_focus(void *opaque,AsterNode *dialog)
 }
 AsterNode *view_active(void *opaque)
 {
-    AsterView *v=opaque;return v->focus&&v->focus->document==v->document&&view_ancestor(v->document->root,v->focus)?v->focus:NULL;
+    AsterView *v=opaque;
+    return v->focus && !focus_blocked_by_ancestors(v,v->focus)?v->focus:NULL;
 }
 bool view_has_focus(void *opaque){return ((AsterView *)opaque)->window_focused;}
 static double nearest(double start,double end,double low,double high)
@@ -229,6 +290,10 @@ AsterStatus view_focus(void *opaque,AsterNode *node,bool prevent_scroll,int visi
 {
     AsterView *v=opaque;if(!v||(node&&node->document!=v->document))return ASTER_INVALID;
     AsterStatus status=view_update_for_node(v,node);if(status!=ASTER_OK)return status;
+    if(node && node->shadow && node->shadow->delegates_focus && !dom_shadow_host(node)){
+        AsterNode *delegated=view_focus_delegate(v,node);
+        if(delegated)node=delegated;
+    }
     if(node&&!view_focusable(v,node))return ASTER_OK;
     view_node_assign(&v->focus_start,NULL);
     if(v->focus==node){if(node&&visible>=0&&v->focus_visible!=(visible!=0)){v->focus_visible=visible!=0;view_state_changed(v,node,ASTER_STATE_FOCUS_VISIBLE);}return ASTER_OK;}
@@ -239,6 +304,7 @@ AsterStatus view_focus(void *opaque,AsterNode *node,bool prevent_scroll,int visi
     unsigned states=ASTER_STATE_FOCUS|ASTER_STATE_FOCUS_WITHIN;
     uint64_t serial=++v->focus_serial;view_state_assign(v,&v->space_target,NULL,ASTER_STATE_ACTIVE);
     view_state_assign(v,&v->focus,NULL,states|(v->focus_visible?ASTER_STATE_FOCUS_VISIBLE:0));
+    v->composition_suppressed=false;
     if(old)status=view_composition_finish(v);
     if(status==ASTER_OK&&old&&v->focus_serial==serial)status=view_editor_commit(v,old);
     if(status==ASTER_OK&&old&&v->focus_serial==serial)status=focus_event(v,old,node,"blur",false);

@@ -4,7 +4,7 @@
 
 static bool within(const AsterNode *root,const AsterNode *node)
 {
-    for(;node;node=node->parent)if(node==root)return true;
+    for(;node;node=node->parent?node->parent:dom_shadow_host(node))if(node==root)return true;
     return false;
 }
 bool dom_dialog_open(AsterNode *node)
@@ -86,10 +86,10 @@ void dom_dialog_detach(AsterNode *root)
     }
 }
 
-static AsterStatus toggle_before(AsterNode *node,bool opening,bool *cancelled)
+static AsterStatus toggle_before(AsterNode *node,bool opening,AsterNode *source,bool *cancelled)
 {
     AsterDocument *doc=node->document;
-    DomUIEvent event={.kind=DOM_UI_TOGGLE,.cancelable=opening,
+    DomUIEvent event={.kind=DOM_UI_TOGGLE,.related=source,.cancelable=opening,
                       .old_url=opening?(AsterStringView){"closed",6}:(AsterStringView){"open",4},
                       .new_url=opening?"open":"closed"};
     return doc->script_ui_event?doc->script_ui_event(doc->script,node,"beforetoggle",&event,cancelled):ASTER_OK;
@@ -102,7 +102,7 @@ AsterStatus dom_dialog_show(AsterNode *node,bool modal)
     if(dom_dialog_open(node))return modal==dialog->modal?ASTER_OK:ASTER_BUSY;
     if(modal && (!within(doc->root,node) || (!doc->view && !doc->script)))return ASTER_BUSY;
     bool cancelled=false;
-    AsterStatus status=toggle_before(node,true,&cancelled);
+    AsterStatus status=toggle_before(node,true,NULL,&cancelled);
     if(status!=ASTER_OK || cancelled || dom_dialog_open(node) ||
        (modal && (node->document!=doc || !within(doc->root,node))))return status;
     doc=node->document;
@@ -143,7 +143,7 @@ static AsterStatus close_dialog(AsterNode *node,const AsterStringView *result,bo
         if(cancelled){doc->history_activation=false;if(veto)*veto=true;}
         if(status!=ASTER_OK || cancelled || watcher!=dialog->watcher || !dom_dialog_open(node))return status;
     }
-    AsterStatus status=toggle_before(node,false,NULL);
+    AsterStatus status=toggle_before(node,false,NULL,NULL);
     if(status!=ASTER_OK || !dom_dialog_open(node))return status;
     doc=node->document;
     DomDialog *dialog=(DomDialog *)node;
@@ -166,39 +166,41 @@ AsterStatus dom_dialog_close(AsterNode *node,const AsterStringView *result,bool 
 
 AsterStatus dom_dialog_escape(AsterDocument *doc,bool *processed)
 {
+    AsterStatus status=ASTER_OK;
     DomDialog *first=doc->dialogs;
     while(first && !first->group)first=first->older;
-    if(!first)return ASTER_OK;
-    uint64_t group=first->group;
-    size_t count=0;
-    for(DomDialog *d=first;d;d=d->older){
-        if(!d->group)continue;
-        if(d->group!=group)break;
-        ++count;
+    if(first){
+        uint64_t group=first->group;
+        size_t count=0;
+        for(DomDialog *d=first;d;d=d->older){
+            if(!d->group)continue;
+            if(d->group!=group)break;
+            ++count;
+        }
+        /* JS can remove, reopen or adopt a dialog from its cancel handler. */
+        typedef struct { AsterNode *node; uint64_t watcher; } Pending;
+        Pending local[4],*pending=local;
+        if(count>4){
+            if(count>SIZE_MAX/sizeof(*pending))return ASTER_LIMIT;
+            pending=aster_allocate(doc->owner,count*sizeof(*pending));
+            if(!pending)return ASTER_NOMEM;
+        }
+        size_t kept=0;
+        for(DomDialog *d=first;d && kept<count;d=d->older)if(d->group==group){
+            status=aster_node_retain(&d->node);if(status!=ASTER_OK)break;
+            pending[kept++]=(Pending){&d->node,d->watcher};
+        }
+        bool veto=false;
+        for(size_t i=0;i<kept && !veto && status==ASTER_OK;++i){
+            DomDialog *d=(DomDialog *)pending[i].node;
+            if(d->watcher!=pending[i].watcher || d->node.document!=doc || !strcmp(dom_dialog_closed_by(&d->node),"none"))continue;
+            *processed=true;
+            status=close_dialog(&d->node,NULL,true,true,&veto);
+        }
+        for(size_t i=0;i<kept;++i)aster_node_release(pending[i].node);
+        if(pending!=local)aster_free(doc->owner,pending);
+        if(doc->allowed_close_groups>1)--doc->allowed_close_groups;
     }
-    /* JS can remove, reopen or adopt a dialog from its cancel handler. */
-    typedef struct { AsterNode *node; uint64_t watcher; } Pending;
-    Pending local[4],*pending=local;
-    if(count>4){
-        if(count>SIZE_MAX/sizeof(*pending))return ASTER_LIMIT;
-        pending=aster_allocate(doc->owner,count*sizeof(*pending));
-        if(!pending)return ASTER_NOMEM;
-    }
-    size_t kept=0;AsterStatus status=ASTER_OK;
-    for(DomDialog *d=first;d && kept<count;d=d->older)if(d->group==group){
-        status=aster_node_retain(&d->node);if(status!=ASTER_OK)break;
-        pending[kept++]=(Pending){&d->node,d->watcher};
-    }
-    bool veto=false;
-    for(size_t i=0;i<kept && !veto && status==ASTER_OK;++i){
-        DomDialog *d=(DomDialog *)pending[i].node;
-        if(d->watcher!=pending[i].watcher || d->node.document!=doc || !strcmp(dom_dialog_closed_by(&d->node),"none"))continue;
-        *processed=true;
-        status=close_dialog(&d->node,NULL,true,true,&veto);
-    }
-    for(size_t i=0;i<kept;++i)aster_node_release(pending[i].node);
-    if(pending!=local)aster_free(doc->owner,pending);
-    if(doc->allowed_close_groups>1)--doc->allowed_close_groups;
     if(status==ASTER_OK && !*processed && doc->popovers){
         for(DomPopover *p=doc->popovers;p;p=p->older){
             if(p->state==DOM_POPOVER_AUTO){
@@ -252,23 +254,31 @@ static bool flat_within(const AsterNode *ancestor,const AsterNode *node)
     for(AsterNode *p=(AsterNode *)node;p;p=dom_flat_parent(p))if(p==ancestor)return true;
     return false;
 }
-AsterStatus dom_popover_show(AsterNode *node)
+static bool popover_ancestor_of(const DomPopover *candidate,const AsterNode *node,const AsterNode *source)
+{
+    if(flat_within(candidate->node,node))return true;
+    if(source && flat_within(candidate->node,source))return true;
+    return false;
+}
+AsterStatus dom_popover_show_source(AsterNode *node,AsterNode *source)
 {
     DomPopoverState state=dom_popover_state(node);
     if(state==DOM_POPOVER_NONE)return ASTER_INVALID;
     AsterDocument *doc=node->document;
     if(node->popover_open)return ASTER_OK;
     if(!within(doc->root,node) || dom_modal(node))return ASTER_BUSY;
+    if(source && (source->document!=doc || !within(doc->root,source)))source=NULL;
     bool cancelled=false;
-    AsterStatus status=toggle_before(node,true,&cancelled);
+    AsterStatus status=toggle_before(node,true,source,&cancelled);
     if(status!=ASTER_OK || cancelled || node->popover_open)return status;
     state=dom_popover_state(node);
     if(state==DOM_POPOVER_NONE || node->document!=doc || !within(doc->root,node) || dom_modal(node))return ASTER_OK;
+    if(source && (source->document!=doc || !within(doc->root,source)))source=NULL;
     if(state==DOM_POPOVER_AUTO){
         for(;;){
             DomPopover *target=NULL;
             for(DomPopover *p=doc->popovers;p;p=p->older){
-                if(p->state==DOM_POPOVER_AUTO && !flat_within(p->node,node)){target=p;break;}
+                if(p->state==DOM_POPOVER_AUTO && !popover_ancestor_of(p,node,source)){target=p;break;}
             }
             if(!target)break;
             status=dom_popover_hide(target->node,true);
@@ -279,7 +289,7 @@ AsterStatus dom_popover_show(AsterNode *node)
         return ASTER_OK;
     DomPopover *entry=aster_allocate(doc->owner,sizeof(*entry));
     if(!entry)return ASTER_NOMEM;
-    *entry=(DomPopover){.older=doc->popovers,.node=node,.state=dom_popover_state(node)};
+    *entry=(DomPopover){.older=doc->popovers,.node=node,.invoker=source,.state=dom_popover_state(node)};
     if(doc->popovers)doc->popovers->newer=entry;
     doc->popovers=entry;
     node->popover_open=true;
@@ -287,6 +297,8 @@ AsterStatus dom_popover_show(AsterNode *node)
     if(doc->toggle_or_close_task)status=doc->toggle_or_close_task(node,false,true);
     return status;
 }
+AsterStatus dom_popover_show(AsterNode *node)
+{ return dom_popover_show_source(node,NULL); }
 AsterStatus dom_popover_hide(AsterNode *node,bool fire_events)
 {
     if(!node)return ASTER_INVALID;
@@ -306,7 +318,7 @@ AsterStatus dom_popover_hide(AsterNode *node,bool fire_events)
         }
     }
     if(fire_events){
-        AsterStatus status=toggle_before(node,false,NULL);
+        AsterStatus status=toggle_before(node,false,NULL,NULL);
         if(status!=ASTER_OK || !node->popover_open)return status;
         doc=node->document;
         entry=find_popover(doc,node);
@@ -316,13 +328,61 @@ AsterStatus dom_popover_hide(AsterNode *node,bool fire_events)
     if(fire_events && doc->toggle_or_close_task)return doc->toggle_or_close_task(node,false,false);
     return ASTER_OK;
 }
-AsterStatus dom_popover_toggle(AsterNode *node,int force,bool *out_open)
+AsterStatus dom_popover_toggle_source(AsterNode *node,int force,AsterNode *source,bool *out_open)
 {
     if(dom_popover_state(node)==DOM_POPOVER_NONE)return ASTER_INVALID;
     bool show=force<0?!node->popover_open:(force>0);
-    AsterStatus status=show?dom_popover_show(node):dom_popover_hide(node,true);
+    AsterStatus status=show?dom_popover_show_source(node,source):dom_popover_hide(node,true);
     if(status==ASTER_OK && out_open)*out_open=node->popover_open;
     return status;
+}
+AsterStatus dom_popover_toggle(AsterNode *node,int force,bool *out_open)
+{ return dom_popover_toggle_source(node,force,NULL,out_open); }
+AsterNode *dom_popover_target_get(AsterNode *invoker,bool resolve_attr)
+{
+    if(!invoker || invoker->type!=ASTER_NODE_ELEMENT)return NULL;
+    AsterDocument *doc=invoker->document;
+    for(DomPopoverTarget *e=doc->popover_targets;e;e=e->next){
+        if(e->invoker==invoker)return e->target;
+    }
+    if(!resolve_attr)return NULL;
+    AsterStringView id=aster_node_attribute(invoker,"popovertarget",NULL);
+    if(!id.length)return NULL;
+    AsterNode *scope=dom_tree_root(invoker,false);
+    for(AsterNode *n=scope;n;n=dom_subtree_next(n,scope)){
+        if(n->type!=ASTER_NODE_ELEMENT)continue;
+        AsterStringView nid=aster_node_attribute(n,"id",NULL);
+        if(nid.length==id.length && !memcmp(nid.data,id.data,id.length))return n;
+    }
+    return NULL;
+}
+AsterStatus dom_popover_target_set(AsterNode *invoker,AsterNode *target)
+{
+    if(!invoker || invoker->type!=ASTER_NODE_ELEMENT)return ASTER_INVALID;
+    AsterDocument *doc=invoker->document;
+    DomPopoverTarget **slot=&doc->popover_targets;
+    while(*slot && (*slot)->invoker!=invoker)slot=&(*slot)->next;
+    if(!target){
+        if(*slot){DomPopoverTarget *old=*slot;*slot=old->next;aster_free(doc->owner,old);}
+        return ASTER_OK;
+    }
+    if(target->document!=doc)return ASTER_INVALID;
+    if(*slot){(*slot)->target=target;return ASTER_OK;}
+    DomPopoverTarget *entry=aster_allocate(doc->owner,sizeof(*entry));
+    if(!entry)return ASTER_NOMEM;
+    *entry=(DomPopoverTarget){.next=doc->popover_targets,.invoker=invoker,.target=target};
+    doc->popover_targets=entry;
+    return ASTER_OK;
+}
+void dom_popover_target_forget(AsterNode *node)
+{
+    if(!node || !node->document->popover_targets)return;
+    AsterDocument *doc=node->document;
+    for(DomPopoverTarget **slot=&doc->popover_targets;*slot;){
+        DomPopoverTarget *e=*slot;
+        if(e->invoker==node || e->target==node){*slot=e->next;aster_free(doc->owner,e);}
+        else slot=&e->next;
+    }
 }
 void dom_popover_sync(AsterNode *node)
 {
@@ -338,19 +398,41 @@ void dom_popover_detach(AsterNode *root)
     for(DomPopover *p=doc->popovers,*next;p;p=next){
         next=p->older;
         if(within(root,p->node))unlink_popover(doc,p);
+        else if(p->invoker && within(root,p->invoker))p->invoker=NULL;
     }
 }
 AsterStatus dom_popover_light_dismiss(AsterDocument *doc,const AsterNode *hit)
 {
     if(!doc || !doc->popovers)return ASTER_OK;
+    /* Find the topmost open auto popover containing hit (following invoker links
+     * for nested portal popovers). Close everything newer than that ancestor. */
+    DomPopover *keep=NULL;
+    if(hit){
+        for(DomPopover *p=doc->popovers;p;p=p->older){
+            if(p->state==DOM_POPOVER_AUTO && flat_within(p->node,hit)){keep=p;break;}
+        }
+    }
     for(;;){
         DomPopover *target=NULL;
         for(DomPopover *p=doc->popovers;p;p=p->older){
-            if(p->state==DOM_POPOVER_AUTO && (!hit || !flat_within(p->node,hit))){target=p;break;}
+            if(p==keep)break;
+            if(p->state==DOM_POPOVER_AUTO){
+                /* Keep ancestor popovers that contain keep's invoker chain. */
+                bool protected=false;
+                for(const DomPopover *c=keep;c && c->invoker;){
+                    if(flat_within(p->node,c->invoker)){protected=true;break;}
+                    DomPopover *owner=NULL;
+                    for(DomPopover *q=c->older;q;q=q->older)
+                        if(flat_within(q->node,c->invoker)){owner=q;break;}
+                    c=owner;
+                }
+                if(!protected){target=p;break;}
+            }
         }
         if(!target)break;
         AsterStatus st=dom_popover_hide(target->node,true);
         if(st!=ASTER_OK)return st;
+        if(keep && !find_popover(doc,keep->node))keep=NULL;
     }
     return ASTER_OK;
 }

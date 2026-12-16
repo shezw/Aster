@@ -151,7 +151,14 @@ static JSValue control_impl(JSContext *ctx,JSValueConst self,int argc,JSValueCon
     if(op==19)return JS_NewBool(ctx,dom_control_disabled(n));
     if(op==20)return JS_UNDEFINED;
     if(op==21)return script_wrap(s,dom_label_control(n));
-    if(op==22){AsterNode *r=n;while(r->parent)r=r->parent;return JS_NewBool(ctx,r==n->document->root);}
+    if(op==22){return JS_NewBool(ctx,dom_tree_root(n,true)==n->document->root);}
+    if(op==40){return script_wrap(s,dom_popover_target_get(n,true));}
+    if(op==41){
+        AsterNode *target=argc>3 && !JS_IsNull(argv[3]) && !JS_IsUndefined(argv[3]) ? script_node(ctx,argv[3]) : NULL;
+        if(argc>3 && !JS_IsNull(argv[3]) && !JS_IsUndefined(argv[3]) && !target)return JS_EXCEPTION;
+        if(target && target->type!=ASTER_NODE_ELEMENT)return JS_ThrowTypeError(ctx,"Expected an Element or null");
+        return script_status(ctx,dom_popover_target_set(n,target));
+    }
     if(op==23)return JS_NewString(ctx,dom_button_type(n));
     if(op==24)return script_status(ctx,n->document->view_focus?n->document->view_focus(n->document->view,n,false,-1):ASTER_OK);
     if(op==39)return script_status(ctx,dom_picker_if_applicable(n,s->document));

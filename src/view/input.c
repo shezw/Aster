@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-16
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "../dom/editor_commands.h"
+#include "../dom/live_range.h"
 #include "control.h"
 #include "document_selection.h"
 #include "ui.h"
@@ -14,13 +15,16 @@ struct ViewPointer {
     uint64_t id;
     int32_t dom_id;
     AsterPointerType type;
-    AsterNode *hover,*down,*capture,*pending,*range,*media_drag,*outside_dialog;
+    AsterNode *hover,*down,*aux_down,*capture,*pending,*range,*media_drag,*outside_dialog;
     ViewPan pan;
     bool scrollbar;
     int spin_hover;
     double thumb_grab;
     float reported_x,reported_y,reported_pressure;
     uint32_t buttons,selection_anchor;
+    int32_t aux_button,last_down_button,click_count;
+    uint64_t last_down_ns;
+    float last_down_x,last_down_y;
     bool selecting,select_blocked,document_selecting;
     bool primary,suppress_mouse;
 };
@@ -84,7 +88,7 @@ static void release_pointer(AsterView *v,ViewPointer *p)
     view_pan_finish(v,&p->pan,false);view_node_assign(&p->outside_dialog,NULL);
     dom_edit_commit(p->range);view_node_assign(&p->range,NULL);
     if(p->media_drag){view_media_control_drag_end(v,p->media_drag);view_node_assign(&p->media_drag,NULL);}
-    view_node_assign(&p->hover,NULL);view_node_assign(&p->down,NULL);view_node_assign(&p->capture,NULL);view_node_assign(&p->pending,NULL);aster_free(v->owner,p);
+    view_node_assign(&p->hover,NULL);view_node_assign(&p->down,NULL);view_node_assign(&p->aux_down,NULL);view_node_assign(&p->capture,NULL);view_node_assign(&p->pending,NULL);aster_free(v->owner,p);
 }
 void view_input_forget_scroll_events(AsterView *v)
 {
@@ -124,7 +128,7 @@ void view_input_clear_hover(AsterView *v)
 void view_input_clear(AsterView *v)
 {
     view_spin_stop(v);
-    view_select_detach(v,NULL);view_media_detach(v,NULL);view_composition_forget(v);dom_edit_commit(v->focus);
+    view_select_detach(v,NULL);view_media_detach(v,NULL);view_composition_forget(v);v->composition_suppressed=false;dom_edit_commit(v->focus);
     while(v->pointers){ViewPointer *p=v->pointers;v->pointers=p->next;release_pointer(v,p);}
     view_node_assign(&v->focus,NULL);view_node_assign(&v->space_target,NULL);view_node_assign(&v->focus_start,NULL);
     view_ime_notify(v);
@@ -133,7 +137,7 @@ void view_input_detach(AsterView *v,AsterNode *root)
 {
     if(v->spin_node && view_ancestor(root,v->spin_node))view_spin_stop(v);
     view_select_detach(v,root);view_media_detach(v,root);unsigned state_mask=0;
-    if(v->focus&&view_ancestor(root,v->focus)){view_composition_forget(v);dom_edit_commit(v->focus);view_node_assign(&v->focus,NULL);++v->focus_serial;state_mask|=ASTER_STATE_FOCUS_WITHIN;}
+    if(v->focus&&view_ancestor(root,v->focus)){view_composition_forget(v);v->composition_suppressed=false;dom_edit_commit(v->focus);view_node_assign(&v->focus,NULL);++v->focus_serial;state_mask|=ASTER_STATE_FOCUS_WITHIN;}
     if(v->focus_start&&view_ancestor(root,v->focus_start))view_node_assign(&v->focus_start,NULL);
     if(v->space_target&&view_ancestor(root,v->space_target)){view_node_assign(&v->space_target,NULL);state_mask|=ASTER_STATE_ACTIVE;}
     for(ViewPointer *p=v->pointers;p;p=p->next){
@@ -142,6 +146,7 @@ void view_input_detach(AsterView *v,AsterNode *root)
         if(p->media_drag&&view_ancestor(root,p->media_drag)){view_media_control_drag_end(v,p->media_drag);view_node_assign(&p->media_drag,NULL);}
         if(p->hover&&view_ancestor(root,p->hover)){view_node_assign(&p->hover,NULL);state_mask|=ASTER_STATE_HOVER;}
         if(p->down&&view_ancestor(root,p->down)){view_node_assign(&p->down,NULL);p->selecting=false;p->document_selecting=false;state_mask|=ASTER_STATE_ACTIVE;}
+        if(p->aux_down&&view_ancestor(root,p->aux_down)){view_node_assign(&p->aux_down,NULL);p->aux_button=-1;}
         if(p->pending&&view_ancestor(root,p->pending))view_node_assign(&p->pending,NULL);
         if(p->capture&&view_ancestor(root,p->capture))view_node_assign(&p->capture,v->document->root);
     }
@@ -157,7 +162,7 @@ AsterStatus view_ui_event(AsterView *v,AsterNode *node,const char *type,const Do
     if(cancelled)*cancelled=false;if(v->owner->closed)return ASTER_CLOSED;
     if(!v->document->script_ui_event){
         if(!node||strcmp(type,"click"))return ASTER_OK;
-        for(AsterNode *p=node;p;p=p->parent)if(dom_activation_kind(p)){
+        for(AsterNode *p=node;p;p=dom_flat_parent(p))if(dom_activation_kind(p)){
             if(dom_is(p,"label")){AsterNode *control=dom_label_control(p);if(control){AsterStatus status=view_focus(v,control,false,-1);if(status!=ASTER_OK)return status;}}
             break;
         }
@@ -210,7 +215,8 @@ static AsterStatus emit(AsterView *v,ViewPointer *p,AsterNode *node,AsterNode *r
             double sx=0,sy=0;if(v->count)view_scroll_offset(v,0,&sx,&sy);
             e.page_x=input->x+sx;e.page_y=input->y+sy;e.resolve_offset=event_offset;
         }
-        if(!strcmp(type,"mousedown")||!strcmp(type,"mouseup")||!strcmp(type,"click")||!strcmp(type,"auxclick"))e.detail=p?1:0;
+        if(!strcmp(type,"mousedown")||!strcmp(type,"mouseup")||!strcmp(type,"click")||!strcmp(type,"auxclick")||!strcmp(type,"dblclick"))
+            e.detail=p?(p->click_count>0?p->click_count:1):0;
     }
     return view_ui_event(v,node,type,&e,cancelled);
 }
@@ -259,14 +265,14 @@ static AsterStatus boundary(AsterView *v,ViewPointer *p,AsterNode *node,const As
     }
     if(p->hover==node)return ASTER_OK;
     AsterNode *old[258],*next[258];size_t a=0,b=0;AsterStatus status=ASTER_OK;
-    for(AsterNode *n=p->hover;n&&n->type==ASTER_NODE_ELEMENT;n=n->parent){if(a==258){status=ASTER_LIMIT;break;}(void)aster_node_retain(n);old[a++]=n;}
-    for(AsterNode *n=node;n&&n->type==ASTER_NODE_ELEMENT;n=n->parent){if(b==258){status=ASTER_LIMIT;break;}(void)aster_node_retain(n);next[b++]=n;}
+    for(AsterNode *n=p->hover;n;n=n->parent?n->parent:dom_shadow_host(n)){if(n->type!=ASTER_NODE_ELEMENT)continue;if(a==258){status=ASTER_LIMIT;break;}(void)aster_node_retain(n);old[a++]=n;}
+    for(AsterNode *n=node;n;n=n->parent?n->parent:dom_shadow_host(n)){if(n->type!=ASTER_NODE_ELEMENT)continue;if(b==258){status=ASTER_LIMIT;break;}(void)aster_node_retain(n);next[b++]=n;}
     if(status==ASTER_OK){view_state_assign(v,&p->hover,node,ASTER_STATE_HOVER);status=boundary_kind(v,p,old,a,next,b,e,false);}
     if(status==ASTER_OK&&p->primary)status=boundary_kind(v,p,old,a,next,b,e,true);
     for(size_t i=0;i<a;++i)aster_node_release(old[i]);for(size_t i=0;i<b;++i)aster_node_release(next[i]);return status;
 }
 static AsterNode *common(AsterNode *a,AsterNode *b)
-{ for(AsterNode *n=a;n;n=n->parent)if(view_ancestor(n,b))return n;return NULL; }
+{ for(AsterNode *n=a;n;n=n->parent?n->parent:dom_shadow_host(n))if(view_ancestor(n,b))return n;return NULL; }
 void view_hit_geometry_changed(AsterView *v)
 {
     ++v->document->intersection_generation;
@@ -293,7 +299,7 @@ AsterStatus view_refresh_hover(AsterView *v,bool *changed)
     return boundary(v,p,target,&event);
 }
 static bool disabled_target(AsterNode *node)
-{ for(;node;node=node->parent)if(view_disabled(node))return true;return false; }
+{ for(;node;node=dom_flat_parent(node))if(view_disabled(node))return true;return false; }
 static AsterStatus begin_pan(AsterView *v,ViewPointer *p,AsterNode *target,AsterNode *container,const AsterInput *e)
 {
     p->pan.claimed=true;
@@ -392,7 +398,7 @@ static AsterStatus pointer(AsterView *v,const AsterInput *e)
         if(count>=33||v->next_pointer==INT32_MAX)return ASTER_LIMIT;
         p=aster_allocate(v->owner,sizeof(*p));if(!p)return ASTER_NOMEM;
         *p=(ViewPointer){.next=v->pointers,.id=e->pointer_id,.dom_id=e->pointer_type==ASTER_POINTER_MOUSE?1:v->next_pointer++,
-            .type=e->pointer_type,.primary=e->pointer_type==ASTER_POINTER_MOUSE||!touch};v->pointers=p;
+            .type=e->pointer_type,.aux_button=-1,.last_down_button=-1,.primary=e->pointer_type==ASTER_POINTER_MOUSE||!touch};v->pointers=p;
     }
     if(e->type==ASTER_POINTER_ENTER_VIEW || e->type==ASTER_POINTER_LEAVE_VIEW){
         bool inside=e->type==ASTER_POINTER_ENTER_VIEW;
@@ -459,7 +465,17 @@ static AsterStatus pointer(AsterView *v,const AsterInput *e)
     status=boundary(v,p,target,e);if(status!=ASTER_OK)goto done;
     if(e->type==ASTER_POINTER_DOWN){
         v->keyboard_focus=false;view_select_dismiss(v,target);p->select_blocked=false;
+        if(!previous_buttons){
+            uint64_t ts=e->timestamp_ns?e->timestamp_ns:aster_now_ns(v->owner);
+            const uint64_t dbl_ns=UINT64_C(500000000);
+            if(p->click_count>0 && p->last_down_button==e->button && ts>=p->last_down_ns &&
+               (ts-p->last_down_ns)<=dbl_ns && fabsf(e->x-p->last_down_x)<=4.0f && fabsf(e->y-p->last_down_y)<=4.0f){
+                if(p->click_count<INT32_MAX)++p->click_count;
+            }else p->click_count=1;
+            p->last_down_ns=ts;p->last_down_x=e->x;p->last_down_y=e->y;p->last_down_button=e->button;
+        }
         if(e->button==0){view_state_assign(v,&p->down,target,ASTER_STATE_ACTIVE);}
+        else if(e->button>0){view_node_assign(&p->aux_down,target);p->aux_button=e->button;}
         if(p->type==ASTER_POINTER_TOUCH&&!previous_buttons)view_node_assign(&p->pending,target);
         bool cancelled=false;
         if(target)status=emit(v,p,target,NULL,e,previous_buttons?"pointermove":"pointerdown",DOM_UI_POINTER,true,true,&cancelled);
@@ -467,7 +483,16 @@ static AsterStatus pointer(AsterView *v,const AsterInput *e)
         if(status==ASTER_OK&&target&&p->primary&&!p->suppress_mouse&&!disabled_target(target)){
             cancelled=false;status=emit(v,p,target,NULL,e,"mousedown",DOM_UI_MOUSE,true,true,&cancelled);
             if(status==ASTER_OK&&!cancelled&&e->button==0){
-                status=aster_view_update(v);AsterNode *focus=target;while(focus&&!view_focusable(v,focus))focus=focus->parent;
+                status=aster_view_update(v);
+                AsterNode *focus=target;
+                while(focus){
+                    if(focus->shadow && focus->shadow->delegates_focus && !dom_shadow_host(focus)){
+                        AsterNode *delegated=view_focus_delegate(v,focus);
+                        if(delegated){focus=delegated;break;}
+                    }
+                    if(view_focusable(v,focus))break;
+                    focus=dom_flat_parent(focus);
+                }
                 if(status==ASTER_OK)status=view_focus(v,focus,true,-1);
                 if(status==ASTER_OK&&focus==target&&v->focus==target&&dom_edit_text_field(target)){
                     int spin=p->type==ASTER_POINTER_MOUSE && !previous_buttons?view_spin_hit(v,target,e->x,e->y):0;
@@ -479,8 +504,13 @@ static AsterStatus pointer(AsterView *v,const AsterInput *e)
                         status=view_editor_point(v,target,e,(e->modifiers&ASTER_MOD_SHIFT)!=0,&p->selection_anchor);
                     }
                 }else if(status==ASTER_OK && p->type==ASTER_POINTER_MOUSE && !p->capture &&
-                         !v->owner->config.disable_page_text_selection){
+                         (!v->owner->config.disable_page_text_selection || dom_content_editable(target))){
                     status=view_selection_pointer(v,target,e,(e->modifiers&ASTER_MOD_SHIFT)!=0,&p->document_selecting);
+                    if(status==ASTER_OK && focus && view_contenteditable_usable(v,focus) &&
+                       (!v->document->selection || !view_ancestor(focus,v->document->selection->start.node))){
+                        DomPoint end_pt={focus,dom_point_length(focus)};
+                        status=dom_selection_points(v->document,end_pt,end_pt);
+                    }
                 }
             }
         }
@@ -508,8 +538,8 @@ static AsterStatus pointer(AsterView *v,const AsterInput *e)
     }else{
         if(e->type==ASTER_POINTER_UP && e->button==0 && p->document_selecting)status=view_selection_pointer(v,target,e,true,&p->document_selecting);
         p->document_selecting=false;p->selecting=false;
-        bool cancel=e->type==ASTER_POINTER_CANCEL;AsterNode *down=p->down,*captured=p->capture;
-        if(down)(void)aster_node_retain(down);if(captured)(void)aster_node_retain(captured);
+        bool cancel=e->type==ASTER_POINTER_CANCEL;AsterNode *down=p->down,*aux_down=p->aux_down,*captured=p->capture;
+        if(down)(void)aster_node_retain(down);if(aux_down)(void)aster_node_retain(aux_down);if(captured)(void)aster_node_retain(captured);
         if(status==ASTER_OK && target)status=emit(v,p,target,NULL,e,cancel?"pointercancel":p->buttons?"pointermove":"pointerup",DOM_UI_POINTER,true,!cancel,NULL);
         if(status==ASTER_OK&&!cancel&&target&&p->primary&&!p->suppress_mouse&&!disabled_target(target))status=emit(v,p,target,NULL,e,"mouseup",DOM_UI_MOUSE,true,true,NULL);
         if((cancel || e->button==0) && p->type==ASTER_POINTER_MOUSE && v->spin_node){
@@ -537,6 +567,10 @@ static AsterStatus pointer(AsterView *v,const AsterInput *e)
             if(p->buttons&1)view_state_assign(v,&p->down,NULL,ASTER_STATE_ACTIVE);
             else view_node_assign(&p->down,NULL);
         }
+        if(cancel || (e->button>0 && e->button==p->aux_button)){
+            view_node_assign(&p->aux_down,NULL);
+            p->aux_button=-1;
+        }
         AsterNode *click=captured?captured:common(down,target);
         if(status==ASTER_OK&&!cancel&&e->button==0&&down&&click&&click->document==v->document&&view_ancestor(v->document->root,click)&&!disabled_target(click))
         {
@@ -548,38 +582,47 @@ static AsterStatus pointer(AsterView *v,const AsterInput *e)
             if(status==ASTER_OK&&!cancelled&&!p->select_blocked&&(was_open||view_select_popup_target(v)!=click)&&(p->primary||view_select_list(click)))status=view_select_click(v,click,e);
             if(status==ASTER_OK&&!cancelled&&!had_media_drag&&p->primary&&(view_media_audio(click)||view_media_video_controls(click)))status=view_media_control_click(v,click,e);
             if(status==ASTER_OK&&!cancelled){
-                AsterNode *invoker=NULL;
-                for(AsterNode *c=click;c;c=c->parent){
+                AsterNode *invoker=NULL,*ptarget=NULL;
+                for(AsterNode *c=click;c;c=dom_flat_parent(c)){
                     if(dom_is(c,"button") || (dom_is(c,"input") && dom_input_type(c)>=DOM_INPUT_SUBMIT && dom_input_type(c)<=DOM_INPUT_BUTTON)){
-                        if(aster_node_attribute(c,"popovertarget",NULL).length){invoker=c;break;}
+                        ptarget=dom_popover_target_get(c,true);
+                        if(ptarget){invoker=c;break;}
                     }
                 }
                 if(invoker){
-                    AsterStringView id=aster_node_attribute(invoker,"popovertarget",NULL);
-                    AsterNode *scope=dom_tree_root(invoker,false),*ptarget=NULL;
-                    for(AsterNode *n=scope;n;n=dom_subtree_next(n,scope)){
-                        AsterStringView nid=aster_node_attribute(n,"id",NULL);
-                        if(nid.length==id.length && !memcmp(nid.data,id.data,id.length)){ptarget=n;break;}
-                    }
-                    if(ptarget && dom_popover_state(ptarget)!=DOM_POPOVER_NONE){
+                    if(dom_popover_state(ptarget)!=DOM_POPOVER_NONE){
                         AsterStringView act=aster_node_attribute(invoker,"popovertargetaction",NULL);
                         int force=-1;
                         if(act.length==4 && !memcmp(act.data,"show",4))force=1;
                         else if(act.length==4 && !memcmp(act.data,"hide",4))force=0;
-                        status=dom_popover_toggle(ptarget,force,NULL);
+                        status=dom_popover_toggle_source(ptarget,force,invoker,NULL);
                     }
                 }else if(v->document->popovers){
                     status=dom_popover_light_dismiss(v->document,click);
                 }
             }
+            if(status==ASTER_OK&&p->primary&&p->click_count>=2&&(p->click_count%2)==0&&
+               click->document==v->document&&view_ancestor(v->document->root,click)&&!disabled_target(click)){
+                status=emit(v,p,click,NULL,e,"dblclick",DOM_UI_MOUSE,true,true,NULL);
+            }
             aster_node_release(click);
+        }
+        if(status==ASTER_OK&&!cancel&&e->button>0&&aux_down){
+            AsterNode *aux_click=captured?captured:common(aux_down,target);
+            if(aux_click&&aux_click->document==v->document&&view_ancestor(v->document->root,aux_click)&&!disabled_target(aux_click)){
+                (void)aster_node_retain(aux_click);
+                status=emit(v,p,aux_click,NULL,e,"auxclick",DOM_UI_POINTER,true,true,NULL);
+                if(status==ASTER_OK&&e->button==2&&aux_click->document==v->document&&view_ancestor(v->document->root,aux_click)&&!disabled_target(aux_click))
+                    status=emit(v,p,aux_click,NULL,e,"contextmenu",DOM_UI_POINTER,true,true,NULL);
+                aster_node_release(aux_click);
+            }
         }
         AsterNode *outside=p->outside_dialog;
         if(status==ASTER_OK && !cancel && e->button==0 && outside && outside==outside_dialog(v,target,e))
             status=dom_dialog_close(outside,NULL,true);
         view_node_assign(&p->outside_dialog,NULL);
         bool had_capture=captured!=NULL;
-        aster_node_release(down);aster_node_release(captured);
+        aster_node_release(down);aster_node_release(aux_down);aster_node_release(captured);
         if(cancel||!p->buttons)p->suppress_mouse=false;
         if(p->type==ASTER_POINTER_MOUSE&&!p->buttons&&status==ASTER_OK){
             if(had_capture){
@@ -712,15 +755,16 @@ static AsterStatus keyboard(AsterView *v,const AsterInput *e)
         else if(view_value_field(node) && (!strcmp(e->key,"Enter") || !strcmp(e->key," ") || is_select ||
                 ((e->modifiers&ASTER_MOD_ALT) && !strcmp(e->key,"ArrowDown"))))
             status=view_field_open(v,node,e);
-        else if(view_editor_usable(v,node,false)){
-            bool vertical_escape=v->navigation_mode==ASTER_NAV_SPATIAL && is_arrow &&
+        else if(view_editor_usable(v,node,false) || view_contenteditable_usable(v,node)){
+            bool is_ce=view_contenteditable_usable(v,node);
+            bool vertical_escape=!is_ce && v->navigation_mode==ASTER_NAV_SPATIAL && is_arrow &&
                 (sdir==ASTER_FOCUS_DIR_UP || sdir==ASTER_FOCUS_DIR_DOWN) &&
                 !dom_is(node,"textarea") && dom_input_type(node)!=DOM_INPUT_NUMBER &&
                 !view_composition_active(v);
             if(vertical_escape){
                 status=view_focus_spatial(v,sdir,NULL);
             }else{
-                bool enter=!strcmp(e->key,"Enter") && dom_is(node,"input") && !view_composition_active(v);
+                bool enter=!is_ce && !strcmp(e->key,"Enter") && dom_is(node,"input") && !view_composition_active(v);
                 status=view_editor_key(v,node,e);
                 if(status==ASTER_OK && enter && view_editor_usable(v,node,false)){
                     AsterNode *button=dom_form_default_button(node->form_owner);
@@ -821,7 +865,7 @@ AsterStatus view_input(void *opaque,const AsterInput *e)
         const DomUIEvent event={.kind=DOM_UI_FOCUS};status=view_ui_event(v,NULL,v->window_focused?"focus":"blur",&event,NULL);
     }else if(e->type>=ASTER_COMPOSITION_START&&e->type<=ASTER_COMPOSITION_END){
         AsterNode *target=key_target(v);if(target)(void)aster_node_retain(target);
-        if(view_control_supported(target)||view_composition_active(v))status=view_composition_input(v,target,e);
+        if(view_control_supported(target)||view_contenteditable_usable(v,target)||view_composition_active(v))status=view_composition_input(v,target,e);
         else {const char *names[]={"compositionstart","compositionupdate","compositionend"};status=emit(v,NULL,target,NULL,e,names[e->type-ASTER_COMPOSITION_START],DOM_UI_COMPOSITION,true,e->type==ASTER_COMPOSITION_START,NULL);}
         aster_node_release(target);
     }

@@ -134,16 +134,25 @@ typedef struct DomDialog {
 typedef enum { DOM_POPOVER_NONE=0, DOM_POPOVER_AUTO=1, DOM_POPOVER_MANUAL=2, DOM_POPOVER_HINT=3 } DomPopoverState;
 typedef struct DomPopover {
     struct DomPopover *older,*newer;
-    AsterNode *node;
+    AsterNode *node,*invoker;
     DomPopoverState state;
 } DomPopover;
+typedef struct DomPopoverTarget {
+    struct DomPopoverTarget *next;
+    AsterNode *invoker,*target;
+} DomPopoverTarget;
 bool dom_dialog_open(AsterNode *);
 bool dom_modal(const AsterNode *);
 DomPopoverState dom_popover_state(const AsterNode *);
 bool dom_popover_open(const AsterNode *);
 AsterStatus dom_popover_show(AsterNode *);
+AsterStatus dom_popover_show_source(AsterNode *,AsterNode *source);
 AsterStatus dom_popover_hide(AsterNode *,bool fire_events);
 AsterStatus dom_popover_toggle(AsterNode *,int force,bool *out_open);
+AsterStatus dom_popover_toggle_source(AsterNode *,int force,AsterNode *source,bool *out_open);
+AsterNode *dom_popover_target_get(AsterNode *invoker,bool resolve_attr);
+AsterStatus dom_popover_target_set(AsterNode *invoker,AsterNode *target);
+void dom_popover_target_forget(AsterNode *node);
 void dom_popover_sync(AsterNode *);
 void dom_popover_detach(AsterNode *);
 AsterStatus dom_popover_light_dismiss(AsterDocument *,const AsterNode *hit);
@@ -171,6 +180,7 @@ struct AsterDocument {
     uint64_t named_epoch;
     DomDialog *dialogs,*top_modal;
     DomPopover *popovers;
+    DomPopoverTarget *popover_targets;
     AsterNode *fullscreen;
     uint64_t watcher_serial;
     size_t allowed_close_groups;

@@ -447,7 +447,7 @@
     }
     const handlerTypes = ['abort','volumechange','emptied','loadstart','play','pause','waiting','timeupdate','animationstart','animationiteration','animationend','animationcancel','transitionrun','transitionstart','transitionend','transitioncancel','load', 'error', 'click', 'dblclick', 'input', 'change', 'keydown', 'keyup',
         'cancel', 'close', 'beforetoggle', 'toggle', 'reset', 'submit', 'invalid', 'select', 'selectionchange', 'beforeinput', 'copy', 'cut', 'paste', 'pointerdown', 'pointerup', 'pointermove', 'pointercancel', 'pointerover', 'pointerout', 'pointerenter', 'pointerleave', 'gotpointercapture', 'lostpointercapture',
-        'mousedown', 'mouseup', 'mousemove', 'mouseover', 'mouseout', 'mouseenter', 'mouseleave', 'auxclick', 'focus', 'blur', 'focusin', 'focusout',
+        'mousedown', 'mouseup', 'mousemove', 'mouseover', 'mouseout', 'mouseenter', 'mouseleave', 'auxclick', 'contextmenu', 'focus', 'blur', 'focusin', 'focusout',
         'compositionstart', 'compositionupdate', 'compositionend', 'wheel', 'scroll', 'scrollend', 'resize'];
     // Once observed, stay conservative through removals, nested dispatch and GC.
     for (const type of handlerTypes) nativeUIObserved[type] = false;

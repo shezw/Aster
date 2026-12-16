@@ -1,12 +1,20 @@
 /* Aster | A S T E R | 2026-11-16
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "control.h"
+#include "document_selection.h"
 #include "ui.h"
+#include "../dom/editor_commands.h"
+#include "../dom/live_range.h"
 #include <math.h>
 bool view_editor_usable(AsterView *v,AsterNode *n,bool edit)
 {
     if(!n||!dom_edit_text_field(n)||n!=v->focus||n->document!=v->document||!view_ancestor(v->document->root,n)||view_disabled(n))return false;
     bool readonly=false;view_control_attr(n,"readonly",&readonly);return !edit||!readonly;
+}
+bool view_contenteditable_usable(AsterView *v,AsterNode *n)
+{
+    return n && !dom_edit_text_field(n) && dom_content_editable(n) && n==v->focus &&
+           n->document==v->document && view_ancestor(v->document->root,n) && !view_disabled(n);
 }
 static ViewNode *box(AsterView *v,AsterNode *n,uint32_t *index)
 {
@@ -49,15 +57,90 @@ static AsterStatus edit(AsterView *v,AsterNode *n,const AsterInput *e,const char
     if(status==ASTER_OK&&view_editor_usable(v,n,false))status=view_editor_reveal(v,n);
     return status;
 }
+static bool is_word_cp(uint32_t cp)
+{
+    return (cp>='0'&&cp<='9') || (cp>='A'&&cp<='Z') || (cp>='a'&&cp<='z') || cp=='_' || cp>=0x80;
+}
+static uint32_t word_boundary(const char *s,size_t len,uint32_t from,bool forward)
+{
+    uint32_t pos=0;
+    if(forward){
+        bool saw_word=false;
+        for(size_t i=0;i<len;){
+            uint32_t cp=dom_next_codepoint(s,len,&i);
+            uint32_t step=cp>0xffff?2:1;
+            if(pos>=from){
+                if(is_word_cp(cp))saw_word=true;
+                else if(saw_word)return pos;
+            }
+            pos+=step;
+        }
+        return pos;
+    }
+    uint32_t last_word_start=0,cur_word_start=0;
+    bool in_word=false;
+    for(size_t i=0;i<len && pos<from;){
+        uint32_t cp=dom_next_codepoint(s,len,&i);
+        uint32_t step=cp>0xffff?2:1;
+        bool w=is_word_cp(cp);
+        if(w && !in_word){cur_word_start=pos;in_word=true;}
+        else if(!w && in_word){last_word_start=cur_word_start;in_word=false;}
+        pos+=step;
+    }
+    return in_word?cur_word_start:last_word_start;
+}
+static AsterStatus ce_edit(AsterView *v,AsterNode *n,const AsterInput *e,const char *type,AsterStringView text,int deletion,bool insert_break)
+{
+    if(!view_contenteditable_usable(v,n))return ASTER_OK;
+    if(!text.length && !deletion && !insert_break)return ASTER_OK;
+    DomUIEvent event={.kind=DOM_UI_INPUT,.input=e,.input_type=type,.data=text,
+        .data_null=deletion!=0||insert_break,.bubbles=true,.cancelable=true,.composed=true};
+    bool cancelled=false;
+    AsterStatus status=view_ui_event(v,n,"beforeinput",&event,&cancelled);
+    if(status!=ASTER_OK || cancelled || !view_contenteditable_usable(v,n))return status;
+    AsterNode *host=dom_contenteditable_host(n);
+    if(!host)return ASTER_OK;
+    bool changed=false;
+    status=dom_contenteditable_replace(v->document,host,text.data,text.length,deletion,insert_break,&changed);
+    if(status!=ASTER_OK)return status;
+    event.cancelable=false;
+    if(changed)status=view_ui_event(v,n,"input",&event,NULL);
+    return status;
+}
 AsterStatus view_editor_text(AsterView *v,AsterNode *n,const AsterInput *e)
 {
     if(view_composition_active(v)){AsterInput end=*e;end.type=ASTER_COMPOSITION_END;return view_composition_input(v,n,&end);}
+    v->composition_suppressed=false;
     AsterStatus status=view_composition_finish(v);if(status!=ASTER_OK)return status;
+    if(view_contenteditable_usable(v,n))return ce_edit(v,n,e,"insertText",(AsterStringView){e->text,e->text_length},0,false);
     return edit(v,n,e,"insertText",(AsterStringView){e->text,e->text_length},0);
+}
+static AsterStatus ce_key(AsterView *v,AsterNode *n,const AsterInput *e)
+{
+    AsterNode *host=dom_contenteditable_host(n);
+    if(!host)return ASTER_OK;
+    if((e->modifiers&(ASTER_MOD_CONTROL|ASTER_MOD_META)) && !(e->modifiers&ASTER_MOD_ALT) &&
+       (!strcmp(e->key,"a") || !strcmp(e->key,"A"))){
+        return dom_selection_points(v->document,(DomPoint){host,0},(DomPoint){host,dom_point_length(host)});
+    }
+    if(e->modifiers&(ASTER_MOD_META|ASTER_MOD_ALT|ASTER_MOD_CONTROL))return ASTER_OK;
+    if(!strcmp(e->key,"Backspace"))return ce_edit(v,n,e,"deleteContentBackward",(AsterStringView){"",0},-1,false);
+    if(!strcmp(e->key,"Delete"))return ce_edit(v,n,e,"deleteContentForward",(AsterStringView){"",0},1,false);
+    if(!strcmp(e->key,"Enter"))return ce_edit(v,n,e,"insertParagraph",(AsterStringView){"",0},0,true);
+    bool shift=(e->modifiers&ASTER_MOD_SHIFT)!=0;
+    if(!strcmp(e->key,"ArrowLeft"))return dom_contenteditable_move_caret(v->document,host,-1,shift);
+    if(!strcmp(e->key,"ArrowRight"))return dom_contenteditable_move_caret(v->document,host,1,shift);
+    if(!strcmp(e->key,"Home"))return dom_selection_points(v->document,shift&&v->document->selection?(v->document->selection_backward?v->document->selection->end:v->document->selection->start):(DomPoint){host,0},(DomPoint){host,0});
+    if(!strcmp(e->key,"End")){DomPoint end_pt={host,dom_point_length(host)};return dom_selection_points(v->document,shift&&v->document->selection?(v->document->selection_backward?v->document->selection->end:v->document->selection->start):end_pt,end_pt);}
+    return ASTER_OK;
 }
 AsterStatus view_editor_key(AsterView *v,AsterNode *n,const AsterInput *e)
 {
-    if(!view_editor_usable(v,n,false)||view_composition_active(v))return ASTER_OK;
+    if(view_composition_active(v))return ASTER_OK;
+    if(view_contenteditable_usable(v,n))return ce_key(v,n,e);
+    if(!view_editor_usable(v,n,false))return ASTER_OK;
+    const char *platform=v->owner->config.platform.platform_name;
+    bool is_mac=platform && !strncmp(platform,"Mac",3);
     if((e->modifiers&(ASTER_MOD_CONTROL|ASTER_MOD_META)) && !(e->modifiers&ASTER_MOD_ALT) &&
        (!strcmp(e->key,"a") || !strcmp(e->key,"A"))){
         AsterStringView value;AsterStatus status=dom_edit_get(n,&value);if(status!=ASTER_OK)return status;
@@ -69,23 +152,105 @@ AsterStatus view_editor_key(AsterView *v,AsterNode *n,const AsterInput *e)
         if(!view_editor_usable(v,n,true))return ASTER_OK;
         return view_number_step(v,n,!strcmp(e->key,"ArrowDown")?-1:1,true);
     }
-    bool whole=(e->modifiers&ASTER_MOD_CONTROL)!=0;
-    if((e->modifiers&(ASTER_MOD_META|ASTER_MOD_ALT))||(whole&&strcmp(e->key,"Home")&&strcmp(e->key,"End")))return ASTER_OK;
-    if(!strcmp(e->key,"Backspace"))return edit(v,n,e,"deleteContentBackward",(AsterStringView){"",0},-1);
-    if(!strcmp(e->key,"Delete"))return edit(v,n,e,"deleteContentForward",(AsterStringView){"",0},1);
-    if(!strcmp(e->key,"Enter"))return dom_is(n,"textarea")?edit(v,n,e,"insertLineBreak",(AsterStringView){"\n",1},0):view_editor_commit(v,n);
-    bool left=!strcmp(e->key,"ArrowLeft"),right=!strcmp(e->key,"ArrowRight"),home=!strcmp(e->key,"Home"),end=!strcmp(e->key,"End");
-    if(!left&&!right&&!home&&!end)return ASTER_OK;
+    bool shift=(e->modifiers&ASTER_MOD_SHIFT)!=0;
+    bool meta=(e->modifiers&ASTER_MOD_META)!=0;
+    bool alt=(e->modifiers&ASTER_MOD_ALT)!=0;
+    bool ctrl=(e->modifiers&ASTER_MOD_CONTROL)!=0;
+    bool left=!strcmp(e->key,"ArrowLeft"),right=!strcmp(e->key,"ArrowRight");
+    bool up=!strcmp(e->key,"ArrowUp"),down=!strcmp(e->key,"ArrowDown");
+    bool home=!strcmp(e->key,"Home"),end=!strcmp(e->key,"End");
+    bool word_mod=(is_mac?alt:ctrl) && !(is_mac?ctrl||meta:alt||meta);
+    bool line_mod=is_mac && meta && !alt && !ctrl;
+    if(!strcmp(e->key,"Backspace")){
+        if(word_mod || line_mod){
+            if(!view_editor_usable(v,n,true))return ASTER_OK;
+            AsterStringView value;AsterStatus status=dom_edit_get(n,&value);if(status!=ASTER_OK)return status;
+            struct DomEdit *d=n->edit;
+            if(d->start==d->end && d->start>0){
+                uint32_t target=0;
+                if(word_mod)target=word_boundary(value.data,value.length,d->start,false);
+                else{
+                    status=aster_view_update(v);if(status!=ASTER_OK)return status;
+                    ViewNode *b=box(v,n,NULL);
+                    if(b){
+                        AsterTextCaret caret;status=aster_text_caret(b->control->layout,(AsterTextPosition){view_control_byte(b,d->start,true),ASTER_TEXT_DOWNSTREAM},&caret);
+                        if(status==ASTER_OK){
+                            const AsterTextLine *line=&aster_text_lines(b->control->layout)[caret.line];
+                            target=view_control_units(b,line->begin);
+                        }
+                    }
+                }
+                if(target<d->start){
+                    status=dom_edit_selection(n,target,d->start,0,NULL);
+                    if(status!=ASTER_OK)return status;
+                }
+            }
+            return edit(v,n,e,word_mod?"deleteWordBackward":"deleteSoftLineBackward",(AsterStringView){"",0},-1);
+        }
+        if(meta||alt||ctrl)return ASTER_OK;
+        return edit(v,n,e,"deleteContentBackward",(AsterStringView){"",0},-1);
+    }
+    if(!strcmp(e->key,"Delete")){
+        if(word_mod){
+            if(!view_editor_usable(v,n,true))return ASTER_OK;
+            AsterStringView value;AsterStatus status=dom_edit_get(n,&value);if(status!=ASTER_OK)return status;
+            struct DomEdit *d=n->edit;
+            if(d->start==d->end && d->end<d->length){
+                uint32_t target=word_boundary(value.data,value.length,d->end,true);
+                if(target>d->end){
+                    status=dom_edit_selection(n,d->end,target,0,NULL);
+                    if(status!=ASTER_OK)return status;
+                }
+            }
+            return edit(v,n,e,"deleteWordForward",(AsterStringView){"",0},1);
+        }
+        if(meta||alt||ctrl)return ASTER_OK;
+        return edit(v,n,e,"deleteContentForward",(AsterStringView){"",0},1);
+    }
+    if(!strcmp(e->key,"Enter")){
+        if(meta||alt||ctrl)return ASTER_OK;
+        return dom_is(n,"textarea")?edit(v,n,e,"insertLineBreak",(AsterStringView){"\n",1},0):view_editor_commit(v,n);
+    }
+    bool whole=ctrl && !meta && !alt;
+    if(line_mod && (left||right)){home=left;end=right;left=right=false;}
+    else if(line_mod && (up||down)){home=up;end=down;whole=true;up=down=false;}
+    else if(word_mod && (left||right)){/* handled below */}
+    else if((meta||alt)||(whole&&!home&&!end))return ASTER_OK;
+    if(!left&&!right&&!home&&!end&&!(dom_is(n,"textarea")&&(up||down)))return ASTER_OK;
     AsterStringView value;AsterStatus status=dom_edit_get(n,&value);if(status!=ASTER_OK)return status;
     struct DomEdit *d=n->edit;uint32_t at=d->direction==2?d->start:d->end,anchor=d->direction==2?d->end:d->start;
-    bool shift=(e->modifiers&ASTER_MOD_SHIFT)!=0;
     if((home||end)&&whole)at=home?0:d->length;
     else if(home||end){
         status=aster_view_update(v);if(status!=ASTER_OK)return status;ViewNode *b=box(v,n,NULL);if(!b)return ASTER_OK;
         AsterTextCaret caret;status=aster_text_caret(b->control->layout,(AsterTextPosition){view_control_byte(b,at,true),ASTER_TEXT_DOWNSTREAM},&caret);if(status!=ASTER_OK)return status;
         const AsterTextLine *line=&aster_text_lines(b->control->layout)[caret.line];at=view_control_units(b,home?line->begin:line->end);
-    }
-    else if(!shift&&d->start!=d->end)at=left?d->start:d->end;
+    }else if(up||down){
+        status=aster_view_update(v);if(status!=ASTER_OK)return status;ViewNode *b=box(v,n,NULL);if(!b)return ASTER_OK;
+        AsterTextCaret caret;status=aster_text_caret(b->control->layout,(AsterTextPosition){view_control_byte(b,at,true),ASTER_TEXT_DOWNSTREAM},&caret);if(status!=ASTER_OK)return status;
+        const AsterTextLine *lines=aster_text_lines(b->control->layout);
+        size_t line_count=aster_text_metrics(b->control->layout).lines;
+        if(up){
+            if(caret.line==0)at=0;
+            else{
+                const AsterTextLine *target=&lines[caret.line-1];
+                AsterTextPosition pos;
+                status=aster_text_hit_test(b->control->layout,caret.x,target->top+target->height*0.5f,&pos);
+                if(status!=ASTER_OK)return status;
+                at=view_control_units(b,pos.offset);
+            }
+        }else{
+            if(caret.line+1>=line_count)at=d->length;
+            else{
+                const AsterTextLine *target=&lines[caret.line+1];
+                AsterTextPosition pos;
+                status=aster_text_hit_test(b->control->layout,caret.x,target->top+target->height*0.5f,&pos);
+                if(status!=ASTER_OK)return status;
+                at=view_control_units(b,pos.offset);
+            }
+        }
+    }else if(word_mod&&(left||right)){
+        at=word_boundary(value.data,value.length,at,right);
+    }else if(!shift&&d->start!=d->end)at=left?d->start:d->end;
     else {status=boundary(v,n,at,right,&at);if(status!=ASTER_OK)return status;}
     if(!shift)anchor=at;
     status=dom_edit_selection(n,at<anchor?at:anchor,at>anchor?at:anchor,at<anchor?2:at>anchor?1:0,NULL);
@@ -130,7 +295,24 @@ AsterStatus aster_view_caret_rect(AsterView *v,AsterRect *out)
         if(w->kind!=UI_PROMPT || w->focus || !v->ui->caret.height)return ASTER_NOT_FOUND;
         *out=v->ui->caret;return ASTER_OK;
     }
-    AsterNode *n=v->focus;if(!view_editor_usable(v,n,true)||!v->window_focused)return ASTER_NOT_FOUND;
+    AsterNode *n=v->focus;
+    if(!v->window_focused)return ASTER_NOT_FOUND;
+    if(view_contenteditable_usable(v,n)){
+        AsterStatus status=aster_view_update(v);if(status!=ASTER_OK)return status;
+        DomLiveRange *sel=v->document->selection;
+        if(sel){
+            DomPoint pt=v->document->selection_backward?sel->start:sel->end;
+            status=view_caret_geometry(v,pt,out);
+            if(status==ASTER_OK && out->height>0){if(out->width<1)out->width=1;return ASTER_OK;}
+        }
+        if(n->view_slot && n->view_slot<=v->count){
+            AsterRect bounds=view_client_bounds(v,n->view_slot-1);
+            *out=(AsterRect){bounds.x,bounds.y,1,bounds.height>0?bounds.height:16};
+            return ASTER_OK;
+        }
+        return ASTER_NOT_FOUND;
+    }
+    if(!view_editor_usable(v,n,true))return ASTER_NOT_FOUND;
     AsterStatus status=aster_view_update(v);if(status!=ASTER_OK)return status;
     uint32_t index;ViewNode *b=box(v,n,&index);if(!b)return ASTER_NOT_FOUND;
     uint32_t offset=n->edit->direction==2?n->edit->start:n->edit->end;
@@ -159,7 +341,7 @@ static AsterImePurpose editor_ime_purpose(const AsterNode *n)
         if(ascii_ci_eq(mode,"numeric"))return ASTER_IME_PURPOSE_NUMERIC;
         if(ascii_ci_eq(mode,"decimal"))return ASTER_IME_PURPOSE_DECIMAL;
     }
-    if(dom_is(n,"textarea"))return ASTER_IME_PURPOSE_MULTILINE;
+    if(dom_is(n,"textarea") || dom_content_editable(n))return ASTER_IME_PURPOSE_MULTILINE;
     switch(dom_input_type(n)){
     case DOM_INPUT_SEARCH: return ASTER_IME_PURPOSE_SEARCH;
     case DOM_INPUT_URL: return ASTER_IME_PURPOSE_URL;
@@ -186,7 +368,9 @@ static AsterStatus query_ime_state(AsterView *v,bool allow_update,AsterImeState 
         return ASTER_OK;
     }
     AsterNode *n=v->focus;
-    if(!view_editor_usable(v,n,true) || !v->window_focused)return ASTER_OK;
+    bool is_field=view_editor_usable(v,n,true);
+    bool is_ce=!is_field && view_contenteditable_usable(v,n);
+    if((!is_field && !is_ce) || !v->window_focused)return ASTER_OK;
     if(allow_update && !v->busy){
         AsterStatus status=aster_view_update(v);
         if(status!=ASTER_OK)return status;
@@ -194,11 +378,22 @@ static AsterStatus query_ime_state(AsterView *v,bool allow_update,AsterImeState 
     out->active=true;
     out->composing=view_composition_active(v);
     out->purpose=editor_ime_purpose(n);
-    uint32_t index=0;ViewNode *b=box(v,n,&index);
-    if(b){
-        uint32_t offset=n->edit->direction==2?n->edit->start:n->edit->end;
-        (void)view_control_caret_geometry(v,index,offset,1,&out->caret);
-        out->control=view_client_bounds(v,index);
+    if(is_field){
+        uint32_t index=0;ViewNode *b=box(v,n,&index);
+        if(b){
+            uint32_t offset=n->edit->direction==2?n->edit->start:n->edit->end;
+            (void)view_control_caret_geometry(v,index,offset,1,&out->caret);
+            out->control=view_client_bounds(v,index);
+        }
+    }else{
+        if(n->view_slot && n->view_slot<=v->count)out->control=view_client_bounds(v,n->view_slot-1);
+        DomLiveRange *sel=v->document->selection;
+        if(sel){
+            DomPoint pt=v->document->selection_backward?sel->start:sel->end;
+            (void)view_caret_geometry(v,pt,&out->caret);
+        }
+        if(out->caret.height<=0)out->caret=(AsterRect){out->control.x,out->control.y,1,out->control.height>0?out->control.height:16};
+        else if(out->caret.width<1)out->caret.width=1;
     }
     return ASTER_OK;
 }

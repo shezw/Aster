@@ -40,7 +40,7 @@ bool view_svg_offset(const AsterView *v,const AsterNode *node,double *x,double *
 }
 static bool inert(const AsterNode *node)
 {
-    for(;node;node=node->parent){bool present=false;if(node->ns==ASTER_NS_HTML)aster_node_attribute(node,"inert",&present);if(present)return true;}
+    for(;node;node=node->parent?node->parent:dom_shadow_host(node)){bool present=false;if(node->ns==ASTER_NS_HTML)aster_node_attribute(node,"inert",&present);if(present)return true;}
     return false;
 }
 static bool local(SvgMatrix m,double x,double y,double *px,double *py)

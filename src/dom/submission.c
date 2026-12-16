@@ -30,8 +30,11 @@ bool dom_in_datalist(AsterNode *n)
 }
 static bool connected(AsterNode *n,AsterDocument *d)
 {
-    while(n->parent)n=n->parent;
-    return n==d->root && !d->inert_template && !d->script_created;
+    while(n){
+        if(n==d->root)return !d->inert_template && !d->script_created;
+        n=n->parent?n->parent:dom_shadow_host(n);
+    }
+    return false;
 }
 
 /* Normalize line endings and replace unpaired UTF-16 surrogates while writing

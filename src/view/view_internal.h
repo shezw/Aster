@@ -216,7 +216,7 @@ struct AsterView {
     bool fragment_geometry_changed;
     uint64_t focus_serial;
     int32_t next_pointer;
-    bool keyboard_focus,focus_visible,window_focused,text_cancelled,animated_outline_stroke;
+    bool keyboard_focus,focus_visible,window_focused,text_cancelled,composition_suppressed,animated_outline_stroke;
     struct ViewUI *ui;
     AsterStatus (*wait_dialog)(void *,AsterView *);
     void *dialog_context;
@@ -372,6 +372,8 @@ AsterStatus view_fragment_adjust(AsterView *);
 void view_fragment_cancel(AsterView *);
 AsterStatus view_dialog_focus(void *,AsterNode *);
 AsterStatus view_focus(void *,AsterNode *,bool,int);
+AsterNode *view_focus_delegate(AsterView *,AsterNode *);
+void view_focus_fixup(AsterView *);
 AsterStatus view_focus_move(AsterView *,bool backwards);
 AsterStatus view_focus_spatial(AsterView *,AsterFocusDirection dir,bool *moved);
 void view_ime_notify(AsterView *);

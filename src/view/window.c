@@ -119,7 +119,7 @@ AsterStatus view_update_for_node(AsterView *v,AsterNode *node)
     AsterNode *previous=v->window_query;
     v->window_query=node;
     measure_disclosure(v,node);
-    for(AsterNode *p=node;p;p=p->parent){
+    for(AsterNode *p=node;p;p=p->parent?p->parent:dom_shadow_host(p)){
         if(css_document_window_set(v->styles,p,true))v->window_pending=v->dirty=true;
         if((v->has_hidden_layout_dirty || v->has_deferred_card_layout) && p->view_slot && p->view_slot<=v->count &&
            (v->nodes[p->view_slot-1].hidden_layout_dirty || v->nodes[p->view_slot-1].deferred_card_layout)){

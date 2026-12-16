@@ -119,7 +119,7 @@ static void owner(AsterNode *n)
     bool image=dom_is(n,"img");
     if(!dom_form_associated(n) && !image)return;AsterNode *form=NULL,*r=root(n);bool present;
     AsterStringView named=dom_control_attr(n,"form",&present);present=present && !image;if(present)n->document->has_explicit_form=true;
-    if(present&&r==n->document->root){AsterNode *found=id(r,named);if(found&&dom_is(found,"form"))form=found;}
+    if(present&&dom_tree_root(r,true)==n->document->root){AsterNode *found=id(r,named);if(found&&dom_is(found,"form"))form=found;}
     else for(AsterNode *p=n->parent;p;p=p->parent)if(dom_is(p,"form")){form=p;break;}
     if(n->form_owner!=form){dom_named_owner_changed(n);if(n->form_owner)n->document->owner->dom_roots_changed=true;n->form_owner=form;dom_binding_changed(n);exclude(n);}
 }
@@ -261,7 +261,7 @@ unsigned dom_activation_kind(const AsterNode *n)
 }
 AsterStatus dom_activate_unobserved(AsterNode *n)
 {
-    for(;n;n=n->parent){unsigned kind=dom_activation_kind(n);if(!kind)continue;if(dom_control_disabled(n))return ASTER_OK;
+    for(;n;n=dom_flat_parent(n)){unsigned kind=dom_activation_kind(n);if(!kind)continue;if(dom_control_disabled(n))return ASTER_OK;
         if(kind==1){n->indeterminate=false;dom_checked_set(n,!n->checked,true);}
         else if(kind==2)dom_checked_set(n,true,true);
         else if(kind==3&&n->form_owner)return dom_form_reset(n->form_owner);

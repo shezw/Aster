@@ -20,7 +20,7 @@ static JSValue focus_control(JSContext *ctx,JSValueConst self,int argc,JSValueCo
 #if SVG_ENABLE
     focus_namespace|=n->ns==ASTER_NS_SVG;
 #endif
-    if(document?(n->type!=ASTER_NODE_DOCUMENT && !(mode==2 && dom_shadow_host(n))):n->type!=ASTER_NODE_ELEMENT||!focus_namespace)return JS_ThrowTypeError(ctx,"Illegal focus receiver");
+    if(document?(n->type!=ASTER_NODE_DOCUMENT && !((mode==2 || mode==-2) && dom_shadow_host(n))):n->type!=ASTER_NODE_ELEMENT||!focus_namespace)return JS_ThrowTypeError(ctx,"Illegal focus receiver");
     AsterDocument *d=n->document;AsterStatus status=ASTER_OK;
     if(mode<0)return JS_UNDEFINED;
     if(mode==2){
@@ -51,7 +51,7 @@ static bool hit_result(void *opaque,AsterNode *n)
 static JSValue hit_nodes(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv)
 {
     (void)self;if(argc<4)return JS_ThrowTypeError(ctx,"Hit coordinates required");AsterNode *n=script_node(ctx,argv[0]);if(!n)return JS_EXCEPTION;
-    if(n->type!=ASTER_NODE_DOCUMENT)return JS_ThrowTypeError(ctx,"Document required");double x,y;
+    if(n->type!=ASTER_NODE_DOCUMENT && !dom_shadow_host(n))return JS_ThrowTypeError(ctx,"Document or ShadowRoot required");double x,y;
     if(JS_ToFloat64(ctx,&x,argv[1])<0||JS_ToFloat64(ctx,&y,argv[2])<0)return JS_EXCEPTION;
     HitSink sink={.scope=n,.script=script_context(ctx),.all=JS_ToBool(ctx,argv[3])};sink.value=sink.all?JS_NewArray(ctx):JS_NULL;if(JS_IsException(sink.value))return sink.value;
     AsterDocument *d=n->document;AsterStatus status=d->view_hit?d->view_hit(d->view,x,y,hit_result,&sink):ASTER_OK;
