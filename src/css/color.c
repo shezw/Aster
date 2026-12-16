@@ -32,16 +32,39 @@ static bool hex_color(AsterStringView text,CssColor *color)
 }
 static bool ident(const CssSyntax *s,const CssToken *t,const char *value)
 { return t->kind==CSS_IDENT && css_equal(s,t->text,value,true); }
-static bool component(const CssSyntax *s,const CssToken *t,CssColorSpace space,unsigned channel,bool legacy,float *out,bool *missing)
+static bool component(const CssSyntax *s,uint32_t *at,uint32_t end,CssColorSpace space,unsigned channel,bool legacy,float *out,bool *missing,bool *is_percentage)
 {
-    if (!legacy && ident(s,t,"none")) { *out=0; *missing=true; return true; }
+    if (*at>=end) return false;
+    const CssToken *t=&s->tokens[*at];
+    if (is_percentage) *is_percentage=false;
+    if (!legacy && ident(s,t,"none")) { ++*at; *out=0; *missing=true; return true; }
+    bool is_fn=t->kind==CSS_FUNCTION;
+    CssRange range={*at,*at+1};
+    if (is_fn) {
+        if (t->match>=end) return false;
+        range.end=t->match+1;
+    }
+    *at=range.end;
     double value=t->number;
+    bool percent=t->kind==CSS_PERCENTAGE;
+    bool normalized_percent=false;
     if (channel==3) {
-        if (t->kind!=CSS_NUMBER && t->kind!=CSS_PERCENTAGE) return false;
-        *out=clamp(t->kind==CSS_PERCENTAGE ? value/100 : value); return true;
+        if (is_fn) {
+            CssNumeric num;
+            if (!css_numeric(s,range,CSS_NUMBER_OR_PERCENTAGE_VALUE,true,NULL,&num)) return false;
+            value=isnan(num.value) ? 0.0 : num.value;
+            percent=num.percentage; normalized_percent=true;
+        } else if (t->kind!=CSS_NUMBER && t->kind!=CSS_PERCENTAGE) return false;
+        if (is_percentage) *is_percentage=percent;
+        *out=clamp(percent && !normalized_percent ? value/100 : value); return true;
     }
     if (((space==CSS_HSL || space==CSS_HWB) && channel==0) || (space==CSS_OKLCH && channel==2)) {
-        if (t->kind==CSS_DIMENSION) {
+        if (is_fn) {
+            CssNumeric num;
+            if (!css_numeric(s,range,CSS_ANGLE_VALUE,false,NULL,&num) &&
+                !css_numeric(s,range,CSS_NUMBER_VALUE,false,NULL,&num)) return false;
+            value=isfinite(num.value) ? num.value : 0.0;
+        } else if (t->kind==CSS_DIMENSION) {
             if (css_equal(s,t->text,"turn",true)) value=fmod(value,1)*360;
             else if (css_equal(s,t->text,"rad",true)) value=fmod(value,6.2831853071795864769)*180/3.14159265358979323846;
             else if (css_equal(s,t->text,"grad",true)) value=fmod(value,400)*0.9;
@@ -49,19 +72,26 @@ static bool component(const CssSyntax *s,const CssToken *t,CssColorSpace space,u
         } else if (t->kind!=CSS_NUMBER) return false;
         value=fmod(value,360); if (value<0) value+=360; *out=(float)value; return true;
     }
-    if (t->kind!=CSS_NUMBER && t->kind!=CSS_PERCENTAGE) return false;
+    if (is_fn) {
+        CssNumeric num;
+        if (!css_numeric(s,range,CSS_NUMBER_OR_PERCENTAGE_VALUE,true,NULL,&num)) return false;
+        value=isnan(num.value) ? 0.0 : num.value;
+        percent=num.percentage; normalized_percent=true;
+    } else if (t->kind!=CSS_NUMBER && t->kind!=CSS_PERCENTAGE) return false;
+    if (is_percentage) *is_percentage=percent;
     if (css_ok_space(space)) {
-        if (channel==0) *out=clamp(t->kind==CSS_PERCENTAGE ? value/100 : value);
+        if (channel==0) *out=clamp(percent && !normalized_percent ? value/100 : value);
         else {
-            if (t->kind==CSS_PERCENTAGE) value*=0.004;
+            if (percent) value*=normalized_percent ? 0.4 : 0.004;
             if (space==CSS_OKLCH) value=fmax(0,value);
             *out=(float)fmin(FLT_MAX,fmax(-FLT_MAX,value));
         }
         return true;
     }
-    if (legacy && space==CSS_HSL && t->kind!=CSS_PERCENTAGE) return false;
-    if (space==CSS_HWB) *out=(float)fmin(FLT_MAX,fmax(0,value/100));
-    else *out=clamp(value/(space!=CSS_SRGB || t->kind==CSS_PERCENTAGE ? 100 : 255));
+    if (legacy && space==CSS_HSL && !percent) return false;
+    double scaled=percent ? (normalized_percent ? value : value/100) : value/(space!=CSS_SRGB ? 100 : 255);
+    if (space==CSS_HWB) *out=(float)fmin(FLT_MAX,fmax(0,scaled));
+    else *out=clamp(scaled);
     return true;
 }
 bool css_color_for_scheme(const CssSyntax *s,CssRange r,bool dark,CssColor *out)
@@ -110,14 +140,14 @@ bool css_color_for_scheme(const CssSyntax *s,CssRange r,bool dark,CssColor *out)
     bool legacy=false;
     for (uint32_t at=i;at<end;at=css_skip(s,at)) if (s->tokens[at].kind==CSS_COMMA) legacy=true;
     if (legacy && (color.space==CSS_HWB || css_ok_space(color.space))) return false;
-    CssTokenKind first=CSS_EOF;
+    bool first_percent=false;
     for (unsigned channel=0;channel<3;++channel) {
         if (i==end) return false;
-        token=&s->tokens[i++]; bool missing=false;
+        bool missing=false,is_pct=false;
+        if (!component(s,&i,end,color.space,channel,legacy,&color.c[channel],&missing,&is_pct)) return false;
         if (color.space==CSS_SRGB && legacy) {
-            if (!channel) first=token->kind; else if (first!=token->kind) return false;
+            if (!channel) first_percent=is_pct; else if (first_percent!=is_pct) return false;
         }
-        if (!component(s,token,color.space,channel,legacy,&color.c[channel],&missing)) return false;
         if (missing) color.missing|=1u<<channel;
         uint32_t next=css_space(s,i,end);
         if (channel<2) {
@@ -128,7 +158,7 @@ bool css_color_for_scheme(const CssSyntax *s,CssRange r,bool dark,CssColor *out)
     if (i<end) {
         if (legacy ? s->tokens[i].kind!=CSS_COMMA : !(s->tokens[i].kind==CSS_DELIM && css_equal(s,s->tokens[i].text,"/",false))) return false;
         i=css_space(s,i+1,end); if (i==end) return false; bool missing=false;
-        if (!component(s,&s->tokens[i++],color.space,3,legacy,&color.alpha,&missing)) return false;
+        if (!component(s,&i,end,color.space,3,legacy,&color.alpha,&missing,NULL)) return false;
         if (missing) color.missing|=8;
         i=css_space(s,i,end);
     }
