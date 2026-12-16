@@ -5,6 +5,7 @@
 #include "grid.h"
 #include "table.h"
 #include "paragraph.h"
+#include "scrollbar.h"
 #include <math.h>
 typedef struct { size_t first,count; double cross,baseline[2],baseline_size[2],offset; } FlexLine;
 typedef struct {
@@ -152,8 +153,8 @@ static AsterStatus prepare(Flex *f,ViewFlexItem *item,unsigned depth)
         if (need_measure) {
             ViewOverride override={.width=width,.height=NAN,.formatting_context=true,.shrink_width=true,.measure_height=true};
             status=view_layout_box(v,item->node,container->box.content_width,NAN,&override,depth+1); if (status!=ASTER_OK) return status;
-            content_min=content_max=node->box.content_height;
-            item->measured_height=node->box.content_height;
+            content_min=content_max=view_box_outer_content_height(&node->box);
+            item->measured_height=content_min;
             item->measured_layout=true;
         } else {
             content_min=content_max=0;
@@ -306,6 +307,7 @@ static AsterStatus measure_lines(Flex *f,ViewFlexItem *items,FlexLine *lines,siz
             double item_outer=outer(f,item,item->target);
             bool next_definite=f->main_definite || item->basis_definite;
             bool reuse_prepared=f->column && item->measured_layout &&
+                !view_scrollbar_element_classic(f->view,item->node) &&
                 fabs(item->target-item->measured_height)<=1e-8 &&
                 (!container->box.height_definite || !node_uses_containing_height(node)) &&
                 (!next_definite || !subtree_depends_on_definite_height(f->view,item->node));
@@ -340,7 +342,7 @@ static AsterStatus measure_lines(Flex *f,ViewFlexItem *items,FlexLine *lines,siz
                 if (status!=ASTER_OK) return status;
             }
             run_main+=item_outer+f->gap;
-            item->cross=f->column ? node->box.content_width : node->box.content_height;
+            item->cross=f->column ? view_box_outer_content_width(&node->box) : view_box_outer_content_height(&node->box);
             double outer_cross=item->cross+item->decoration[1]+item->margin[f->cross_start]+item->margin[f->cross_end];
             if (!f->column && align_item_kw(f,node)==9 && !item->auto_margin[f->cross_start] && !item->auto_margin[f->cross_end]) {
                 CssProperty property; const CssComputed *s=align_style(f,node,&property);
@@ -368,7 +370,8 @@ static AsterStatus position(Flex *f,ViewFlexItem *items,FlexLine *lines,size_t c
         extra=0;
     }
     double cross_cursor,cross_space; distribution(container->style,CSS_ALIGN_CONTENT,extra,count,f->wrap_reverse,f->cross_reverse,f->column,&cross_cursor,&cross_space);
-    double x0=container->box.padding[VIEW_LEFT]+container->box.border[VIEW_LEFT],y0=container->box.padding[VIEW_TOP]+container->box.border[VIEW_TOP];
+    double x0=container->box.padding[VIEW_LEFT]+container->box.border[VIEW_LEFT]+(double)container->box.scrollbar[VIEW_LEFT];
+    double y0=container->box.padding[VIEW_TOP]+container->box.border[VIEW_TOP]+(double)container->box.scrollbar[VIEW_TOP];
     for (size_t l=0;l<count;++l) {
         FlexLine *line=&lines[l]; line->offset=cross_cursor;
         double remaining=f->main-(line->count ? (line->count-1)*f->gap : 0); size_t automatic=0;

@@ -72,7 +72,7 @@ static AsterStatus prepare_paragraph(AsterView *v,ViewParagraph *p)
     const ViewNode *box=&v->nodes[p->parent];
     double scroll_x,scroll_y;
     view_scroll_offset(v,p->parent,&scroll_x,&scroll_y);
-    double left=box->x+box->box.border[VIEW_LEFT]+box->box.padding[VIEW_LEFT]-p->x+scroll_x;
+    double left=box->x+box->box.border[VIEW_LEFT]+(double)box->box.scrollbar[VIEW_LEFT]+box->box.padding[VIEW_LEFT]-p->x+scroll_x;
     double right=left+box->box.content_width;
     bool rtl=css_computed_keyword(box->style,CSS_DIRECTION,"rtl");
     if(p->ellipsis && p->ellipsis->left==left && p->ellipsis->right==right && p->ellipsis->rtl==rtl)return ASTER_OK;

@@ -40,8 +40,8 @@ static AsterRect port_content(const AsterView *v,uint32_t port)
 {
     if(port==UINT32_MAX || !port)return (AsterRect){0,0,v->width,v->height};
     const ViewNode *p=&v->nodes[port];
-    return (AsterRect){p->x+p->box.border[VIEW_LEFT]+p->box.padding[VIEW_LEFT],
-        p->y+p->box.border[VIEW_TOP]+p->box.padding[VIEW_TOP],p->box.content_width,p->box.content_height};
+    return (AsterRect){p->x+p->box.border[VIEW_LEFT]+(double)p->box.scrollbar[VIEW_LEFT]+p->box.padding[VIEW_LEFT],
+        p->y+p->box.border[VIEW_TOP]+(double)p->box.scrollbar[VIEW_TOP]+p->box.padding[VIEW_TOP],p->box.content_width,p->box.content_height};
 }
 bool view_sticky_inset(const AsterView *v,uint32_t i,CssProperty p,double *out)
 {
@@ -71,7 +71,7 @@ static void constrain(AsterView *v,uint32_t i,unsigned axis,StickyAxis *a)
     }
     a->start=isnan(start)?-INFINITY:coord(port,axis)+left-origin;
     a->end=isnan(end)?INFINITY:coord(port,axis)+available-right-origin-size;
-    double cb_start=(axis?cb->y:cb->x)+cb->box.border[near]+cb->box.padding[near];
+    double cb_start=(axis?cb->y:cb->x)+cb->box.border[near]+(double)cb->box.scrollbar[near]+cb->box.padding[near];
     double cb_end=cb_start+(axis?cb->box.content_height:cb->box.content_width);
     if(parent==a->port || !parent){
         AsterRect area;

@@ -154,7 +154,9 @@ AsterStatus aster_create(const AsterConfig *c, Aster **out)
         !isfinite(c->platform.device_pixel_ratio) || c->platform.device_pixel_ratio<0 ||
         (c->preferred_language && !language_shape(c->preferred_language)) ||
         !aster_fps_tier_valid(c->fps_tier) ||
-        (c->fixed_js_frames && !aster_fps_tier_valid(c->fixed_js_fps)))
+        (c->fixed_js_frames && !aster_fps_tier_valid(c->fixed_js_fps)) ||
+        (unsigned)c->scrollbar_mode > (unsigned)ASTER_SCROLLBAR_CLASSIC ||
+        c->classic_scrollbar_width > 64u)
         return ASTER_INVALID;
     if (c->reserved_bytes > c->memory_limit ||
         sizeof(Aster) > c->memory_limit - c->reserved_bytes)

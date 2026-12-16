@@ -49,6 +49,7 @@ typedef struct CssFilterList CssFilterList;
 typedef struct CssShadowList CssShadowList;
 typedef struct CssComputedPosition CssComputedPosition;
 typedef struct CssBackgroundList CssBackgroundList;
+typedef struct CssClipShape CssClipShape;
 typedef enum {
     ASTER_CONTAINER_NONE = 0,
     ASTER_CONTAINER_VIEWPORT = 1,
@@ -129,7 +130,7 @@ typedef struct SvgComputedStyle SvgComputedStyle;
 typedef struct SvgComputedPaint SvgComputedPaint;
 #endif
 typedef enum { CSS_COMPUTED_NUMBER,CSS_COMPUTED_PERCENT,CSS_COMPUTED_EXPRESSION,CSS_COMPUTED_KEYWORD,
-    CSS_COMPUTED_COLOR,CSS_COMPUTED_TEXT,CSS_COMPUTED_PAIR,CSS_COMPUTED_CURRENT_COLOR,CSS_COMPUTED_TRANSFORM,CSS_COMPUTED_SHADOW,CSS_COMPUTED_BACKGROUND,CSS_COMPUTED_FILTER,CSS_COMPUTED_GRID_TRACKS,CSS_COMPUTED_GRID_AREAS,CSS_COMPUTED_POSITION,CSS_COMPUTED_RATIO,CSS_COMPUTED_LENGTH_BLEND
+    CSS_COMPUTED_COLOR,CSS_COMPUTED_TEXT,CSS_COMPUTED_PAIR,CSS_COMPUTED_CURRENT_COLOR,CSS_COMPUTED_TRANSFORM,CSS_COMPUTED_SHADOW,CSS_COMPUTED_BACKGROUND,CSS_COMPUTED_FILTER,CSS_COMPUTED_GRID_TRACKS,CSS_COMPUTED_GRID_AREAS,CSS_COMPUTED_POSITION,CSS_COMPUTED_RATIO,CSS_COMPUTED_LENGTH_BLEND,CSS_COMPUTED_CLIP_SHAPE
 #if SVG_ENABLE
     ,CSS_COMPUTED_PAINT
 #endif
@@ -137,7 +138,7 @@ typedef enum { CSS_COMPUTED_NUMBER,CSS_COMPUTED_PERCENT,CSS_COMPUTED_EXPRESSION,
 typedef struct {
     CssComputedKind kind;
     uint16_t keyword,modifier;
-    union { CssLengthValue length; double number; double ratio[2]; float color[4]; CssNumericExpression *expression; CssComputedText *text; CssComputedPair *pair; CssTransformList *transform; CssShadowList *shadow; CssFilterList *filter; CssGridTracks *grid_tracks; CssGridAreas *grid_areas; CssBackgroundList *background; CssComputedPosition *position;
+    union { CssLengthValue length; double number; double ratio[2]; float color[4]; CssNumericExpression *expression; CssComputedText *text; CssComputedPair *pair; CssTransformList *transform; CssShadowList *shadow; CssFilterList *filter; CssGridTracks *grid_tracks; CssGridAreas *grid_areas; CssBackgroundList *background; CssComputedPosition *position; CssClipShape *clip_shape;
 #if SVG_ENABLE
         SvgComputedPaint *paint;
 #endif

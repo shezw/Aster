@@ -33,7 +33,7 @@ bool view_background_border_clip(const CssComputed *s)
     item(s,CSS_BACKGROUND_ATTACHMENT,layer).keyword!=CSS_BACKGROUND_LOCAL;}
 static AsterRect area(const ViewNode *n,uint8_t box,double inset[4])
 {
-    for(unsigned side=0;side<4;++side)inset[side]=box==CSS_BACKGROUND_BORDER_BOX?0:n->box.border[side]+(box==CSS_BACKGROUND_CONTENT_BOX?n->box.padding[side]:0);
+    for(unsigned side=0;side<4;++side)inset[side]=box==CSS_BACKGROUND_BORDER_BOX?0:n->box.border[side]+(box==CSS_BACKGROUND_CONTENT_BOX?(double)n->box.scrollbar[side]+n->box.padding[side]:0);
     return (AsterRect){n->x+inset[VIEW_LEFT],n->y+inset[VIEW_TOP],
         fmax(0,view_box_border_width(&n->box)-inset[VIEW_LEFT]-inset[VIEW_RIGHT]),
         fmax(0,view_box_border_height(&n->box)-inset[VIEW_TOP]-inset[VIEW_BOTTOM])};
@@ -70,6 +70,7 @@ static AsterStatus placement(AsterView *v,const ViewNode *n,uint32_t index,Aster
     if(status==ASTER_OK)status=aster_draw_append(outer,moving);
     if(status==ASTER_OK)status=view_paint_bind_scroll(v,moving,index);
     if(status!=ASTER_OK)return status;*parent=moving;*scrolling=true;
+    memset(box->box.scrollbar,0,sizeof(box->box.scrollbar));
     box->x=scroll.x-n->box.border[VIEW_LEFT];box->y=scroll.y-n->box.border[VIEW_TOP];
     box->box.content_width=fmax(0,scroll.width-n->box.padding[VIEW_LEFT]-n->box.padding[VIEW_RIGHT]);
     box->box.content_height=fmax(0,scroll.height-n->box.padding[VIEW_TOP]-n->box.padding[VIEW_BOTTOM]);

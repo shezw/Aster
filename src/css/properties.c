@@ -12,6 +12,7 @@
 #include "background.h"
 #include "grid_tracks.h"
 #include "grid_areas.h"
+#include "clip_shape.h"
 #if SVG_ENABLE
 #include "../svg/style.h"
 #endif
@@ -30,7 +31,7 @@ static const char *const shorthands[]={
 };
 /* Groups in the registry run block-start, block-end, inline-start, inline-end.
  * Horizontal-tb layout has one physical computed value for each mapped side. */
-_Static_assert(CSS_LOGICAL_SIDE_COUNT==24 && CSS_BORDER_INLINE_COLOR-CSS_MARGIN_BLOCK==11,
+_Static_assert(CSS_LOGICAL_SIDE_COUNT==30 && CSS_BORDER_INLINE_COLOR-CSS_MARGIN_BLOCK==11,
     "keep flow-relative property families aligned with their axis shorthands");
 enum {
 #define P(id,name,initial,grammar,flags,keywords) CSS_KW_BYTES_##id = sizeof(keywords),
@@ -47,8 +48,8 @@ _Static_assert(
     CSS_KW_BYTES_MIN_HEIGHT==sizeof("auto min-content max-content fit-content") &&
     CSS_KW_BYTES_MAX_WIDTH==sizeof("none min-content max-content fit-content") &&
     CSS_KW_BYTES_MAX_HEIGHT==sizeof("none min-content max-content fit-content") &&
-    CSS_KW_BYTES_OVERFLOW_X==sizeof("visible hidden clip scroll auto") &&
-    CSS_KW_BYTES_OVERFLOW_Y==sizeof("visible hidden clip scroll auto") &&
+    CSS_KW_BYTES_OVERFLOW_X==sizeof("visible hidden clip scroll auto overlay") &&
+    CSS_KW_BYTES_OVERFLOW_Y==sizeof("visible hidden clip scroll auto overlay") &&
     CSS_KW_BYTES_FLEX_BASIS==sizeof("auto content min-content max-content fit-content") &&
     CSS_KW_BYTES_FLEX_DIRECTION==sizeof("row row-reverse column column-reverse") &&
     CSS_KW_BYTES_FLEX_WRAP==sizeof("nowrap wrap wrap-reverse") &&
@@ -68,6 +69,8 @@ _Static_assert(
 CssProperty css_box_physical(CssProperty p,bool rtl)
 {
     if(!css_logical_side(p))return css_overscroll_physical(p);
+    if(p>=CSS_INLINE_SIZE && p<=CSS_MAX_BLOCK_SIZE)
+        return (CssProperty)(CSS_WIDTH+(p-CSS_INLINE_SIZE));
     static const CssProperty first[]={CSS_MARGIN_TOP,CSS_PADDING_TOP,CSS_TOP,
         CSS_BORDER_TOP_WIDTH,CSS_BORDER_TOP_STYLE,CSS_BORDER_TOP_COLOR};
     static const unsigned sides[][4]={{0,2,3,1},{0,2,1,3}};
@@ -78,6 +81,8 @@ bool css_mapping_conflict(CssProperty a,CssProperty b)
 {
     if(css_logical_side(a)!=css_logical_side(b)){
         CssProperty logical=css_logical_side(a)?a:b, physical=css_logical_side(a)?b:a;
+        if(logical>=CSS_INLINE_SIZE && logical<=CSS_MAX_BLOCK_SIZE)
+            return physical==css_box_physical(logical,false);
         CssProperty top=css_box_physical((CssProperty)(logical-(logical-CSS_PHYSICAL_COUNT)%4),false);
         return physical>=top && physical<top+4;
     }
@@ -303,6 +308,8 @@ static bool valid(CssProperty id,const CssSyntax *s,CssRange r)
     case CSS_GRAMMAR_CONTAINER_NAME:return container_name_valid(s,r);
     case CSS_GRAMMAR_SCROLL_SNAP_TYPE:return scroll_snap_type_valid(s,r);
     case CSS_GRAMMAR_SCROLL_SNAP_ALIGN:return scroll_snap_align_valid(s,r);
+    case CSS_GRAMMAR_CLIP_PATH:return css_clip_path_valid(s,r);
+    case CSS_GRAMMAR_CLIP:return css_clip_rect_valid(s,r);
     case CSS_GRAMMAR_SCROLLBAR_GUTTER:
         count=components(s,r,parts,2);
         return count==2 && ((ident(s,parts[0],"stable") && ident(s,parts[1],"both-edges")) ||

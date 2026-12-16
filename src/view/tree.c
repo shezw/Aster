@@ -35,7 +35,7 @@ static void clear_one(AsterView *v,uint32_t i)
     if (node->transform) { aster_free(v->owner,node->transform); node->transform=NULL; }
     node->paragraphs_tail=NULL; node->has_bounds=node->has_baseline=node->through=false;
     node->x=node->y=node->relative_x=node->relative_y=0; node->laid_out=false; node->needs_clear=false;
-    node->lc_valid=false; node->coords_global=false; node->local_x=node->local_y=0;
+    node->lc_valid=false; node->lc_inner_valid=false; node->classic_deferred=false; node->coords_global=false; node->local_x=node->local_y=0;
     node->before=node->after=(ViewMargin){0};
     node->paint_first=node->first; node->paint_next=node->next;
     node->fragment_first=node->fragment_last=UINT32_MAX;
@@ -65,6 +65,9 @@ void view_tree_clear_preserve_damage(AsterView *v)
     view_changes_clear(v);
     view_paint_clear(v);
     aster_free(v->owner,v->paint_items);v->paint_items=NULL;v->paint_count=v->paint_capacity=0;
+    aster_free(v->owner,v->classic_defers);v->classic_defers=NULL;v->classic_defer_count=v->classic_defer_capacity=0;
+    aster_free(v->owner,v->classic_memos);v->classic_memos=NULL;v->classic_memo_count=v->classic_memo_capacity=0;
+    v->classic_spec_depth=0;
     /* A failed tree build may not have finished subtree ranges yet. */
     if (v->count) { v->nodes[0].subtree_end=(uint32_t)v->count; view_layout_clear(v,0); }
     for (size_t i=0;i<v->count;++i) { if(v->nodes[i].node->view_slot==i+1)v->nodes[i].node->view_slot=0; aster_node_release(v->nodes[i].node); css_computed_destroy(v->nodes[i].owned_style); }

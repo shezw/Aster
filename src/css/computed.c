@@ -14,6 +14,7 @@
 #include "background.h"
 #include "grid_tracks.h"
 #include "grid_areas.h"
+#include "clip_shape.h"
 #include "internal.h"
 #include "dom_internal.h"
 #include <math.h>
@@ -26,6 +27,7 @@ void css_value_retain(CssComputedValue *v)
     if(v->kind==CSS_COMPUTED_FILTER){++v->data.filter->references;return;}
     if(v->kind==CSS_COMPUTED_BACKGROUND){css_background_retain(v->data.background);return;}
     if(v->kind==CSS_COMPUTED_SHADOW){css_shadow_retain(v->data.shadow);return;}
+    if(v->kind==CSS_COMPUTED_CLIP_SHAPE){css_clip_shape_retain(v->data.clip_shape);return;}
 #if SVG_ENABLE
     if(v->kind==CSS_COMPUTED_PAINT){++v->data.paint->references;return;}
 #endif
@@ -51,6 +53,7 @@ void css_value_release(CssComputedValue *v)
     }
     if(v->kind==CSS_COMPUTED_BACKGROUND){css_background_release(v->data.background);*v=(CssComputedValue){0};return;}
     if(v->kind==CSS_COMPUTED_SHADOW){css_shadow_release(v->data.shadow);*v=(CssComputedValue){0};return;}
+    if(v->kind==CSS_COMPUTED_CLIP_SHAPE){css_clip_shape_release(v->data.clip_shape);*v=(CssComputedValue){0};return;}
 #if SVG_ENABLE
     if(v->kind==CSS_COMPUTED_PAINT){svg_paint_release(v->data.paint);*v=(CssComputedValue){0};return;}
 #endif
@@ -322,6 +325,8 @@ AsterStatus css_value_convert(Aster *a,CssProperty p,const CssSyntax *s,CssRange
         *out=(CssComputedValue){.kind=CSS_COMPUTED_KEYWORD,.keyword=0,.modifier=(uint16_t)(vals[0] | (vals[1]<<4))};
         return ASTER_OK;
     }
+    case CSS_GRAMMAR_CLIP_PATH:return css_clip_path_compute(a,s,r,context,out);
+    case CSS_GRAMMAR_CLIP:return css_clip_rect_compute(a,s,r,context,out);
     case CSS_GRAMMAR_OBJECT_FIT:{
         CssObjectFit fit;
         if(!css_object_fit_pair(s,r,&fit))return ASTER_INVALID;
@@ -1227,6 +1232,8 @@ AsterStatus css_computed_create(Aster *owner,const CssCascadeResult *cascade,con
         values[CSS_OVERSCROLL_BEHAVIOR_INLINE]=values[CSS_OVERSCROLL_BEHAVIOR_X];
         values[CSS_OVERSCROLL_BEHAVIOR_BLOCK]=values[CSS_OVERSCROLL_BEHAVIOR_Y];
         unsigned x=values[CSS_OVERFLOW_X].keyword,y=values[CSS_OVERFLOW_Y].keyword;
+        if (x==5) x=values[CSS_OVERFLOW_X].keyword=4; /* legacy overlay -> auto */
+        if (y==5) y=values[CSS_OVERFLOW_Y].keyword=4;
         if ((x!=0 && x!=2) || (y!=0 && y!=2)) {
             if (x==0) values[CSS_OVERFLOW_X].keyword=4;
             if (y==0) values[CSS_OVERFLOW_Y].keyword=4;

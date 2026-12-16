@@ -54,7 +54,8 @@ AsterStatus aster_view_node_metrics(AsterView *v,AsterNode *element,AsterBoxMetr
         if(v->nodes[i].sticky_slot)view_sticky_offset(v,i,&out->offset.x,&out->offset.y);
     if (dom_is(element,"body")) out->offset.x=out->offset.y=0;
     if (node->kind!=VIEW_INLINE) {
-        out->client=(AsterRect){node->box.border[VIEW_LEFT],node->box.border[VIEW_TOP],
+        out->client=(AsterRect){node->box.border[VIEW_LEFT]+(double)node->box.scrollbar[VIEW_LEFT],
+            node->box.border[VIEW_TOP]+(double)node->box.scrollbar[VIEW_TOP],
             node->box.content_width+node->box.padding[VIEW_LEFT]+node->box.padding[VIEW_RIGHT],
             node->box.content_height+node->box.padding[VIEW_TOP]+node->box.padding[VIEW_BOTTOM]};
         bool quirks=v->document->mode==ASTER_QUIRKS;

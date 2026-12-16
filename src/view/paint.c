@@ -381,7 +381,7 @@ static bool prealloc_transform(const AsterView *v,uint32_t i)
 }
 static Effect effect(const AsterView *v,uint32_t i,bool content)
 {
-    while(i && i!=UINT32_MAX && i!=v->filter_root && i!=v->layer_root && i!=v->strip_root && i!=v->persp_root && !v->nodes[i].transform && !v->nodes[i].sticky_slot && !prealloc_transform(v,i) && !(content && (view_clips(v,i,0)||view_clips(v,i,1)))){
+    while(i && i!=UINT32_MAX && i!=v->filter_root && i!=v->layer_root && i!=v->strip_root && i!=v->persp_root && !v->nodes[i].transform && !v->nodes[i].sticky_slot && !prealloc_transform(v,i) && !view_has_clip_shape(&v->nodes[i]) && !(content && (view_clips(v,i,0)||view_clips(v,i,1)))){
         i=view_effect_parent(v,i);content=true;
     }
     return (Effect){i,content};
@@ -414,14 +414,20 @@ static AsterStatus effects(AsterView *v,Effect e,AsterDrawNode *parent,AsterDraw
         if(status==ASTER_OK)status=record(v,transformed,index,1);
         if(status!=ASTER_OK)return status;above=transformed;
     }
+    if(index && view_has_clip_shape(n) && index!=v->layer_root && index!=v->strip_root && index!=v->persp_root && (!v->filter_root || index!=v->filter_root)){
+        status=view_clip_shape_apply(v,index,above,&above);
+        if(status!=ASTER_OK)return status;
+    }
     bool cx=e.content && view_clips(v,index,0),cy=e.content && view_clips(v,index,1);
     if(index && (cx||cy)){
-        double x=n->x+n->box.border[VIEW_LEFT],y=n->y+n->box.border[VIEW_TOP];
-        double w=n->box.content_width+n->box.padding[VIEW_LEFT]+n->box.padding[VIEW_RIGHT];
-        double h=n->box.content_height+n->box.padding[VIEW_TOP]+n->box.padding[VIEW_BOTTOM];
+        AsterRect port=view_padding_rect(n);
+        double x=port.x,y=port.y,w=port.width,h=port.height;
         double r[4][2];view_corner_radii(n,r);
         const unsigned horizontal[]={VIEW_LEFT,VIEW_RIGHT,VIEW_RIGHT,VIEW_LEFT},vertical[]={VIEW_TOP,VIEW_TOP,VIEW_BOTTOM,VIEW_BOTTOM};
-        for(unsigned i=0;i<4;++i){r[i][0]=fmax(0,r[i][0]-n->box.border[horizontal[i]]);r[i][1]=fmax(0,r[i][1]-n->box.border[vertical[i]]);}
+        for(unsigned i=0;i<4;++i){
+            r[i][0]=fmax(0,r[i][0]-n->box.border[horizontal[i]]-(double)n->box.scrollbar[horizontal[i]]);
+            r[i][1]=fmax(0,r[i][1]-n->box.border[vertical[i]]-(double)n->box.scrollbar[vertical[i]]);
+        }
         if(!cx || !cy){v->motion_clip=true;
             /* This synthetic finite extent is constructed from the viewport. */
             for(uint32_t i=index;i!=UINT32_MAX;i=view_effect_parent(v,i))v->nodes[i].clip_dependent=true;
@@ -791,9 +797,7 @@ static AsterRect strip_overscan_rect(const AsterView *v,uint32_t strip_idx,doubl
     }
     if(vp!=UINT32_MAX){
         const ViewNode *vn=&v->nodes[vp];
-        AsterRect vr={vn->x+vn->box.border[VIEW_LEFT],vn->y+vn->box.border[VIEW_TOP],
-            vn->box.content_width+vn->box.padding[VIEW_LEFT]+vn->box.padding[VIEW_RIGHT],
-            vn->box.content_height+vn->box.padding[VIEW_TOP]+vn->box.padding[VIEW_BOTTOM]};
+        AsterRect vr=view_padding_rect(vn);
         vr=view_client_rect(v,vp,vr);
         left=fmax(left,vr.x);top=fmax(top,vr.y);
         right=fmin(right,vr.x+vr.width);bottom=fmin(bottom,vr.y+vr.height);
@@ -1144,6 +1148,14 @@ static AsterStatus paint_group_content(AsterView *v,uint32_t index,AsterDrawNode
             if(status==ASTER_OK)status=record(v,og,index,6);
             if(status==ASTER_OK)group=og;
         }
+    }
+    if(status==ASTER_OK && index && view_clip_path_empty(node)){
+        AsterDrawNode *hidden=NULL;
+        status=aster_draw_group(v->graphics,&hidden);
+        if(status==ASTER_OK)status=aster_draw_append(group,hidden);
+        if(status==ASTER_OK)status=aster_draw_opacity(hidden,0);
+        if(status!=ASTER_OK)return status;
+        group=hidden;
     }
     if(index && index!=v->filter_root && view_has_mask(node->style)){
         AsterDrawNode *coverage=NULL,*coordinates=NULL,*content=NULL;

@@ -7,8 +7,13 @@ enum { VIEW_TOP,VIEW_RIGHT,VIEW_BOTTOM,VIEW_LEFT };
 typedef struct {
     double content_width,content_height;
     double border[4],padding[4],margin[4];
+    float scrollbar[4]; /* Reserved classic scrollbar/gutter insets (TOP, RIGHT, BOTTOM, LEFT). */
     bool height_definite;
 } ViewBox;
+static inline double view_box_outer_content_width(const ViewBox *box)
+{ return box->content_width+(double)box->scrollbar[VIEW_LEFT]+(double)box->scrollbar[VIEW_RIGHT]; }
+static inline double view_box_outer_content_height(const ViewBox *box)
+{ return box->content_height+(double)box->scrollbar[VIEW_TOP]+(double)box->scrollbar[VIEW_BOTTOM]; }
 /* Normal-flow block width fills its containing block; inline-block auto width
  * shrinks between intrinsic min/max content. Containing height is NAN when
  * indefinite. Intrinsic dimensions are content-box sizes, without margins. */

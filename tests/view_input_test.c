@@ -249,7 +249,7 @@ static void scrollbar(State *state,AsterBackend backend)
     AsterDrawTarget surface={pixels,320,240,320};
     OK(aster_view_render(state->view,surface));
     uint32_t start=pixels[50*320+235],track=pixels[90*320+235];
-    CHECK(start!=track && track!=0xffffffff);
+    CHECK(start!=track && start!=0xffffffff);
     mouse(state,ASTER_POINTER_DOWN,235,50,1,0);
     mouse(state,ASTER_POINTER_MOVE,310,200,1,-1);
     eval(js,"check(s.scrollTop===320 && !ends && !has('pointerdown','s'),'drag outside with capture');");

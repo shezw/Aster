@@ -19,16 +19,30 @@ static bool rounded_contains(AsterRect r,const double radii[4][2],double x,doubl
 }
 static bool clips(AsterView *v,uint32_t index,double x,double y)
 {
+    for(uint32_t p=index;p && p!=UINT32_MAX;p=v->nodes[p].parent){
+        if(!view_has_clip_path(&v->nodes[p]))continue;
+        double px=x,py=y;
+        if(!view_local_point(v,p,&px,&py) || !view_clip_path_contains(v,p,px,py))return false;
+    }
+    if(index && view_has_clip_rect(&v->nodes[index])){
+        double lx=x,ly=y;
+        if(!view_local_point(v,index,&lx,&ly) || !view_clip_rect_contains(v,index,lx,ly))return false;
+    }
     for(uint32_t p=view_effect_parent(v,index);p && p!=UINT32_MAX;p=view_effect_parent(v,p)){
-        bool cx=view_clips(v,p,0),cy=view_clips(v,p,1);if(!cx&&!cy)continue;
+        bool cx=view_clips(v,p,0),cy=view_clips(v,p,1),cr=view_has_clip_rect(&v->nodes[p]);
+        if(!cx&&!cy&&!cr)continue;
         double px=x,py=y;if(!view_local_point(v,p,&px,&py))return false;
-        const ViewNode *n=&v->nodes[p];AsterRect r=(AsterRect){n->x+n->box.border[VIEW_LEFT],n->y+n->box.border[VIEW_TOP],
-            n->box.content_width+n->box.padding[VIEW_LEFT]+n->box.padding[VIEW_RIGHT],n->box.content_height+n->box.padding[VIEW_TOP]+n->box.padding[VIEW_BOTTOM]};
+        if(cr && !view_clip_rect_contains(v,p,px,py))return false;
+        if(!cx&&!cy)continue;
+        const ViewNode *n=&v->nodes[p];AsterRect r=view_padding_rect(n);
         if((cx&&(px<r.x||px>=r.x+r.width))||(cy&&(py<r.y||py>=r.y+r.height)))return false;
         if(cx&&cy){
             double radii[4][2];view_corner_radii(n,radii);
             const unsigned horizontal[]={VIEW_LEFT,VIEW_RIGHT,VIEW_RIGHT,VIEW_LEFT},vertical[]={VIEW_TOP,VIEW_TOP,VIEW_BOTTOM,VIEW_BOTTOM};
-            for(unsigned i=0;i<4;++i){radii[i][0]=fmax(0,radii[i][0]-n->box.border[horizontal[i]]);radii[i][1]=fmax(0,radii[i][1]-n->box.border[vertical[i]]);}
+            for(unsigned i=0;i<4;++i){
+                radii[i][0]=fmax(0,radii[i][0]-n->box.border[horizontal[i]]-(double)n->box.scrollbar[horizontal[i]]);
+                radii[i][1]=fmax(0,radii[i][1]-n->box.border[vertical[i]]-(double)n->box.scrollbar[vertical[i]]);
+            }
             if(!rounded_contains(r,(const double (*)[2])radii,px,py))return false;
         }
     }
@@ -41,7 +55,8 @@ static bool hits_fragment(const AsterView *v,uint32_t index,double x,double y)
     for(uint32_t f=n->fragment_first;f!=UINT32_MAX;f=v->fragments[f].next){
         const ViewFragment *part=&v->fragments[f];if(n->kind==VIEW_INLINE&&!part->line)continue;
         AsterRect r=part->rect;if(!rect_contains(r,x,y))continue;
-        ViewNode piece=*n;piece.box.content_width=fmax(0,r.width-n->box.border[VIEW_LEFT]-n->box.border[VIEW_RIGHT]-n->box.padding[VIEW_LEFT]-n->box.padding[VIEW_RIGHT]);
+        ViewNode piece=*n;memset(piece.box.scrollbar,0,sizeof(piece.box.scrollbar));
+        piece.box.content_width=fmax(0,r.width-n->box.border[VIEW_LEFT]-n->box.border[VIEW_RIGHT]-n->box.padding[VIEW_LEFT]-n->box.padding[VIEW_RIGHT]);
         piece.box.content_height=fmax(0,r.height-n->box.border[VIEW_TOP]-n->box.border[VIEW_BOTTOM]-n->box.padding[VIEW_TOP]-n->box.padding[VIEW_BOTTOM]);
         double radii[4][2];
         if(dom_fullscreen(n->node))memset(radii,0,sizeof(radii));
