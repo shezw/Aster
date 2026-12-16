@@ -1639,6 +1639,8 @@ if(NET_ENABLE AND HTTP_ENABLE AND ASTER_POSIX_HTTP_CACHE AND TARGET aster_view_d
     if(ASTER_BACKEND_${upper})
       add_test(NAME aster_network_file_cache_${backend} COMMAND "${Python3_EXECUTABLE}"
         "${aster_root}/tests/modern_web/file_cache.py" "$<TARGET_FILE:aster_view_demo>" "${aster_text_fixtures}/app" "${backend}")
+      add_test(NAME aster_load_navigation_regression_${backend} COMMAND "${Python3_EXECUTABLE}"
+        "${aster_root}/tests/modern_web/load_navigation_regression.py" "$<TARGET_FILE:aster_view_demo>" "${aster_text_fixtures}/app" "${backend}")
     endif()
   endforeach()
 endif()
