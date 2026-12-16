@@ -54,6 +54,17 @@ typedef struct AsterLock {
     AsterLockKind effective;
     bool rw_native;
 } AsterLock;
+typedef struct AsterTurnContext {
+    size_t max_microtasks;
+    size_t microtasks_run;
+    size_t tasks_run;
+    uint64_t turn_start_ns;
+    uint64_t time_budget_ns;
+    uint64_t turn_deadline_ns;
+    uint64_t elapsed_ns;
+    bool yielded;
+    bool had_exception;
+} AsterTurnContext;
 struct Aster {
     struct StorageArea *storage_areas;
     Aster *storage_parent;
@@ -168,6 +179,9 @@ struct Aster {
     void *fps_observer_context;
     uint64_t last_pump_ns, last_render_ns, last_present_ns, last_input_ns, frame_count;
     uint32_t last_dirty_pixels;
+    /* Optional per-turn scheduling budget context (appended for ABI stability). */
+    AsterTurnContext *turn_ctx;
+    bool (*script_checkpoint_pending)(void *script);
 };
 enum { ASTER_FRAME_EVENTS, ASTER_FRAME_CALLBACKS, ASTER_FRAME_LAYOUT, ASTER_FRAME_RESIZE };
 /* Render operations share a frozen snapshot; performance.now/timers use the
@@ -221,6 +235,8 @@ void aster_lock_read_acquire(Aster *instance, AsterLock *lock);
 void aster_lock_read_release(Aster *instance, AsterLock *lock);
 bool aster_sync_ensure_parallel_locks(Aster *instance);
 void aster_sync_shutdown(Aster *instance);
+bool aster_turn_yielded(const Aster *instance);
+bool aster_turn_budget_exhausted(const Aster *instance);
 #ifdef __cplusplus
 }
 #endif

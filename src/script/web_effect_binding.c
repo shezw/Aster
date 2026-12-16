@@ -599,20 +599,39 @@ AsterStatus script_motion_events(AsterScript *s, size_t *remaining, bool *comple
         if (!s->web_notice)
             s->web_notice_tail = NULL;
         --*remaining;
+        if (s->owner->turn_ctx)
+            ++s->owner->turn_ctx->tasks_run;
         JSContext *ctx = s->context;
         JSValue args[] = {event->object, JS_NewInt32(ctx, event->kind),
                           isnan(event->current_ms) ? JS_NULL : JS_NewFloat64(ctx, event->current_ms),
                           JS_NewFloat64(ctx, event->timeline_ms)};
+        uint64_t failures = s->owner->memory.allocation_failures;
+        AsterStatus prev_event = s->native_event_status;
+        s->native_event_status = ASTER_OK;
         script_enter(s);
         JSValue object = JS_Call(ctx, s->web_notify, JS_UNDEFINED, 4, args);
         /* Promise jobs run before animation playback events in the frame. */
-        if (!JS_IsException(object) && !s->owner->closed)
-            (void)aster_script_checkpoint(s);
-        JSValue dispatched = JS_IsException(object) ? JS_EXCEPTION
-                             : s->owner->closed     ? JS_UNDEFINED
-                                                    : script_dispatch(s, args[0], object, true, true);
-        if (JS_IsException(dispatched))
+        AsterStatus dispatch_status = ASTER_OK;
+        if (!JS_IsException(object) && !s->owner->closed) {
+            AsterStatus cp = aster_script_checkpoint(s);
+            if (cp != ASTER_OK && cp != ASTER_INVALID)
+                dispatch_status = cp;
+        }
+        JSValue dispatched = (dispatch_status != ASTER_OK || JS_IsException(object)) ? JS_EXCEPTION
+                             : s->owner->closed                                      ? JS_UNDEFINED
+                                                                                     : script_dispatch(s, args[0], object, true, true);
+        if (s->native_event_status != ASTER_OK)
+            dispatch_status = s->native_event_status;
+        s->native_event_status = prev_event;
+        if (JS_IsException(dispatched)) {
+            if (dispatch_status == ASTER_OK) {
+                if (s->owner->memory.allocation_failures != failures)
+                    dispatch_status = ASTER_NOMEM;
+                else if (s->interrupted)
+                    dispatch_status = ASTER_LIMIT;
+            }
             script_report_uncaught(s, NULL, false);
+        }
         JS_FreeValue(ctx, dispatched);
         JS_FreeValue(ctx, object);
         script_leave(s);
@@ -621,11 +640,15 @@ AsterStatus script_motion_events(AsterScript *s, size_t *remaining, bool *comple
         js_free(ctx, event);
         if (s->owner->closed)
             return ASTER_CLOSED;
-        AsterStatus status = aster_script_checkpoint(s);
+        if (dispatch_status != ASTER_OK && dispatch_status != ASTER_INVALID)
+            return dispatch_status;
+        AsterStatus status = script_checkpoint_turn(s);
         if (status != ASTER_OK && status != ASTER_INVALID)
             return status;
+        if (aster_turn_budget_exhausted(s->owner))
+            break;
     }
-    *complete = !s->web_notice;
+    *complete = !s->web_notice && !aster_turn_yielded(s->owner);
     return ASTER_OK;
 }
 uint64_t script_motion_delay(AsterScript *s)

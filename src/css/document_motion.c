@@ -563,6 +563,7 @@ AsterStatus css_document_style_dispatch(CssDocumentStyle *d,size_t *remaining)
     if(!d->motion_batch){d->motion_batch=sort_events(d->motion_events);d->motion_events=d->motion_tail=NULL;}
     while(*remaining && d->motion_batch && !d->owner->closed && status==ASTER_OK){
         CssMotionEvent *e=d->motion_batch;d->motion_batch=e->next;--*remaining;
+        if(d->owner->turn_ctx)++d->owner->turn_ctx->tasks_run;
         const char *property=css_property_name(e->property),*type=e->kind==CSS_TRANSITION_RUN?"transitionrun":e->kind==CSS_TRANSITION_START?"transitionstart":e->kind==CSS_TRANSITION_END?"transitionend":"transitioncancel";
         if(e->animation_type)type=e->animation_type;
         DomUIEvent event={.kind=e->animation_type?DOM_UI_ANIMATION:DOM_UI_TRANSITION,.bubbles=true,.elapsed_time=e->elapsed/1e9,.timestamp_ns=e->time,
@@ -572,6 +573,7 @@ AsterStatus css_document_style_dispatch(CssDocumentStyle *d,size_t *remaining)
         event_free(d,e);if(status==ASTER_INVALID)status=ASTER_OK;
         if(status==ASTER_OK && !d->owner->closed && d->owner->script_checkpoint)status=d->owner->script_checkpoint(d->owner->script);
         if(status==ASTER_INVALID)status=ASTER_OK;
+        if(status==ASTER_OK && !d->owner->closed && aster_turn_budget_exhausted(d->owner))break;
     }
     --d->owner->callback_depth;d->motion_dispatching=false;
     return d->owner->closed?ASTER_CLOSED:status;

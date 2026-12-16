@@ -252,7 +252,7 @@ static int listener_checkpoint(AsterScript *s)
     AsterStatus status=aster_script_checkpoint(s);
     if (status==ASTER_OK || status==ASTER_INVALID) return 0;
     s->native_event_status=status;
-    if (status!=ASTER_CLOSED) script_status(s->context,status);
+    if (status!=ASTER_CLOSED && status!=ASTER_LIMIT) script_status(s->context,status);
     return -1;
 }
 enum ListenerFlags { CAPTURE=1, ONCE=2, PASSIVE=4, HANDLER=8, REMOVED=16, WINDOW_ERROR=32 };
@@ -325,7 +325,14 @@ static int invoke(AsterScript *s,EventState *e,JSValueConst event,JSValueConst t
                     else if ((bits&HANDLER) && JS_IsBool(returned) && !JS_ToBool(ctx,returned) && e->cancelable && !e->passive)
                         e->cancelled=true;
                     JS_FreeValue(ctx,returned); e->passive=false;
-                    if (checkpoints) result=listener_checkpoint(s);
+                    if (s->owner->closed || s->interrupted) {
+                        if (s->executing==1) {
+                            s->native_event_status=s->owner->closed ? ASTER_CLOSED : ASTER_LIMIT;
+                            result=-1;
+                        } else {
+                            e->immediate=true;
+                        }
+                    } else if (checkpoints) result=listener_checkpoint(s);
                     s->current_window_event=previous;
                 }
                 JS_FreeValue(ctx,callback);

@@ -25,6 +25,7 @@ static void fire(Aster *owner,void *opaque)
 {
     ScriptTimer *t=opaque; AsterScript *s=t->script; t->running=true;
     uint32_t previous=s->timer_nesting; s->timer_nesting=t->nesting;
+    uint64_t failures=owner->memory.allocation_failures;
     script_enter(s);
     JSValue result;
     if (JS_IsFunction(s->context,t->callback)) {
@@ -36,10 +37,16 @@ static void fire(Aster *owner,void *opaque)
         result=code ? JS_Eval(s->context,code,length,dom_resource_path(s->document),JS_EVAL_TYPE_GLOBAL) : JS_EXCEPTION;
         JS_FreeCString(s->context,code);
     }
-    if (JS_IsException(result)) script_report_uncaught(s,NULL,false);
+    if (JS_IsException(result)) {
+        if (!owner->closed && owner->task_error==ASTER_OK) {
+            if (owner->memory.allocation_failures!=failures) owner->task_error=ASTER_NOMEM;
+            else if (s->interrupted) owner->task_error=ASTER_LIMIT;
+        }
+        script_report_uncaught(s,NULL,false);
+    }
     JS_FreeValue(s->context,result); script_leave(s); s->timer_nesting=previous;
     t->running=false;
-    if (t->repeat && !t->cancelled && !owner->closed) {
+    if (t->repeat && !t->cancelled && !owner->closed && owner->task_error==ASTER_OK) {
         if (t->nesting<UINT32_MAX) ++t->nesting;
         if (t->nesting>5 && t->delay<4000000) t->delay=4000000;
         if (aster_timer_start(owner,t->delay,0,fire,t,&t->host_id)==ASTER_OK) return;

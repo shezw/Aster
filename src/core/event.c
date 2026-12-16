@@ -119,6 +119,37 @@ static uint64_t render_delay(Aster *a)
     if(a->script_frame_delay){uint64_t next=a->script_frame_delay(a->script);if(next<delay)delay=next;}
     return delay;
 }
+void aster_turn_budget_init(AsterTurnBudget *budget)
+{
+    if (!budget) return;
+    *budget = (AsterTurnBudget){
+        .max_tasks = 64,
+        .max_microtasks = 0,
+        .time_budget_ns = 0
+    };
+}
+const char *aster_turn_state_string(AsterTurnState state)
+{
+    static const char *const names[] = {
+        "complete", "yielded", "limit exceeded", "closed", "busy", "error"
+    };
+    return (unsigned)state < sizeof(names) / sizeof(names[0]) ? names[state] : "unknown";
+}
+bool aster_turn_yielded(const Aster *a)
+{
+    return a && a->turn_ctx && a->turn_ctx->yielded;
+}
+bool aster_turn_budget_exhausted(const Aster *a)
+{
+    const AsterTurnContext *tc = a ? a->turn_ctx : NULL;
+    if (!tc) return false;
+    if (tc->yielded) return true;
+    if (tc->max_microtasks > 0 && tc->microtasks_run >= tc->max_microtasks) return true;
+    if (tc->turn_deadline_ns != UINT64_MAX &&
+        a->config.platform.now_ns(a->config.platform.context) >= tc->turn_deadline_ns)
+        return true;
+    return false;
+}
 static AsterStatus render(Aster *a,size_t *remaining)
 {
     if(!a->rendering){
@@ -139,35 +170,64 @@ static AsterStatus render(Aster *a,size_t *remaining)
         if(status!=ASTER_OK && status!=ASTER_INVALID)return status;
         if(!complete)return ASTER_OK;
         ++a->render_phase;
+        if(a->render_phase<=ASTER_FRAME_RESIZE && aster_turn_budget_exhausted(a))return ASTER_OK;
     }
     a->rendering=false;return a->closed?ASTER_CLOSED:ASTER_OK;
 }
-AsterStatus aster_pump_for(Aster *a, size_t max_tasks, uint64_t task_batch_ns,
-                           uint64_t *next_delay)
+static AsterStatus pump_core(Aster *a, size_t max_tasks, uint64_t task_batch_ns,
+                             AsterTurnContext *turn_ctx, uint64_t *next_delay,
+                             uint32_t *out_pending)
 {
     if (!a || !max_tasks) return ASTER_INVALID;
     if (next_delay) *next_delay = UINT64_MAX;
+    if (out_pending) *out_pending = ASTER_TURN_PENDING_NONE;
     if (a->closed) { aster_close(a); return ASTER_CLOSED; }
     if (a->pumping || a->callback_depth) return ASTER_BUSY;
     a->pumping = true;
+    a->turn_ctx = turn_ctx;
     ++a->pump_epoch;
     AsterStatus status=ASTER_OK;
     uint64_t pump_start=aster_now_ns(a);
+    if (turn_ctx) {
+        turn_ctx->turn_start_ns = pump_start;
+        turn_ctx->turn_deadline_ns = (turn_ctx->time_budget_ns == 0 || turn_ctx->time_budget_ns == UINT64_MAX)
+            ? UINT64_MAX : add_time(pump_start, turn_ctx->time_budget_ns);
+    }
     uint64_t deadline=task_batch_ns==UINT64_MAX?UINT64_MAX:add_time(pump_start,task_batch_ns);
     size_t performed=0,task_limit=max_tasks;bool resumed=a->rendering;
     if(resumed){
+        if (a->script_checkpoint && a->script_checkpoint_pending && a->script_checkpoint_pending(a->script)) {
+            status = a->script_checkpoint(a->script);
+            if ((status != ASTER_OK && status != ASTER_INVALID) || a->closed ||
+                (turn_ctx && turn_ctx->yielded))
+                goto finish;
+            if (turn_ctx && turn_ctx->microtasks_run > 0 && aster_turn_budget_exhausted(a))
+                goto finish;
+        }
         size_t remaining=max_tasks;status=render(a,&remaining);performed=max_tasks-remaining;
-        if((status!=ASTER_OK && status!=ASTER_INVALID) || a->rendering || a->closed)goto finish;
+        if (turn_ctx) turn_ctx->tasks_run = performed;
+        if((status!=ASTER_OK && status!=ASTER_INVALID) || a->rendering || a->closed ||
+           (turn_ctx && turn_ctx->yielded))goto finish;
     }
     /* A continuously ready input/timer queue must not starve rendering events,
-     * including when the caller grants only one callback per pump. */
-    if(!resumed && a->view_turn && !render_delay(a))--task_limit;
+     * including when the caller grants only one callback per pump. Under a turn
+     * budget, a deferred due render claims this turn ahead of ordinary tasks
+     * once any incomplete microtask checkpoint has drained. */
+    if (!resumed && a->view_turn) {
+        if (!render_delay(a)) {
+            if (turn_ctx) task_limit = 0;
+            else --task_limit;
+        } else if (turn_ctx) {
+            a->view_turn = false;
+        }
+    }
     for (; performed < task_limit && !a->closed;) {
         if (a->media_pump) a->media_pump(a->media);
         if (a->emb_pump) a->emb_pump(a->emb);
         if (a->script_checkpoint) {
             status=a->script_checkpoint(a->script);
             if (status!=ASTER_OK && status!=ASTER_INVALID) break;
+            if (turn_ctx && turn_ctx->yielded) break;
         }
         /* A task can request post-layout delivery during a microtask checkpoint.
          * Give the due rendering opportunity its turn before another task. */
@@ -175,7 +235,12 @@ AsterStatus aster_pump_for(Aster *a, size_t max_tasks, uint64_t task_batch_ns,
         uint64_t now = a->config.platform.now_ns(a->config.platform.context);
         /* Let the host poll between tasks. Always grant one turn for progress
          * and keep the rendering opportunity and microtask checkpoints intact. */
-        if(performed && task_batch_ns!=UINT64_MAX && now>=deadline)break;
+        if (turn_ctx) {
+            if ((performed > 0 || turn_ctx->microtasks_run > 0) && aster_turn_budget_exhausted(a))
+                break;
+        } else if (performed && task_batch_ns!=UINT64_MAX && now>=deadline) {
+            break;
+        }
         AsterTimer *t = a->timers;
         bool timer_ready=t && t->due<=now;
         /* Fair selection between native completions, input and timers. A
@@ -189,6 +254,7 @@ AsterStatus aster_pump_for(Aster *a, size_t max_tasks, uint64_t task_batch_ns,
         if (selected==3) break;
         a->task_cursor=(unsigned char)((selected+1)%3);
         ++performed;
+        if (turn_ctx) turn_ctx->tasks_run = performed;
         if (selected==1) {
             uint64_t start=a->update_probe?aster_now_ns(a):0;
             status=aster_input_dispatch_one(a);
@@ -211,14 +277,27 @@ AsterStatus aster_pump_for(Aster *a, size_t max_tasks, uint64_t task_batch_ns,
         } else aster_free(a, t);
         if(a->task_error!=ASTER_OK){status=a->task_error;a->task_error=ASTER_OK;break;}
     }
-    if (a->script_checkpoint && !a->closed && (status==ASTER_OK || status==ASTER_INVALID))
+    if (a->script_checkpoint && !a->closed && (status==ASTER_OK || status==ASTER_INVALID) &&
+        !(turn_ctx && turn_ctx->yielded))
         status=a->script_checkpoint(a->script);
-    if (!resumed && (a->view_pump || a->script_frame) && !a->closed && (status==ASTER_OK || status==ASTER_INVALID)) {
-        size_t remaining=max_tasks-performed;
-        a->view_turn=!remaining;
-        status=render(a,&remaining);
-        if (a->script_checkpoint && !a->closed && (status==ASTER_OK || status==ASTER_INVALID))
-            status=a->script_checkpoint(a->script);
+    if (!resumed && (a->view_pump || a->script_frame) && !a->closed &&
+        (status==ASTER_OK || status==ASTER_INVALID)) {
+        bool skip_render = (turn_ctx && turn_ctx->yielded) ||
+                           (turn_ctx && (performed > 0 || turn_ctx->microtasks_run > 0) &&
+                            aster_turn_budget_exhausted(a));
+        if (skip_render) {
+            if (!render_delay(a)) a->view_turn = true;
+        } else {
+            size_t remaining=max_tasks-performed;
+            size_t before=remaining;
+            a->view_turn=!remaining;
+            status=render(a,&remaining);
+            performed+=before-remaining;
+            if (turn_ctx) turn_ctx->tasks_run = performed;
+            if (a->script_checkpoint && !a->closed && (status==ASTER_OK || status==ASTER_INVALID) &&
+                !(turn_ctx && turn_ctx->yielded))
+                status=a->script_checkpoint(a->script);
+        }
     }
     /* A resumed frame uses this pump's rendering opportunity. Newly queued
      * render work waits for the next pump; unused quota still services input. */
@@ -226,22 +305,82 @@ AsterStatus aster_pump_for(Aster *a, size_t max_tasks, uint64_t task_batch_ns,
 finish:
     {
         uint64_t pump_end = aster_now_ns(a);
-        a->last_pump_ns = pump_end >= pump_start ? pump_end - pump_start : 0;
+        uint64_t elapsed = pump_end >= pump_start ? pump_end - pump_start : 0;
+        a->last_pump_ns = elapsed;
+        if (turn_ctx) turn_ctx->elapsed_ns = elapsed;
     }
+    a->turn_ctx = NULL;
     a->pumping = false;
     if (a->closed) aster_close(a);
-    if (next_delay && a->timers) {
+    uint64_t delay = UINT64_MAX;
+    uint32_t pending = ASTER_TURN_PENDING_NONE;
+    if (!a->closed && (next_delay || out_pending)) {
         uint64_t now = a->config.platform.now_ns(a->config.platform.context);
-        *next_delay = a->timers->due > now ? a->timers->due - now : 0;
+        if (a->script_checkpoint_pending && a->script_checkpoint_pending(a->script)) {
+            pending |= ASTER_TURN_PENDING_MICROTASKS;
+            delay = 0;
+        }
+        if (a->timers) {
+            uint64_t tdelay = a->timers->due > now ? a->timers->due - now : 0;
+            if (tdelay < delay) delay = tdelay;
+            if (tdelay == 0) pending |= ASTER_TURN_PENDING_TASKS;
+        }
+        if (a->input_head || a->deferred_head) {
+            delay = 0;
+            pending |= ASTER_TURN_PENDING_TASKS;
+        }
+        uint64_t rdelay = render_delay(a);
+        if (rdelay < delay) delay = rdelay;
+        if (a->rendering || rdelay == 0) pending |= ASTER_TURN_PENDING_RENDER;
     }
-    if (next_delay && !a->closed) {
-        uint64_t delay=render_delay(a); if (delay<*next_delay) *next_delay=delay;
-    }
-    if (next_delay && (a->input_head || a->deferred_head)) *next_delay=0;
+    if (next_delay) *next_delay = delay;
+    if (out_pending) *out_pending = pending;
     return a->closed ? ASTER_CLOSED : status==ASTER_INVALID ? ASTER_OK : status;
+}
+
+AsterStatus aster_pump_for(Aster *a, size_t max_tasks, uint64_t task_batch_ns,
+                           uint64_t *next_delay)
+{
+    return pump_core(a, max_tasks, task_batch_ns, NULL, next_delay, NULL);
 }
 
 AsterStatus aster_pump(Aster *a, size_t max_tasks, uint64_t *next_delay)
 {
     return aster_pump_for(a,max_tasks,UINT64_MAX,next_delay);
+}
+
+AsterTurnState aster_pump_turn(Aster *a, const AsterTurnBudget *budget,
+                               AsterTurnReport *report)
+{
+    AsterTurnReport local = {0};
+    local.next_delay_ns = UINT64_MAX;
+    if (!a || !budget || !budget->max_tasks) {
+        local.status = ASTER_INVALID;
+        local.state = ASTER_TURN_ERROR;
+        if (report) *report = local;
+        return ASTER_TURN_ERROR;
+    }
+    AsterTurnContext tc = {
+        .max_microtasks = budget->max_microtasks,
+        .time_budget_ns = budget->time_budget_ns,
+        .turn_deadline_ns = UINT64_MAX
+    };
+    uint64_t next_delay = UINT64_MAX;
+    uint32_t pending = ASTER_TURN_PENDING_NONE;
+    AsterStatus st = pump_core(a, budget->max_tasks, UINT64_MAX, &tc, &next_delay, &pending);
+    local.status = st;
+    local.pending = pending;
+    local.tasks_run = tc.tasks_run;
+    local.microtasks_run = tc.microtasks_run;
+    local.elapsed_ns = tc.elapsed_ns;
+    local.next_delay_ns = next_delay;
+    local.had_script_exception = tc.had_exception;
+    if (st == ASTER_CLOSED) local.state = ASTER_TURN_CLOSED;
+    else if (st == ASTER_LIMIT) local.state = ASTER_TURN_LIMIT;
+    else if (st == ASTER_BUSY) local.state = ASTER_TURN_BUSY;
+    else if (st != ASTER_OK) local.state = ASTER_TURN_ERROR;
+    else if (tc.yielded || pending != ASTER_TURN_PENDING_NONE) local.state = ASTER_TURN_YIELDED;
+    else local.state = ASTER_TURN_COMPLETE;
+    if (report) *report = local;
+    return local.state;
 }

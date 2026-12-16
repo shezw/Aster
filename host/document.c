@@ -72,7 +72,7 @@ int main(int argc,char **argv)
 #if defined(ASTER_NETWORK_HOST)
     const char *connect_proxy=NULL,*ca_path=NULL;size_t timeout_ms=15000;
 #endif
-    const char *app=NULL,*entry=NULL,*fragment=NULL; size_t run_ms=100,stack_limit=0,execution_ms=0;
+    const char *app=NULL,*entry=NULL,*fragment=NULL; size_t run_ms=100,stack_limit=0,execution_ms=0,turn_budget_ms=0,turn_max_microtasks=0;
 #if defined(ASTER_DOCUMENT_VIEW)
     const char *font="NotoSans-Regular.ttf"; AsterBackend backend=ASTER_DOCUMENT_VIEW_BACKEND;
 #endif
@@ -121,6 +121,8 @@ int main(int argc,char **argv)
         else if (!strcmp(argv[i],"--reserved") && i+1<argc) valid=number(argv[++i],&config.reserved_bytes);
         else if (!strcmp(argv[i],"--stack-limit") && i+1<argc) valid=number(argv[++i],&stack_limit);
         else if (!strcmp(argv[i],"--execution-limit-ms") && i+1<argc) valid=number(argv[++i],&execution_ms) && execution_ms<=600000;
+        else if (!strcmp(argv[i],"--turn-budget-ms") && i+1<argc) valid=number(argv[++i],&turn_budget_ms) && turn_budget_ms<=600000;
+        else if (!strcmp(argv[i],"--turn-max-microtasks") && i+1<argc) valid=number(argv[++i],&turn_max_microtasks);
         else if (!strcmp(argv[i],"--run-ms") && i+1<argc) valid=number(argv[++i],&run_ms) && run_ms<=600000;
         else valid=false;
     }
@@ -132,7 +134,7 @@ int main(int argc,char **argv)
 #if defined(ASTER_NETWORK_HOST)
               "[--cache-dir directory] [--connect-proxy http://host:port] "
 #endif
-              "[--memory-limit 8M|unlimited] [--reserved bytes] [--stack-limit bytes] [--execution-limit-ms 1000] [--fragment decoded-id] [--deny-network] [--language BCP47-tag] [--deny-remote-local] [--deny-remote-resources]\n",stderr);
+              "[--memory-limit 8M|unlimited] [--reserved bytes] [--stack-limit bytes] [--execution-limit-ms 1000] [--turn-budget-ms ms] [--turn-max-microtasks count] [--fragment decoded-id] [--deny-network] [--language BCP47-tag] [--deny-remote-local] [--deny-remote-resources]\n",stderr);
         return 2;
     }
     Aster *a=NULL; AsterDocument *d=NULL; AsterScript *script=NULL; size_t errors=0;
@@ -174,21 +176,53 @@ int main(int argc,char **argv)
         status=aster_document_load_async(d,&source,NULL,document_loaded,&load);}
     else if (status==ASTER_OK) status=aster_document_load(d,entry,NULL);
     uint64_t started=config.platform.now_ns(config.platform.context),duration=(uint64_t)run_ms*1000000;
+    bool use_turn_budget=turn_budget_ms>0 || turn_max_microtasks>0;
+    size_t turn_calls=0,turn_yields=0,total_microtasks=0,max_turn_microtasks=0;
+    uint64_t max_turn_ns=0;
+    AsterTurnState last_turn_state=ASTER_TURN_COMPLETE;
+    uint32_t last_turn_pending=ASTER_TURN_PENDING_NONE;
     while (status==ASTER_OK) {
-        uint64_t delay; status=aster_pump(a,64,&delay);
+        uint64_t delay=UINT64_MAX;
+        if (use_turn_budget) {
+            AsterTurnBudget tb; aster_turn_budget_init(&tb);
+            tb.max_tasks=64;
+            tb.max_microtasks=turn_max_microtasks;
+            tb.time_budget_ns=(uint64_t)turn_budget_ms*1000000;
+            AsterTurnReport tr={0};
+            last_turn_state=aster_pump_turn(a,&tb,&tr);
+            last_turn_pending=tr.pending;
+            ++turn_calls;
+            if (last_turn_state==ASTER_TURN_YIELDED) ++turn_yields;
+            total_microtasks+=tr.microtasks_run;
+            if (tr.microtasks_run>max_turn_microtasks) max_turn_microtasks=tr.microtasks_run;
+            if (tr.elapsed_ns>max_turn_ns) max_turn_ns=tr.elapsed_ns;
+            status=tr.status;
+            delay=tr.next_delay_ns;
+        } else {
+            status=aster_pump(a,64,&delay);
+        }
         if(status==ASTER_OK && load.done && load.status!=ASTER_OK)status=load.status;
         uint64_t elapsed=config.platform.now_ns(config.platform.context)-started;
         if (status!=ASTER_OK || delay==UINT64_MAX || elapsed>=duration) break;
         if (delay>duration-elapsed) delay=duration-elapsed;
-        struct timespec wait={(time_t)(delay/1000000000),(long)(delay%1000000000)};
-        while (nanosleep(&wait,&wait)<0 && errno==EINTR) {}
+        if (delay) {
+            struct timespec wait={(time_t)(delay/1000000000),(long)(delay%1000000000)};
+            while (nanosleep(&wait,&wait)<0 && errno==EINTR) {}
+        }
     }
+    if(status==ASTER_OK && use_turn_budget && last_turn_state==ASTER_TURN_YIELDED)status=ASTER_TIMEOUT;
     if(status==ASTER_OK && (!load.done || aster_document_loading(d)))status=ASTER_TIMEOUT;
     if (status==ASTER_OK) {
         char *html=NULL; size_t length=0;
         status=aster_node_serialize(aster_document_node(d),false,&html,&length);
         if (status==ASTER_OK) { fputs("{\"kind\":\"dom\",\"html\":",stdout); json_string(html,length); puts("}"); }
         aster_free(a,html);
+    }
+    if (use_turn_budget) {
+        printf("{\"kind\":\"turn_summary\",\"last_state\":\"%s\",\"pending\":%" PRIu32 ",\"turns\":%zu,\"yields\":%zu,"
+               "\"total_microtasks\":%zu,\"max_turn_microtasks\":%zu,\"max_turn_ns\":%" PRIu64 "}\n",
+               aster_turn_state_string(last_turn_state),last_turn_pending,turn_calls,turn_yields,
+               total_microtasks,max_turn_microtasks,max_turn_ns);
     }
     if(status==ASTER_OK && script)status=aster_document_set_visibility(d,false);
     AsterMemoryStats memory=aster_memory_stats(a);

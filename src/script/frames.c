@@ -160,17 +160,19 @@ static AsterStatus callbacks(AsterScript *s,size_t *remaining,bool *complete)
     AsterStatus status=ASTER_OK;*complete=false;
     while(*remaining && s->frame_batch && !a->closed && status==ASTER_OK){
         ScriptFrame *f=s->frame_batch;s->frame_batch=f->next;--*remaining;
+        if(a->turn_ctx)++a->turn_ctx->tasks_run;
         JSValue callback=f->callback;aster_free(a,f); /* One-shot removal before invocation. */
         JSValue timestamp=JS_NewFloat64(s->context,now>=s->time_origin?(double)(now-s->time_origin)/1000000:0);
         uint64_t failures=a->memory.allocation_failures;script_enter(s);
         JSValue value=JS_Call(s->context,callback,JS_UNDEFINED,1,&timestamp);
         if(JS_IsException(value)){
             if(a->memory.allocation_failures!=failures)status=ASTER_NOMEM;
-            else if(aster_now_ns(a)>s->deadline)status=ASTER_LIMIT;
+            else if(s->interrupted)status=ASTER_LIMIT;
             script_report_uncaught(s,NULL,false);
         }
         JS_FreeValue(s->context,value);JS_FreeValue(s->context,callback);script_leave(s);
-        if(status==ASTER_OK && !a->closed){status=aster_script_checkpoint(s);if(status==ASTER_INVALID)status=ASTER_OK;}
+        if(status==ASTER_OK && !a->closed){status=script_checkpoint_turn(s);if(status==ASTER_INVALID)status=ASTER_OK;}
+        if(status==ASTER_OK && !a->closed && aster_turn_budget_exhausted(a))break;
     }
     if(!s->frame_batch){
         s->frame_dispatching=false;*complete=true;
