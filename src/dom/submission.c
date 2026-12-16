@@ -166,9 +166,16 @@ static AsterStatus request_get(AsterNode *form,AsterNode *button)
     AsterStringView action=effective(form,button,"action","formaction");
     if(memchr(action.data,0,action.length))return ASTER_INVALID;
     const char *source=dom_resource_path(d),*reference=action.length?action.data:"";
+    HtmlBuffer base_buf={0};
+    AsterStatus status=ASTER_OK;
+    if(d->base_element || d->clone_base){
+        status=dom_address_base(d,&base_buf);
+        if(status==ASTER_OK)source=html_string(&base_buf);
+    }
     char *canonical=NULL;
     bool remote=false;
-    AsterStatus status=aster_resource_resolve(d->owner,*source?source:NULL,reference,&canonical,&remote);
+    if(status==ASTER_OK)status=aster_resource_resolve(d->owner,*source?source:NULL,reference,&canonical,&remote);
+    html_buffer_free(d->owner,&base_buf);
     HtmlBuffer fields={0},url={0};
     QueryWriter writer={d->owner,&fields};
     if(status==ASTER_OK)status=dom_form_entries(form,button,pair,&writer);

@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-18
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "../resource/resource_internal.h"
+#include "../resource/data_url.h"
 #include "view_internal.h"
 #include "web_fonts.h"
 #include "font_registry.h"
@@ -34,6 +35,15 @@ static void changed(ViewWebFonts *s)
 {s->view->dirty=true;css_document_style_invalidate(s->view->styles);}
 static bool remote(const char *url)
 {return !strncmp(url,"http://",7) || !strncmp(url,"https://",8);}
+static size_t font_download_limit(const Aster *a)
+{
+#if MCU_OPTIMIZE
+    (void)a;
+    return 1u;
+#else
+    return aster_memory_stats(a).limit_bytes>16u*1024u*1024u?4u:1u;
+#endif
+}
 static bool is_local_source(const WebFont *f)
 {
     if(f->download || f->id!=UINT32_MAX || f->failed)return false;
@@ -44,6 +54,9 @@ static bool is_local_source(const WebFont *f)
         const CssFontSource *source=&f->object->face.sources[k];
         if(source->local)continue;
         HtmlBuffer url={0};
+        AsterStringView raw={html_string(&source->value),source->value.length};
+        AsterStatus inline_st=web_data_url_name(a,raw,&url);
+        if(inline_st!=ASTER_NOT_FOUND){html_buffer_free(a,&url);return inline_st==ASTER_OK;}
         AsterStatus st=dom_resource_name(a,html_string(base),html_string(&source->value),&url);
         bool local=st==ASTER_OK && !remote(html_string(&url));
         html_buffer_free(a,&url);
@@ -122,6 +135,18 @@ static void retry(Aster *a,void *context)
 }
 static AsterStatus queue(ViewWebFonts *s)
 {return s->retry?ASTER_OK:aster_timer_start(s->view->owner,1000000,0,retry,s,&s->retry);}
+static void wake_waiting(ViewWebFonts *s)
+{
+    Aster *a=s->view->owner;
+    if(a->closed)return;
+    for(WebFont *w=s->first;w;w=w->next){
+        if(w->requested && !w->download && w->id==UINT32_MAX && !w->failed){
+            aster_timer_cancel(a,s->retry);s->retry=0;
+            report(s,aster_timer_start(a,0,0,retry,s,&s->retry));
+            return;
+        }
+    }
+}
 static AsterStatus install(WebFont *f,const char *path,const unsigned char *bytes,size_t length)
 {
     /* Public text and CSS descriptors keep independent types. This bounded
@@ -155,25 +180,25 @@ static void downloaded(Aster *a,const AsterResourceLoadResult *result,void *cont
     WebFont *f=context;ViewWebFonts *s=f->set;s->now=aster_now_ns(a);
     aster_resource_load_release(f->download);f->download=NULL;--s->active_downloads;
     advance_display(f);
-    if(f->failed){report(s,schedule_display(s));changed(s);return;}
+    if(f->failed){wake_waiting(s);report(s,schedule_display(s));changed(s);return;}
     /* Native DOM mutation can remove/disable a rule before the next view
      * update. Do not install a stale download or report its resource error. */
     ActiveFont check={.object=f->object};AsterStatus status=css_fonts_visit(s->view->styles,active_font,&check);
-    if(status!=ASTER_OK){if(f->explicit_load)fail_load(f);report(s,status);changed(s);return;}
+    if(status!=ASTER_OK){if(f->explicit_load)fail_load(f);wake_waiting(s);report(s,status);changed(s);return;}
     membership(f,check.active);
-    if(!check.active && !f->explicit_load){fail_load(f);changed(s);return;}
+    if(!check.active && !f->explicit_load){fail_load(f);wake_waiting(s);changed(s);return;}
     status=result->status;
     if(status==ASTER_BUSY){status=queue(s);report(s,status);if(status!=ASTER_OK)changed(s);return;}
     bool install_limit=false;
     if(status==ASTER_OK){status=install(f,NULL,result->data,result->length);install_limit=status==ASTER_LIMIT;}
     if(status==ASTER_NOMEM || install_limit){
-        if(install_limit || f->explicit_load)fail_load(f);report(s,status);changed(s);return;
+        if(install_limit || f->explicit_load)fail_load(f);wake_waiting(s);report(s,status);changed(s);return;
     }
     /* A transfer-size limit rejects this source, just like corrupt data; it
      * must not trigger unbounded downloads of the same oversized file. */
     if(status!=ASTER_OK){++f->source;f->deadline=0;status=activate(f);}
     if(status!=ASTER_OK && f->explicit_load)fail_load(f);
-    if(!a->closed){report(s,status);report(s,schedule_display(s));changed(s);}
+    if(!a->closed){wake_waiting(s);report(s,status);report(s,schedule_display(s));changed(s);}
 }
 static AsterStatus activate(WebFont *f)
 {
@@ -194,21 +219,34 @@ static AsterStatus activate(WebFont *f)
         /* There is no platform installed-font database in Aster. local()
          * currently follows the unavailable-source path to the next URL. */
         if(source->local)continue;
-        HtmlBuffer url={0};AsterStatus status=dom_resource_name(a,html_string(base),html_string(&source->value),&url);
-        if(status==ASTER_OK && remote(html_string(&url))){
-            /* Optional never delays the first paint for remote fonts. There
-             * is no shared download cache; try only synchronous sources. */
-            if(!f->explicit_load && f->object->face.display==CSS_FONT_OPTIONAL){html_buffer_free(a,&url);continue;}
-            uint64_t now=aster_now_ns(a);if(!f->deadline)f->deadline=now>UINT64_MAX-UINT64_C(15000000000)?UINT64_MAX:now+UINT64_C(15000000000);
-            if(now>=f->deadline)status=ASTER_TIMEOUT;
-            else if(s->active_downloads)status=ASTER_BUSY;
-            else {AsterResourceLoadOptions options={.url=html_string(&url),.max_bytes=s->download_limit,
-                    .timeout_ns=f->deadline-now,.remote_initiator=remote(html_string(base))};
-                status=dom_load_subresource(s->view->document,&options,"css",downloaded,f,&f->download);
-                if(status==ASTER_OK)++s->active_downloads;
-                else if(status==ASTER_LIMIT)status=ASTER_BUSY;}
-        }else if(status==ASTER_OK){
-            size_t end=strcspn(html_string(&url),"?#");url.data[end]=0;status=install(f,url.data,NULL,0);
+        HtmlBuffer url={0};
+        AsterStringView raw={html_string(&source->value),source->value.length};
+        AsterStatus status=web_data_url_name(a,raw,&url);
+        if(status!=ASTER_NOT_FOUND){
+            if(status==ASTER_OK){
+                HtmlBuffer bytes={0};AsterStringView type={0};
+                status=web_data_url_decode(a,html_string(&url),&bytes,&type);
+                if(status==ASTER_OK && bytes.length>s->download_limit)status=ASTER_CORRUPT;
+                if(status==ASTER_OK)status=bytes.length?install(f,NULL,(const unsigned char *)bytes.data,bytes.length):ASTER_CORRUPT;
+                html_buffer_free(a,&bytes);
+            }
+        }else{
+            status=dom_resource_name(a,html_string(base),html_string(&source->value),&url);
+            if(status==ASTER_OK && remote(html_string(&url))){
+                /* Optional never delays the first paint for remote fonts. There
+                 * is no shared download cache; try only synchronous sources. */
+                if(!f->explicit_load && f->object->face.display==CSS_FONT_OPTIONAL){html_buffer_free(a,&url);continue;}
+                uint64_t now=aster_now_ns(a);if(!f->deadline)f->deadline=now>UINT64_MAX-UINT64_C(15000000000)?UINT64_MAX:now+UINT64_C(15000000000);
+                if(now>=f->deadline)status=ASTER_TIMEOUT;
+                else if(s->active_downloads>=font_download_limit(a))status=ASTER_BUSY;
+                else {AsterResourceLoadOptions options={.url=html_string(&url),.referrer=html_string(base),
+                        .max_bytes=s->download_limit,.timeout_ns=f->deadline-now,.remote_initiator=remote(html_string(base))};
+                    status=dom_load_subresource(s->view->document,&options,"css",downloaded,f,&f->download);
+                    if(status==ASTER_OK)++s->active_downloads;
+                    else if(status==ASTER_LIMIT)status=ASTER_BUSY;}
+            }else if(status==ASTER_OK){
+                size_t end=strcspn(html_string(&url),"?#");url.data[end]=0;status=install(f,url.data,NULL,0);
+            }
         }
         html_buffer_free(a,&url);
         if(status==ASTER_NOMEM || status==ASTER_LIMIT)return status;

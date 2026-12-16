@@ -10,7 +10,8 @@ typedef void (*DomImageLoaded)(DomImageLoad *,AsterStatus,void *);
 typedef struct {
     const char *base; /* Consuming stylesheet or document, not variable definition. */
     AsterStringView url;
-    bool block_document_load,css,anonymous;
+    AsterReferrerPolicy referrer_policy;
+    bool block_document_load,css,anonymous,cors_credentials;
 } DomImageOptions;
 /* No callback is synchronous. Policy is checked before joining either a
  * decoded cache entry or an in-flight request. Local resources use the file

@@ -129,7 +129,10 @@ static void report_resource(void *context,const char *url,const char *kind,const
 AsterStatus dom_load_subresource(AsterDocument *d,const AsterResourceLoadOptions *options,const char *kind,
                                  AsterResourceLoaded cb,void *context,AsterResourceLoad **out)
 {
-    AsterStatus st=resource_document_load(d->owner,options,d->address,false,cb,context,out);
+    AsterResourceLoadOptions effective=*options;
+    if(effective.referrer_policy==ASTER_REFERRER_DEFAULT)effective.referrer_policy=d->outgoing_policy;
+    if(!effective.referrer && effective.referrer_policy!=ASTER_REFERRER_NONE)effective.referrer=d->address;
+    AsterStatus st=resource_document_load(d->owner,&effective,d->address,false,cb,context,out);
     if(st==ASTER_OK && d->script_resource_timing)resource_observe_timing(*out,kind,report_resource,d);
     return st;
 }
