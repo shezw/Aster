@@ -378,6 +378,38 @@ static void desktop_wait_tick(void *opaque, bool navigating)
     if (view && !suppress) aster_view_presented(view);
 }
 #endif
+#if ASTER_INSPECTOR_ENABLE
+typedef struct {
+    HostDisplay *host;
+    AsterInspectorPosix *inspector;
+    AsterInspector *active_ins;
+    AsterDrawTarget *target;
+} MeditationWaitTickCtx;
+static void meditation_on_page_rebound(void *opaque, HostPage *page)
+{
+    MeditationWaitTickCtx *c = opaque;
+    if (!c || !page || !c->active_ins || !page->view) return;
+    aster_inspector_rebind(c->active_ins, page->view, page->script, c->target);
+}
+static void meditation_wait_tick(void *opaque, bool navigating)
+{
+    (void)navigating;
+    MeditationWaitTickCtx *c = opaque;
+    if (!c || !c->host || !c->inspector) return;
+    (void)aster_inspector_posix_poll(c->inspector, 0, &c->host->quit);
+    if (c->active_ins && aster_inspector_quit_requested(c->active_ins))
+        c->host->quit = true;
+}
+static void meditation_wait_sleep(void *opaque, uint64_t delay_ns)
+{
+    MeditationWaitTickCtx *c = opaque;
+    if (!c || !c->host || !c->inspector) { host_sleep_ns(delay_ns); return; }
+    int ms = delay_ns ? (int)(delay_ns / 1000000u + (delay_ns % 1000000u != 0u)) : 0;
+    (void)aster_inspector_posix_poll(c->inspector, ms, &c->host->quit);
+    if (c->active_ins && aster_inspector_quit_requested(c->active_ins))
+        c->host->quit = true;
+}
+#endif
 static void input(Aster *a,const AsterInput *event,void *context)
 { (void)a; HostDisplay *host=context; if (event->type==ASTER_KEY_DOWN && !strcmp(event->key,"Escape")) host->quit=true; }
 typedef struct {
@@ -1038,6 +1070,19 @@ int main(int argc,char **argv)
         setup.wait_sleep=desktop_wait_sleep;
         setup.on_page_rebound=desktop_on_page_rebound;
         setup.wait_tick_ctx=&wait_tick_ctx;
+    }
+#endif
+#if ASTER_INSPECTOR_ENABLE
+    MeditationWaitTickCtx meditation_wait_ctx={0};
+    if (headless && inspector) {
+        meditation_wait_ctx.host=&host;
+        meditation_wait_ctx.inspector=inspector;
+        meditation_wait_ctx.active_ins=active_ins;
+        meditation_wait_ctx.target=&target;
+        setup.wait_tick=meditation_wait_tick;
+        setup.wait_sleep=meditation_wait_sleep;
+        setup.on_page_rebound=meditation_on_page_rebound;
+        setup.wait_tick_ctx=&meditation_wait_ctx;
     }
 #endif
     if (status==ASTER_OK)status=url_entry?host_page_load(&page,&host,headless,&(AsterResourceLoadOptions){.url=entry}):aster_document_load(page.document,entry,NULL);
