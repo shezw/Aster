@@ -78,7 +78,7 @@ static void concurrent(const AsterTlsConfig *ca,const char *url)
 #if !(defined(MCU_OPTIMIZE) && MCU_OPTIMIZE)
 /* Desktop hosts allow 16 simultaneous HTTPS requests. Ensure TLS 1.3 PSA key
  * slots handle 16 concurrent handshakes and active sessions without -141. */
-static void concurrent_desktop(const AsterTlsConfig *ca,const char *url)
+static void concurrent_desktop(const AsterTlsConfig *ca,char *const urls[3])
 {
     TestMemory m={0};AsterConfig cfg;aster_config_init(&cfg);cfg.memory_limit=SIZE_MAX;
     cfg.platform=aster_posix_platform();cfg.platform.context=&m;cfg.platform.allocate=test_allocate;cfg.platform.deallocate=test_free;
@@ -86,7 +86,9 @@ static void concurrent_desktop(const AsterTlsConfig *ca,const char *url)
     AsterNetLimits limits;aster_net_limits_init(&limits);limits.requests=16;
     OK(aster_posix_network_install(a,&limits,NULL));OK(aster_tls_configure(a,ca));
     size_t base=aster_memory_stats(a).live_bytes;Result r[16]={{0}};
-    for(unsigned i=0;i<16;++i)start(a,url,&r[i]);
+    /* Keep all 16 handshakes in flight without exceeding the six
+     * concurrent HTTP/1.1 requests allowed per origin. */
+    for(unsigned i=0;i<16;++i)start(a,urls[i%3],&r[i]);
     for(unsigned i=0;i<16;++i){
         if(!r[i].calls)run(a,&r[i]);
         if(r[i].calls!=1 || r[i].status!=ASTER_OK || r[i].bytes!=5)
@@ -141,12 +143,12 @@ static void allocation_failures(const AsterTlsConfig *ca,const char *url)
 }
 int main(int argc,char **argv)
 {
-    CHECK(argc==5);unsigned char pem[8192],der[8192];FILE *file=fopen(argv[1],"rb");CHECK(file);
+    CHECK(argc==7);unsigned char pem[8192],der[8192];FILE *file=fopen(argv[1],"rb");CHECK(file);
     size_t pn=fread(pem,1,sizeof(pem),file);CHECK(feof(file));fclose(file);
     file=fopen(argv[2],"rb");CHECK(file);size_t dn=fread(der,1,sizeof(der),file);CHECK(feof(file));fclose(file);
     AsterTlsConfig ca={pem,pn,ASTER_TLS_CA_PEM};sparse_pumps(&ca,argv[3]);replace_trust_while_idle(&ca,argv[3]);isolated(&ca,argv[3],argv[4]);concurrent(&ca,argv[4]);
 #if !(defined(MCU_OPTIMIZE) && MCU_OPTIMIZE)
-    concurrent_desktop(&ca,argv[4]);
+    concurrent_desktop(&ca,&argv[4]);
 #endif
     prerequisites(&ca,argv[3]);allocation_failures(&ca,argv[3]);
     ca=(AsterTlsConfig){der,dn,ASTER_TLS_CA_DER};TestMemory m={0};Aster *a=instance(&m,&ca);Result r={0};start(a,argv[3],&r);run(a,&r);CHECK(r.status==ASTER_OK);

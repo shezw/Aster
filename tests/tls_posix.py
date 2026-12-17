@@ -131,7 +131,12 @@ with tempfile.TemporaryDirectory(prefix='aster-tls-') as td:
         run('cancel',base+'/slow',d/'ca.pem',status=12,extra=('--cancel-ms','75'))
         run('timeout',base+'/slow',d/'ca.pem',status=13,extra=('--timeout-ms','75'))
         run('100-request-reuse',base+'/',d/'ca.pem',extra=('--cycles','100'))
-        result=subprocess.run([native,str(d/'ca.pem'),str(d/'ca.der'),base+'/',base+'/slow'],text=True,capture_output=True,timeout=90)
+        # Use separate ports for distinct origins, all on loopback with the same CA.
+        with contextlib.ExitStack() as stack:
+            origins=[base] + [stack.enter_context(server(d,'rsa',ssl.TLSVersion.TLSv1_3)) for _ in range(2)]
+            result=subprocess.run([native,str(d/'ca.pem'),str(d/'ca.der'),base+'/',
+                                   *(url+'/slow' for url in origins)],
+                                  text=True,capture_output=True,timeout=90)
         print(result.stdout,flush=True)
         assert result.returncode==0, result.stderr
     print('PASS: TLS local interoperability and native lifecycle suite',flush=True)
