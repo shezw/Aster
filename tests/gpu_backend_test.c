@@ -91,6 +91,9 @@ typedef struct {
     uint32_t present_calls;
     uint32_t total_vertices;
     uint32_t destroy_calls;
+    bool in_frame;
+    bool in_pass;
+    uint32_t fail_on_draw; /* 1-based draw_mesh index to fail with ASTER_IO, 0=never */
 } MockGpuCtx;
 
 static AsterStatus mock_get_caps(void *ctx, AsterGpuCaps *out)
@@ -145,18 +148,43 @@ static void mock_destroy_rt(void *ctx, AsterGpuRenderTarget *rt)
     (void)rt;
     ((MockGpuCtx *)ctx)->rt_destroyed++;
 }
-static AsterStatus mock_begin_frame(void *ctx) { ((MockGpuCtx *)ctx)->begin_frame_calls++; return ASTER_OK; }
-static AsterStatus mock_end_frame(void *ctx)   { ((MockGpuCtx *)ctx)->end_frame_calls++; return ASTER_OK; }
+static AsterStatus mock_begin_frame(void *ctx)
+{
+    MockGpuCtx *m = (MockGpuCtx *)ctx;
+    CHECK(!m->in_frame && !m->in_pass);
+    m->in_frame = true;
+    m->begin_frame_calls++;
+    return ASTER_OK;
+}
+static AsterStatus mock_end_frame(void *ctx)
+{
+    MockGpuCtx *m = (MockGpuCtx *)ctx;
+    CHECK(m->in_frame && !m->in_pass);
+    m->in_frame = false;
+    m->end_frame_calls++;
+    return ASTER_OK;
+}
 static AsterStatus mock_begin_pass(void *ctx, AsterGpuRenderTarget *rt, const AsterGpuPassDesc *desc)
 {
     (void)rt; (void)desc;
-    ((MockGpuCtx *)ctx)->begin_pass_calls++;
+    MockGpuCtx *m = (MockGpuCtx *)ctx;
+    CHECK(m->in_frame && !m->in_pass);
+    m->in_pass = true;
+    m->begin_pass_calls++;
     return ASTER_OK;
 }
-static AsterStatus mock_end_pass(void *ctx) { ((MockGpuCtx *)ctx)->end_pass_calls++; return ASTER_OK; }
+static AsterStatus mock_end_pass(void *ctx)
+{
+    MockGpuCtx *m = (MockGpuCtx *)ctx;
+    CHECK(m->in_frame && m->in_pass);
+    m->in_pass = false;
+    m->end_pass_calls++;
+    return ASTER_OK;
+}
 static AsterStatus mock_draw_mesh(void *ctx, const AsterGpuDrawCmd *cmd)
 {
     MockGpuCtx *m = (MockGpuCtx *)ctx;
+    CHECK(m->in_frame && m->in_pass);
     CHECK(cmd != NULL);
     CHECK(cmd->vertices != NULL && cmd->vertex_count > 0);
     CHECK(cmd->indices != NULL && cmd->index_count >= 3 && (cmd->index_count % 3u) == 0u);
@@ -166,6 +194,9 @@ static AsterStatus mock_draw_mesh(void *ctx, const AsterGpuDrawCmd *cmd)
         CHECK(cmd->indices[i] < cmd->vertex_count);
     }
     m->draw_calls++;
+    if (m->fail_on_draw && m->draw_calls == m->fail_on_draw) {
+        return ASTER_IO;
+    }
     m->shader_hits[cmd->shader]++;
     m->total_vertices += cmd->vertex_count;
     return ASTER_OK;
@@ -187,6 +218,26 @@ static AsterStatus mock_readback(void *ctx, AsterGpuRenderTarget *rt, AsterPixel
         for (uint32_t x = 0; x < rect.width; x++) {
             dst[(size_t)y * stride + x] = 0xFF112233u;
         }
+    }
+    return ASTER_OK;
+}
+
+typedef struct {
+    AsterGraphics *child;
+    uint32_t tile[16 * 16];
+    bool rendered;
+} NestedRasterCtx;
+
+static AsterStatus nested_raster_sample(const void *opaque, const AsterRasterSpan *span, uint32_t *out)
+{
+    NestedRasterCtx *ctx = (NestedRasterCtx *)(uintptr_t)opaque;
+    if (!ctx->rendered) {
+        AsterStatus st = aster_graphics_render(ctx->child, (AsterColor){20, 180, 240, 255});
+        if (st != ASTER_OK) return st;
+        ctx->rendered = true;
+    }
+    for (uint32_t i = 0; i < span->count; ++i) {
+        out[i] = ctx->tile[0];
     }
     return ASTER_OK;
 }
@@ -343,6 +394,63 @@ static void test_mock_rhi_contract(void)
         OK(aster_graphics_render(g, (AsterColor){255, 255, 255, 255}));
         /* Both glyph nodes (3 differently colored glyphs total) must merge into ONE draw_mesh call! */
         CHECK(mctx.draw_calls - draws_before == 1u);
+    }
+
+    /* Re-entrant nested GPU render via ASTER_NODE_RASTER (e.g. repeating SVG background)
+     * must suspend outer frame/pass cleanly and never overlap begin_frame/begin_pass. */
+    {
+        aster_graphics_reset(g);
+        AsterGraphics *child = NULL;
+        OK(aster_graphics_create_offscreen(g, &child));
+        NestedRasterCtx rctx;
+        memset(&rctx, 0, sizeof(rctx));
+        rctx.child = child;
+        AsterDrawTarget ctgt = { .pixels = rctx.tile, .width = 16, .height = 16, .stride_pixels = 16 };
+        OK(aster_graphics_target(child, ctgt));
+
+        AsterPath *rp = NULL; AsterDrawNode *rn = NULL;
+        OK(aster_path_create(g, &rp));
+        OK(aster_path_round_rect(rp, 4, 4, 32, 32, 0));
+        AsterRasterSource rs = { .context = &rctx, .sample = nested_raster_sample };
+        OK(aster_draw_raster(g, rp, ASTER_FILL_NONZERO, &rs, &rn));
+        OK(aster_draw_append(aster_graphics_root(g), rn));
+
+        OK(aster_graphics_target(g, tgt));
+        uint32_t bf0 = mctx.begin_frame_calls;
+        OK(aster_graphics_render(g, (AsterColor){0, 0, 0, 255}));
+        CHECK(rctx.rendered);
+        /* Outer suspend + child render + outer resume => at least 3 balanced frame pairs */
+        CHECK(mctx.begin_frame_calls - bf0 >= 3u);
+        CHECK(mctx.begin_frame_calls == mctx.end_frame_calls);
+        CHECK(mctx.begin_pass_calls == mctx.end_pass_calls);
+        CHECK(!mctx.in_frame && !mctx.in_pass);
+        aster_graphics_destroy(child);
+    }
+
+    /* Error-path offscreen pass closure: forced draw_mesh failure inside opacity group
+     * must still pair every begin_pass/end_pass and begin_frame/end_frame cleanly. */
+    {
+        aster_graphics_reset(g);
+        AsterDrawNode *grp = NULL;
+        OK(aster_draw_group(g, &grp));
+        OK(aster_draw_opacity(grp, 128u));
+        for (int k = 0; k < 2; ++k) {
+            AsterPath *ep = NULL; AsterDrawNode *en = NULL;
+            OK(aster_path_create(g, &ep));
+            OK(aster_path_round_rect(ep, (float)(k * 20), 4, 16, 16, 0));
+            AsterPathStyle es = { .fill = { .kind = ASTER_BRUSH_SOLID, .color = {255, 80, 40, 255} }, .miter_limit = 4 };
+            OK(aster_draw_path(g, ep, &es, &en));
+            OK(aster_draw_append(grp, en));
+        }
+        OK(aster_draw_append(aster_graphics_root(g), grp));
+
+        mctx.fail_on_draw = mctx.draw_calls + 1u;
+        AsterStatus err_st = aster_graphics_render(g, (AsterColor){0, 0, 0, 255});
+        mctx.fail_on_draw = 0u;
+        CHECK(err_st == ASTER_IO);
+        CHECK(mctx.begin_frame_calls == mctx.end_frame_calls);
+        CHECK(mctx.begin_pass_calls == mctx.end_pass_calls);
+        CHECK(!mctx.in_frame && !mctx.in_pass);
     }
 
     /* Zero-readback direct GPU surface + present() contract */
@@ -995,6 +1103,58 @@ static void run_live_gpu_suite(AsterGpuBackendKind kind, const char *label)
         tile.opaque = true;
         OK(g->ops->composite(g, &tile));
         CHECK((dst_px[16 * CW + 16] >> 24) == 255u);
+    }
+
+    /* Stability regression: live re-entrant nested GPU render via ASTER_NODE_RASTER
+     * + out-of-bounds scissor pass clamp must never abort Metal/GL command encoders. */
+    {
+        aster_graphics_reset(g);
+        AsterGraphics *child = NULL;
+        OK(aster_graphics_create_offscreen(g, &child));
+        NestedRasterCtx rctx;
+        memset(&rctx, 0, sizeof(rctx));
+        rctx.child = child;
+        AsterDrawTarget ctgt = { .pixels = rctx.tile, .width = 16, .height = 16, .stride_pixels = 16 };
+        OK(aster_graphics_target(child, ctgt));
+
+        AsterPath *rp = NULL; AsterDrawNode *rn = NULL;
+        OK(aster_path_create(g, &rp));
+        OK(aster_path_round_rect(rp, 8, 8, 40, 40, 0));
+        AsterRasterSource rs = { .context = &rctx, .sample = nested_raster_sample };
+        OK(aster_draw_raster(g, rp, ASTER_FILL_NONZERO, &rs, &rn));
+        OK(aster_draw_append(aster_graphics_root(g), rn));
+
+        uint32_t nfb[64 * 64];
+        memset(nfb, 0, sizeof(nfb));
+        AsterDrawTarget ntgt = { .pixels = nfb, .width = 64, .height = 64, .stride_pixels = 64 };
+        OK(aster_graphics_target(g, ntgt));
+        OK(aster_graphics_render(g, (AsterColor){10, 10, 10, 255}));
+        CHECK(rctx.rendered);
+        /* Center pixel (24,24) should contain child scene color (20, 180, 240, 255) */
+        uint32_t cpx = nfb[24 * 64 + 24];
+        CHECK(iabs_diff(px_r(cpx), 20) <= 3 && iabs_diff(px_g(cpx), 180) <= 3 && iabs_diff(px_b(cpx), 240) <= 3);
+        /* Corner pixel (2,2) should retain outer clear color (10, 10, 10, 255) */
+        uint32_t bpx = nfb[2 * 64 + 2];
+        CHECK(iabs_diff(px_r(bpx), 10) <= 2 && iabs_diff(px_g(bpx), 10) <= 2 && iabs_diff(px_b(bpx), 10) <= 2);
+
+        /* Out-of-bounds pass scissor clamp on live GPU device */
+        AsterGpuDevice *ldev = &g->domain->gpu_device;
+        AsterGpuRenderTarget *srt = NULL;
+        AsterGpuTexture *stex = NULL;
+        OK(ldev->create_render_target(ldev->context, 32, 32, &srt, &stex));
+        AsterGpuPassDesc oob = {
+            .clear = true,
+            .clear_color = {0, 0, 0, 255},
+            .has_scissor = true,
+            .scissor = { 24u, 24u, 64u, 64u } /* Intentionally exceeds 32x32 RT */
+        };
+        OK(ldev->begin_frame(ldev->context));
+        OK(ldev->begin_pass(ldev->context, srt, &oob));
+        OK(ldev->end_pass(ldev->context));
+        OK(ldev->end_frame(ldev->context));
+        ldev->destroy_render_target(ldev->context, srt);
+
+        aster_graphics_destroy(child);
     }
 
     aster_graphics_destroy(g);

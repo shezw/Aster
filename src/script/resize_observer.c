@@ -249,6 +249,7 @@ AsterStatus script_resize_deliver(AsterScript *s,size_t *remaining,bool *complet
             if(status!=ASTER_OK)break;
         }
         if(!r->round){
+            if(!*remaining){*complete=false;return ASTER_OK;}
             bool skipped=false;r->dirty=false;r->retry=0;r->generation=d->resize_generation;
             status=gather(s,&skipped);if(status!=ASTER_OK)break;
             if(!r->batch){
@@ -271,12 +272,24 @@ AsterStatus script_resize_deliver(AsterScript *s,size_t *remaining,bool *complet
         if(status==ASTER_OK && !s->owner->closed)status=script_checkpoint_turn(s);
         if(status==ASTER_INVALID)status=ASTER_OK;
         if(status!=ASTER_OK || s->owner->closed)break;
-        if(aster_turn_budget_exhausted(s->owner)){*complete=false;return ASTER_OK;}
         if(!r->batch){
             r->round=false;r->depth=r->shallowest;
             status=d->view_flush(d->view,true);
             if(status!=ASTER_OK)break;
+            bool skipped=false;r->dirty=false;r->retry=0;r->generation=d->resize_generation;
+            status=gather(s,&skipped);if(status!=ASTER_OK)break;
+            if(!r->batch){
+                r->depth=0;
+                if(skipped){
+                    uint64_t interval=aster_get_js_frame_interval_ns(s->owner);
+                    r->retry=(interval==UINT64_MAX || UINT64_MAX-now<interval)?UINT64_MAX:now+interval;r->dirty=true;
+                    script_enter(s);status=loop_error(s);script_leave(s);
+                }
+                return status;
+            }
+            r->shallowest=SIZE_MAX;r->round=true;
         }
+        if(aster_turn_budget_exhausted(s->owner)){*complete=false;return ASTER_OK;}
     }
     clear_batches(s);r->round=false;r->depth=0;r->dirty=true;
     return s->owner->closed?ASTER_CLOSED:status;

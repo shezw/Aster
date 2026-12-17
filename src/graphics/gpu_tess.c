@@ -448,9 +448,9 @@ static AsterStatus earclip_polygon(Aster *owner, const Pt2 *poly, uint32_t n,
     for (uint32_t i = 0u; i < n; ++i) ring[i] = i;
 
     uint32_t rem = n;
-    uint32_t guard = n * 4u + 16u;
+    uint32_t stalled = 0u;
     uint32_t i = 0u;
-    while (rem > 3u && guard-- > 0u) {
+    while (rem > 3u && stalled < rem) {
         uint32_t ip = (i + rem - 1u) % rem;
         uint32_t in = (i + 1u) % rem;
         Pt2 a = poly[ring[ip]], b = poly[ring[i]], c = poly[ring[in]];
@@ -473,10 +473,12 @@ static AsterStatus earclip_polygon(Aster *owner, const Pt2 *poly, uint32_t n,
                             (uint16_t)(base_v + ring[in]));
                 memmove(ring + i, ring + i + 1u, (size_t)(rem - 1u - i) * sizeof(uint32_t));
                 --rem;
+                stalled = 0u;
                 if (i >= rem) i = 0u;
                 continue;
             }
         }
+        ++stalled;
         i = (i + 1u) % rem;
     }
     if (rem >= 3u) {
@@ -594,6 +596,22 @@ typedef struct {
     bool       is_hole;
 } SubPolyInfo;
 
+static bool contour_inside_contour(const Pt2 *inner, uint32_t in_n,
+                                   const Pt2 *outer, uint32_t out_n)
+{
+    if (point_in_poly(inner[0], outer, out_n)) return true;
+    /* If inner[0] lies on outer's boundary (e.g. inset shadow or border sharing an edge),
+     * test remaining vertices and the average centroid. */
+    double cx = 0.0, cy = 0.0;
+    for (uint32_t k = 0u; k < in_n; ++k) {
+        cx += (double)inner[k].x;
+        cy += (double)inner[k].y;
+        if (k > 0u && point_in_poly(inner[k], outer, out_n)) return true;
+    }
+    Pt2 mid = { (float)(cx / (double)in_n), (float)(cy / (double)in_n) };
+    return point_in_poly(mid, outer, out_n);
+}
+
 AsterStatus aster_gpu_tessellate_fill(Aster *owner, const AsterPath *path,
                                       AsterFillRule rule, AsterTransform xform,
                                       uint32_t premul_color, AsterGpuMeshBuilder *out)
@@ -647,7 +665,7 @@ AsterStatus aster_gpu_tessellate_fill(Aster *owner, const AsterPath *path,
         for (uint32_t j = 0u; j < valid_count; ++j) {
             if (i == j) continue;
             if (fabs(infos[j].area2) <= fabs(infos[i].area2)) continue;
-            if (point_in_poly(infos[i].pts[0], infos[j].pts, infos[j].n)) {
+            if (contour_inside_contour(infos[i].pts, infos[i].n, infos[j].pts, infos[j].n)) {
                 infos[i].depth++;
                 if (fabs(infos[j].area2) < best_area) {
                     best_area = fabs(infos[j].area2);

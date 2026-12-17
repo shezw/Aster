@@ -438,7 +438,7 @@ static void write_hello(AsterInspector *ins, InsJsonWriter *w)
     AsterView *v = ins->view;
     AsterGraphics *g = v ? v->graphics : NULL;
     const char *backend = "unknown";
-    if (g) backend = g->backend == ASTER_CAIRO ? "cairo" : (g->backend == ASTER_THORVG ? "thorvg" : "other");
+    if (g) backend = g->backend == ASTER_CAIRO ? "cairo" : (g->backend == ASTER_THORVG ? "thorvg" : (g->backend == ASTER_GPU ? "gpu" : "other"));
 
     ins_jw_obj_begin(w);
     ins_jw_key(w, "protocolVersion"); ins_jw_str(w, "1.0");

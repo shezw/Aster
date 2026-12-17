@@ -489,8 +489,67 @@ typedef struct {
     bool                  suppress_blend;
     bool                  suppress_persp;
     bool                  suppress_clip;
+    bool                  pass_open;
     AsterStatus           error;
 } GpuRenderCtx;
+
+typedef struct {
+    GpuRenderCtx *prev_rc;
+    bool          was_pass_open;
+} GpuSuspendedFrame;
+
+static AsterStatus flush_batch(GpuRenderCtx *rc);
+
+static AsterStatus gpu_open_pass(GpuRenderCtx *rc, AsterGpuRenderTarget *rt, const AsterGpuPassDesc *desc)
+{
+    AsterStatus st = rc->dev->begin_pass(rc->dev->context, rt, desc);
+    if (st == ASTER_OK) rc->pass_open = true;
+    return st;
+}
+
+static AsterStatus gpu_close_pass(GpuRenderCtx *rc)
+{
+    if (!rc->pass_open) return ASTER_OK;
+    rc->pass_open = false;
+    return rc->dev->end_pass(rc->dev->context);
+}
+
+static AsterStatus gpu_suspend_active_frame(AsterGraphicsDomain *dom, GpuSuspendedFrame *saved)
+{
+    saved->prev_rc = NULL;
+    saved->was_pass_open = false;
+    if (!dom || !dom->gpu_active_rc) return ASTER_OK;
+    GpuRenderCtx *outer = (GpuRenderCtx *)dom->gpu_active_rc;
+    saved->prev_rc = outer;
+    saved->was_pass_open = outer->pass_open;
+    AsterStatus st = ASTER_OK;
+    if (outer->pass_open) {
+        st = flush_batch(outer);
+        AsterStatus ep = gpu_close_pass(outer);
+        if (st == ASTER_OK) st = ep;
+    }
+    AsterStatus ef = outer->dev->end_frame(outer->dev->context);
+    if (st == ASTER_OK) st = ef;
+    dom->gpu_active_rc = NULL;
+    return st;
+}
+
+static AsterStatus gpu_resume_active_frame(AsterGraphicsDomain *dom, const GpuSuspendedFrame *saved)
+{
+    if (!dom || !saved || !saved->prev_rc) return ASTER_OK;
+    GpuRenderCtx *outer = saved->prev_rc;
+    dom->gpu_active_rc = outer;
+    AsterStatus st = outer->dev->begin_frame(outer->dev->context);
+    if (st == ASTER_OK && saved->was_pass_open && outer->cur_rt) {
+        AsterGpuPassDesc resume = {
+            .clear = false,
+            .has_scissor = outer->has_scissor,
+            .scissor = outer->scissor
+        };
+        st = gpu_open_pass(outer, outer->cur_rt, &resume);
+    }
+    return st;
+}
 
 static AsterStatus flush_batch(GpuRenderCtx *rc)
 {
@@ -1280,22 +1339,30 @@ static AsterStatus gpu_run_separable_blur(GpuRenderCtx *rc, AsterGpuTexture *src
     init_uniforms(&uh, w, h, 1.0f);
     uh.params1[0] = stride / (float)w; uh.params1[1] = 0.0f;
     uh.params1[2] = eff_sigma;         uh.params1[3] = taps;
-    AsterStatus st = rc->dev->begin_pass(rc->dev->context, ping->rt, &load_pass);
-    if (st == ASTER_OK) st = emit_quad(rc, ASTER_GPU_SHADER_BLUR, ASTER_GPU_BLEND_SRC,
-                                       ASTER_GPU_FILTER_LINEAR, src_tex, NULL, NULL, full_q, &uh);
-    if (st == ASTER_OK) st = flush_batch(rc);
-    if (st == ASTER_OK) st = rc->dev->end_pass(rc->dev->context);
+    AsterStatus st = gpu_open_pass(rc, ping->rt, &load_pass);
+    if (st == ASTER_OK) {
+        st = emit_quad(rc, ASTER_GPU_SHADER_BLUR, ASTER_GPU_BLEND_SRC,
+                       ASTER_GPU_FILTER_LINEAR, src_tex, NULL, NULL, full_q, &uh);
+        if (st == ASTER_OK) st = flush_batch(rc);
+        AsterStatus ep = gpu_close_pass(rc);
+        if (st == ASTER_OK) st = ep;
+    }
 
     /* Pass 2: Vertical -> pong */
     AsterGpuUniforms uv;
     init_uniforms(&uv, w, h, 1.0f);
     uv.params1[0] = 0.0f;      uv.params1[1] = stride / (float)h;
     uv.params1[2] = eff_sigma; uv.params1[3] = taps;
-    if (st == ASTER_OK) st = rc->dev->begin_pass(rc->dev->context, pong->rt, &load_pass);
-    if (st == ASTER_OK) st = emit_quad(rc, ASTER_GPU_SHADER_BLUR, ASTER_GPU_BLEND_SRC,
-                                       ASTER_GPU_FILTER_LINEAR, ping->tex, NULL, NULL, full_q, &uv);
-    if (st == ASTER_OK) st = flush_batch(rc);
-    if (st == ASTER_OK) st = rc->dev->end_pass(rc->dev->context);
+    if (st == ASTER_OK) {
+        st = gpu_open_pass(rc, pong->rt, &load_pass);
+        if (st == ASTER_OK) {
+            st = emit_quad(rc, ASTER_GPU_SHADER_BLUR, ASTER_GPU_BLEND_SRC,
+                           ASTER_GPU_FILTER_LINEAR, ping->tex, NULL, NULL, full_q, &uv);
+            if (st == ASTER_OK) st = flush_batch(rc);
+            AsterStatus ep = gpu_close_pass(rc);
+            if (st == ASTER_OK) st = ep;
+        }
+    }
 
     rc->has_scissor = saved_sc;
     return st;
@@ -1335,7 +1402,10 @@ static AsterStatus draw_backdrop_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterT
 
     /* Flush & end current pass so rc->cur_tex can be sampled as source */
     st = flush_batch(rc);
-    if (st == ASTER_OK) st = rc->dev->end_pass(rc->dev->context);
+    {
+        AsterStatus ep = gpu_close_pass(rc);
+        if (st == ASTER_OK) st = ep;
+    }
 
     if (st == ASTER_OK && sigma > 0.25) {
         st = gpu_run_separable_blur(rc, rc->cur_tex, rc->vp_w, rc->vp_h, (float)sigma, ping, pong);
@@ -1351,18 +1421,21 @@ static AsterStatus draw_backdrop_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterT
         rc->has_scissor = false;
         AsterGpuUniforms uc;
         init_uniforms(&uc, rc->vp_w, rc->vp_h, 1.0f);
-        st = rc->dev->begin_pass(rc->dev->context, pong->rt, &load_pass);
-        if (st == ASTER_OK) st = emit_quad(rc, ASTER_GPU_SHADER_TEXTURE, ASTER_GPU_BLEND_SRC,
-                                           ASTER_GPU_FILTER_LINEAR, rc->cur_tex, NULL, NULL, full_q, &uc);
-        if (st == ASTER_OK) st = flush_batch(rc);
-        if (st == ASTER_OK) st = rc->dev->end_pass(rc->dev->context);
+        st = gpu_open_pass(rc, pong->rt, &load_pass);
+        if (st == ASTER_OK) {
+            st = emit_quad(rc, ASTER_GPU_SHADER_TEXTURE, ASTER_GPU_BLEND_SRC,
+                           ASTER_GPU_FILTER_LINEAR, rc->cur_tex, NULL, NULL, full_q, &uc);
+            if (st == ASTER_OK) st = flush_batch(rc);
+            AsterStatus ep = gpu_close_pass(rc);
+            if (st == ASTER_OK) st = ep;
+        }
         rc->has_scissor = saved_sc;
     }
 
     /* Resume target pass and composite filtered backdrop clipped to node rect/rounded clip */
     if (st == ASTER_OK) {
         AsterGpuPassDesc resume = { .clear = false, .has_scissor = rc->has_scissor, .scissor = rc->scissor };
-        st = rc->dev->begin_pass(rc->dev->context, rc->cur_rt, &resume);
+        st = gpu_open_pass(rc, rc->cur_rt, &resume);
     }
     if (st == ASTER_OK) {
         AsterGpuUniforms u;
@@ -1456,10 +1529,13 @@ static AsterStatus render_clip_dag_into(GpuRenderCtx *rc, const AsterClip *clip,
     }
     if (clip->kind == ASTER_CLIP_PATH_NODE) {
         AsterGpuPassDesc load = { .clear = false, .has_scissor = rc->has_scissor, .scissor = rc->scissor };
-        AsterStatus st = rc->dev->begin_pass(rc->dev->context, dst_slot->rt, &load);
-        if (st == ASTER_OK) st = draw_clip_path_into_active(rc, clip->path, clip->rule, xf);
-        if (st == ASTER_OK) st = flush_batch(rc);
-        if (st == ASTER_OK) st = rc->dev->end_pass(rc->dev->context);
+        AsterStatus st = gpu_open_pass(rc, dst_slot->rt, &load);
+        if (st == ASTER_OK) {
+            st = draw_clip_path_into_active(rc, clip->path, clip->rule, xf);
+            if (st == ASTER_OK) st = flush_batch(rc);
+            AsterStatus ep = gpu_close_pass(rc);
+            if (st == ASTER_OK) st = ep;
+        }
         return st;
     }
     if (clip->kind == ASTER_CLIP_UNION_NODE) {
@@ -1487,18 +1563,21 @@ static AsterStatus render_clip_dag_into(GpuRenderCtx *rc, const AsterClip *clip,
         for (size_t i = 1u; i < clip->count && st == ASTER_OK; ++i) {
             AsterGpuPassDesc clr = { .clear = true, .clear_color = {0, 0, 0, 0},
                                      .has_scissor = rc->has_scissor, .scissor = rc->scissor };
-            st = rc->dev->begin_pass(rc->dev->context, sub->rt, &clr);
-            if (st == ASTER_OK) st = rc->dev->end_pass(rc->dev->context);
+            st = gpu_open_pass(rc, sub->rt, &clr);
+            if (st == ASTER_OK) st = gpu_close_pass(rc);
             if (st == ASTER_OK) st = render_clip_dag_into(rc, clip->children[i], xf, sub);
             if (st == ASTER_OK) {
                 AsterGpuPassDesc load = { .clear = false, .has_scissor = rc->has_scissor, .scissor = rc->scissor };
                 AsterGpuUniforms u;
                 init_uniforms(&u, rc->vp_w, rc->vp_h, 1.0f);
-                st = rc->dev->begin_pass(rc->dev->context, dst_slot->rt, &load);
-                if (st == ASTER_OK) st = emit_quad(rc, ASTER_GPU_SHADER_TEXTURE, ASTER_GPU_BLEND_DEST_IN,
-                                                   ASTER_GPU_FILTER_NEAREST, sub->tex, NULL, NULL, full_q, &u);
-                if (st == ASTER_OK) st = flush_batch(rc);
-                if (st == ASTER_OK) st = rc->dev->end_pass(rc->dev->context);
+                st = gpu_open_pass(rc, dst_slot->rt, &load);
+                if (st == ASTER_OK) {
+                    st = emit_quad(rc, ASTER_GPU_SHADER_TEXTURE, ASTER_GPU_BLEND_DEST_IN,
+                                   ASTER_GPU_FILTER_NEAREST, sub->tex, NULL, NULL, full_q, &u);
+                    if (st == ASTER_OK) st = flush_batch(rc);
+                    AsterStatus ep = gpu_close_pass(rc);
+                    if (st == ASTER_OK) st = ep;
+                }
             }
         }
         gpu_release_pool_rt(sub);
@@ -1550,7 +1629,10 @@ static AsterStatus render_persp_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTr
     if (st != ASTER_OK) return st;
 
     st = flush_batch(rc);
-    if (st == ASTER_OK) st = rc->dev->end_pass(rc->dev->context);
+    {
+        AsterStatus ep = gpu_close_pass(rc);
+        if (st == ASTER_OK) st = ep;
+    }
 
     AsterGpuRenderTarget *prev_rt = rc->cur_rt;
     AsterGpuTexture *prev_tex = rc->cur_tex;
@@ -1565,7 +1647,7 @@ static AsterStatus render_persp_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTr
     rc->has_round_clip = false;
 
     AsterGpuPassDesc clr = { .clear = true, .clear_color = {0, 0, 0, 0}, .has_scissor = false };
-    if (st == ASTER_OK) st = rc->dev->begin_pass(rc->dev->context, slot->rt, &clr);
+    if (st == ASTER_OK) st = gpu_open_pass(rc, slot->rt, &clr);
     if (st == ASTER_OK) {
         AsterTransform local_xf = {
             (float)sx, 0.0f, 0.0f, (float)sy,
@@ -1588,9 +1670,10 @@ static AsterStatus render_persp_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTr
         }
         rc->suppress_persp = prev_sp;
         rc->suppress_blend = prev_sb;
+        if (st == ASTER_OK) st = flush_batch(rc);
+        AsterStatus ep = gpu_close_pass(rc);
+        if (st == ASTER_OK) st = ep;
     }
-    if (st == ASTER_OK) st = flush_batch(rc);
-    if (st == ASTER_OK) st = rc->dev->end_pass(rc->dev->context);
 
     rc->cur_rt = prev_rt; rc->cur_tex = prev_tex;
     rc->vp_w = prev_vw; rc->vp_h = prev_vh;
@@ -1599,7 +1682,7 @@ static AsterStatus render_persp_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTr
 
     if (st == ASTER_OK) {
         AsterGpuPassDesc resume = { .clear = false, .has_scissor = rc->has_scissor, .scissor = rc->scissor };
-        st = rc->dev->begin_pass(rc->dev->context, prev_rt, &resume);
+        st = gpu_open_pass(rc, prev_rt, &resume);
     }
     if (st == ASTER_OK) {
         AsterGpuUniforms u;
@@ -1651,7 +1734,10 @@ static AsterStatus render_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTransfor
         if (st != ASTER_OK) { gpu_release_pool_rt(src_slot); return st; }
 
         st = flush_batch(rc);
-        if (st == ASTER_OK) st = rc->dev->end_pass(rc->dev->context);
+        {
+            AsterStatus ep = gpu_close_pass(rc);
+            if (st == ASTER_OK) st = ep;
+        }
 
         AsterGpuRenderTarget *prev_rt = rc->cur_rt;
         AsterGpuTexture *prev_tex = rc->cur_tex;
@@ -1669,11 +1755,14 @@ static AsterStatus render_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTransfor
             AsterGpuPassDesc cp = { .clear = false, .has_scissor = false };
             AsterGpuUniforms uc;
             init_uniforms(&uc, rc->vp_w, rc->vp_h, 1.0f);
-            st = rc->dev->begin_pass(rc->dev->context, dst_slot->rt, &cp);
-            if (st == ASTER_OK) st = emit_quad(rc, ASTER_GPU_SHADER_TEXTURE, ASTER_GPU_BLEND_SRC,
-                                               ASTER_GPU_FILTER_NEAREST, prev_tex, NULL, NULL, full_q, &uc);
-            if (st == ASTER_OK) st = flush_batch(rc);
-            if (st == ASTER_OK) st = rc->dev->end_pass(rc->dev->context);
+            st = gpu_open_pass(rc, dst_slot->rt, &cp);
+            if (st == ASTER_OK) {
+                st = emit_quad(rc, ASTER_GPU_SHADER_TEXTURE, ASTER_GPU_BLEND_SRC,
+                               ASTER_GPU_FILTER_NEAREST, prev_tex, NULL, NULL, full_q, &uc);
+                if (st == ASTER_OK) st = flush_batch(rc);
+                AsterStatus ep = gpu_close_pass(rc);
+                if (st == ASTER_OK) st = ep;
+            }
             rc->has_scissor = saved_sc;
         }
 
@@ -1683,10 +1772,13 @@ static AsterStatus render_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTransfor
                                      .has_scissor = rc->has_scissor, .scissor = rc->scissor };
             rc->cur_rt = src_slot->rt; rc->cur_tex = src_slot->tex;
             rc->suppress_blend = true;
-            st = rc->dev->begin_pass(rc->dev->context, src_slot->rt, &clr);
-            if (st == ASTER_OK) st = render_node(rc, n, parent_xf, 1.0f);
-            if (st == ASTER_OK) st = flush_batch(rc);
-            if (st == ASTER_OK) st = rc->dev->end_pass(rc->dev->context);
+            st = gpu_open_pass(rc, src_slot->rt, &clr);
+            if (st == ASTER_OK) {
+                st = render_node(rc, n, parent_xf, 1.0f);
+                if (st == ASTER_OK) st = flush_batch(rc);
+                AsterStatus ep = gpu_close_pass(rc);
+                if (st == ASTER_OK) st = ep;
+            }
             rc->suppress_blend = false;
             rc->cur_rt = prev_rt; rc->cur_tex = prev_tex;
         }
@@ -1694,7 +1786,7 @@ static AsterStatus render_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTransfor
         /* Composite src_slot over dst_slot with exact CSS mix-blend-mode shader */
         if (st == ASTER_OK) {
             AsterGpuPassDesc resume = { .clear = false, .has_scissor = rc->has_scissor, .scissor = rc->scissor };
-            st = rc->dev->begin_pass(rc->dev->context, prev_rt, &resume);
+            st = gpu_open_pass(rc, prev_rt, &resume);
             if (st == ASTER_OK) {
                 AsterGpuUniforms ub;
                 init_uniforms(&ub, rc->vp_w, rc->vp_h, parent_op);
@@ -1799,8 +1891,11 @@ static AsterStatus render_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTransfor
         GpuPoolSlot *content_slot = NULL, *mask_slot = NULL;
         AsterStatus st = gpu_acquire_pool_rt(rc, rc->vp_w, rc->vp_h, &content_slot);
         if (st == ASTER_OK) st = gpu_acquire_pool_rt(rc, rc->vp_w, rc->vp_h, &mask_slot);
-        if (st == ASTER_OK) st = flush_batch(rc);
-        if (st == ASTER_OK) st = rc->dev->end_pass(rc->dev->context);
+        if (st == ASTER_OK) {
+            st = flush_batch(rc);
+            AsterStatus ep = gpu_close_pass(rc);
+            if (st == ASTER_OK) st = ep;
+        }
 
         AsterGpuRenderTarget *prev_rt = rc->cur_rt;
         AsterGpuTexture *prev_tex = rc->cur_tex;
@@ -1810,17 +1905,20 @@ static AsterStatus render_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTransfor
         /* Render clip shape / DAG into mask_slot */
         if (st == ASTER_OK) {
             rc->cur_rt = mask_slot->rt; rc->cur_tex = mask_slot->tex;
-            st = rc->dev->begin_pass(rc->dev->context, mask_slot->rt, &clr);
-            if (st == ASTER_OK) st = rc->dev->end_pass(rc->dev->context);
+            st = gpu_open_pass(rc, mask_slot->rt, &clr);
+            if (st == ASTER_OK) st = gpu_close_pass(rc);
             if (st == ASTER_OK) {
                 if (clip_dag) {
                     st = render_clip_dag_into(rc, clip_dag, xf, mask_slot);
                 } else if (clip_path) {
                     AsterGpuPassDesc lp = { .clear = false, .has_scissor = rc->has_scissor, .scissor = rc->scissor };
-                    st = rc->dev->begin_pass(rc->dev->context, mask_slot->rt, &lp);
-                    if (st == ASTER_OK) st = draw_clip_path_into_active(rc, clip_path, n->clip_rule, clip_xf);
-                    if (st == ASTER_OK) st = flush_batch(rc);
-                    if (st == ASTER_OK) st = rc->dev->end_pass(rc->dev->context);
+                    st = gpu_open_pass(rc, mask_slot->rt, &lp);
+                    if (st == ASTER_OK) {
+                        st = draw_clip_path_into_active(rc, clip_path, n->clip_rule, clip_xf);
+                        if (st == ASTER_OK) st = flush_batch(rc);
+                        AsterStatus ep = gpu_close_pass(rc);
+                        if (st == ASTER_OK) st = ep;
+                    }
                 }
             }
         }
@@ -1829,17 +1927,20 @@ static AsterStatus render_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTransfor
             rc->cur_rt = content_slot->rt; rc->cur_tex = content_slot->tex;
             bool prev_sc_flag = rc->suppress_clip;
             rc->suppress_clip = true;
-            st = rc->dev->begin_pass(rc->dev->context, content_slot->rt, &clr);
-            if (st == ASTER_OK) st = render_node(rc, n, parent_xf, 1.0f);
-            if (st == ASTER_OK) st = flush_batch(rc);
-            if (st == ASTER_OK) st = rc->dev->end_pass(rc->dev->context);
+            st = gpu_open_pass(rc, content_slot->rt, &clr);
+            if (st == ASTER_OK) {
+                st = render_node(rc, n, parent_xf, 1.0f);
+                if (st == ASTER_OK) st = flush_batch(rc);
+                AsterStatus ep = gpu_close_pass(rc);
+                if (st == ASTER_OK) st = ep;
+            }
             rc->suppress_clip = prev_sc_flag;
         }
         /* Composite content * mask.a back to prev_rt */
         rc->cur_rt = prev_rt; rc->cur_tex = prev_tex;
         if (st == ASTER_OK) {
             AsterGpuPassDesc resume = { .clear = false, .has_scissor = rc->has_scissor, .scissor = rc->scissor };
-            st = rc->dev->begin_pass(rc->dev->context, prev_rt, &resume);
+            st = gpu_open_pass(rc, prev_rt, &resume);
             if (st == ASTER_OK) {
                 AsterGpuUniforms u;
                 init_uniforms(&u, rc->vp_w, rc->vp_h, parent_op);
@@ -1889,8 +1990,11 @@ static AsterStatus render_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTransfor
             if (st == ASTER_OK) {
                 GpuPoolSlot *mask_slot = NULL;
                 if (has_mask) st = gpu_acquire_pool_rt(rc, rc->vp_w, rc->vp_h, &mask_slot);
-                if (st == ASTER_OK) st = flush_batch(rc);
-                if (st == ASTER_OK) st = rc->dev->end_pass(rc->dev->context);
+                if (st == ASTER_OK) {
+                    st = flush_batch(rc);
+                    AsterStatus ep = gpu_close_pass(rc);
+                    if (st == ASTER_OK) st = ep;
+                }
 
                 AsterGpuRenderTarget *prev_rt = rc->cur_rt;
                 AsterGpuTexture *prev_tex = rc->cur_tex;
@@ -1899,26 +2003,32 @@ static AsterStatus render_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTransfor
 
                 if (st == ASTER_OK && has_mask && mask_slot) {
                     rc->cur_rt = mask_slot->rt; rc->cur_tex = mask_slot->tex;
-                    st = rc->dev->begin_pass(rc->dev->context, mask_slot->rt, &clr);
-                    if (st == ASTER_OK) st = render_node(rc, n->first, xf, 1.0f);
-                    if (st == ASTER_OK) st = flush_batch(rc);
-                    if (st == ASTER_OK) st = rc->dev->end_pass(rc->dev->context);
+                    st = gpu_open_pass(rc, mask_slot->rt, &clr);
+                    if (st == ASTER_OK) {
+                        st = render_node(rc, n->first, xf, 1.0f);
+                        if (st == ASTER_OK) st = flush_batch(rc);
+                        AsterStatus ep = gpu_close_pass(rc);
+                        if (st == ASTER_OK) st = ep;
+                    }
                 }
                 if (st == ASTER_OK) {
                     rc->cur_rt = slot->rt; rc->cur_tex = slot->tex;
-                    st = rc->dev->begin_pass(rc->dev->context, slot->rt, &clr);
-                    AsterDrawNode *child = has_mask ? n->first->next : n->first;
-                    for (; child && st == ASTER_OK; child = child->next) {
-                        st = render_node(rc, child, xf, 1.0f);
+                    st = gpu_open_pass(rc, slot->rt, &clr);
+                    if (st == ASTER_OK) {
+                        AsterDrawNode *child = has_mask ? n->first->next : n->first;
+                        for (; child && st == ASTER_OK; child = child->next) {
+                            st = render_node(rc, child, xf, 1.0f);
+                        }
+                        if (st == ASTER_OK) st = flush_batch(rc);
+                        AsterStatus ep = gpu_close_pass(rc);
+                        if (st == ASTER_OK) st = ep;
                     }
-                    if (st == ASTER_OK) st = flush_batch(rc);
-                    if (st == ASTER_OK) st = rc->dev->end_pass(rc->dev->context);
                 }
 
                 rc->cur_rt = prev_rt; rc->cur_tex = prev_tex;
                 if (st == ASTER_OK) {
                     AsterGpuPassDesc resume = { .clear = false, .has_scissor = rc->has_scissor, .scissor = rc->scissor };
-                    st = rc->dev->begin_pass(rc->dev->context, prev_rt, &resume);
+                    st = gpu_open_pass(rc, prev_rt, &resume);
                 }
                 if (st == ASTER_OK) {
                     AsterGpuUniforms u;
@@ -2004,10 +2114,20 @@ bool aster_gpu_filter_scene(AsterGraphics *dst_gfx, AsterGraphics *source,
     if (!st) return false;
     AsterGpuDevice *dev = &dst_gfx->domain->gpu_device;
 
+    GpuSuspendedFrame suspended;
+    AsterStatus susp_err = gpu_suspend_active_frame(dst_gfx->domain, &suspended);
+    if (susp_err != ASTER_OK) {
+        (void)gpu_resume_active_frame(dst_gfx->domain, &suspended);
+        return false;
+    }
+
     /* Create dedicated GPU render target owned by `output` so later draw_image uses it zero-copy. */
     AsterGpuRenderTarget *out_rt = NULL;
     AsterGpuTexture *out_tex = NULL;
-    if (dev->create_render_target(dev->context, w, h, &out_rt, &out_tex) != ASTER_OK) return false;
+    if (dev->create_render_target(dev->context, w, h, &out_rt, &out_tex) != ASTER_OK) {
+        (void)gpu_resume_active_frame(dst_gfx->domain, &suspended);
+        return false;
+    }
 
     GpuRenderCtx rc;
     memset(&rc, 0, sizeof(rc));
@@ -2018,22 +2138,29 @@ bool aster_gpu_filter_scene(AsterGraphics *dst_gfx, AsterGraphics *source,
     rc.vp_h = h;
 
     GpuPoolSlot *src_slot = NULL, *ping = NULL, *pong = NULL;
+    bool frame_open = false;
     AsterStatus err = gpu_acquire_pool_rt(&rc, w, h, &src_slot);
     if (err == ASTER_OK) err = gpu_acquire_pool_rt(&rc, w, h, &ping);
     if (err == ASTER_OK) err = gpu_acquire_pool_rt(&rc, w, h, &pong);
-    if (err == ASTER_OK) err = dev->begin_frame(dev->context);
+    if (err == ASTER_OK) {
+        err = dev->begin_frame(dev->context);
+        if (err == ASTER_OK) frame_open = true;
+    }
 
     /* 1. Render `source` scene into src_slot */
     if (err == ASTER_OK) {
         AsterGpuPassDesc clr = { .clear = true, .clear_color = {0, 0, 0, 0}, .has_scissor = false };
         rc.cur_rt = src_slot->rt; rc.cur_tex = src_slot->tex;
-        err = dev->begin_pass(dev->context, src_slot->rt, &clr);
+        err = gpu_open_pass(&rc, src_slot->rt, &clr);
         if (err == ASTER_OK) {
+            dst_gfx->domain->gpu_active_rc = &rc;
             AsterTransform xform = { (float)scale, 0.0f, 0.0f, (float)scale, (float)-box_x, (float)-box_y };
             err = render_node(&rc, source->root, xform, 1.0f);
+            dst_gfx->domain->gpu_active_rc = NULL;
+            if (err == ASTER_OK) err = flush_batch(&rc);
+            AsterStatus ep = gpu_close_pass(&rc);
+            if (err == ASTER_OK) err = ep;
         }
-        if (err == ASTER_OK) err = flush_batch(&rc);
-        if (err == ASTER_OK) err = dev->end_pass(dev->context);
     }
 
     /* 2. Apply filter ops sequentially in GPU ping/pong RTs */
@@ -2067,11 +2194,14 @@ bool aster_gpu_filter_scene(AsterGraphics *dst_gfx, AsterGraphics *source,
                     u.cmat_bias[r] = m[r * 5 + 4];
                 }
                 AsterGpuPassDesc lp = { .clear = false, .has_scissor = false };
-                err = dev->begin_pass(dev->context, pong->rt, &lp);
-                if (err == ASTER_OK) err = emit_quad(&rc, ASTER_GPU_SHADER_TEXTURE, ASTER_GPU_BLEND_SRC,
-                                                     ASTER_GPU_FILTER_NEAREST, cur_tex, NULL, NULL, full_q, &u);
-                if (err == ASTER_OK) err = flush_batch(&rc);
-                if (err == ASTER_OK) err = dev->end_pass(dev->context);
+                err = gpu_open_pass(&rc, pong->rt, &lp);
+                if (err == ASTER_OK) {
+                    err = emit_quad(&rc, ASTER_GPU_SHADER_TEXTURE, ASTER_GPU_BLEND_SRC,
+                                    ASTER_GPU_FILTER_NEAREST, cur_tex, NULL, NULL, full_q, &u);
+                    if (err == ASTER_OK) err = flush_batch(&rc);
+                    AsterStatus ep = gpu_close_pass(&rc);
+                    if (err == ASTER_OK) err = ep;
+                }
                 if (err == ASTER_OK) {
                     cur_tex = pong->tex;
                     GpuPoolSlot *tmp = src_slot; src_slot = pong; pong = tmp;
@@ -2085,20 +2215,26 @@ bool aster_gpu_filter_scene(AsterGraphics *dst_gfx, AsterGraphics *source,
         AsterGpuPassDesc lp = { .clear = false, .has_scissor = false };
         AsterGpuUniforms u;
         init_uniforms(&u, w, h, 1.0f);
-        err = dev->begin_pass(dev->context, out_rt, &lp);
-        if (err == ASTER_OK) err = emit_quad(&rc, ASTER_GPU_SHADER_TEXTURE, ASTER_GPU_BLEND_SRC,
-                                             ASTER_GPU_FILTER_NEAREST, cur_tex, NULL, NULL, full_q, &u);
-        if (err == ASTER_OK) err = flush_batch(&rc);
-        if (err == ASTER_OK) err = dev->end_pass(dev->context);
+        err = gpu_open_pass(&rc, out_rt, &lp);
+        if (err == ASTER_OK) {
+            err = emit_quad(&rc, ASTER_GPU_SHADER_TEXTURE, ASTER_GPU_BLEND_SRC,
+                            ASTER_GPU_FILTER_NEAREST, cur_tex, NULL, NULL, full_q, &u);
+            if (err == ASTER_OK) err = flush_batch(&rc);
+            AsterStatus ep = gpu_close_pass(&rc);
+            if (err == ASTER_OK) err = ep;
+        }
     }
 
-    if (src_slot && ping && pong) {
+    if (frame_open) {
+        AsterStatus ep = gpu_close_pass(&rc);
+        if (err == ASTER_OK) err = ep;
         AsterStatus ef = dev->end_frame(dev->context);
         if (err == ASTER_OK) err = ef;
     }
     if (pong) gpu_release_pool_rt(pong);
     if (ping) gpu_release_pool_rt(ping);
     if (src_slot) gpu_release_pool_rt(src_slot);
+    (void)gpu_resume_active_frame(dst_gfx->domain, &suspended);
 
     if (err != ASTER_OK) {
         dev->destroy_render_target(dev->context, out_rt);
@@ -2181,8 +2317,18 @@ static AsterStatus gpu_render(AsterGraphics *g, AsterColor clear, bool clear_tar
     AsterPixelRect dirty = (g->region.width && g->region.height)
         ? g->region : (AsterPixelRect){ 0u, 0u, w, h };
 
+    GpuSuspendedFrame suspended;
+    err = gpu_suspend_active_frame(g->domain, &suspended);
+    if (err != ASTER_OK) {
+        (void)gpu_resume_active_frame(g->domain, &suspended);
+        return err;
+    }
+
     err = dev->begin_frame(dev->context);
-    if (err != ASTER_OK) return err;
+    if (err != ASTER_OK) {
+        (void)gpu_resume_active_frame(g->domain, &suspended);
+        return err;
+    }
 
     /* For render_over (!clear_target) with a CPU pixel target, upload existing pixels first.
      * In direct GPU surface mode (pixels == NULL), primary_rt already retains previous frame pixels! */
@@ -2204,18 +2350,21 @@ static AsterStatus gpu_render(AsterGraphics *g, AsterColor clear, bool clear_tar
         .has_scissor = (g->region.width && g->region.height),
         .scissor = dirty
     };
-    if (err == ASTER_OK) err = dev->begin_pass(dev->context, st->primary_rt, &pdesc);
 
     GpuRenderCtx rc = {
         .g = g, .st = st, .dev = dev,
         .cur_rt = st->primary_rt, .cur_tex = st->primary_tex,
         .vp_w = w, .vp_h = h,
         .has_scissor = pdesc.has_scissor, .scissor = dirty,
+        .pass_open = false,
         .error = ASTER_OK
     };
     st->batch.active = false;
     st->batch.vcount = 0u;
     st->batch.icount = 0u;
+
+    if (err == ASTER_OK) err = gpu_open_pass(&rc, st->primary_rt, &pdesc);
+    g->domain->gpu_active_rc = &rc;
 
     if (err == ASTER_OK && !clear_target && g->target.pixels && st->upload_tex) {
         AsterGpuUniforms uu;
@@ -2233,8 +2382,9 @@ static AsterStatus gpu_render(AsterGraphics *g, AsterColor clear, bool clear_tar
     if (err == ASTER_OK) {
         err = render_node(&rc, g->root, ASTER_TRANSFORM_IDENTITY, 1.0f);
     }
+    g->domain->gpu_active_rc = NULL;
     if (err == ASTER_OK) err = flush_batch(&rc);
-    AsterStatus end_p = dev->end_pass(dev->context);
+    AsterStatus end_p = gpu_close_pass(&rc);
     AsterStatus end_f = dev->end_frame(dev->context);
     if (err == ASTER_OK) err = end_p;
     if (err == ASTER_OK) err = end_f;
@@ -2247,6 +2397,8 @@ static AsterStatus gpu_render(AsterGraphics *g, AsterColor clear, bool clear_tar
     } else if (err == ASTER_OK && !g->target.pixels && g->domain->gpu_surface && dev->present) {
         err = dev->present(dev->context, st->primary_rt, g->domain->gpu_surface);
     }
+    AsterStatus res_err = gpu_resume_active_frame(g->domain, &suspended);
+    if (err == ASTER_OK) err = res_err;
     return err;
 }
 
@@ -2331,17 +2483,33 @@ static AsterStatus gpu_composite(AsterGraphics *g, const struct CanvasCompositeT
         dc.index_count = 6u;
         dc.uniforms = &u;
 
-        err = dev->begin_frame(dev->context);
-        if (err == ASTER_OK) err = dev->begin_pass(dev->context, out_rt, &pd);
+        GpuSuspendedFrame suspended;
+        err = gpu_suspend_active_frame(g->domain, &suspended);
+        bool frame_open = false;
+        bool pass_open = false;
+        if (err == ASTER_OK) {
+            err = dev->begin_frame(dev->context);
+            if (err == ASTER_OK) frame_open = true;
+        }
+        if (err == ASTER_OK) {
+            err = dev->begin_pass(dev->context, out_rt, &pd);
+            if (err == ASTER_OK) pass_open = true;
+        }
         if (err == ASTER_OK) err = dev->draw_mesh(dev->context, &dc);
-        AsterStatus ep = dev->end_pass(dev->context);
-        AsterStatus ef = dev->end_frame(dev->context);
-        if (err == ASTER_OK) err = ep;
-        if (err == ASTER_OK) err = ef;
+        if (pass_open) {
+            AsterStatus ep = dev->end_pass(dev->context);
+            if (err == ASTER_OK) err = ep;
+        }
+        if (frame_open) {
+            AsterStatus ef = dev->end_frame(dev->context);
+            if (err == ASTER_OK) err = ef;
+        }
         if (err == ASTER_OK && dev->readback) {
             err = dev->readback(dev->context, out_rt, (AsterPixelRect){0u, 0u, w, h},
                                 tile->dst.pixels, tile->dst.stride_pixels);
         }
+        AsterStatus res_err = gpu_resume_active_frame(g->domain, &suspended);
+        if (err == ASTER_OK) err = res_err;
         /* Canvas2D opaque backing rule: force destination alpha to 255 if requested */
         if (err == ASTER_OK && tile->opaque) {
             for (uint32_t row = 0u; row < h; ++row) {

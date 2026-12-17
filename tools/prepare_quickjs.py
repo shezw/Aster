@@ -1000,32 +1000,62 @@ static void js_shape_trans_clear(JSRuntime *rt)
     }
 }
 
+static inline void js_free_ic_to_shape(JSRuntime *rt, JSPropIC *ic)
+{
+    if (unlikely(ic->flags == 4 && ic->u.to_shape)) {
+        JSShape *sh = ic->u.to_shape;
+        ic->flags = 0;
+        ic->u.to_shape = NULL;
+        js_free_shape(rt, sh);
+    }
+}
+
 static void js_clear_func_prop_ic(JSRuntime *rt, JSFunctionBytecode *b)
 {
     uint32_t i, n;
     JSPropIC *ic = b->aster_ic;
+    int pinned = 0;
     if (!ic)
         return;
+    if (js_rc(b)->ref_count > 0) {
+        js_rc(b)->ref_count++;
+        pinned = 1;
+    }
     n = b->aster_ic_count;
     for (i = 0; i < n; i++) {
-        if (ic[i].flags == 4 && ic[i].u.to_shape) {
-            js_free_shape(rt, ic[i].u.to_shape);
-        }
+        JSShape *sh = (ic[i].flags == 4) ? ic[i].u.to_shape : NULL;
+        ic[i].shape_id = 0;
+        ic[i].idx = 0;
+        ic[i].flags = 0;
+        ic[i].misses = 0;
+        ic[i].u.to_shape = NULL;
+        if (sh)
+            js_free_shape(rt, sh);
     }
-    memset(ic, 0, sizeof(JSPropIC) * n);
+    if (pinned)
+        JS_FreeValueRT(rt, JS_MKPTR(JS_TAG_FUNCTION_BYTECODE, b));
 }
 
 static void js_clear_all_prop_ic(JSRuntime *rt)
 {
-    struct list_head *el;
+    struct list_head visited;
+    init_list_head(&visited);
     memset(rt->mega_ic, 0, sizeof(rt->mega_ic));
-    list_for_each(el, &rt->gc_obj_list) {
+    while (!list_empty(&rt->gc_obj_list)) {
+        struct list_head *el = rt->gc_obj_list.next;
         JSGCObjectHeader *gp = list_entry(el, JSGCObjectHeader, link);
+        list_del(el);
+        list_add_tail(el, &visited);
         if (js_rc(gp)->gc_obj_type == JS_GC_OBJ_TYPE_FUNCTION_BYTECODE) {
             JSFunctionBytecode *fb = (JSFunctionBytecode *)gp;
             if (fb->aster_ic)
                 js_clear_func_prop_ic(rt, fb);
         }
+    }
+    while (!list_empty(&visited)) {
+        struct list_head *el = visited.next;
+        list_del(el);
+        list_add_tail(el, &rt->gc_obj_list);
     }
 }
 
@@ -1126,9 +1156,19 @@ replace(
         aster_free_switches(rt, b);
     }
     if (b->aster_ic) {
-        js_clear_func_prop_ic(rt, b);
-        js_free_rt(rt, b->aster_ic);
+        JSPropIC *ic = b->aster_ic;
+        uint32_t i, n = b->aster_ic_count;
         b->aster_ic = NULL;
+        b->aster_ic_count = 0;
+        for (i = 0; i < n; i++) {
+            if (ic[i].flags == 4 && ic[i].u.to_shape) {
+                JSShape *sh = ic[i].u.to_shape;
+                ic[i].flags = 0;
+                ic[i].u.to_shape = NULL;
+                js_free_shape(rt, sh);
+            }
+        }
+        js_free_rt(rt, ic);
     }
     if (b->byte_code_buf)
         free_bytecode_atoms(rt, b->byte_code_buf, b->byte_code_len, TRUE);"""
@@ -1276,8 +1316,7 @@ static no_inline JSValue js_get_field_ic_miss(JSContext *ctx, JSFunctionBytecode
                     if (slot && b->aster_ic) {
                         JSPropIC *ic = &b->aster_ic[slot - 1];
                         if (ic->flags != 5) {
-                            if (unlikely(ic->flags == 4 && ic->u.to_shape))
-                                js_free_shape(rt, ic->u.to_shape);
+                            js_free_ic_to_shape(rt, ic);
                             if (ic->shape_id && ic->shape_id != sid && ++ic->misses >= 4) {
                                 ic->shape_id = 0; ic->flags = 5; ic->u.holder = NULL;
                             } else {
@@ -1295,8 +1334,7 @@ static no_inline JSValue js_get_field_ic_miss(JSContext *ctx, JSFunctionBytecode
                                 js_clear_func_prop_ic(rt, b);
                                 b->aster_ic_epoch = rt->proto_epoch;
                             }
-                            if (unlikely(ic->flags == 4 && ic->u.to_shape))
-                                js_free_shape(rt, ic->u.to_shape);
+                            js_free_ic_to_shape(rt, ic);
                             ic->shape_id = sid; ic->idx = midx; ic->flags = 2; ic->u.holder = mholder;
                         }
                     }
@@ -1312,8 +1350,7 @@ static no_inline JSValue js_get_field_ic_miss(JSContext *ctx, JSFunctionBytecode
                                     js_clear_func_prop_ic(rt, b);
                                     b->aster_ic_epoch = rt->proto_epoch;
                                 }
-                                if (unlikely(ic->flags == 4 && ic->u.to_shape))
-                                    js_free_shape(rt, ic->u.to_shape);
+                                js_free_ic_to_shape(rt, ic);
                                 ic->shape_id = sid; ic->idx = midx; ic->flags = 6; ic->u.holder = mholder;
                             }
                         }
@@ -1356,8 +1393,7 @@ static no_inline JSValue js_get_field_ic_miss(JSContext *ctx, JSFunctionBytecode
                                             js_clear_func_prop_ic(rt, b);
                                             b->aster_ic_epoch = rt->proto_epoch;
                                         }
-                                        if (unlikely(ic->flags == 4 && ic->u.to_shape))
-                                            js_free_shape(rt, ic->u.to_shape);
+                                        js_free_ic_to_shape(rt, ic);
                                         ic->shape_id = orig_p->shape->shape_id;
                                         ic->idx = (uint16_t)idx;
                                         ic->flags = 6;
@@ -1390,8 +1426,7 @@ static no_inline JSValue js_get_field_ic_miss(JSContext *ctx, JSFunctionBytecode
                                     js_clear_func_prop_ic(rt, b);
                                     b->aster_ic_epoch = rt->proto_epoch;
                                 }
-                                if (unlikely(ic->flags == 4 && ic->u.to_shape))
-                                    js_free_shape(rt, ic->u.to_shape);
+                                js_free_ic_to_shape(rt, ic);
                                 if (depth == 0 && ic->shape_id && ic->shape_id != orig_p->shape->shape_id && ++ic->misses >= 4) {
                                     ic->shape_id = 0;
                                     ic->flags = 5;
@@ -1450,8 +1485,7 @@ static no_inline int js_put_field_ic_miss(JSContext *ctx, JSFunctionBytecode *b,
                     if (slot && b->aster_ic) {
                         JSPropIC *ic = &b->aster_ic[slot - 1];
                         if (ic->flags != 5) {
-                            if (unlikely(ic->flags == 4 && ic->u.to_shape))
-                                js_free_shape(rt, ic->u.to_shape);
+                            js_free_ic_to_shape(rt, ic);
                             if (ic->shape_id && ic->shape_id != sid && ++ic->misses >= 4) {
                                 ic->shape_id = 0; ic->flags = 5; ic->u.to_shape = NULL;
                             } else {
@@ -1471,8 +1505,7 @@ static no_inline int js_put_field_ic_miss(JSContext *ctx, JSFunctionBytecode *b,
                                     js_clear_func_prop_ic(rt, b);
                                     b->aster_ic_epoch = rt->proto_epoch;
                                 }
-                                if (unlikely(ic->flags == 4 && ic->u.to_shape))
-                                    js_free_shape(rt, ic->u.to_shape);
+                                js_free_ic_to_shape(rt, ic);
                                 ic->shape_id = sid; ic->idx = midx; ic->flags = 7; ic->u.holder = mholder;
                             }
                         }
@@ -1508,8 +1541,7 @@ static no_inline int js_put_field_ic_miss(JSContext *ctx, JSFunctionBytecode *b,
                         if (slot && b->aster_ic) {
                             JSPropIC *ic = &b->aster_ic[slot - 1];
                             if (ic->flags != 5) {
-                                if (unlikely(ic->flags == 4 && ic->u.to_shape))
-                                    js_free_shape(rt, ic->u.to_shape);
+                                js_free_ic_to_shape(rt, ic);
                                 if (ic->shape_id && ic->shape_id != p->shape->shape_id && ++ic->misses >= 4) {
                                     ic->shape_id = 0;
                                     ic->flags = 5;
@@ -1562,8 +1594,7 @@ static no_inline int js_put_field_ic_miss(JSContext *ctx, JSFunctionBytecode *b,
                                                 js_clear_func_prop_ic(rt, b);
                                                 b->aster_ic_epoch = rt->proto_epoch;
                                             }
-                                            if (unlikely(ic->flags == 4 && ic->u.to_shape))
-                                                js_free_shape(rt, ic->u.to_shape);
+                                            js_free_ic_to_shape(rt, ic);
                                             ic->shape_id = p->shape->shape_id;
                                             ic->idx = (uint16_t)idx;
                                             ic->flags = 7;
@@ -1609,8 +1640,7 @@ static no_inline int js_put_field_ic_miss(JSContext *ctx, JSFunctionBytecode *b,
                                 b->aster_ic_epoch = rt->proto_epoch;
                             }
                             JSPropIC *ic = &b->aster_ic[slot - 1];
-                            if (unlikely(ic->flags == 4 && ic->u.to_shape))
-                                js_free_shape(rt, ic->u.to_shape);
+                            js_free_ic_to_shape(rt, ic);
                             if (ic->shape_id && ic->shape_id != old_sid && ++ic->misses >= 4) {
                                 ic->shape_id = 0;
                                 ic->flags = 5;
@@ -1651,8 +1681,7 @@ static no_inline int js_define_field_ic_miss(JSContext *ctx, JSFunctionBytecode 
                 if (npr->atom == atom && npr->flags == JS_PROP_C_W_E) {
                     JSRuntime *rt = ctx->rt;
                     JSPropIC *ic = &b->aster_ic[slot - 1];
-                    if (unlikely(ic->flags == 4 && ic->u.to_shape))
-                        js_free_shape(rt, ic->u.to_shape);
+                    js_free_ic_to_shape(rt, ic);
                     ic->shape_id = old_sid;
                     ic->idx = (uint16_t)old_cnt;
                     ic->flags = 4;

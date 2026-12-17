@@ -690,6 +690,17 @@ static AsterStatus mtl_begin_frame(void *ctx)
     MetalGpuCtx *m = (MetalGpuCtx *)ctx;
     if (!m || !m->queue) return ASTER_INVALID;
     @autoreleasepool {
+        if (m->encoder) {
+            [m->encoder endEncoding];
+            m->encoder = nil;
+            m->active_rt = nil;
+        }
+        if (m->cmd_buf) {
+            [m->cmd_buf commit];
+            m->ring_cmds[m->ring_idx] = m->cmd_buf;
+            m->last_cmd_buf = m->cmd_buf;
+            m->cmd_buf = nil;
+        }
         m->ring_idx = (m->ring_idx + 1) % MTL_RING_SLOTS;
         if (m->ring_cmds[m->ring_idx]) {
             [m->ring_cmds[m->ring_idx] waitUntilCompleted];
@@ -707,6 +718,11 @@ static AsterStatus mtl_begin_pass(void *ctx, AsterGpuRenderTarget *rt, const Ast
     MetalGpuCtx *m = (MetalGpuCtx *)ctx;
     if (!m || !m->cmd_buf || !rt || !rt->color.tex || !desc) return ASTER_INVALID;
     @autoreleasepool {
+        if (m->encoder) {
+            [m->encoder endEncoding];
+            m->encoder = nil;
+            m->active_rt = nil;
+        }
         MTLRenderPassDescriptor *rpd = [MTLRenderPassDescriptor renderPassDescriptor];
         MTLRenderPassColorAttachmentDescriptor *ca = rpd.colorAttachments[0];
         ca.texture = rt->color.tex;
@@ -728,7 +744,11 @@ static AsterStatus mtl_begin_pass(void *ctx, AsterGpuRenderTarget *rt, const Ast
         MTLViewport vp = { 0.0, 0.0, (double)rt->color.w, (double)rt->color.h, 0.0, 1.0 };
         [m->encoder setViewport:vp];
         if (desc->has_scissor && desc->scissor.width > 0u && desc->scissor.height > 0u) {
-            MTLScissorRect sc = { desc->scissor.x, desc->scissor.y, desc->scissor.width, desc->scissor.height };
+            uint32_t sx = desc->scissor.x < rt->color.w ? desc->scissor.x : rt->color.w;
+            uint32_t sy = desc->scissor.y < rt->color.h ? desc->scissor.y : rt->color.h;
+            uint32_t sw = (sx + desc->scissor.width  <= rt->color.w) ? desc->scissor.width  : (rt->color.w - sx);
+            uint32_t sh = (sy + desc->scissor.height <= rt->color.h) ? desc->scissor.height : (rt->color.h - sy);
+            MTLScissorRect sc = (sw > 0u && sh > 0u) ? (MTLScissorRect){ sx, sy, sw, sh } : (MTLScissorRect){ 0u, 0u, 0u, 0u };
             [m->encoder setScissorRect:sc];
         }
     }
@@ -840,6 +860,11 @@ static AsterStatus mtl_end_frame(void *ctx)
     MetalGpuCtx *m = (MetalGpuCtx *)ctx;
     if (!m || !m->cmd_buf) return ASTER_INVALID;
     @autoreleasepool {
+        if (m->encoder) {
+            [m->encoder endEncoding];
+            m->encoder = nil;
+            m->active_rt = nil;
+        }
         [m->cmd_buf commit];
         m->ring_cmds[m->ring_idx] = m->cmd_buf;
         m->last_cmd_buf = m->cmd_buf;

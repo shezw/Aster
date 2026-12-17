@@ -185,6 +185,7 @@ typedef struct AsterGraphicsDomain {
     void *gpu_surface;
     uint32_t gpu_surface_w, gpu_surface_h;
     void *gpu_atlas;
+    void *gpu_active_rc;
 } AsterGraphicsDomain;
 AsterStatus aster_graphics_recolor(AsterDrawNode *,bool stroke,AsterColor);
 AsterStatus aster_image_create_cpu(AsterGraphics *,uint32_t width,uint32_t height,AsterImage **out);
