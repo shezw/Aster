@@ -634,14 +634,25 @@ static bool parse_axis_rect_subpath(const AsterPathCommand *cmds, size_t start, 
                                     float bounds[4], double *out_area2)
 {
     if (end <= start || cmds[start].op != ASTER_MOVE) return false;
-    Pt2 pts[6];
+    Pt2 pts[8];
     uint32_t n = 0u;
     pts[n++] = (Pt2){ cmds[start].p[0], cmds[start].p[1] };
     for (size_t i = start + 1u; i < end; ++i) {
         AsterPathOp op = cmds[i].op;
+        Pt2 prev = pts[n - 1u];
         if (op == ASTER_LINE) {
-            if (n >= 6u) return false;
-            pts[n++] = (Pt2){ cmds[i].p[0], cmds[i].p[1] };
+            float lx = cmds[i].p[0], ly = cmds[i].p[1];
+            if (fabsf(lx - prev.x) < 1e-4f && fabsf(ly - prev.y) < 1e-4f) continue;
+            if (n >= 8u) return false;
+            pts[n++] = (Pt2){ lx, ly };
+        } else if (op == ASTER_CUBIC) {
+            /* view_round_rect() emits zero-length cubic corners even when border-radius is 0. */
+            if (fabsf(cmds[i].p[0] - prev.x) < 1e-4f && fabsf(cmds[i].p[1] - prev.y) < 1e-4f &&
+                fabsf(cmds[i].p[2] - prev.x) < 1e-4f && fabsf(cmds[i].p[3] - prev.y) < 1e-4f &&
+                fabsf(cmds[i].p[4] - prev.x) < 1e-4f && fabsf(cmds[i].p[5] - prev.y) < 1e-4f) {
+                continue;
+            }
+            return false;
         } else if (op == ASTER_CLOSE) {
             if (i + 1u != end) return false;
         } else {
@@ -700,7 +711,7 @@ static AsterStatus try_tessellate_rect_ring(Aster *owner, const AsterPath *path,
                                             bool *handled)
 {
     *handled = false;
-    if (!path || path->count < 8u || path->count > 14u || path->commands[0].op != ASTER_MOVE) {
+    if (!path || path->count < 8u || path->count > 24u || path->commands[0].op != ASTER_MOVE) {
         return ASTER_OK;
     }
     size_t sp_start[3];

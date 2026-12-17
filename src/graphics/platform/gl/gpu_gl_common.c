@@ -291,6 +291,8 @@ static AsterStatus gl_create_tex(void *ctx, uint32_t w, uint32_t h, AsterGpuPixe
     GlGpuCtx *c = (GlGpuCtx *)ctx;
     if (!c || !w || !h || !out_tex) return ASTER_INVALID;
     *out_tex = NULL;
+    uint32_t max_dim = c->max_tex_size ? c->max_tex_size : 4096u;
+    if (w > max_dim || h > max_dim) return ASTER_LIMIT;
     if (c->host.make_current && !c->host.make_current(c->host.host_ctx)) return ASTER_IO;
 
     AsterGpuTexture *t = (AsterGpuTexture *)calloc(1u, sizeof(*t));
@@ -364,6 +366,8 @@ static AsterStatus gl_create_rt(void *ctx, uint32_t w, uint32_t h,
     if (!c || !w || !h || !out_rt) return ASTER_INVALID;
     *out_rt = NULL;
     if (out_color_tex) *out_color_tex = NULL;
+    uint32_t max_dim = c->max_tex_size ? c->max_tex_size : 4096u;
+    if (w > max_dim || h > max_dim) return ASTER_LIMIT;
     if (c->host.make_current && !c->host.make_current(c->host.host_ctx)) return ASTER_IO;
 
     AsterGpuRenderTarget *rt = (AsterGpuRenderTarget *)calloc(1u, sizeof(*rt));
