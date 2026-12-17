@@ -11,10 +11,10 @@
 | **Web 开发** | [DOM / CSS / 布局](web/dom-css-layout.md) | Web / HMI 开发者与 AI | DOM、Shadow DOM、Grid/Flex/Table、滤镜、阴影、WAAPI、Observers |
 | **Web 开发** | [Canvas 2D](web/canvas-2d.md) | Web / HMI 开发者与 AI | `getContext('2d')`、`Path2D`、渐变、图案、文字、`toDataURL`/`toBlob` |
 | **Web 开发** | [SVG](web/svg.md) | Web / HMI 开发者与 AI | 内联 SVG、`use`/`symbol`、外部 SVG `<img>`、`getBBox`/`getScreenCTM`、输入 |
-| **Web 开发** | [网络与存储](web/network-storage.md) | Web / HMI 开发者与 AI | `fetch`、Streams、`WebSocket`、`URL`、`localStorage`、`IndexedDB`、UA |
+| **Web 开发** | [网络与存储](web/network-storage.md) | Web / HMI 开发者与 AI | `fetch`、Streams、`WebSocket`、`URL`/`blob:`、JSON 模块、`crypto.subtle.digest`、`localStorage`、`IndexedDB`、UA |
 | **Web 开发** | [嵌入式能力桥接 JS（`aster.emb`）](web/emb-js.md) | 嵌入式 Web 应用与 AI | `aster.emb`、`AsterRing`、强枚举规范、15 域 + `custom(ns)`、[`aster-emb.d.ts`](../../api/aster-emb.d.ts) |
 | **Web 开发** | [`--aster-*` 与内建 UI](web/aster-extensions.md) | HMI 开发者与 AI 代理 | `--aster-*` 策略 CSS、LLM 模板与 DO/DON'T、`aster.ui` 弹窗/Toast |
-| **嵌入式集成** | [核心与平台契约](embedded/core-platform.md) | 固件 / 宿主工程师 | `aster.h`（`AsterPlatform`、`AsterSyncOps`、`AsterConfig`、`aster_pump`、`.astp` 挂载） |
+| **嵌入式集成** | [核心与平台契约](embedded/core-platform.md) | 固件 / 宿主工程师 | `aster.h`（`AsterPlatform`、`AsterSyncOps`、`AsterConfig`、预算档位、`aster_pump_turn`、经典滚动条、`.astp` 挂载） |
 | **嵌入式集成** | [动态帧率 DFPS 与统一节拍器](embedded/dynamic-fps.md) | 系统 / 功耗工程师 | `AsterFpsTier`（`0..120/MAX`）、`ASTER_FIXED_JS_FRAMES`、`AsterFrameMetrics`、`aster.fps` |
 | **嵌入式集成** | [文档 / 脚本 / 视图与输入](embedded/document-script-view.md) | 固件 / 宿主工程师 | `document.h`、`script.h`、`view.h`、`text.h`、`input.h`、宿主 IME、空间焦点、`AsterFontStream` |
 | **嵌入式集成** | [`aster.emb` 与 `AsterRing` Provider](embedded/emb-provider.md) | 外设驱动开发者 | `emb.h`、`ring.h`、`emb_mock.h`、`aster_emb_register`、同步快路径、零 RMW SPSC 环 |

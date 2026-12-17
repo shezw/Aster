@@ -8,37 +8,43 @@ Select a pre-validated feature bundle via `-DASTER_PROFILE=<name>` (`runtime/pro
 
 | Profile | Target Tier | Graphics / Media / Services Summary |
 | --- | --- | --- |
-| `CUSTOM` *(default)* | Backward-compatible | Preserves canonical per-option defaults. |
-| `MCU_MINIMAL` | Minimal MCU | Headless, ThorVG, `MCU_OPTIMIZE=ON`, `EMB_ENABLE=ON`; disables Cairo, GPU, SVG, XML, Net, SQLite, backdrop-filter, WOFF2, WebP, Media (`NONE`). |
-| `EMBEDDED_LITE` | Lightweight Embedded UI | Same minimal base as `MCU_MINIMAL`, with `USE_AUDIO_SOLUTION=TINY` & `USE_VIDEO_SOLUTION=TINY` (`GPU=OFF`). |
-| `EMBEDDED_UI` | Embedded Linux HMI | Headless, Cairo + GPU (`ASTER_BACKEND_GPU=ON`), SVG, XML, backdrop-filter, WOFF2, WebP, HTTP/WS/TLS, EMB, SQLite storage, `USE_{AUDIO,VIDEO}_SOLUTION=MID`. |
-| `DESKTOP_FULL` | Full Desktop Dev Host | SDL2, Cairo + ThorVG + GPU (`ASTER_BACKEND_GPU=ON`), SVG/XML, Net/TLS, Storage + IndexedDB, `USE_{AUDIO,VIDEO}_SOLUTION=FULL`. |
+| `CUSTOM` *(default)* | Backward-compatible | Preserves canonical per-option defaults (`ASTER_DESKTOP_ENABLE=ON` on native macOS/Linux when `MCU_OPTIMIZE=OFF`). |
+| `MCU_MINIMAL` | Minimal MCU | Headless, ThorVG, `MCU_OPTIMIZE=ON`, `ASTER_DESKTOP_ENABLE=OFF`, `ASTER_PBT_JIT_ENABLE=OFF`, `EMB_ENABLE=ON`; disables Cairo, GPU, SVG, XML, Net, HTTP Brotli, SQLite, POSIX storage, System Intl, backdrop-filter, WOFF2, WebP, Media (`NONE`). |
+| `EMBEDDED_LITE` | Lightweight Embedded UI | Same minimal base as `MCU_MINIMAL` (`ASTER_DESKTOP_ENABLE=OFF`, `ASTER_PBT_JIT_ENABLE=OFF`, `ASTER_HTTP_BROTLI=OFF`), with `USE_AUDIO_SOLUTION=TINY` & `USE_VIDEO_SOLUTION=TINY` (`GPU=OFF`). |
+| `EMBEDDED_UI` | Embedded Linux HMI | Headless, `ASTER_DESKTOP_ENABLE=OFF`, Cairo + GPU (`ASTER_BACKEND_GPU=ON`), `ASTER_PBT_JIT_ENABLE=ON`, SVG, XML, backdrop-filter, WOFF2, WebP, HTTP/WS/TLS + `ASTER_HTTP_BROTLI=ON`, EMB, SQLite storage, `USE_{AUDIO,VIDEO}_SOLUTION=MID`. |
+| `DESKTOP_FULL` | Full Desktop Dev Host | SDL2, `ASTER_DESKTOP_ENABLE=ON`, Cairo + ThorVG + GPU (`ASTER_BACKEND_GPU=ON`), `ASTER_PBT_JIT_ENABLE=ON`, SVG/XML, Net/TLS + `ASTER_HTTP_BROTLI=ON`, Storage + IndexedDB, `USE_{AUDIO,VIDEO}_SOLUTION=FULL`. |
+
+> **Mutual Exclusion Rule:** `ASTER_DESKTOP_ENABLE=ON` and `MCU_OPTIMIZE=ON` are mutually exclusive. Configuring both triggers a CMake `FATAL_ERROR`.
 
 ## Core Feature Switches
 
 | Option | Default | Effect |
 | --- | :-: | --- |
+| `ASTER_DESKTOP_ENABLE` | Auto (`ON` on native macOS/Linux when `MCU_OPTIMIZE=OFF`) | Enables desktop-layer capabilities and sizing. Defaults `OFF` when `MCU_OPTIMIZE=ON` or cross-compiling (`CMAKE_CROSSCOMPILING`). Mutually exclusive with `MCU_OPTIMIZE=ON`. |
+| `MCU_OPTIMIZE` | `OFF` | Explicit performance/size tradeoff mode for constrained targets: switches text layout to FreeType-only (drops HarfBuzz) and reverse-prunes desktop/heavy defaults (`ASTER_DESKTOP_ENABLE`, `ASTER_BACKEND_GPU`, `WOFF2_ENABLE`, `ASTER_HTTP_BROTLI`, `WEBP_ENABLE`, `ASTER_PBT_JIT_ENABLE`, `ASTER_SYSTEM_INTL`, `ASTER_POSIX_STORAGE` all default `OFF`). |
 | `ASTER_BUILD_ALPHA` | `ON` | Build runtime libraries & desktop hosts (`runtime/`). |
 | `ASTER_BUILD_DOCUMENT` | `ON` | Build HTML/DOM/CSS/QuickJS (`aster_html`, `aster_css`, `aster_script`). |
 | `ASTER_BUILD_GRAPHICS` | `ON` | Build text, image, graphics & view modules (`aster_graphics`, `aster_view`). |
 | `ASTER_BUILD_PLAYGROUNDS` | `ON` | Build independent Cairo, ThorVG, and PBT experimental benches (`Playground/`). |
 | `ASTER_HEADLESS_ONLY` | `OFF` | Omit SDL2 and desktop window linkage; keep software rendering & Meditation. |
 | `ASTER_BACKEND_CAIRO` / `ASTER_BACKEND_THORVG` | `ON` / `ON` | Select one or both CPU graphics backends. |
-| `ASTER_BACKEND_GPU` | Auto (`ON` on host/Linux, `OFF` on MCU) | Enable vendor-neutral `ASTER_GPU` backend (`ASTER_GPU_METAL`, `ASTER_GPU_GL`, `ASTER_GPU_GLES`, `ASTER_GPU_VULKAN`). At least one of Cairo/ThorVG/GPU must be `ON` when `ASTER_BUILD_GRAPHICS=ON`. |
+| `ASTER_BACKEND_GPU` | Auto (`ON` on host/Linux, `OFF` under `MCU_OPTIMIZE`) | Enable vendor-neutral `ASTER_GPU` backend (`ASTER_GPU_METAL`, `ASTER_GPU_GL`, `ASTER_GPU_GLES`, `ASTER_GPU_VULKAN`). At least one of Cairo/ThorVG/GPU must be `ON` when `ASTER_BUILD_GRAPHICS=ON`. |
+| `ASTER_PBT_JIT_ENABLE` | Auto (`ON`, `OFF` under `MCU_OPTIMIZE`) | Compile on-device multi-arch PBT native code emitters (`arm64`/`arm32`/`x86_64`/`riscv64`/`riscv32`). |
 | `ENABLE_SHARED_ASTER` | `OFF` | Build `libaster.so` and `libqjs.so` as shared libraries (PIC enabled). |
 | `ENABLE_CMD_CONSOLE` | `OFF` | Build interactive `--console` JS REPL and `aster.capture()` in desktop host. |
-| `MCU_OPTIMIZE` | `OFF` | Enable MCU performance profile (full FreeType text layout + low-memory font stream tier). |
 | `ASTER_BUILTIN_DEBUG_INFO` | `LINES` | Built-in JS bytecode debug level (`LINES`, `FULL`, `NONE`). |
-| `NET_ENABLE` | `OFF` | Master switch for network services (`HTTP_ENABLE=ON`, `WEBSOCKET_ENABLE=OFF`, `TLS_ENABLE=OFF`, `ASTER_DNS_PROFILE=SYSTEM\|GLOBAL\|APAC`). |
+| `NET_ENABLE` | `OFF` | Master switch for network services (`HTTP_ENABLE=ON`, `ASTER_HTTP_BROTLI` auto `ON` when `MCU_OPTIMIZE=OFF`, `WEBSOCKET_ENABLE=OFF`, `TLS_ENABLE=OFF`, `ASTER_DNS_PROFILE=SYSTEM\|GLOBAL\|APAC`). Non-MCU TLS builds scale PSA key slots to 256 for concurrent TLS connections. |
+| `ASTER_HTTP_BROTLI` | Auto (`ON` when `NET_ENABLE=ON` & `HTTP_ENABLE=ON` & `MCU_OPTIMIZE=OFF`) | Compile HTTP `Content-Encoding: br` decompression via shared `aster_brotli` static library (shared with WOFF2 when both are enabled). |
 | `EMB_ENABLE` | `ON` | Master switch for the standardized Embedded Bridge (`aster.emb` + `AsterRing`; `EMB_MOCK_ENABLE=ON` builds desktop mock providers). |
 | `USE_AUDIO_SOLUTION` / `USE_VIDEO_SOLUTION` | `TINY` / `TINY` | Media ABI solution tier (`NONE`, `TINY`, `MID`, `FULL`); `AsterAudioMixer` compiles in `MID`/`FULL`. |
 | `ASTER_INSPECTOR_ENABLE` | `OFF` | Compile lightweight Remote Inspector protocol, built-in Web DevTools, and 64-frame structured profiler (`OFF` = zero compiled code/symbols). |
 | `ASTER_MAX_FPS` / `ASTER_FIXED_JS_FRAMES` | `120` / `0` | DFPS compile-time max FPS (`1..1000`) and optional compile-time hard lock for JS `requestAnimationFrame` (`0` = follow dynamic FPS). |
-| `ASTER_ENABLE_INSTALL` | Top-level `ON` | Generate standard CMake `install()` rules and relocatable `find_package(Aster)` (`Aster::*` targets). |
+| `ASTER_ENABLE_INSTALL` | Top-level `ON` | Generate standard CMake `install()` rules and relocatable `find_package(Aster)` (`Aster::*` targets and `ASTER_PKG_*` metadata variables including `ASTER_PKG_DESKTOP_ENABLE`, `ASTER_PKG_GPU`, `ASTER_PKG_PBT_JIT`). |
 | `XML_ENABLE` / `SVG_ENABLE` | `ON` / `ON` | Toggle Expat XML DOM and SVG vector/image support independently. |
 | `BACKDROP_FILTER_ENABLE` | `ON` | Toggle CSS `backdrop-filter` sampling & filtering. |
-| `WOFF2_ENABLE` / `WEBP_ENABLE` | Auto | Toggle Brotli WOFF2 font decoding and static WebP decoding. |
-| `ASTER_INDEXED_DB` / `ASTER_SYSTEM_INTL` | Auto | Toggle IndexedDB support and system ICU `Intl` integration. |
+| `WOFF2_ENABLE` / `WEBP_ENABLE` | Auto (`OFF` under `MCU_OPTIMIZE`) | Toggle Brotli WOFF2 font decoding and static WebP decoding. |
+| `ASTER_INDEXED_DB` / `ASTER_SYSTEM_INTL` / `ASTER_POSIX_STORAGE` | Auto (`INTL`/`POSIX_STORAGE` `OFF` under `MCU_OPTIMIZE`) | Toggle IndexedDB support, system ICU `Intl` integration, and POSIX filesystem storage provider. |
+| `ASTER_DESKTOP_JSC_EVAL` | `OFF` | Optional macOS-only `JavaScriptCore` desktop engine evaluation harness (`aster_desktop_jsc_eval`). Never compiled under `MCU_OPTIMIZE=ON` or cross-compiling; QuickJS remains the runtime's default JS engine. |
 | `ASTER_USE_EXTERNAL_LIBS` | `OFF` | Link prebuilt/system shared libs (`ASTER_USE_EXTERNAL_{CAIRO,PIXMAN,FREETYPE,PNG,ZLIB,JPEG,EXPAT}`). |
 | `ASTER_SANITIZE` | `OFF` | Instrument runtime and adapted graphics vendors with ASan + UBSan. |
 

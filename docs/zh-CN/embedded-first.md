@@ -18,8 +18,8 @@ Aster 面向每一兆内存、每一毫秒启动耗时与每一条外设链路�
 
 - **Core / Document / View 三层按需组合**：可只编 `aster`（核心+资源+`aster.emb`+网络），可叠加 `aster_html` + `aster_script`（无屏 DOM/JS 运行时），或完整装配 `aster_view` + `aster_graphics`（完整 GUI）。
 - **网络栈（默认 `NET_ENABLE=OFF`）**：按需开启 `HTTP_ENABLE`、`WEBSOCKET_ENABLE` 与 `TLS_ENABLE`（Mbed TLS 实例级内存/熵/显式 CA 信任，绝不读取系统证书库）。
-- **文档与编解码**：独立开关 `XML_ENABLE`、`SVG_ENABLE`、`BACKDROP_FILTER_ENABLE`、`WOFF2_ENABLE`、`WEBP_ENABLE`、`ASTER_INDEXED_DB`、`ASTER_SYSTEM_INTL`。
-- **预置裁剪 Profile 与 `find_package(Aster)`**：通过 `-DASTER_PROFILE=MCU_MINIMAL|EMBEDDED_LITE|EMBEDDED_UI|DESKTOP_FULL` 一键选档（支持单项覆盖），按需调整 `USE_AUDIO_SOLUTION`/`USE_VIDEO_SOLUTION`（`NONE`/`TINY`/`MID`/`FULL`）与 `ASTER_INSPECTOR_ENABLE=OFF|ON`，并支持标准 `cmake --install` 与 `find_package(Aster)`。
+- **文档与编解码**：独立开关 `XML_ENABLE`、`SVG_ENABLE`、`BACKDROP_FILTER_ENABLE`、`WOFF2_ENABLE`、`ASTER_HTTP_BROTLI`、`WEBP_ENABLE`、`ASTER_PBT_JIT_ENABLE`、`ASTER_INDEXED_DB`、`ASTER_SYSTEM_INTL`、`ASTER_POSIX_STORAGE`。
+- **预置裁剪 Profile 与 `find_package(Aster)`**：通过 `-DASTER_PROFILE=MCU_MINIMAL|EMBEDDED_LITE|EMBEDDED_UI|DESKTOP_FULL` 一键选档（支持单项覆盖），按需调整 `USE_AUDIO_SOLUTION`/`USE_VIDEO_SOLUTION`（`NONE`/`TINY`/`MID`/`FULL`）与 `ASTER_INSPECTOR_ENABLE=OFF|ON`，并支持标准 `cmake --install` 与 `find_package(Aster)`。运行期可通过 `aster_build_info()` 与 `aster_budget_tier()` 查询生效的构建开关与内存档位。
 - **单/双图形后端与无窗口模式**：自由选择 Cairo/Pixman、ThorVG 或双开（`ASTER_BACKEND_CAIRO`、`ASTER_BACKEND_THORVG`），`ASTER_HEADLESS_ONLY=ON` 彻底剥离 SDL 依赖。
 
 完整编译选项见 [CMake 裁剪配置 API](api/embedded/cmake-profiles.md)。
@@ -38,7 +38,7 @@ Aster 面向每一兆内存、每一毫秒启动耗时与每一条外设链路�
 - **模块化媒体 ABI v1（`media.h`、`audio_mixer.h`）**：7 大独立可注册 C11 模块（`AudioOut`、`AudioIn`、支持抗锯齿圆角打洞的 `VideoOut`、按优先级路由的 `Decoder`、`Camera`、`TTS`、`ASR`）及面向 MCU 的零分配/零浮点定率整数混音器 `AsterAudioMixer`（`MID`/`FULL` 档约 2.5 KiB SRAM）。
 - **动态帧率分级（DFPS）**：9 档宿主/OS/应用可控离散帧率（`0, 1, 5, 10, 30, 60, 90, 120, MAX`），统一相位锁定 CSS 动效、平滑滚动、UI 覆盖层、`ResizeObserver` 与 JS `rAF`（支持 JS 帧率固定锁与 `AsterFrameMetrics` 活动度遥测）。
 - **空间焦点、宿主 IME 与外部字体流**：支持十字键/旋钮 2D 空间焦点导航（`ASTER_NAV_SPATIAL`、`ASTER_INPUT_CAP_ROTARY`）、结构化 `AsterImeState`（10 类软键盘意图）、OS 无关 `AsterFontStream` + `register_host_fonts` 及内嵌 8.9 KiB Noto Sans ASCII 回退字体。
-- **`MCU_OPTIMIZE` 性能档位**：开启 `-DMCU_OPTIMIZE=ON` 启用显式性能优先折中（全程 FreeType 文字排版 + 低内存共享字体流缓存档位）。
+- **`MCU_OPTIMIZE` 反向裁剪模式**：开启 `-DMCU_OPTIMIZE=ON`（与 `ASTER_DESKTOP_ENABLE=ON` 互斥）后，除切至全程 FreeType 文字排版与低内存共享字体流缓存外，还会自动反向关闭重型默认项（`ASTER_DESKTOP_ENABLE`、`ASTER_BACKEND_GPU`、`WOFF2_ENABLE`、`ASTER_HTTP_BROTLI`、`WEBP_ENABLE`、`ASTER_PBT_JIT_ENABLE`、`ASTER_SYSTEM_INTL`、`ASTER_POSIX_STORAGE` 均默认 `OFF`）。
 
 ## 5. Meditation 无屏模式、控制台与 Remote Inspector
 

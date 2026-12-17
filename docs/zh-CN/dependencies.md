@@ -21,7 +21,7 @@ Aster 的全部运行时第三方依赖均在 [runtime/dependencies.json](../../
 | **Pixman** | `0.46.4` | Cairo 像素合成与采样；显式所有权与 TLS 清理。 | `ASTER_BACKEND_CAIRO` | [licenses/pixman/LICENSE](../../licenses/pixman/LICENSE) (MIT) |
 | **ThorVG** | `1.1.2` (`b004a778`) | CPU C API 与 raw image loader；关闭线程、GPU、SVG/Lottie/字体/动画解析；实例域分配器。 | `ASTER_BACKEND_THORVG` | [licenses/thorvg/LICENSE](../../licenses/thorvg/LICENSE) (MIT) |
 | **FreeType** | `2.15.0` | 基于 Aster 流回调的 A8 字形光栅化（TrueType/CFF/SFNT），支持 CFF 子程序按需流式读取。 | `ASTER_BUILD_GRAPHICS` | [licenses/freetype/LICENSE](../../licenses/freetype/LICENSE) (FTL / GPLv2) |
-| **Brotli** | `1.2.1` | 仅解码器（`common` + `dec`），用于 WOFF2 字体与 HTTP `br` 解压；不含编码器与 CLI。 | `WOFF2_ENABLE` / `NET_ENABLE` | [licenses/brotli/LICENSE](../../licenses/brotli/LICENSE) (MIT) |
+| **Brotli** | `1.2.1` | 仅解码器（`common` + `dec`，共享 `aster_brotli` 库），用于 WOFF2 字体与 HTTP `br` 解压；不含编码器与 CLI。 | `WOFF2_ENABLE` / `ASTER_HTTP_BROTLI` | [licenses/brotli/LICENSE](../../licenses/brotli/LICENSE) (MIT) |
 | **HarfBuzz** | `15.1.0` | 完整 OpenType 复杂脚本整形（拉丁、CJK、阿拉伯、天城文、希伯来、东南亚与可变字体）；裁去非整形接口。 | `ASTER_BUILD_GRAPHICS` | [licenses/harfbuzz/LICENSE](../../licenses/harfbuzz/LICENSE) (MIT) |
 | **ICU（BiDi 切片）** | `79.1` | 仅 6 个 common 源文件与内置 Unicode 属性表实现 BiDi 与镜像，不链接完整 `icudt`。 | `ASTER_BUILD_GRAPHICS` | [licenses/icu/LICENSE](../../licenses/icu/LICENSE) (Unicode-3.0) |
 | **libunibreak** | `8.0` | Unicode 17 断行、分词与字素边界。 | `ASTER_BUILD_GRAPHICS` | [licenses/libunibreak/LICENSE](../../licenses/libunibreak/LICENSE) (Zlib) |
@@ -31,7 +31,7 @@ Aster 的全部运行时第三方依赖均在 [runtime/dependencies.json](../../
 | **libwebp** | `1.6.0` | 静态 WebP 图像解码器。 | `WEBP_ENABLE` | [licenses/libwebp/LICENSE](../../licenses/libwebp/LICENSE) (BSD-3-Clause) |
 | **Expat** | `2.10.0` | UTF-8 XML 解析（含命名空间）；禁用外部 DTD/实体 I/O，强制平台随机数加盐。 | `XML_ENABLE` | [licenses/expat/LICENSE](../../licenses/expat/LICENSE) (MIT) |
 | **llhttp** | `9.4.4` | 生成的 C HTTP/1.1 解析器，HTTP 与 WebSocket 握手共用，零隐式堆分配。 | `NET_ENABLE` | [licenses/llhttp/LICENSE](../../licenses/llhttp/LICENSE) (MIT) |
-| **Mbed TLS** | `4.1.2` | TLS 客户端与 TF-PSA-Crypto；PSA 状态实例隔离、Aster 分配器、显式 CA/时钟/熵。 | `TLS_ENABLE` | [licenses/mbedtls/LICENSE](../../licenses/mbedtls/LICENSE) (Apache-2.0 / GPL-2.0-or-later) |
+| **Mbed TLS** | `4.1.2` | TLS 客户端与 TF-PSA-Crypto（非 MCU 构建扩至 256 个 PSA 密钥槽）；PSA 状态实例隔离、Aster 分配器、显式 CA/时钟/熵。 | `TLS_ENABLE` | [licenses/mbedtls/LICENSE](../../licenses/mbedtls/LICENSE) (Apache-2.0 / GPL-2.0-or-later) |
 | **Unicode 数据** | WHATWG / UCD | URL IDNA/属性表与 HTML 命名实体数据。 | 内置 | [licenses/unicode/LICENSE](../../licenses/unicode/LICENSE) (Unicode-3.0) |
 | **Noto Sans（ASCII 子集）** | Regular（106 字形，8.9 KiB） | 内嵌最小回退字体（`src/text/builtin_font.c`，由 `tools/subset_fallback_font.py` 生成）。 | `ASTER_BUILD_GRAPHICS` | SIL Open Font License 1.1 |
 

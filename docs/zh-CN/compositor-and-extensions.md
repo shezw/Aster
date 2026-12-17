@@ -16,9 +16,9 @@
 | **`SolidColorLayer`** | **0 字节** | 全屏弹窗半透明遮罩（`rgba(...)`）与纯色底板——直接提交单条常量色硬件混合指令，不分配位图。 |
 | **`ContentLayer`** | 紧包边界 | 基础界面（`BaseLayer`）、弹窗、Toast、活跃 `transform`/`opacity` 动画层与显式升层元素，维护逐层局部脏区。 |
 | **`DirectTextureLayer`** | 复用现有缓冲 | `<canvas>`、已解码 `<img>` 及未来硬解视频帧——直出合成，消除中间拷贝。 |
-| **`ScrollWindowLayer`** | 1× 视口 | 标准 `overflow: auto/scroll` 容器——连续滚动时像素搬移，仅对新暴露的 1–2 条窄带做局部光栅化。 |
+| **`ScrollWindowLayer`** | 1× 视口 | 根视口及 `overflow: auto`/`scroll`/`hidden` 滚动容器——连续滚动时像素搬移，支持滚动安全的增量图层修补，仅对新暴露的 1–2 条窄带做局部光栅化。 |
 
-**持久化 ViewTree + 脏位局部修补**：局部文本、样式与 DOM 变更只修补脏子树，不再推倒整棵渲染树。全部缓存表面受 `AsterViewConfig.compositor_cache_bytes` 严格约束，内存不足时安全淘汰并回退单缓冲渲染。
+**持久化 ViewTree + 脏位局部修补**：局部文本、按钮/触控按压、样式与 DOM 变更只修补脏子树并输出紧凑多脏区，不再整树重建或全屏重绘。全部缓存表面受 `AsterViewConfig.compositor_cache_bytes` 严格约束，内存不足时安全淘汰并回退单缓冲渲染。
 
 ## 为什么设计 `--aster-*`（策略强制对齐）
 

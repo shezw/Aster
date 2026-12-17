@@ -15,6 +15,8 @@ SVG 渲染由 CMake `-DSVG_ENABLE=ON`（默认开启）控制；通过 `<img>` �
 | **输入与命中** | 基本形状与路径命中、指针捕获（`setPointerCapture`）、键盘焦点（`tabindex`）、多指独立拖动 | 使用 `getScreenCTM().inverse()` 将客户端坐标转为 SVG `viewBox` 用户坐标。 |
 
 > **当前边界**：暂不支持 SVG `<text>`、`<foreignObject>`、SMIL 动画与 SVG `<filter>`。文字标签建议使用 HTML 叠加，滤镜请使用 CSS `filter`。
+>
+> **v0.2.0 稳定性**：动态修改 SVG 时会及时回收无引用的裁剪 DAG 节点，准确失效跨 SVG 的 `<clipPath>` 依赖，并保护属性与子树变更不残留旧几何或内存泄漏。
 
 ## 代码示例
 

@@ -33,6 +33,24 @@
 - **宿主 IME 契约**：`aster_view_ime_state(view, &state)` 与 `aster_view_set_ime_callback(view, cb, ctx)` 提供去重后的 `AsterImeState`（`active`、`composing`、10 类 `AsterImePurpose` 软键盘意图：`TEXT`/`SEARCH`/`URL`/`EMAIL`/`TEL`/`NUMERIC`/`DECIMAL`/`PASSWORD`/`MULTILINE` 以及 `caret`/`control` CSS 像素矩形）；`aster_view_caret_rect(view, &rect)` 直接查询光标框。
 - **2D 空间与旋钮焦点导航**：`aster_view_set_navigation_mode(view, ASTER_NAV_SPATIAL)` 与 `aster_view_focus_move(view, dir, &moved)`（`UP`/`DOWN`/`LEFT`/`RIGHT`/`NEXT`/`PREV`）原生支持十字键、遥控器与旋钮导航，自动激活 `:focus-visible` 并滚动入视口。
 - `aster_view_compositor_stats(view)` — 查询合成层显存占用、命中/重绘与修复像素统计。
+- 滚动条布局模式按实例通过 `AsterConfig.scrollbar_mode` 配置（默认 `ASTER_SCROLLBAR_OVERLAY`，或设为 `ASTER_SCROLLBAR_CLASSIC` 为元素滚动容器预留槽宽；见 [核心与平台契约 API](core-platform.md)）。
+
+### 参考宿主 CLI 参数与默认行为（`aster_view_demo` 与 `aster_document`）
+
+| 参数 | 适用宿主 | 行为 |
+| --- | --- | --- |
+| `--user-agent <str>` | `aster_view_demo` | 设置 `cfg.user_agent_override`（可打印 ASCII，≤ 255 字节）。 |
+| `--desktop-ua` | `aster_view_demo` | 应用宿主内置的桌面兼容 User-Agent 字符串。 |
+| `--scrollbar-mode overlay\|classic` | `aster_view_demo`、`aster_document` | 覆盖 `cfg.scrollbar_mode`（及 `ASTER_SCROLLBAR_MODE`）。 |
+| `--classic-scrollbar-width <1..64>` | `aster_view_demo`、`aster_document` | 设置经典滚动条槽宽（CSS px，覆盖 `ASTER_CLASSIC_SCROLLBAR_WIDTH`）。 |
+| `--turn-budget-ms <ms>` | `aster_view_demo`、`aster_document` | 启用 `aster_pump_turn()` 并设定单回合软时间预算（`0` = 不限）。 |
+| `--turn-max-microtasks <n>` | `aster_view_demo`、`aster_document` | 限制每次 `aster_pump_turn()` 执行的微任务上限（`0` = 不限）。 |
+| `--no-turn-budget` | `aster_view_demo` | 关闭交互模式默认回合预算，回退至 `aster_pump()`。 |
+| `--latency-report` | `aster_view_demo` | 退出时打印回合预算延迟统计（`turns`、`yields`、`inputs`、`max_turn_ms`、`max_input_latency_ms`）。 |
+
+- **交互式桌面默认回合预算**：在交互窗口模式（`!headless && !frames`）与 `--timed-replay` 下，`aster_view_demo` 默认启用 `aster_pump_turn()` 与 `4 ms` 软预算（上限不超过当前帧间隔的一半），传入 `--no-turn-budget` 可关闭。在 `--meditation` 或 `--frames` 模式下，除非显式传入 `--turn-budget-ms` 或 `--turn-max-microtasks`，否则沿用 `aster_pump_for()`。
+- **`aster_document` 回合摘要**：传入 `--turn-budget-ms` 或 `--turn-max-microtasks` 时，`aster_document` 切换至 `aster_pump_turn()` 并输出 `{"kind":"turn_summary",...}` JSON 记录。
+- **Meditation Inspector 响应性**：运行 `--meditation --inspector ...` 时，宿主在阻塞 `<script>` 网络拉取期间持续轮询 Inspector 命令，`Runtime.quit` 与调试指令会立即响应，不再等待拉取超时。
 
 ### 输入与标准 Linux evdev 输入源（`input.h`）
 - `aster_input_post(aster, &ev)` / `aster_input_post_coalesced(aster, &ev)` — 投递鼠标/多指触摸、滚轮、按键、`TEXT_INPUT`、`COMPOSITION_START/UPDATE/END`、焦点、尺寸与可见性事件（队列上限 512 条；后者自动合并连续移动事件）。

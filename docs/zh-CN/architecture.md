@@ -49,13 +49,14 @@ flowchart TD
 所有 `aster_*` 接口都在实例所属线程上运行——没有隐式后台线程，没有锁竞争，无论在 RTOS 任务还是 Linux 进程上都保持完全确定性的行为。
 
 - 跨线程或中断上下文（触摸屏、UART DMA、网络套接字）只需把事件写入宿主自有队列并调用 `AsterPlatform.wake()`。
-- 所属线程调用 `aster_pump()` / `aster_pump_for()` 推进事件、微任务与动画帧，再调用 `aster_view_render_changes()` 仅绘制变化区域。
+- 所属线程调用 `aster_pump()` / `aster_pump_for()`，或按需切至有界协作式回合调度 `aster_pump_turn()` 推进事件、微任务与动画帧，再调用 `aster_view_render_changes()` 仅绘制变化区域。
 - 若多核宿主希望加速无状态数据并行任务（如图像解码），可通过可选的同步分叉合并钩子 `AsterPlatform.parallel_for` 注入线程池，运行时状态本身依然严格单线程。
 
-### 2. 显式、硬性的内存预算
+### 2. 显式、硬性的内存预算与分级体系
 所有动态分配——覆盖 Aster 核心、QuickJS、Cairo/Pixman、ThorVG、FreeType、HarfBuzz、ICU BiDi、Expat、libpng/jpeg/webp 与 Mbed TLS——全部经过实例分配器并实时记入 `AsterMemoryStats`。
 
-- `AsterConfig.memory_limit`（默认 `8 MiB`）设定堆上限；`reserved_bytes` 用于扣除已测量的静态区与调用栈占用。
+- `AsterConfig.memory_limit`（默认 `8 MiB`，`ASTER_STANDARD_MEMORY_LIMIT` = `16 MiB`，或 `SIZE_MAX`）设定堆上限；`reserved_bytes` 用于扣除已测量的静态区与调用栈占用。
+- `aster_budget_tier()` 按实例上限划分 `CONSTRAINED`（`<= 8 MiB`）、`STANDARD`（`<= 16 MiB`）与 `DESKTOP`（`> 16 MiB`）三档；`aster_build_info()` 返回编译期 Profile 与能力位掩码（`ASTER_DESKTOP_ENABLE` 与 `MCU_OPTIMIZE` 互斥）。
 - OOM 路径经过故障注入测试，统一 fail-closed 返回 `ASTER_NOMEM`，不泄漏内存也不崩溃宿主。
 - 大资源绝不整体拷入 RAM：`.astp` 将字体存为 ZIP `STORE` 按需随机读，FreeType CFF 子程序同样按需流式读取。
 

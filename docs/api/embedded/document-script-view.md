@@ -33,6 +33,24 @@ Headers: `include/aster/document.h`, `script.h`, `view.h`, `input.h` · CMake ta
 - **Host IME Contract**: `aster_view_ime_state(view, &state)` / `aster_view_set_ime_callback(view, cb, ctx)` expose deduplicated `AsterImeState` (`active`, `composing`, 10 `AsterImePurpose` hints: `TEXT`/`SEARCH`/`URL`/`EMAIL`/`TEL`/`NUMERIC`/`DECIMAL`/`PASSWORD`/`MULTILINE`, plus `caret` and `control` CSS-pixel rects); `aster_view_caret_rect(view, &rect)` queries the caret box directly.
 - **2D Spatial & Rotary Focus Navigation**: `aster_view_set_navigation_mode(view, ASTER_NAV_SPATIAL)` and `aster_view_focus_move(view, dir, &moved)` (`UP`/`DOWN`/`LEFT`/`RIGHT`/`NEXT`/`PREV`) drive D-Pad, keypad, remote, and rotary encoder navigation with automatic `:focus-visible` and scroll-into-view.
 - `aster_view_compositor_stats(view)` — Live/peak layer bytes, captures, reuses, and repair pixels.
+- Scrollbar layout mode is configured per instance via `AsterConfig.scrollbar_mode` (`ASTER_SCROLLBAR_OVERLAY` default, or `ASTER_SCROLLBAR_CLASSIC` opt-in for element scroll containers; see [Core & Platform API](core-platform.md#classic-scrollbars-opt-in)).
+
+### Reference Host CLI Flags & Defaults (`aster_view_demo` & `aster_document`)
+
+| Flag | Host | Behavior |
+| --- | --- | --- |
+| `--user-agent <str>` | `aster_view_demo` | Sets `cfg.user_agent_override` (printable ASCII, ≤ 255 bytes). |
+| `--desktop-ua` | `aster_view_demo` | Applies the host's built-in desktop-compatible User-Agent string. |
+| `--scrollbar-mode overlay\|classic` | `aster_view_demo`, `aster_document` | Overrides `cfg.scrollbar_mode` (and `ASTER_SCROLLBAR_MODE`). |
+| `--classic-scrollbar-width <1..64>` | `aster_view_demo`, `aster_document` | Sets `cfg.classic_scrollbar_width` in CSS px (overrides `ASTER_CLASSIC_SCROLLBAR_WIDTH`). |
+| `--turn-budget-ms <ms>` | `aster_view_demo`, `aster_document` | Opts into `aster_pump_turn()` with a per-turn soft time budget (`0` = unlimited). |
+| `--turn-max-microtasks <n>` | `aster_view_demo`, `aster_document` | Caps microtask jobs executed per `aster_pump_turn()` call (`0` = unlimited). |
+| `--no-turn-budget` | `aster_view_demo` | Disables the automatic interactive turn budget and falls back to `aster_pump()`. |
+| `--latency-report` | `aster_view_demo` | Prints turn-budget latency statistics (`turns`, `yields`, `inputs`, `max_turn_ms`, `max_input_latency_ms`) on exit. |
+
+- **Interactive desktop turn-budget default**: In interactive window mode (`!headless && !frames`) and `--timed-replay`, `aster_view_demo` enables `aster_pump_turn()` automatically with a `4 ms` soft budget (clamped to half the active frame interval) unless `--no-turn-budget` is passed. In `--meditation` or `--frames` mode, it keeps legacy `aster_pump_for()` unless `--turn-budget-ms` or `--turn-max-microtasks` is explicitly passed.
+- **`aster_document` turn summary**: Passing `--turn-budget-ms` or `--turn-max-microtasks` switches `aster_document` to `aster_pump_turn()` and emits a `{"kind":"turn_summary",...}` JSON record.
+- **Meditation inspector responsiveness**: In `--meditation --inspector ...`, the host polls the inspector during blocking `<script>` network fetches so `Runtime.quit` and inspector commands respond promptly instead of stalling until fetch timeout.
 
 ### Input & Standard Linux evdev Source (`input.h`)
 - `aster_input_post(aster, &ev)` / `aster_input_post_coalesced(aster, &ev)` — Posts pointer (`MOUSE`/`TOUCH`), wheel, key, `TEXT_INPUT`, `COMPOSITION_START/UPDATE/END`, focus, resize, or visibility events (FIFO up to 512 pending records).

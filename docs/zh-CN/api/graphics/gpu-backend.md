@@ -34,6 +34,7 @@
 
 - **零 Pixman 原生 GPU Canvas 2D 合成**：完整支持全部 13 种 Porter-Duff / 混合模式、遮罩、亚像素裁剪与不透明底图语义。
 - **外部零拷贝纹理导入**：`AsterGpuExternalKind` 支持 `IOSurfaceRef`、Linux `DMA-BUF fd`、`EGLImageKHR`、`MTLTexture`、`GLuint` 与 `VkImage`。
+- **v0.2.0 稳定性与绘制加固**：加固 Metal 命令编码器与资源生命周期，限制离屏/视口边缘合成范围与 `backdrop-filter` 负载，补齐遮罩层内 GPU `backdrop-filter` 加速，安全处理退化路径，提升高分屏渐变/平铺清晰度，并统一 CPU 与 GPU 后端的圆角矩形覆盖语义。
 
 ## 3. 零回读直接呈现与 GPU 视频表面示例
 

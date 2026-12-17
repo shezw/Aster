@@ -49,13 +49,14 @@ Every subsystem under `src/` builds as a clean, composable CMake target so const
 Every `aster_*` call runs on the instance's owner thread—no hidden worker threads, no lock contention, and predictable determinism on both RTOS tasks and Linux processes.
 
 - Cross-thread or ISR producers (touch controllers, UART DMA, network sockets) push records into a host-owned bounded queue and call `AsterPlatform.wake()`.
-- The owner thread drains `aster_pump()` / `aster_pump_for()`, runs JS microtasks and animation frames, and calls `aster_view_render_changes()` to paint only dirty regions.
+- The owner thread drains `aster_pump()` / `aster_pump_for()`, or opts into bounded cooperative turns via `aster_pump_turn()`, runs JS microtasks and animation frames, and calls `aster_view_render_changes()` to paint only dirty regions.
 - Optional synchronous fork-join parallelism (`AsterPlatform.parallel_for`) lets multi-core hosts accelerate stateless data-parallel steps (such as image decoding) while keeping the runtime state strictly single-threaded.
 
-### 2. Explicit, Hard Memory Budgets
+### 2. Explicit, Hard Memory Budgets & Tiered Layering
 Every heap allocation—across Aster core, QuickJS, Cairo/Pixman, ThorVG, FreeType, HarfBuzz, ICU BiDi, Expat, libpng/jpeg/webp, and Mbed TLS—is routed through the instance allocator and tracked in `AsterMemoryStats`.
 
-- `AsterConfig.memory_limit` (default `8 MiB`) enforces an explicit ceiling; `reserved_bytes` deducts measured static/stack footprint from the remaining heap budget.
+- `AsterConfig.memory_limit` (default `8 MiB`, `ASTER_STANDARD_MEMORY_LIMIT` = `16 MiB`, or `SIZE_MAX`) enforces an explicit ceiling; `reserved_bytes` deducts measured static/stack footprint from the remaining heap budget.
+- `aster_budget_tier()` classifies instances into `CONSTRAINED` (`<= 8 MiB`), `STANDARD` (`<= 16 MiB`), or `DESKTOP` (`> 16 MiB`), while `aster_build_info()` reports the compiled profile and feature flags (`ASTER_DESKTOP_ENABLE` vs `MCU_OPTIMIZE` are mutually exclusive).
 - OOM paths are fault-injected and fail closed (`ASTER_NOMEM`) without leaking memory or crashing the host.
 - Large assets do not bloat RAM: `.astp` keeps fonts as ZIP `STORE` for random-access streaming, and FreeType CFF streams subroutines on demand.
 

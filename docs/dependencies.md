@@ -21,7 +21,7 @@ All adapted dependencies follow three strict rules:
 | **Pixman** | `0.46.4` | Pixel compositing & sampling for Cairo; explicit ownership & TLS cleanup. | `ASTER_BACKEND_CAIRO` | [licenses/pixman/LICENSE](../licenses/pixman/LICENSE) (MIT) |
 | **ThorVG** | `1.1.2` (`b004a778`) | CPU C API & raw image loader; threads, GPU, SVG/Lottie/font/animation loaders disabled; instance-scoped allocator. | `ASTER_BACKEND_THORVG` | [licenses/thorvg/LICENSE](../licenses/thorvg/LICENSE) (MIT) |
 | **FreeType** | `2.15.0` | A8 glyph rasterization (TrueType/CFF/SFNT) over Aster random-access streams; CFF subroutine streaming. | `ASTER_BUILD_GRAPHICS` | [licenses/freetype/LICENSE](../licenses/freetype/LICENSE) (FTL / GPLv2) |
-| **Brotli** | `1.2.1` | Decoder-only (`common` + `dec`) for WOFF2 web fonts & HTTP `br` decompression; encoder/CLI omitted. | `WOFF2_ENABLE` / `NET_ENABLE` | [licenses/brotli/LICENSE](../licenses/brotli/LICENSE) (MIT) |
+| **Brotli** | `1.2.1` | Decoder-only (`common` + `dec`, shared `aster_brotli` library) for WOFF2 web fonts & HTTP `br` decompression; encoder/CLI omitted. | `WOFF2_ENABLE` / `ASTER_HTTP_BROTLI` | [licenses/brotli/LICENSE](../licenses/brotli/LICENSE) (MIT) |
 | **HarfBuzz** | `15.1.0` | Full OpenType complex script shaping (Latin, CJK, Arabic, Indic, Hebrew, SE Asian, variable fonts); non-shaping surfaces trimmed. | `ASTER_BUILD_GRAPHICS` | [licenses/harfbuzz/LICENSE](../licenses/harfbuzz/LICENSE) (MIT) |
 | **ICU (BiDi slice)** | `79.1` | Six common source files + embedded Unicode properties for BiDi & mirroring; no full `icudt` bundle. | `ASTER_BUILD_GRAPHICS` | [licenses/icu/LICENSE](../licenses/icu/LICENSE) (Unicode-3.0) |
 | **libunibreak** | `8.0` | Unicode 17 line, word, and grapheme cluster boundaries. | `ASTER_BUILD_GRAPHICS` | [licenses/libunibreak/LICENSE](../licenses/libunibreak/LICENSE) (Zlib) |
@@ -31,7 +31,7 @@ All adapted dependencies follow three strict rules:
 | **libwebp** | `1.6.0` | Static WebP image decoder only. | `WEBP_ENABLE` | [licenses/libwebp/LICENSE](../licenses/libwebp/LICENSE) (BSD-3-Clause) |
 | **Expat** | `2.10.0` | UTF-8 XML parser with namespaces; external DTD/entity I/O disabled; platform entropy salt required. | `XML_ENABLE` | [licenses/expat/LICENSE](../licenses/expat/LICENSE) (MIT) |
 | **llhttp** | `9.4.4` | Generated C HTTP/1.1 parser shared by HTTP and WebSocket upgrades; zero implicit heap allocation. | `NET_ENABLE` | [licenses/llhttp/LICENSE](../licenses/llhttp/LICENSE) (MIT) |
-| **Mbed TLS** | `4.1.2` | Client TLS + TF-PSA-Crypto; instance-scoped PSA state, Aster allocator, explicit CA/clock/entropy. | `TLS_ENABLE` | [licenses/mbedtls/LICENSE](../licenses/mbedtls/LICENSE) (Apache-2.0 / GPL-2.0-or-later) |
+| **Mbed TLS** | `4.1.2` | Client TLS + TF-PSA-Crypto (256 PSA key slots on non-MCU builds); instance-scoped PSA state, Aster allocator, explicit CA/clock/entropy. | `TLS_ENABLE` | [licenses/mbedtls/LICENSE](../licenses/mbedtls/LICENSE) (Apache-2.0 / GPL-2.0-or-later) |
 | **Unicode Data** | WHATWG / UCD | URL IDNA/property tables and HTML named character entities. | Built-in | [licenses/unicode/LICENSE](../licenses/unicode/LICENSE) (Unicode-3.0) |
 | **Noto Sans (ASCII subset)** | Regular (106 glyphs, 8.9 KiB) | Built-in minimal fallback font (`src/text/builtin_font.c`, generated via `tools/subset_fallback_font.py`). | `ASTER_BUILD_GRAPHICS` | SIL Open Font License 1.1 |
 

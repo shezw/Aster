@@ -8,37 +8,43 @@
 
 | Profile | 适用层级 | 图形 / 媒体 / 服务组合摘要 |
 | --- | --- | --- |
-| `CUSTOM` *（默认）* | 向后兼容 | 保持各独立选项的经典默认值。 |
-| `MCU_MINIMAL` | 极简 MCU | 无窗口、ThorVG、`MCU_OPTIMIZE=ON`、`EMB_ENABLE=ON`；关闭 Cairo、GPU、SVG、XML、网络、SQLite、`backdrop-filter`、WOFF2、WebP 与媒体（`NONE`）。 |
-| `EMBEDDED_LITE` | 轻量嵌入式 UI | 与 `MCU_MINIMAL` 同基线，开启 `USE_AUDIO_SOLUTION=TINY` 与 `USE_VIDEO_SOLUTION=TINY`（`GPU=OFF`）。 |
-| `EMBEDDED_UI` | 嵌入式 Linux HMI | 无窗口、Cairo + GPU（`ASTER_BACKEND_GPU=ON`）、SVG、XML、`backdrop-filter`、WOFF2、WebP、HTTP/WS/TLS、EMB、SQLite 存储、`USE_{AUDIO,VIDEO}_SOLUTION=MID`。 |
-| `DESKTOP_FULL` | 全功能桌面宿主 | SDL2、Cairo + ThorVG + GPU（`ASTER_BACKEND_GPU=ON`）、SVG/XML、网络/TLS、Storage + IndexedDB、`USE_{AUDIO,VIDEO}_SOLUTION=FULL`。 |
+| `CUSTOM` *（默认）* | 向后兼容 | 保持各独立选项的经典默认值（本机 macOS/Linux 且 `MCU_OPTIMIZE=OFF` 时默认 `ASTER_DESKTOP_ENABLE=ON`）。 |
+| `MCU_MINIMAL` | 极简 MCU | 无窗口、ThorVG、`MCU_OPTIMIZE=ON`、`ASTER_DESKTOP_ENABLE=OFF`、`ASTER_PBT_JIT_ENABLE=OFF`、`EMB_ENABLE=ON`；关闭 Cairo、GPU、SVG、XML、网络、HTTP Brotli、SQLite、POSIX 存储、系统 Intl、`backdrop-filter`、WOFF2、WebP 与媒体（`NONE`）。 |
+| `EMBEDDED_LITE` | 轻量嵌入式 UI | 与 `MCU_MINIMAL` 同基线（`ASTER_DESKTOP_ENABLE=OFF`、`ASTER_PBT_JIT_ENABLE=OFF`、`ASTER_HTTP_BROTLI=OFF`），开启 `USE_AUDIO_SOLUTION=TINY` 与 `USE_VIDEO_SOLUTION=TINY`（`GPU=OFF`）。 |
+| `EMBEDDED_UI` | 嵌入式 Linux HMI | 无窗口、`ASTER_DESKTOP_ENABLE=OFF`、Cairo + GPU（`ASTER_BACKEND_GPU=ON`）、`ASTER_PBT_JIT_ENABLE=ON`、SVG、XML、`backdrop-filter`、WOFF2、WebP、HTTP/WS/TLS + `ASTER_HTTP_BROTLI=ON`、EMB、SQLite 存储、`USE_{AUDIO,VIDEO}_SOLUTION=MID`。 |
+| `DESKTOP_FULL` | 全功能桌面宿主 | SDL2、`ASTER_DESKTOP_ENABLE=ON`、Cairo + ThorVG + GPU（`ASTER_BACKEND_GPU=ON`）、`ASTER_PBT_JIT_ENABLE=ON`、SVG/XML、网络/TLS + `ASTER_HTTP_BROTLI=ON`、Storage + IndexedDB、`USE_{AUDIO,VIDEO}_SOLUTION=FULL`。 |
+
+> **互斥约束：** `ASTER_DESKTOP_ENABLE=ON` 与 `MCU_OPTIMIZE=ON` 互斥；同时开启时 CMake 会直接报 `FATAL_ERROR` 终止配置。
 
 ## 核心能力开关总表
 
 | CMake 选项 | 默认值 | 作用 |
 | --- | :-: | --- |
+| `ASTER_DESKTOP_ENABLE` | 自动（本机 macOS/Linux 且 `MCU_OPTIMIZE=OFF` 时为 `ON`） | 开启桌面层能力与容量档位。在 `MCU_OPTIMIZE=ON` 或交叉编译（`CMAKE_CROSSCOMPILING`）时默认 `OFF`，与 `MCU_OPTIMIZE=ON` 互斥。 |
+| `MCU_OPTIMIZE` | `OFF` | 面向受限设备的性能与体积反向裁剪模式：切至全程 FreeType 排版（移除 HarfBuzz），并将重型默认项反向关闭（`ASTER_DESKTOP_ENABLE`、`ASTER_BACKEND_GPU`、`WOFF2_ENABLE`、`ASTER_HTTP_BROTLI`、`WEBP_ENABLE`、`ASTER_PBT_JIT_ENABLE`、`ASTER_SYSTEM_INTL`、`ASTER_POSIX_STORAGE` 均默认 `OFF`）。 |
 | `ASTER_BUILD_ALPHA` | `ON` | 构建正式运行时静态/共享库与桌面宿主（`runtime/`）。 |
 | `ASTER_BUILD_DOCUMENT` | `ON` | 构建 HTML/DOM/CSS/QuickJS（`aster_html`、`aster_css`、`aster_script`）。 |
 | `ASTER_BUILD_GRAPHICS` | `ON` | 构建文字、图像、图形与视图模块（`aster_graphics`、`aster_view`）。 |
 | `ASTER_BUILD_PLAYGROUNDS` | `ON` | 构建独立的 Cairo、ThorVG 与 PBT 实验台（`Playground/`）。 |
 | `ASTER_HEADLESS_ONLY` | `OFF` | 剥离 SDL2 与桌面窗口链接，保留纯软件绘制与 Meditation。 |
 | `ASTER_BACKEND_CAIRO` / `ASTER_BACKEND_THORVG` | `ON` / `ON` | 单选或双开 CPU 图形后端。 |
-| `ASTER_BACKEND_GPU` | 自动（宿主/Linux `ON`，MCU `OFF`） | 开启厂商无关 `ASTER_GPU` 后端（`ASTER_GPU_METAL`/`GL`/`GLES`/`VULKAN`）；开启 `ASTER_BUILD_GRAPHICS=ON` 时 Cairo/ThorVG/GPU 须至少启用其一。 |
+| `ASTER_BACKEND_GPU` | 自动（宿主/Linux `ON`，`MCU_OPTIMIZE` 下 `OFF`） | 开启厂商无关 `ASTER_GPU` 后端（`ASTER_GPU_METAL`/`GL`/`GLES`/`VULKAN`）；开启 `ASTER_BUILD_GRAPHICS=ON` 时 Cairo/ThorVG/GPU 须至少启用其一。 |
+| `ASTER_PBT_JIT_ENABLE` | 自动（默认 `ON`，`MCU_OPTIMIZE` 下 `OFF`） | 编译片上多架构 PBT 原生代码生成器（`arm64`/`arm32`/`x86_64`/`riscv64`/`riscv32`）。 |
 | `ENABLE_SHARED_ASTER` | `OFF` | 以共享库形式构建 `libaster.so` 与 `libqjs.so`（启用 PIC）。 |
 | `ENABLE_CMD_CONSOLE` | `OFF` | 在桌面宿主中启用交互式 `--console` 终端与 `aster.capture()`。 |
-| `MCU_OPTIMIZE` | `OFF` | 开启 MCU 性能档（全程 FreeType 排版 + 低内存字体流缓存）。 |
 | `ASTER_BUILTIN_DEBUG_INFO` | `LINES` | 内置脚本字节码调试信息档位（`LINES`、`FULL`、`NONE`）。 |
-| `NET_ENABLE` | `OFF` | 网络服务总开关（子项：`HTTP_ENABLE=ON`、`WEBSOCKET_ENABLE=OFF`、`TLS_ENABLE=OFF`、`ASTER_DNS_PROFILE=SYSTEM\|GLOBAL\|APAC`）。 |
+| `NET_ENABLE` | `OFF` | 网络服务总开关（子项：`HTTP_ENABLE=ON`、`ASTER_HTTP_BROTLI` 在非 `MCU_OPTIMIZE` 下自动 `ON`、`WEBSOCKET_ENABLE=OFF`、`TLS_ENABLE=OFF`、`ASTER_DNS_PROFILE=SYSTEM\|GLOBAL\|APAC`）。非 MCU 的 TLS 构建将 PSA 密钥槽扩至 256，以支撑更高并发 TLS 连接。 |
+| `ASTER_HTTP_BROTLI` | 自动（`NET_ENABLE=ON` 且 `HTTP_ENABLE=ON` 且 `MCU_OPTIMIZE=OFF` 时为 `ON`） | 通过共享的 `aster_brotli` 静态库启用 HTTP `Content-Encoding: br` 解压（与 WOFF2 共用，无重复编译）。 |
 | `EMB_ENABLE` | `ON` | 标准化嵌入式能力桥接（`aster.emb` + `AsterRing`）总开关（`EMB_MOCK_ENABLE=ON` 构建桌面模拟 Provider 库）。 |
 | `USE_AUDIO_SOLUTION` / `USE_VIDEO_SOLUTION` | `TINY` / `TINY` | 媒体 ABI 编译档位（`NONE`、`TINY`、`MID`、`FULL`）；`AsterAudioMixer` 在 `MID`/`FULL` 编入。 |
 | `ASTER_INSPECTOR_ENABLE` | `OFF` | 编译轻量 Remote Inspector 协议、内置 Web DevTools 与 64 帧结构化剖析器（`OFF` 态零编译零符号）。 |
 | `ASTER_MAX_FPS` / `ASTER_FIXED_JS_FRAMES` | `120` / `0` | DFPS 编译上限（`1..1000`）与可选 JS `requestAnimationFrame` 编译期硬锁定（`0` = 跟随动态帧率）。 |
-| `ASTER_ENABLE_INSTALL` | 顶层 `ON` | 生成标准 CMake `install()` 规则与可重定位 `find_package(Aster)`（导出 `Aster::*` 目标）。 |
+| `ASTER_ENABLE_INSTALL` | 顶层 `ON` | 生成标准 CMake `install()` 规则与可重定位 `find_package(Aster)`（导出 `Aster::*` 目标与 `ASTER_PKG_*` 元数据变量，含 `ASTER_PKG_DESKTOP_ENABLE`、`ASTER_PKG_GPU`、`ASTER_PKG_PBT_JIT`）。 |
 | `XML_ENABLE` / `SVG_ENABLE` | `ON` / `ON` | 独立控制 Expat XML DOM 与 SVG 矢量/图片能力。 |
 | `BACKDROP_FILTER_ENABLE` | `ON` | 控制 CSS `backdrop-filter` 背景采样与滤镜。 |
-| `WOFF2_ENABLE` / `WEBP_ENABLE` | 自动 | 控制 Brotli WOFF2 字体与静态 WebP 解码。 |
-| `ASTER_INDEXED_DB` / `ASTER_SYSTEM_INTL` | 自动 | 控制 IndexedDB 与系统 ICU `Intl` 集成。 |
+| `WOFF2_ENABLE` / `WEBP_ENABLE` | 自动（`MCU_OPTIMIZE` 下 `OFF`） | 控制 Brotli WOFF2 字体与静态 WebP 解码。 |
+| `ASTER_INDEXED_DB` / `ASTER_SYSTEM_INTL` / `ASTER_POSIX_STORAGE` | 自动（`INTL`/`POSIX_STORAGE` 在 `MCU_OPTIMIZE` 下 `OFF`） | 控制 IndexedDB、系统 ICU `Intl` 集成与 POSIX 文件系统存储 Provider。 |
+| `ASTER_DESKTOP_JSC_EVAL` | `OFF` | 可选 macOS 专用 `JavaScriptCore` 桌面引擎评估入口（`aster_desktop_jsc_eval`）。在 `MCU_OPTIMIZE=ON` 或交叉编译时永不编入；QuickJS 仍是运行时默认脚本引擎。 |
 | `ASTER_USE_EXTERNAL_LIBS` | `OFF` | 链接系统/预编共享库（支持按库覆盖 `ASTER_USE_EXTERNAL_{CAIRO,PIXMAN,FREETYPE,PNG,ZLIB,JPEG,EXPAT}`）。 |
 | `ASTER_SANITIZE` | `OFF` | 为运行时及私有图形库开启 ASan + UBSan 检测。 |
 

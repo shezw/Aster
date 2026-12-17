@@ -39,6 +39,11 @@ aster.capture({ path: 'frame.png' })
 | `--replay-click-targets '.btn' '#submit'` | Resolve CSS selectors dynamically on the live viewport and inject matched click coordinates during timed replay. |
 | `--frame-trace trace.bin` | Record every committed frame (`F`) and input event (`I`) with timestamps. |
 | `--frame-trace-region x,y,w,h` | Restrict pixel readback/storage in `trace.bin` to a physical sub-rectangle (full-viewport layout/damage stays intact). |
+| `--user-agent <str>` / `--desktop-ua` | Set a custom ASCII `User-Agent` override (≤ 255 bytes) or apply the host's built-in desktop-compatible User-Agent string. |
+| `--scrollbar-mode overlay\|classic` / `--classic-scrollbar-width <1..64>` | Override scrollbar mode and classic gutter width in CSS px (same semantics as `ASTER_SCROLLBAR_MODE` / `ASTER_CLASSIC_SCROLLBAR_WIDTH`). |
+| `--turn-budget-ms <ms>` / `--turn-max-microtasks <n>` / `--no-turn-budget` / `--latency-report` | Configure `aster_pump_turn()` budgets in headless or interactive runs and print exit latency stats. (`--meditation` / `--frames` keep legacy `aster_pump_for()` unless `--turn-budget-ms` or `--turn-max-microtasks` is passed.) |
+
+- **Meditation Inspector Responsiveness**: When running `--meditation --inspector ...`, the host continues polling inspector commands during blocking `<script>` network fetches so `Runtime.quit` and remote inspection stay responsive instead of waiting for fetch timeout.
 
 ## 3. C11 Embedding API (`platform/meditation`)
 

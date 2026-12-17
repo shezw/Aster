@@ -39,6 +39,11 @@ aster.capture({ path: 'frame.png' })
 | `--replay-click-targets '.btn' '#submit'` | 在定时回放中按当前视口实时解析 CSS 选择器命中坐标并注入点击事件。 |
 | `--frame-trace trace.bin` | 逐帧记录实际提交画面（`F`）与投递输入（`I`）的带时间戳轨迹。 |
 | `--frame-trace-region x,y,w,h` | 仅截取目标物理像素子区域写入 `trace.bin`（不影响整视口布局与脏区计算）。 |
+| `--user-agent <str>` / `--desktop-ua` | 设置自定义 ASCII `User-Agent`（≤ 255 字节）或启用宿主内置桌面兼容 User-Agent。 |
+| `--scrollbar-mode overlay\|classic` / `--classic-scrollbar-width <1..64>` | 覆盖滚动条模式与经典槽宽（CSS px，与 `ASTER_SCROLLBAR_MODE` / `ASTER_CLASSIC_SCROLLBAR_WIDTH` 语义一致）。 |
+| `--turn-budget-ms <ms>` / `--turn-max-microtasks <n>` / `--no-turn-budget` / `--latency-report` | 配置无屏或交互运行中的 `aster_pump_turn()` 回合预算，并在退出时输出延迟统计（`--meditation` / `--frames` 默认沿用 `aster_pump_for()`，传入 `--turn-budget-ms` 或 `--turn-max-microtasks` 时启用）。 |
+
+- **Meditation Inspector 响应性**：运行 `--meditation --inspector ...` 时，宿主在阻塞 `<script>` 网络拉取期间持续轮询 Inspector 命令，`Runtime.quit` 与远程调试保持及时响应，不再等待拉取超时。
 
 ## 3. C11 嵌入接口（`platform/meditation`）
 

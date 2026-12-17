@@ -59,7 +59,7 @@ Aster 给出的解法是一套**透明、安全（fail-closed）的二进制加�
 - **`JSB`（JS 加速二进制）**：在可移植 QuickJS 字节码段（`SEC_JS_BC`）与按架构函数索引（`SEC_JS_FUNC_DIR`）之外，支持 4 KB 对齐的零重定位 PIC 原生机器码段（`SEC_JS_NATV`，完整覆盖 **`arm64` / `arm32` / `x86_64` / `riscv64` / `riscv32`**），直接 `PROT_READ | PROT_EXEC` 映射执行并通过固定 `AsterJsAbiTable` 与 QuickJS 共享栈帧与安全点；支持 LP64/ILP32 双向交叉编译。
 - **`PBTB` 单文件包（`app.pbt`）**：将 4 KB 页对齐的 `CSSB` 与 `JSB` 聚合打包为单文件，由 `aster-compile-pbt` 与统一构建驱动 `tools/aster_accel.py` 生成与校验。
 
-核心统一校验层（`src/core/pbt_wire.c`）与全部 5 架构发射器（`aster_pbt_natv`）均已合入 `main` 并接入自动化 CTest（`aster_pbt_wire`、`aster_pbt_natv`、`aster_accel_toolchain`），基准工具保留在 [Playground/PBT/](../../Playground/PBT/README.md)。
+核心统一校验层（`src/core/pbt_wire.c`）在启用时始终可用，5 架构片上原生发射器（`aster_pbt_natv`）由 `-DASTER_PBT_JIT_ENABLE=ON|OFF` 控制（`MCU_OPTIMIZE=ON`、`MCU_MINIMAL` 与 `EMBEDDED_LITE` 下默认 `OFF`）。基准工具保留在 [Playground/PBT/](../../Playground/PBT/README.md)。
 
 ## 相关 API 速查
 

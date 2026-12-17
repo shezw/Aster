@@ -21,6 +21,7 @@
 | **M7 · 可裁剪 Remote Inspector、双窗口本地自托管 DevTools 与引擎深化** | 编译期开关 `ASTER_INSPECTOR_ENABLE`（默认 `OFF`）、12 协议域 JSON-RPC 2.0 内核（`inspector.h` + `Inspector.aiSnapshot`）、64 帧结构化 `ASTER_ACC2D_PROF` 环、宿主堆预算隔离、内置 Web DevTools（`GET /`、WS/NDJSON/UDS/stdio）、**纯 Aster 自托管双窗口本地 SDL DevTools**（`--devtools`/`F12`，零传图）、`tools/aster_inspect.py`；CSS `RuleMap` + 祖先 Bloom 缓存、CSS Transforms L2（`rotate`/`scale`）、FOUC 抑制、`Intl.Segmenter`、**8.9 KiB** 内嵌 Noto Sans ASCII 回退字体、`AsterFontStream`、内建 DNS Profile（`SYSTEM`/`GLOBAL`/`APAC`）+ 系统 CA 自动加载 + 代理继承 | `aster_inspector_disabled` 审计确认 `OFF` 态零编译零符号；`aster_inspector_unit_test` 与 `tests/remote_inspector.py` 覆盖 TCP/WS/UDS/stdio 及 Cairo/ThorVG 双后端全通过；`ASTER_NOMEM` 时交互式 DevTools 保活以支持现场 OOM 排查；消除重型站点多秒级样式刷新卡顿 |
 | **M8 · 动态帧率分级（DFPS）与统一帧节拍器** | 9 档离散帧率（`0, 1, 5, 10, 30, 60, 90, 120, MAX`，默认 `60`，编译上限 `ASTER_MAX_FPS` 默认 `120`），统一锁定 CSS 动效、平滑滚动、UI 动效、`ResizeObserver` 与 JS `rAF`；`ASTER_FIXED_JS_FRAMES` 固定锁、`AsterFpsObserver`、`AsterFrameMetrics`、`globalThis.aster.fps`、环境变量（`ASTER_FPS`）与 CLI（`--fps` / `--fixed-js-fps` / `--deny-script-fps`） | 双后端 `aster_dfps_{cairo,thorvg}` 覆盖档位钳位、变更回调、rAF 跟随/锁定、`0 FPS` 停帧保活（输入与定时器持续响应）、视图动效门控、遥测指标与环境变量解析全通过 |
 | **M9 · 厂商无关 `ASTER_GPU` 硬件后端（Wave 1+2）与离树表面即时回收** | 纯 C11 `include/aster/gpu.h` RHI（`ASTER_GPU_METAL`/`GLES`/`GL`/`VULKAN`/`CUSTOM`）、6 类统一着色器（`SOLID_SDF`/`PATH`/`TEXTURE` + `2048×1024` R8 字形图集/`BLUR`/`BLEND`/`YUV_VIDEO`）、7 模块 Vulkan 1.1+ SPIR-V 1.0 生成器、解析式圆角阴影、复杂嵌套裁剪、2.5D 透视、零 Pixman Canvas 2D 合成与零回读 `CAMetalLayer`/表面直呈；离树 DOM/合成层表面即时驱逐与 QuickJS `orphan_pressure`/私有字段事件回收 | `aster_gpu_backend` 覆盖 Mock RHI 契约、实机 GPU 测试 A–M（SDF、纹理、双通道毛玻璃模糊与 `DEST_OUT` 打洞、CSS `mix-blend-mode`、2.5D 透视、复杂裁剪、解析阴影、CSS 滤镜、12 帧环形缓冲压测、R8 字形图集、YUV420P/NV12 视频、Canvas 2D 合成）与 Vulkan 7 模块 SPIR-V 结构校验（已在 Metal、OpenGL 3.3 Core 与 ARMHF 实测通过） |
+| **M10（v0.2.0）· 预算分层、协作式回合调度、表单与桌面/GPU 稳定性** | `aster.h` ABI v0.2.0（`AsterConfig` 经典滚动条字段、`ASTER_STANDARD_MEMORY_LIMIT`、`AsterBudgetTier`/`aster_budget_tier`、`AsterBuildInfo`/`aster_build_info`、可选 `aster_pump_turn` + `AsterTurnBudget`/`AsterTurnReport`）；`ASTER_DESKTOP_ENABLE` 与 `MCU_OPTIMIZE` 互斥及反向裁剪（`ASTER_PBT_JIT_ENABLE`、`ASTER_HTTP_BROTLI`、默认 `OFF` 的 `ASTER_DESKTOP_JSC_EVAL`）；ES2025 JSON 模块、`blob:` URL、`crypto.randomUUID()` 与受限 `crypto.subtle.digest()`、`requestIdleCallback`、`contenteditable`、`appearance: none` 复选/单选框、数字/滑块/焦点/光标完善、CSS Color 4 数学与 `filter` 动画、根视口/容器 `ScrollWindowLayer`、局部微重绘、SVG 裁剪 DAG 回收、Metal 生命周期与遮罩背景模糊加固、Meditation Inspector `Runtime.quit` 响应修复 | 覆盖 `aster_pump_turn`、`aster_budget_profile`、`aster_profile_pruning_audit`、滚动条、表单控件、SVG 裁剪回收与 GPU/Meditation 稳定性的定向单测、回归与裁剪审计；更广泛的公网站点兼容仍在持续推进 |
 
 ---
 
@@ -100,6 +101,14 @@
 - **验证结果**：
   - `aster_gpu_backend` 覆盖 Mock RHI 合批契约、实机 GPU 测试 A–M（SDF/渐变、纹理上传、双通道毛玻璃模糊与 `DEST_OUT` 视频打洞、`mix-blend-mode`、2.5D 透视、复杂嵌套裁剪、解析阴影、元素 CSS 滤镜、12 帧环形缓冲压测、R8 字形图集、YUV420P/NV12 视频表面、原生 Canvas 2D 合成）与 Vulkan 1.0 7 模块 SPIR-V 结构/唯一性校验——已在 Metal、OpenGL 3.3 Core 与 ARMHF 上验证通过。
 
+#### M10（v0.2.0）· 预算分层、协作式回合调度、表单与桌面/GPU 稳定性
+- **实现规格**：
+  - **核心 C11 ABI 与分层（`include/aster/aster.h`、`runtime/profiles.cmake`）**：`AsterConfig` 新增 `scrollbar_mode` 与 `classic_scrollbar_width`（从 v0.1.0 升级的调用方须用新头文件重新编译）；新增 `ASTER_STANDARD_MEMORY_LIMIT`（`16 MiB`）、`AsterBudgetTier` / `aster_budget_tier()`、`AsterBuildInfo` / `AsterBuildFeatureFlags` / `aster_build_info()`、`ASTER_DESKTOP_ENABLE`（与 `MCU_OPTIMIZE=ON` 互斥）、`MCU_OPTIMIZE` 对重型默认项的反向裁剪（`ASTER_BACKEND_GPU`、`WOFF2_ENABLE`、`ASTER_HTTP_BROTLI`、`WEBP_ENABLE`、`ASTER_PBT_JIT_ENABLE`、`ASTER_SYSTEM_INTL`、`ASTER_POSIX_STORAGE`），以及可选的 macOS `JavaScriptCore` 评估入口（`ASTER_DESKTOP_JSC_EVAL`，默认 `OFF`；QuickJS 保持默认运行时引擎）。
+  - **协作式回合预算与宿主控制（`aster_pump_turn`、`host/`）**：新增按需启用的单回合任务数、微任务数与软时间预算接口及输入优先机制（`AsterTurnBudget`、`AsterTurnState`、`AsterTurnPendingFlags`、`AsterTurnReport`、`aster_turn_budget_init`、`aster_turn_state_string`），补齐宿主 CLI 参数（`--user-agent`、`--desktop-ua`、`--scrollbar-mode`、`--classic-scrollbar-width`、`--turn-budget-ms`、`--turn-max-microtasks`、`--no-turn-budget`、`--latency-report`）与 POSIX 环境变量（`ASTER_SCROLLBAR_MODE`、`ASTER_CLASSIC_SCROLLBAR_WIDTH`）；`aster_view_demo` 交互桌面模式默认启用 4 ms 软回合预算；`--meditation --inspector` 在阻塞 `<script>` 拉取期间持续轮询 Inspector 以保证 `Runtime.quit` 及时响应。
+  - **Web、表单、绘制、SVG 与稳定性**：新增 ES2025 JSON 模块、`URL.createObjectURL()`/`revokeObjectURL()`、`crypto.randomUUID()` 与受限 `crypto.subtle.digest()`（安全上下文且 `NET_ENABLE=ON && TLS_ENABLE=ON` 下的 `SHA-256`/`384`/`512`）、`requestIdleCallback()`、无节流 `MessagePort`/`BroadcastChannel`、`Animation.startTime`/`commitStyles()`、`contenteditable`/IME 编辑、`dblclick`/`auxclick`/`contextmenu`、Shadow DOM/顶层修复、元素滚动容器可选经典滚动条、复选/单选框 `appearance: none`、数字/滑块/`:user-invalid`/光标/焦点轮廓完善、CSS Color 4 数学与 `filter` 动画插值、`table-layout: fixed`、`overflow: overlay`、HTML `clip-path`/`clip`、`<video poster>`、RFC 9111 `Pragma`/`Vary` 缓存、`ASTER_HTTP_BROTLI`、单主机 HTTP/1.1 连接上限、根视口与容器 `ScrollWindowLayer` 及滚动安全增量修补、局部微重绘、紧凑多脏区、SVG 裁剪 DAG 回收与动态修改稳定性、Metal 命令编码器/资源生命周期与遮罩层背景模糊加固、自定义元素/媒体/断连观察者内存泄漏修复，以及关闭视图的 O(1) 动效清理。
+- **验证范围**：
+  - 已在 v0.2.0 代码树内通过定向单元测试、布局/表单、SVG、GPU、预算画像与 Profile 裁剪审计套件；公网全站兼容仍属持续演进，不宣称全站点或全量测试已无缺口。
+
 ---
 
 ## 后续演进路线
@@ -107,7 +116,7 @@
 ### Short-term（近期）
 
 - **真实板级卫星生态与硬件在环验证**：基于已收敛的 `aster.emb` + `AsterRing`、**Media ABI v1**（ALSA/TinyALSA/I2S、硬件 VPU/MPP/FFmpeg 解码器、V4L2/DVP 摄像头）、`acc2d.h` 芯片驱动、**嵌入式 Linux `ASTER_GPU` DRM/GBM/Wayland 零拷贝 `DMA-BUF` 直呈**（Mali/Adreno/Vivante/Vulkan）与 DFPS 实机功耗/延迟剖析，持续补齐 RTOS 与嵌入式 Linux 卫星仓的真实板级 Provider。
-- **现代 Web 兼容与 100 站发布门槛收口**：收口剩余真实站点视觉/控件差异与重型 SPA 单轮调度预算；补齐 `SubtleCrypto` / `crypto.randomUUID()` 以及结构化无障碍语义树导出接口。
+- **现代 Web 兼容与发布门槛收口**：持续收口真实站点视觉/控件边缘差异并调优重型 SPA 协作式回合预算；在 `digest()` 之外扩展 `SubtleCrypto`（密钥/加解密/签名），补齐结构化无障碍语义树导出接口。
 
 ### Mid-term（中期）
 

@@ -18,8 +18,8 @@ Every major capability—and every `aster.emb` peripheral domain—can be exclud
 
 - **Core vs. Document vs. View**: Build `aster` standalone (resource + `aster.emb` + network), add `aster_html` + `aster_script` (headless DOM/JS), or add `aster_view` + `aster_graphics` (full GUI).
 - **Network stack (`NET_ENABLE=OFF` by default)**: Independently enable `HTTP_ENABLE`, `WEBSOCKET_ENABLE`, and `TLS_ENABLE` (Mbed TLS with instance-scoped memory, entropy, and CA trust—never touches OS trust stores).
-- **Document & media codecs**: Toggle `XML_ENABLE`, `SVG_ENABLE`, `BACKDROP_FILTER_ENABLE`, `WOFF2_ENABLE`, `WEBP_ENABLE`, `ASTER_INDEXED_DB`, `ASTER_SYSTEM_INTL`.
-- **Preset pruning profiles & `find_package(Aster)`**: Choose `-DASTER_PROFILE=MCU_MINIMAL|EMBEDDED_LITE|EMBEDDED_UI|DESKTOP_FULL` (with per-option overrides), tune `USE_AUDIO_SOLUTION` / `USE_VIDEO_SOLUTION` (`NONE`/`TINY`/`MID`/`FULL`), toggle `ASTER_INSPECTOR_ENABLE=OFF|ON`, and integrate via standard `cmake --install` + `find_package(Aster)`.
+- **Document & media codecs**: Toggle `XML_ENABLE`, `SVG_ENABLE`, `BACKDROP_FILTER_ENABLE`, `WOFF2_ENABLE`, `ASTER_HTTP_BROTLI`, `WEBP_ENABLE`, `ASTER_PBT_JIT_ENABLE`, `ASTER_INDEXED_DB`, `ASTER_SYSTEM_INTL`, `ASTER_POSIX_STORAGE`.
+- **Preset pruning profiles & `find_package(Aster)`**: Choose `-DASTER_PROFILE=MCU_MINIMAL|EMBEDDED_LITE|EMBEDDED_UI|DESKTOP_FULL` (with per-option overrides), tune `USE_AUDIO_SOLUTION` / `USE_VIDEO_SOLUTION` (`NONE`/`TINY`/`MID`/`FULL`), toggle `ASTER_INSPECTOR_ENABLE=OFF|ON`, and integrate via standard `cmake --install` + `find_package(Aster)`. Inspect active build flags and runtime memory tiers at runtime via `aster_build_info()` and `aster_budget_tier()`.
 - **Single or dual graphics backend**: Compile Cairo/Pixman, ThorVG, or both (`ASTER_BACKEND_CAIRO`, `ASTER_BACKEND_THORVG`), and drop SDL completely with `ASTER_HEADLESS_ONLY=ON`.
 
 See [CMake Build Profiles API](api/embedded/cmake-profiles.md) for the complete option matrix.
@@ -38,7 +38,7 @@ Embedded Web apps need safe, low-overhead hardware access without ad-hoc JSON br
 - **Modular Media ABI v1 (`media.h`, `audio_mixer.h`)**: Seven independent C11 provider modules (`AudioOut`, `AudioIn`, `VideoOut` with anti-aliased rounded hole-punching, priority-routed `Decoder`, `Camera`, `TTS`, `ASR`) plus a zero-malloc/zero-float fixed-rate integer `AsterAudioMixer` (~2.5 KiB SRAM in `MID`/`FULL` tiers).
 - **Dynamic FPS (`DFPS`)**: 9 discrete host/OS/app-controlled tiers (`0, 1, 5, 10, 30, 60, 90, 120, MAX`) phase-locking CSS motion, smooth scroll, UI overlays, `ResizeObserver`, and JS `rAF` (with optional fixed JS rAF lock and `AsterFrameMetrics` activity telemetry).
 - **Spatial Focus, Host IME & External Font Streams**: Hardware-friendly D-Pad/rotary 2D spatial focus (`ASTER_NAV_SPATIAL`, `ASTER_INPUT_CAP_ROTARY`), structured `AsterImeState` (10 soft-keyboard purposes), OS-agnostic `AsterFontStream` + `register_host_fonts`, and an embedded 8.9 KiB Noto Sans ASCII fallback font.
-- **`MCU_OPTIMIZE` Mode**: Enabling `-DMCU_OPTIMIZE=ON` opts into explicit performance-first tradeoffs (full FreeType text layout across paragraphs, controls, and Canvas, plus low-memory shared font stream caching).
+- **`MCU_OPTIMIZE` Reverse-Pruning Mode**: Enabling `-DMCU_OPTIMIZE=ON` (mutually exclusive with `ASTER_DESKTOP_ENABLE=ON`) opts into explicit performance/size tradeoffs: full FreeType text layout across paragraphs, controls, and Canvas, low-memory shared font stream caching, and reverse-pruning heavy defaults (`ASTER_DESKTOP_ENABLE`, `ASTER_BACKEND_GPU`, `WOFF2_ENABLE`, `ASTER_HTTP_BROTLI`, `WEBP_ENABLE`, `ASTER_PBT_JIT_ENABLE`, `ASTER_SYSTEM_INTL`, and `ASTER_POSIX_STORAGE` all default `OFF`).
 
 ## 5. Headless `Meditation`, Console & Remote Inspector
 

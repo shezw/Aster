@@ -16,9 +16,9 @@ Between `AsterView` and the graphics/2D hardware backend sits an explicit `ViewL
 | **`SolidColorLayer`** | **0 bytes** | Full-screen modal backdrops (`rgba(...)`) and solid panels—submitted directly as a hardware constant-color fill/blend with zero backing surface. |
 | **`ContentLayer`** | Tight bbox | Base UI (`BaseLayer`), modals, toasts, active `transform`/`opacity` animations, and explicitly promoted elements; tracks per-layer `content_damage`. |
 | **`DirectTextureLayer`** | Existing buffer | `<canvas>`, decoded `<img>`, and future decoded video frames—composited directly without an intermediate copy. |
-| **`ScrollWindowLayer`** | 1× viewport | Standard `overflow: auto/scroll` containers—shifts existing pixels via `memmove` on scroll and rasterizes only the 1–2 newly exposed narrow strips. |
+| **`ScrollWindowLayer`** | 1× viewport | Root viewport and `overflow: auto`/`scroll`/`hidden` scroll containers—shifts existing pixels via `memmove` on scroll, applies scroll-safe incremental layer patches, and rasterizes only the 1–2 newly exposed narrow strips. |
 
-**Persistent ViewTree + Dirty-Bit Updates**: Local text, style, and DOM edits patch only dirty subtrees instead of rebuilding the whole render tree. All cached surfaces respect `AsterViewConfig.compositor_cache_bytes` and gracefully evict/fallback under OOM.
+**Persistent ViewTree + Dirty-Bit Updates**: Local text, button/touch press, style, and DOM edits patch only dirty subtrees and emit tight multi-region damage instead of rebuilding or repainting the whole page. All cached surfaces respect `AsterViewConfig.compositor_cache_bytes` and gracefully evict/fallback under OOM.
 
 ## Why `--aster-*` Exists (Policy-Enforced Alignment)
 

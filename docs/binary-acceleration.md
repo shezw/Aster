@@ -59,7 +59,7 @@ For fixed-size numeric readouts, labels, and compact MCU UIs, `.astf` (`include/
 - **`JSB` (JS Accelerated Binary)**: Combines a portable QuickJS bytecode section (`SEC_JS_BC`) with per-arch function directories (`SEC_JS_FUNC_DIR`) and 4 KB-aligned, zero-relocation PIC native code sections (`SEC_JS_NATV` for **`arm64`**, **`arm32`**, **`x86_64`**, **`riscv64`**, and **`riscv32`**) that `mmap` directly as `PROT_READ | PROT_EXEC` and call into QuickJS via a fixed `AsterJsAbiTable`. Bidirectional LP64/ILP32 layout resolution enables cross-compiling any of the 5 target ISAs from any host.
 - **`PBTB` Bundle (`app.pbt`)**: Packages page-aligned `CSSB` + `JSB` entries into a single zero-copy bundle, built and validated via `aster-compile-pbt` and the unified `tools/aster_accel.py` driver.
 
-Core wire validators (`src/core/pbt_wire.c`) and all 5 native emitters (`aster_pbt_natv`) are built into `main` with CTest coverage (`aster_pbt_wire`, `aster_pbt_natv`, `aster_accel_toolchain`), while benchmarks remain in [Playground/PBT/](../Playground/PBT/README.md).
+Core wire validators (`src/core/pbt_wire.c`) are always available when enabled, while the 5 native emitters (`aster_pbt_natv`) are gated by `-DASTER_PBT_JIT_ENABLE=ON|OFF` (default `OFF` under `MCU_OPTIMIZE=ON`, `MCU_MINIMAL`, and `EMBEDDED_LITE`). Benchmarks remain in [Playground/PBT/](../Playground/PBT/README.md).
 
 ## Related API Reference
 

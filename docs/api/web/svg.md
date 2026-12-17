@@ -15,6 +15,8 @@ SVG rendering is gated by CMake `-DSVG_ENABLE=ON` (default `ON`). External stati
 | **Input & Hit Testing** | Pointer hit-testing on basic shapes & paths, pointer capture (`setPointerCapture`), keyboard focus (`tabindex`), multi-touch drag | Use inverse `getScreenCTM()` to map `clientX`/`clientY` into SVG `viewBox` user coordinates. |
 
 > **Current Boundaries**: `<text>`, `<foreignObject>`, SMIL animations, and SVG `<filter>` primitives are not yet implemented. Use HTML overlays for text labels and CSS `filter` for visual effects.
+>
+> **v0.2.0 Stability**: Dynamic SVG mutations reclaim unreferenced clip DAG nodes cleanly, invalidate cross-SVG `<clipPath>` dependencies accurately, and guard attribute/tree updates against stale geometry or leaks.
 
 ## Examples
 

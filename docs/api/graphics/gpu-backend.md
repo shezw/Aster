@@ -34,6 +34,7 @@ All 4 native GPU backends share one exact 20-byte `AsterGpuVertex` layout and on
 
 - **Zero-Pixman GPU Canvas 2D Composite**: All 13 Porter-Duff / blend operators, masks, fractional clips, and opaque-backing rules execute natively on the GPU.
 - **External Zero-Copy Texture Import**: `AsterGpuExternalKind` supports `IOSurfaceRef`, Linux `DMA-BUF fd`, `EGLImageKHR`, `MTLTexture`, `GLuint`, and `VkImage`.
+- **v0.2.0 Stability & Visual Hardening**: Hardened Metal command-encoder and resource lifetimes, bounded offscreen/viewport-edge compositing, bounded `backdrop-filter` work with accelerated backdrop filtering inside masked layers, safe degenerate-path handling, crisp display-density gradients/tiling, and aligned rounded-rectangle coverage across CPU and GPU backends.
 
 ## 3. Zero-Readback Direct Presentation & GPU Video Surfaces
 

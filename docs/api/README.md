@@ -11,10 +11,10 @@ Concise, self-contained reference cards organized by **role (`N = 3`) × topic (
 | **Web** | [DOM, CSS & Layout](web/dom-css-layout.md) | Web / HMI Devs & AI | DOM, Shadow DOM, Grid/Flex/Table, Filters, Shadows, WAAPI, Observers |
 | **Web** | [Canvas 2D](web/canvas-2d.md) | Web / HMI Devs & AI | `getContext('2d')`, `Path2D`, gradients, patterns, text, `toDataURL`/`toBlob` |
 | **Web** | [SVG](web/svg.md) | Web / HMI Devs & AI | Inline SVG, `use`/`symbol`, external SVG `<img>`, `getBBox`/`getScreenCTM`, input |
-| **Web** | [Network & Storage](web/network-storage.md) | Web / HMI Devs & AI | `fetch`, Streams, `WebSocket`, `URL`, `localStorage`, `IndexedDB`, UA |
+| **Web** | [Network & Storage](web/network-storage.md) | Web / HMI Devs & AI | `fetch`, Streams, `WebSocket`, `URL`/`blob:`, JSON modules, `crypto.subtle.digest`, `localStorage`, `IndexedDB`, UA |
 | **Web** | [Embedded Bridge JS (`aster.emb`)](web/emb-js.md) | Embedded Web Apps & AI | `aster.emb`, `AsterRing`, typed TS/runtime enums, 15 domains + `custom(ns)`, [`aster-emb.d.ts`](aster-emb.d.ts) |
 | **Web** | [`--aster-*` & Built-in UI](web/aster-extensions.md) | HMI Devs & AI Agents | `--aster-*` policy CSS, LLM templates & DO/DON'T, `aster.ui` dialogs/toasts |
-| **Embedded** | [Core & Platform](embedded/core-platform.md) | Firmware / Host Engineers | `aster.h` (`AsterPlatform`, `AsterSyncOps`, `AsterConfig`, `aster_pump`, `.astp` mount) |
+| **Embedded** | [Core & Platform](embedded/core-platform.md) | Firmware / Host Engineers | `aster.h` (`AsterPlatform`, `AsterSyncOps`, `AsterConfig`, budget tiers, `aster_pump_turn`, classic scrollbars, `.astp` mount) |
 | **Embedded** | [Dynamic FPS (DFPS) & Unified Pacer](embedded/dynamic-fps.md) | System / Power Engineers | `AsterFpsTier` (`0..120/MAX`), `ASTER_FIXED_JS_FRAMES`, `AsterFrameMetrics`, `aster.fps` |
 | **Embedded** | [Document, Script, View & Input](embedded/document-script-view.md) | Firmware / Host Engineers | `document.h`, `script.h`, `view.h`, `text.h`, `input.h`, IME, Spatial Focus, `AsterFontStream` |
 | **Embedded** | [Embedded Bridge & `AsterRing` C API](embedded/emb-provider.md) | Peripheral Driver Authors | `emb.h`, `ring.h`, `emb_mock.h`, `aster_emb_register`, sync fast path, zero-RMW SPSC ring |
