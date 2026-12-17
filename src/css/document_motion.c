@@ -126,7 +126,8 @@ void css_document_motion_detach(void *opaque,AsterNode *root)
 void css_document_motion_forget(CssDocumentStyle *d,NodeStyle *node)
 {
     node_clear(d,node);
-    if(d->document->destroying || d->destroying){
+    if(d->document->destroying || d->destroying || d->owner->closed){
+        if(d->owner->closed)d->ordered=d->ordered_tail=NULL;
         node->style_next=node->style_parent=NULL;node->rendered=false;
         return;
     }
