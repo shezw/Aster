@@ -1986,6 +1986,7 @@ static AsterStatus render_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTransfor
 
         AsterGpuRenderTarget *prev_rt = rc->cur_rt;
         AsterGpuTexture *prev_tex = rc->cur_tex;
+        AsterGpuTexture *prev_parent = rc->parent_tex;
         AsterGpuPassDesc clr = { .clear = true, .clear_color = {0, 0, 0, 0},
                                  .has_scissor = rc->has_scissor, .scissor = rc->scissor };
 
@@ -2011,6 +2012,7 @@ static AsterStatus render_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTransfor
         }
         /* Render node content without this clip into content_slot */
         if (st == ASTER_OK) {
+            rc->parent_tex = prev_tex;
             rc->cur_rt = content_slot->rt; rc->cur_tex = content_slot->tex;
             bool prev_sc_flag = rc->suppress_clip;
             rc->suppress_clip = true;
@@ -2024,7 +2026,7 @@ static AsterStatus render_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTransfor
             rc->suppress_clip = prev_sc_flag;
         }
         /* Composite content * mask.a back to prev_rt */
-        rc->cur_rt = prev_rt; rc->cur_tex = prev_tex;
+        rc->cur_rt = prev_rt; rc->cur_tex = prev_tex; rc->parent_tex = prev_parent;
         if (st == ASTER_OK) {
             AsterGpuPassDesc resume = { .clear = false, .has_scissor = rc->has_scissor, .scissor = rc->scissor };
             st = gpu_open_pass(rc, prev_rt, &resume);

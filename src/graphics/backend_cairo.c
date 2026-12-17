@@ -3624,6 +3624,11 @@ static void draw_node_alpha(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cairo
         if(masked)draw_node_alpha(cr,n->first,depth+1,state,1.0,world,has_region,rx1,ry1,rx2,ry2);
         else region(cr,n->clip_region);
         mask=cairo_pop_group(cr);
+        if(!need_opacity_group){
+            cairo_surface_t *cur_gt = cairo_get_group_target(cr);
+            state->parent_cairo_surface = cur_gt;
+            state->parent_hw_dst = (cur_gt == state->active_cairo_surface) ? state->active_hw_dst : NULL;
+        }
         cairo_push_group(cr);
         state->round_clip_count = 0;
         state->non_round_clip = false;

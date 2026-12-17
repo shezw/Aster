@@ -155,8 +155,7 @@ AsterStatus view_backdrop(AsterView *v,uint32_t i,AsterDrawNode *scope,AsterDraw
         if (destination->graphics->backend == ASTER_GPU) render_time_backdrop = true;
 #endif
     }
-    if (!v->filter_root && destination->graphics == scope->graphics && !view_has_mask(n->style) &&
-        render_time_backdrop) {
+    if (!v->filter_root && destination->graphics == scope->graphics && render_time_backdrop) {
         unsigned halo = 0;
         status = aster_filter_halo(ops, list->count, &halo);
         if (status == ASTER_OK) {
