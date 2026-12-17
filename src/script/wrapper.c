@@ -46,6 +46,7 @@ static void trace(JSRuntime *rt,JSValueConst value,JS_MarkFunc *mark)
         JS_MarkValue(rt,b->children,mark);
         if(b->node->script_flags & DOM_MEDIA_ELEMENT)script_playback_mark(rt,b,mark);
         if(b->node->script_flags & DOM_TRACK_ELEMENT)JS_MarkValue(rt,((ScriptTrackElement *)b)->track,mark);
+        script_custom_node_mark(rt,b,mark);
         script_observer_node_mark(rt,b,mark);
         script_resize_node_mark(rt,b,mark);
         script_intersection_node_mark(rt,b,mark);

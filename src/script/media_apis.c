@@ -268,6 +268,15 @@ static void buf_src_finalizer(JSRuntime *rt, JSValue val)
     aster_free(bs->script->owner, bs);
 }
 
+static void buf_src_mark(JSRuntime *rt, JSValueConst val, JS_MarkFunc *mark_func)
+{
+    JsBufferSource *bs = (JsBufferSource *)JS_GetOpaque(val, JS_GetClassID(val));
+    if (!bs) return;
+    JS_MarkValue(rt, bs->buffer_obj, mark_func);
+    JS_MarkValue(rt, bs->dest_gain_obj, mark_func);
+    JS_MarkValue(rt, bs->onended, mark_func);
+}
+
 static JSValue audio_buf_get_channel_data(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
 {
     AsterScript *s = script_context(ctx);
@@ -1056,7 +1065,7 @@ int script_media_apis_init(AsterScript *s)
 
     JSClassDef ac_def = { .class_name = "AudioContext", .finalizer = audio_ctx_finalizer };
     JSClassDef ab_def = { .class_name = "AudioBuffer", .finalizer = audio_buf_finalizer };
-    JSClassDef bs_def = { .class_name = "AudioBufferSourceNode", .finalizer = buf_src_finalizer };
+    JSClassDef bs_def = { .class_name = "AudioBufferSourceNode", .finalizer = buf_src_finalizer, .gc_mark = buf_src_mark };
     JSClassDef gn_def = { .class_name = "GainNode", .finalizer = gain_node_finalizer };
     JSClassDef ms_def = { .class_name = "MediaStream", .finalizer = media_stream_finalizer };
     JSClassDef ut_def = { .class_name = "SpeechSynthesisUtterance" };

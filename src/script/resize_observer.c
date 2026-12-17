@@ -163,9 +163,10 @@ static AsterStatus gather(AsterScript *s,bool *skipped)
             if(size[0]==w->last[0] && size[1]==w->last[1])continue;
             size_t depth=0;
             AsterNode *root=target;
-            for(AsterNode *p=target;p;p=p->parent){++depth;root=p;}
-            if(!root || root->type!=ASTER_NODE_DOCUMENT)depth=SIZE_MAX-1;
-            if(depth<=r->depth){*skipped=true;continue;}
+            for(AsterNode *p=target;p;p=p->parent?p->parent:dom_shadow_host(p)){++depth;root=p;}
+            bool connected=(root && root->type==ASTER_NODE_DOCUMENT);
+            if(!connected)depth=SIZE_MAX;
+            if(connected && depth<=r->depth){*skipped=true;continue;}
             if(!batch){
                 batch=aster_allocate(s->owner,sizeof(*batch));if(!batch)return ASTER_NOMEM;
                 *batch=(ResizeBatch){.observer=JS_DupValue(s->context,o->self)};

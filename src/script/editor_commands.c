@@ -34,7 +34,10 @@ static void finalize(JSRuntime *rt,JSValue object)
 static void mark(JSRuntime *rt,JSValueConst object,JS_MarkFunc *visit)
 {
     TextTransfer *t=JS_GetOpaque(object,transfer_class);
-    if(t)JS_MarkValue(rt,t->types,visit);
+    if(t){
+        JS_MarkValue(rt,t->types,visit);
+        for(TransferItem *item=t->items;item;item=item->next)JS_MarkValue(rt,item->value,visit);
+    }
 }
 static JSValue create_transfer(JSContext *ctx,JSValueConst proto)
 {

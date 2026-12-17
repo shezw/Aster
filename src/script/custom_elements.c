@@ -89,6 +89,12 @@ void script_custom_node_free(ScriptNode *b)
 {
     if(b->custom){clear_reactions(b->script,b->custom);aster_free(b->script->owner,b->custom);}
 }
+void script_custom_node_mark(JSRuntime *rt,ScriptNode *b,JS_MarkFunc *mark)
+{
+    if(!b || !b->custom)return;
+    for(Reaction *r=b->custom->head;r;r=r->next)
+        for(unsigned i=0;i<r->argc;++i)JS_MarkValue(rt,r->args[i],mark);
+}
 static JSValue drain_backup(JSContext *,int,JSValueConst *);
 static void enqueue(AsterScript *s,AsterNode *node,Definition *d,unsigned kind,
                     unsigned argc,JSValue *args,bool schedule)
@@ -517,6 +523,8 @@ void script_custom_close(AsterScript *s)
         clear_reactions(s,b->custom);JS_FreeValue(s->context,t->element);aster_free(s->owner,t);
     }
     s->custom_tail=NULL;
+    for(ScriptNode *b=s->nodes;b;b=b->next)
+        if(b->custom && b->custom->head)clear_reactions(s,b->custom);
     while(s->definitions){Definition *d=s->definitions;s->definitions=d->next;free_definition(s,d);}
     while(s->custom_promises){Pending *p=s->custom_promises;s->custom_promises=p->next;free_promise(s,p);}
 }

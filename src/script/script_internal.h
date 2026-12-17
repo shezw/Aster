@@ -184,6 +184,7 @@ bool script_custom_shadow_disabled(AsterScript *,AsterNode *);
 void script_custom_flush(AsterScript *);
 void script_custom_close(AsterScript *);
 void script_custom_node_free(ScriptNode *);
+void script_custom_node_mark(JSRuntime *,ScriptNode *,JS_MarkFunc *);
 JSValue script_custom_create(AsterScript *,AsterDocument *,const char *,const char *);
 void script_custom_candidates(AsterScript *,AsterNode *);
 JSValue script_observer_bindings(AsterScript *);
