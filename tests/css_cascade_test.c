@@ -35,10 +35,21 @@ static void color(const CssCascadeResult *r,CssProperty p,double red,double gree
 static void initials(Aster *a)
 {
 #if !SVG_ENABLE
-    const char *svg_only[]={"fill","stroke","fill-opacity","stroke-opacity","stroke-width","fill-rule","clip-rule","stroke-linecap","stroke-linejoin","stroke-miterlimit","stop-color","stop-opacity","clip-path"};
+    const char *svg_only[]={"fill","stroke","fill-opacity","stroke-opacity","stroke-width","fill-rule","clip-rule","stroke-linecap","stroke-linejoin","stroke-miterlimit","stop-color","stop-opacity"};
     for(size_t i=0;i<sizeof(svg_only)/sizeof(*svg_only);++i)
         CHECK(css_property_find((AsterStringView){svg_only[i],strlen(svg_only[i])})==CSS_UNKNOWN_PROPERTY);
 #endif
+    /* HTML basic shapes remain available when SVG references are pruned. */
+    CssProperty clip=css_property_find((AsterStringView){"clip-path",9});
+    CHECK(clip!=CSS_UNKNOWN_PROPERTY);
+    const char *values[]={"inset(2px)","url(#clip)"};
+    for(size_t i=0;i<2;++i){
+        CssSyntax syntax;CssExpansion expanded;
+        OK(css_tokenize(a,values[i],strlen(values[i]),false,&syntax));
+        bool valid=css_expand(clip,&syntax,(CssRange){0,(uint32_t)syntax.count-1},&expanded);
+        CHECK(valid==(i==0 || SVG_ENABLE));
+        css_syntax_destroy(&syntax);
+    }
     for (CssProperty p=0;p<CSS_LONGHAND_COUNT;++p) {
         CHECK(css_property_find((AsterStringView){css_property_name(p),strlen(css_property_name(p))})==p);
         CssSyntax s; const char *text=css_property_initial(p); OK(css_tokenize(a,text,strlen(text),false,&s)); CssExpansion expansion;
