@@ -162,7 +162,9 @@ static AsterStatus gather(AsterScript *s,bool *skipped)
             const double *size=values+2+w->box*2;
             if(size[0]==w->last[0] && size[1]==w->last[1])continue;
             size_t depth=0;
-            for(AsterNode *p=target;p;p=p->parent)++depth;
+            AsterNode *root=target;
+            for(AsterNode *p=target;p;p=p->parent){++depth;root=p;}
+            if(!root || root->type!=ASTER_NODE_DOCUMENT)depth=SIZE_MAX-1;
             if(depth<=r->depth){*skipped=true;continue;}
             if(!batch){
                 batch=aster_allocate(s->owner,sizeof(*batch));if(!batch)return ASTER_NOMEM;

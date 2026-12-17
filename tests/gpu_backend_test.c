@@ -1157,6 +1157,118 @@ static void run_live_gpu_suite(AsterGpuBackendKind kind, const char *label)
         aster_graphics_destroy(child);
     }
 
+    /* R2-1: Oversized AsterImage (height 18500 > 16384 max_texture_size) rendered strictly on GPU via tiles */
+    {
+        aster_graphics_reset(g);
+        const uint32_t iw = 64u, ih = 18500u;
+        uint32_t *big_px = (uint32_t *)calloc((size_t)iw * (size_t)ih, sizeof(uint32_t));
+        CHECK(big_px != NULL);
+        /* Top band (y=0..63): red BGRA premul (0xFFFF0000); Deep band (y=17000..17063): green (0xFF00FF00) */
+        for (uint32_t y = 0u; y < 64u; ++y) {
+            for (uint32_t x = 0u; x < iw; ++x) big_px[(size_t)y * iw + x] = 0xFFFF0000u;
+        }
+        for (uint32_t y = 17000u; y < 17064u; ++y) {
+            for (uint32_t x = 0u; x < iw; ++x) big_px[(size_t)y * iw + x] = 0xFF00FF00u;
+        }
+        AsterImage *big_img = NULL;
+        OK(aster_image_create(g, iw, ih, &big_img));
+        OK(aster_image_update(big_img, big_px, iw));
+        free(big_px);
+
+        uint32_t tfb[64 * 64];
+        AsterDrawTarget ttgt = { .pixels = tfb, .width = 64, .height = 64, .stride_pixels = 64 };
+        OK(aster_graphics_target(g, ttgt));
+
+        /* Render top (y=0) */
+        AsterDrawNode *inode = NULL;
+        OK(aster_draw_image(g, big_img, &inode));
+        OK(aster_draw_append(aster_graphics_root(g), inode));
+        OK(aster_graphics_render(g, (AsterColor){255, 255, 255, 255}));
+        uint32_t top_px = tfb[16 * 64 + 16];
+        CHECK(px_r(top_px) > 240 && px_g(top_px) < 15 && px_b(top_px) < 15);
+
+        /* Scroll deep past 16384 (y=-17000) and verify content is NOT cropped */
+        OK(aster_draw_transform(inode, (AsterTransform){ 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, -17000.0f }));
+        OK(aster_graphics_render(g, (AsterColor){255, 255, 255, 255}));
+        uint32_t deep_px = tfb[16 * 64 + 16];
+        CHECK(px_g(deep_px) > 240 && px_r(deep_px) < 15 && px_b(deep_px) < 15);
+
+        /* Verify Metal/GPU backend rejects direct oversized texture creation gracefully with ASTER_LIMIT */
+        AsterGpuDevice *ldev = &g->domain->gpu_device;
+        AsterGpuTexture *bad_tex = NULL;
+        if (caps.max_texture_size > 0u && caps.max_texture_size <= 16384u) {
+            AsterStatus lim = ldev->create_texture(ldev->context, 64u, caps.max_texture_size + 64u,
+                                                   ASTER_GPU_FMT_BGRA8_PREMUL, NULL, 0u, &bad_tex);
+            CHECK(lim == ASTER_LIMIT && bad_tex == NULL);
+        }
+        aster_graphics_reset(g);
+    }
+
+    /* R2-2: Shared-edge single-side border (border-right) + rotated 2-side border chevron */
+    {
+        uint32_t bfb[64 * 64];
+        AsterDrawTarget btgt = { .pixels = bfb, .width = 64, .height = 64, .stride_pixels = 64 };
+        OK(aster_graphics_target(g, btgt));
+        aster_graphics_reset(g);
+
+        /* border-right: 2px solid #0000ff on (4,4)-(60,60): outer minus inner sharing top/left/bottom */
+        AsterPathCommand cmds[10] = {
+            { ASTER_MOVE,  {  4.0f,  4.0f } },
+            { ASTER_LINE,  { 60.0f,  4.0f } },
+            { ASTER_LINE,  { 60.0f, 60.0f } },
+            { ASTER_LINE,  {  4.0f, 60.0f } },
+            { ASTER_CLOSE, {  0.0f,  0.0f } },
+            { ASTER_MOVE,  {  4.0f,  4.0f } },
+            { ASTER_LINE,  { 58.0f,  4.0f } },
+            { ASTER_LINE,  { 58.0f, 60.0f } },
+            { ASTER_LINE,  {  4.0f, 60.0f } },
+            { ASTER_CLOSE, {  0.0f,  0.0f } },
+        };
+        AsterPath *bp = NULL;
+        OK(aster_path_create(g, &bp));
+        OK(aster_path_set(bp, cmds, 10u));
+        AsterPathStyle bs = { .fill = { .kind = ASTER_BRUSH_SOLID, .color = {0, 0, 255, 255} }, .rule = ASTER_FILL_EVENODD };
+        AsterDrawNode *bn = NULL;
+        OK(aster_draw_path(g, bp, &bs, &bn));
+        OK(aster_draw_append(aster_graphics_root(g), bn));
+        OK(aster_graphics_render(g, (AsterColor){255, 255, 255, 255}));
+        /* Interior pixel (20, 48) must stay pure white (no diagonal triangle fill!) */
+        uint32_t ipx = bfb[48 * 64 + 20];
+        CHECK(px_r(ipx) > 250 && px_g(ipx) > 250 && px_b(ipx) > 250);
+        /* Right border pixel (59, 32) must be blue */
+        uint32_t epx = bfb[32 * 64 + 59];
+        CHECK(px_b(epx) > 240 && px_r(epx) < 15);
+
+        /* Rotated 2-side CSS chevron (border-left + border-bottom rotated 45deg) */
+        aster_graphics_reset(g);
+        AsterPathCommand chev[10] = {
+            { ASTER_MOVE,  { -10.0f, -10.0f } },
+            { ASTER_LINE,  {  10.0f, -10.0f } },
+            { ASTER_LINE,  {  10.0f,  10.0f } },
+            { ASTER_LINE,  { -10.0f,  10.0f } },
+            { ASTER_CLOSE, {   0.0f,   0.0f } },
+            { ASTER_MOVE,  {  -8.0f, -10.0f } },
+            { ASTER_LINE,  {  10.0f, -10.0f } },
+            { ASTER_LINE,  {  10.0f,   8.0f } },
+            { ASTER_LINE,  {  -8.0f,   8.0f } },
+            { ASTER_CLOSE, {   0.0f,   0.0f } },
+        };
+        AsterPath *cp = NULL;
+        OK(aster_path_create(g, &cp));
+        OK(aster_path_set(cp, chev, 10u));
+        AsterPathStyle cs = { .fill = { .kind = ASTER_BRUSH_SOLID, .color = {0, 0, 0, 255} }, .rule = ASTER_FILL_EVENODD };
+        AsterDrawNode *cn = NULL;
+        OK(aster_draw_path(g, cp, &cs, &cn));
+        const float s45 = 0.70710678f;
+        OK(aster_draw_transform(cn, (AsterTransform){ s45, s45, -s45, s45, 32.0f, 32.0f }));
+        OK(aster_draw_append(aster_graphics_root(g), cn));
+        OK(aster_graphics_render(g, (AsterColor){255, 255, 255, 255}));
+        /* Center of the rotated square (32, 32) must stay pure white (NOT a solid diamond!) */
+        uint32_t cpx2 = bfb[32 * 64 + 32];
+        CHECK(px_r(cpx2) > 250 && px_g(cpx2) > 250 && px_b(cpx2) > 250);
+        aster_graphics_reset(g);
+    }
+
     aster_graphics_destroy(g);
     OK(aster_destroy(a));
     CHECK(host.live_blocks == 0 && host.live_bytes == 0);

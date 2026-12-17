@@ -480,6 +480,24 @@ static AsterStatus earclip_polygon(Aster *owner, const Pt2 *poly, uint32_t n,
         }
         ++stalled;
         i = (i + 1u) % rem;
+        if (stalled >= rem && rem > 3u) {
+            /* Collapse degenerate zero-area collinear/backtracking spikes introduced by
+             * shared-edge hole bridges before falling back to a fan. */
+            bool removed = false;
+            for (uint32_t k = 0u; k < rem; ++k) {
+                uint32_t kp = (k + rem - 1u) % rem;
+                uint32_t kn = (k + 1u) % rem;
+                if (fabsf(cross2(poly[ring[kp]], poly[ring[k]], poly[ring[kn]])) <= 1e-6f) {
+                    memmove(ring + k, ring + k + 1u, (size_t)(rem - 1u - k) * sizeof(uint32_t));
+                    --rem;
+                    stalled = 0u;
+                    i = (k < rem) ? k : 0u;
+                    removed = true;
+                    break;
+                }
+            }
+            if (!removed) break;
+        }
     }
     if (rem >= 3u) {
         for (uint32_t k = 1u; k + 1u < rem; ++k) {
@@ -612,13 +630,146 @@ static bool contour_inside_contour(const Pt2 *inner, uint32_t in_n,
     return point_in_poly(mid, outer, out_n);
 }
 
+static bool parse_axis_rect_subpath(const AsterPathCommand *cmds, size_t start, size_t end,
+                                    float bounds[4], double *out_area2)
+{
+    if (end <= start || cmds[start].op != ASTER_MOVE) return false;
+    Pt2 pts[6];
+    uint32_t n = 0u;
+    pts[n++] = (Pt2){ cmds[start].p[0], cmds[start].p[1] };
+    for (size_t i = start + 1u; i < end; ++i) {
+        AsterPathOp op = cmds[i].op;
+        if (op == ASTER_LINE) {
+            if (n >= 6u) return false;
+            pts[n++] = (Pt2){ cmds[i].p[0], cmds[i].p[1] };
+        } else if (op == ASTER_CLOSE) {
+            if (i + 1u != end) return false;
+        } else {
+            return false;
+        }
+    }
+    while (n > 1u && fabsf(pts[n - 1u].x - pts[0].x) < 1e-4f && fabsf(pts[n - 1u].y - pts[0].y) < 1e-4f) {
+        --n;
+    }
+    if (n < 2u || n > 4u) return false;
+    float minx = pts[0].x, maxx = pts[0].x, miny = pts[0].y, maxy = pts[0].y;
+    for (uint32_t i = 1u; i < n; ++i) {
+        if (pts[i].x < minx) minx = pts[i].x;
+        if (pts[i].x > maxx) maxx = pts[i].x;
+        if (pts[i].y < miny) miny = pts[i].y;
+        if (pts[i].y > maxy) maxy = pts[i].y;
+    }
+    for (uint32_t i = 0u; i < n; ++i) {
+        Pt2 a = pts[i], b = pts[(i + 1u) % n];
+        if (fabsf(b.x - a.x) > 1e-3f && fabsf(b.y - a.y) > 1e-3f) return false;
+        bool on_x = (fabsf(a.x - minx) < 1e-3f || fabsf(a.x - maxx) < 1e-3f);
+        bool on_y = (fabsf(a.y - miny) < 1e-3f || fabsf(a.y - maxy) < 1e-3f);
+        if (!on_x || !on_y) return false;
+    }
+    bounds[0] = minx; bounds[1] = miny; bounds[2] = maxx; bounds[3] = maxy;
+    *out_area2 = (n >= 3u) ? signed_area2(pts, n) : 0.0;
+    return true;
+}
+
+static AsterStatus emit_xform_quad(Aster *owner, AsterGpuMeshBuilder *out, AsterTransform xf,
+                                   float x0, float y0, float x1, float y1, uint32_t col)
+{
+    if (x1 <= x0 + 1e-5f || y1 <= y0 + 1e-5f) return ASTER_OK;
+    AsterStatus st = mb_reserve(owner, out, 4u, 6u);
+    if (st != ASTER_OK) return st;
+    float px0, py0, px1, py1, px2, py2, px3, py3;
+    xform_pt(xf, x0, y0, &px0, &py0);
+    xform_pt(xf, x1, y0, &px1, &py1);
+    xform_pt(xf, x1, y1, &px2, &py2);
+    xform_pt(xf, x0, y1, &px3, &py3);
+    uint16_t v0 = mb_push_v(out, px0, py0, px0, py0, col);
+    uint16_t v1 = mb_push_v(out, px1, py1, px1, py1, col);
+    uint16_t v2 = mb_push_v(out, px2, py2, px2, py2, col);
+    uint16_t v3 = mb_push_v(out, px3, py3, px3, py3, col);
+    mb_push_tri(out, v0, v1, v2);
+    mb_push_tri(out, v0, v2, v3);
+    return ASTER_OK;
+}
+
+/* Exact analytical decomposition for 2-contour axis-aligned rect-minus-rect paths in local
+ * coordinates (handles 1/2/3/4-side CSS borders and sharp inset frames under ANY affine
+ * transform, including rotated 2-side border chevrons, without hole-bridge degeneracy). */
+static AsterStatus try_tessellate_rect_ring(Aster *owner, const AsterPath *path,
+                                            AsterFillRule rule, AsterTransform xform,
+                                            uint32_t premul_color, AsterGpuMeshBuilder *out,
+                                            bool *handled)
+{
+    *handled = false;
+    if (!path || path->count < 8u || path->count > 14u || path->commands[0].op != ASTER_MOVE) {
+        return ASTER_OK;
+    }
+    size_t sp_start[3];
+    uint32_t sp_count = 0u;
+    for (size_t i = 0u; i < path->count; ++i) {
+        if (path->commands[i].op == ASTER_MOVE) {
+            if (sp_count >= 2u) return ASTER_OK;
+            sp_start[sp_count++] = i;
+        }
+    }
+    if (sp_count != 2u) return ASTER_OK;
+    sp_start[2] = path->count;
+
+    float r0[4], r1[4];
+    double a0 = 0.0, a1 = 0.0;
+    if (!parse_axis_rect_subpath(path->commands, sp_start[0], sp_start[1], r0, &a0)) return ASTER_OK;
+    if (!parse_axis_rect_subpath(path->commands, sp_start[1], sp_start[2], r1, &a1)) return ASTER_OK;
+
+    float outer[4], inner[4];
+    double oa = a0, ia = a1;
+    double area0 = (double)(r0[2] - r0[0]) * (double)(r0[3] - r0[1]);
+    double area1 = (double)(r1[2] - r1[0]) * (double)(r1[3] - r1[1]);
+    if (area0 >= area1) {
+        memcpy(outer, r0, sizeof(outer));
+        memcpy(inner, r1, sizeof(inner));
+    } else {
+        memcpy(outer, r1, sizeof(outer));
+        memcpy(inner, r0, sizeof(inner));
+        oa = a1; ia = a0;
+    }
+    if (outer[2] <= outer[0] + 1e-5f || outer[3] <= outer[1] + 1e-5f) {
+        *handled = true;
+        return ASTER_OK;
+    }
+    /* Require inner rect to lie within outer rect (shared edges allowed) */
+    if (inner[0] < outer[0] - 1e-3f || inner[1] < outer[1] - 1e-3f ||
+        inner[2] > outer[2] + 1e-3f || inner[3] > outer[3] + 1e-3f) {
+        return ASTER_OK;
+    }
+    bool subtract = (rule == ASTER_FILL_EVENODD) || (ia * oa < 0.0);
+    *handled = true;
+
+    if (!subtract || inner[2] <= inner[0] + 1e-5f || inner[3] <= inner[1] + 1e-5f) {
+        return emit_xform_quad(owner, out, xform, outer[0], outer[1], outer[2], outer[3], premul_color);
+    }
+
+    float ix0 = inner[0] < outer[0] ? outer[0] : inner[0];
+    float iy0 = inner[1] < outer[1] ? outer[1] : inner[1];
+    float ix1 = inner[2] > outer[2] ? outer[2] : inner[2];
+    float iy1 = inner[3] > outer[3] ? outer[3] : inner[3];
+
+    AsterStatus st = emit_xform_quad(owner, out, xform, outer[0], outer[1], outer[2], iy0, premul_color);
+    if (st == ASTER_OK) st = emit_xform_quad(owner, out, xform, outer[0], iy1, outer[2], outer[3], premul_color);
+    if (st == ASTER_OK) st = emit_xform_quad(owner, out, xform, outer[0], iy0, ix0, iy1, premul_color);
+    if (st == ASTER_OK) st = emit_xform_quad(owner, out, xform, ix1, iy0, outer[2], iy1, premul_color);
+    return st;
+}
+
 AsterStatus aster_gpu_tessellate_fill(Aster *owner, const AsterPath *path,
                                       AsterFillRule rule, AsterTransform xform,
                                       uint32_t premul_color, AsterGpuMeshBuilder *out)
 {
     if (!path || !out) return ASTER_INVALID;
+    bool rect_ring_handled = false;
+    AsterStatus st = try_tessellate_rect_ring(owner, path, rule, xform, premul_color, out, &rect_ring_handled);
+    if (rect_ring_handled || st != ASTER_OK) return st;
+
     PolySet ps;
-    AsterStatus st = flatten_path(owner, path, xform, &ps);
+    st = flatten_path(owner, path, xform, &ps);
     if (st != ASTER_OK) return st;
 
     if (ps.subpath_count == 0u) { polyset_free(owner, &ps); return ASTER_OK; }

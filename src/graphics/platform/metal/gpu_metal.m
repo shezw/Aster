@@ -567,6 +567,8 @@ static void mtl_destroy(void *ctx)
     free(m);
 }
 
+#define MTL_MAX_TEXTURE_DIM 16384u
+
 static AsterStatus mtl_create_tex(void *ctx, uint32_t width, uint32_t height,
                                   AsterGpuPixelFormat fmt, const void *initial_pixels,
                                   uint32_t stride_bytes, AsterGpuTexture **out_tex)
@@ -574,6 +576,7 @@ static AsterStatus mtl_create_tex(void *ctx, uint32_t width, uint32_t height,
     MetalGpuCtx *m = (MetalGpuCtx *)ctx;
     if (!m || !width || !height || !out_tex) return ASTER_INVALID;
     *out_tex = NULL;
+    if (width > MTL_MAX_TEXTURE_DIM || height > MTL_MAX_TEXTURE_DIM) return ASTER_LIMIT;
     AsterGpuTexture *t = (AsterGpuTexture *)calloc(1u, sizeof(*t));
     if (!t) return ASTER_NOMEM;
     @autoreleasepool {
@@ -656,6 +659,7 @@ static AsterStatus mtl_create_rt(void *ctx, uint32_t width, uint32_t height,
     if (!m || !width || !height || !out_rt) return ASTER_INVALID;
     *out_rt = NULL;
     if (out_color_tex) *out_color_tex = NULL;
+    if (width > MTL_MAX_TEXTURE_DIM || height > MTL_MAX_TEXTURE_DIM) return ASTER_LIMIT;
     AsterGpuRenderTarget *rt = (AsterGpuRenderTarget *)calloc(1u, sizeof(*rt));
     if (!rt) return ASTER_NOMEM;
     @autoreleasepool {

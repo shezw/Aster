@@ -480,7 +480,9 @@ typedef struct {
     AsterGpuDevice       *dev;
     AsterGpuRenderTarget *cur_rt;
     AsterGpuTexture      *cur_tex;
+    AsterGpuTexture      *parent_tex;
     uint32_t              vp_w, vp_h;
+    uint32_t              max_tex;
     bool                  has_scissor;
     AsterPixelRect        scissor;
     bool                  has_round_clip;
@@ -1131,24 +1133,8 @@ tess_fill_fallback:
 static AsterStatus draw_image_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTransform xf, float eff_op)
 {
     if (!n->image) return ASTER_OK;
-    AsterGpuTexture *tex = NULL;
-    AsterStatus st = ensure_image_texture(rc, n->image, &tex);
-    if (st != ASTER_OK) return st;
-
-    float w = (float)n->image->width;
-    float h = (float)n->image->height;
-    float cx[4] = { 0.0f, w, w, 0.0f };
-    float cy[4] = { 0.0f, 0.0f, h, h };
-    float u0[4] = { 0.0f, 1.0f, 1.0f, 0.0f };
-    float v0[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
-
-    AsterGpuVertex verts[4];
-    for (int i = 0; i < 4; ++i) {
-        float lx = cx[i], ly = cy[i];
-        float dx = xf.a * lx + xf.c * ly + xf.e;
-        float dy = xf.b * lx + xf.d * ly + xf.f;
-        verts[i] = (AsterGpuVertex){ dx, dy, u0[i], v0[i], 0xFFFFFFFFu };
-    }
+    AsterImage *img = n->image;
+    if (!img->width || !img->height) return ASTER_OK;
 
     AsterGpuUniforms u;
     init_uniforms(&u, rc->vp_w, rc->vp_h, eff_op);
@@ -1161,7 +1147,78 @@ static AsterStatus draw_image_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTran
     AsterGpuFilter flt = (n->image_sampling == ASTER_IMAGE_NEAREST)
         ? ASTER_GPU_FILTER_NEAREST : ASTER_GPU_FILTER_LINEAR;
     AsterGpuBlendOp blend = rc->suppress_blend ? ASTER_GPU_BLEND_SRC_OVER : map_blend_mode(n->blend_mode);
-    return emit_quad(rc, ASTER_GPU_SHADER_TEXTURE, blend, flt, tex, NULL, NULL, verts, &u);
+
+    uint32_t max_tex = rc->max_tex ? rc->max_tex : 16384u;
+    if (img->width <= max_tex && img->height <= max_tex) {
+        AsterGpuTexture *tex = NULL;
+        AsterStatus st = ensure_image_texture(rc, img, &tex);
+        if (st != ASTER_OK) return st;
+
+        float w = (float)img->width;
+        float h = (float)img->height;
+        float cx[4] = { 0.0f, w, w, 0.0f };
+        float cy[4] = { 0.0f, 0.0f, h, h };
+        float u0[4] = { 0.0f, 1.0f, 1.0f, 0.0f };
+        float v0[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
+
+        AsterGpuVertex verts[4];
+        for (int i = 0; i < 4; ++i) {
+            float lx = cx[i], ly = cy[i];
+            float dx = xf.a * lx + xf.c * ly + xf.e;
+            float dy = xf.b * lx + xf.d * ly + xf.f;
+            verts[i] = (AsterGpuVertex){ dx, dy, u0[i], v0[i], 0xFFFFFFFFu };
+        }
+        return emit_quad(rc, ASTER_GPU_SHADER_TEXTURE, blend, flt, tex, NULL, NULL, verts, &u);
+    }
+
+    /* Oversized image (> max_texture_size in either dimension, e.g. long code/text surfaces > 16384px):
+     * render strictly on GPU via viewport-culled tiles without cropping or CPU fallback. */
+    if (!img->pixels) return ASTER_INVALID;
+    uint32_t tile_dim = max_tex < 4096u ? max_tex : 4096u;
+    float clip_x0 = rc->has_scissor ? (float)rc->scissor.x : 0.0f;
+    float clip_y0 = rc->has_scissor ? (float)rc->scissor.y : 0.0f;
+    float clip_x1 = rc->has_scissor ? (float)(rc->scissor.x + rc->scissor.width) : (float)rc->vp_w;
+    float clip_y1 = rc->has_scissor ? (float)(rc->scissor.y + rc->scissor.height) : (float)rc->vp_h;
+
+    for (uint32_t ty = 0u; ty < img->height; ty += tile_dim) {
+        uint32_t th = (img->height - ty < tile_dim) ? (img->height - ty) : tile_dim;
+        for (uint32_t tx = 0u; tx < img->width; tx += tile_dim) {
+            uint32_t tw = (img->width - tx < tile_dim) ? (img->width - tx) : tile_dim;
+            float lx[4] = { (float)tx, (float)(tx + tw), (float)(tx + tw), (float)tx };
+            float ly[4] = { (float)ty, (float)ty, (float)(ty + th), (float)(ty + th) };
+            static const float tu[4] = { 0.0f, 1.0f, 1.0f, 0.0f };
+            static const float tv[4] = { 0.0f, 0.0f, 1.0f, 1.0f };
+
+            AsterGpuVertex verts[4];
+            float minx = 1e30f, miny = 1e30f, maxx = -1e30f, maxy = -1e30f;
+            for (int i = 0; i < 4; ++i) {
+                float dx = xf.a * lx[i] + xf.c * ly[i] + xf.e;
+                float dy = xf.b * lx[i] + xf.d * ly[i] + xf.f;
+                if (dx < minx) minx = dx;
+                if (dx > maxx) maxx = dx;
+                if (dy < miny) miny = dy;
+                if (dy > maxy) maxy = dy;
+                verts[i] = (AsterGpuVertex){ dx, dy, tu[i], tv[i], 0xFFFFFFFFu };
+            }
+            if (maxx <= clip_x0 || minx >= clip_x1 || maxy <= clip_y0 || miny >= clip_y1) {
+                continue;
+            }
+
+            const uint32_t *tile_px = img->pixels + (size_t)ty * (size_t)img->width + (size_t)tx;
+            AsterGpuTexture *tile_tex = NULL;
+            AsterStatus st = rc->dev->create_texture(rc->dev->context, tw, th,
+                                                     ASTER_GPU_FMT_BGRA8_PREMUL,
+                                                     tile_px, img->width * 4u, &tile_tex);
+            if (st != ASTER_OK) return st;
+
+            st = emit_quad(rc, ASTER_GPU_SHADER_TEXTURE, blend, flt, tile_tex, NULL, NULL, verts, &u);
+            AsterStatus fl = (st == ASTER_OK) ? flush_batch(rc) : ASTER_OK;
+            rc->dev->destroy_texture(rc->dev->context, tile_tex);
+            if (st != ASTER_OK) return st;
+            if (fl != ASTER_OK) return fl;
+        }
+    }
+    return ASTER_OK;
 }
 
 static AsterStatus draw_shadow_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTransform xf, float eff_op)
@@ -1370,15 +1427,17 @@ static AsterStatus gpu_run_separable_blur(GpuRenderCtx *rc, AsterGpuTexture *src
 
 static AsterStatus draw_backdrop_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTransform xf, float eff_op)
 {
-    if (!n->backdrop || !rc->cur_tex) return ASTER_OK;
+    if (!n->backdrop) return ASTER_OK;
     const AsterBackdropPayload *bp = n->backdrop;
+    AsterGpuTexture *src_tex = (bp->use_parent_surface && rc->parent_tex) ? rc->parent_tex : rc->cur_tex;
+    if (!src_tex) return ASTER_OK;
     double sigma = 0.0;
     float cmat[20];
     cmat_identity(cmat);
     bool has_cmat = false;
     for (size_t i = 0u; i < bp->op_count; ++i) {
         if (bp->ops[i].kind == ASTER_FILTER_BLUR && bp->ops[i].amount > sigma) {
-            sigma = bp->ops[i].amount * (bp->filter_scale > 0.0 ? bp->filter_scale : 1.0);
+            sigma = bp->ops[i].amount;
         } else {
             float op_m[20];
             if (aster_filter_op_matrix(bp->ops[i], op_m)) {
@@ -1388,11 +1447,34 @@ static AsterStatus draw_backdrop_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterT
         }
     }
 
-    float bx0 = xf.a * (float)bp->bounds.x + xf.e;
-    float by0 = xf.d * (float)bp->bounds.y + xf.f;
-    float bw  = xf.a * (float)bp->bounds.width;
-    float bh  = xf.d * (float)bp->bounds.height;
-    if (bw <= 0.5f || bh <= 0.5f) return ASTER_OK;
+    float lx[4] = {
+        (float)bp->bounds.x,
+        (float)(bp->bounds.x + bp->bounds.width),
+        (float)(bp->bounds.x + bp->bounds.width),
+        (float)bp->bounds.x
+    };
+    float ly[4] = {
+        (float)bp->bounds.y,
+        (float)bp->bounds.y,
+        (float)(bp->bounds.y + bp->bounds.height),
+        (float)(bp->bounds.y + bp->bounds.height)
+    };
+    float dx[4], dy[4];
+    float minx = 1e30f, miny = 1e30f, maxx = -1e30f, maxy = -1e30f;
+    for (int i = 0; i < 4; ++i) {
+        dx[i] = xf.a * lx[i] + xf.c * ly[i] + xf.e;
+        dy[i] = xf.b * lx[i] + xf.d * ly[i] + xf.f;
+        if (dx[i] < minx) minx = dx[i];
+        if (dx[i] > maxx) maxx = dx[i];
+        if (dy[i] < miny) miny = dy[i];
+        if (dy[i] > maxy) maxy = dy[i];
+    }
+    if (maxx - minx <= 0.5f || maxy - miny <= 0.5f) return ASTER_OK;
+    float clip_x0 = rc->has_scissor ? (float)rc->scissor.x : 0.0f;
+    float clip_y0 = rc->has_scissor ? (float)rc->scissor.y : 0.0f;
+    float clip_x1 = rc->has_scissor ? (float)(rc->scissor.x + rc->scissor.width) : (float)rc->vp_w;
+    float clip_y1 = rc->has_scissor ? (float)(rc->scissor.y + rc->scissor.height) : (float)rc->vp_h;
+    if (maxx <= clip_x0 || minx >= clip_x1 || maxy <= clip_y0 || miny >= clip_y1) return ASTER_OK;
 
     GpuPoolSlot *ping = NULL, *pong = NULL;
     AsterStatus st = gpu_acquire_pool_rt(rc, rc->vp_w, rc->vp_h, &ping);
@@ -1400,7 +1482,7 @@ static AsterStatus draw_backdrop_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterT
     st = gpu_acquire_pool_rt(rc, rc->vp_w, rc->vp_h, &pong);
     if (st != ASTER_OK) { gpu_release_pool_rt(ping); return st; }
 
-    /* Flush & end current pass so rc->cur_tex can be sampled as source */
+    /* Flush & end current pass so src_tex can be sampled as source */
     st = flush_batch(rc);
     {
         AsterStatus ep = gpu_close_pass(rc);
@@ -1408,7 +1490,7 @@ static AsterStatus draw_backdrop_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterT
     }
 
     if (st == ASTER_OK && sigma > 0.25) {
-        st = gpu_run_separable_blur(rc, rc->cur_tex, rc->vp_w, rc->vp_h, (float)sigma, ping, pong);
+        st = gpu_run_separable_blur(rc, src_tex, rc->vp_w, rc->vp_h, (float)sigma, ping, pong);
     } else if (st == ASTER_OK) {
         AsterGpuPassDesc load_pass = { .clear = false, .has_scissor = false };
         AsterGpuVertex full_q[4] = {
@@ -1424,7 +1506,7 @@ static AsterStatus draw_backdrop_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterT
         st = gpu_open_pass(rc, pong->rt, &load_pass);
         if (st == ASTER_OK) {
             st = emit_quad(rc, ASTER_GPU_SHADER_TEXTURE, ASTER_GPU_BLEND_SRC,
-                           ASTER_GPU_FILTER_LINEAR, rc->cur_tex, NULL, NULL, full_q, &uc);
+                           ASTER_GPU_FILTER_LINEAR, src_tex, NULL, NULL, full_q, &uc);
             if (st == ASTER_OK) st = flush_batch(rc);
             AsterStatus ep = gpu_close_pass(rc);
             if (st == ASTER_OK) st = ep;
@@ -1455,14 +1537,16 @@ static AsterStatus draw_backdrop_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterT
             u.rect[0] = xf.a * fs.x + xf.e; u.rect[1] = xf.d * fs.y + xf.f;
             u.rect[2] = xf.a * fs.w;        u.rect[3] = xf.d * fs.h;
             for (int i = 0; i < 4; ++i) u.radii[i] = fs.r[i] * rscale;
+        } else if (rc->has_round_clip) {
+            u.params0[1] = 1.0f;
+            memcpy(u.rect, rc->rc_rect, sizeof(u.rect));
+            memcpy(u.radii, rc->rc_radii, sizeof(u.radii));
         }
         float inv_w = 1.0f / (float)rc->vp_w, inv_h = 1.0f / (float)rc->vp_h;
-        AsterGpuVertex q[4] = {
-            { bx0,      by0,      bx0 * inv_w,        by0 * inv_h,        0xFFFFFFFFu },
-            { bx0 + bw, by0,      (bx0 + bw) * inv_w, by0 * inv_h,        0xFFFFFFFFu },
-            { bx0 + bw, by0 + bh, (bx0 + bw) * inv_w, (by0 + bh) * inv_h, 0xFFFFFFFFu },
-            { bx0,      by0 + bh, bx0 * inv_w,        (by0 + bh) * inv_h, 0xFFFFFFFFu },
-        };
+        AsterGpuVertex q[4];
+        for (int i = 0; i < 4; ++i) {
+            q[i] = (AsterGpuVertex){ dx[i], dy[i], dx[i] * inv_w, dy[i] * inv_h, 0xFFFFFFFFu };
+        }
         st = emit_quad(rc, ASTER_GPU_SHADER_TEXTURE, ASTER_GPU_BLEND_SRC_OVER,
                        ASTER_GPU_FILTER_LINEAR, pong->tex, NULL, NULL, q, &u);
         AsterStatus fl = flush_batch(rc);
@@ -1770,6 +1854,8 @@ static AsterStatus render_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTransfor
         if (st == ASTER_OK) {
             AsterGpuPassDesc clr = { .clear = true, .clear_color = {0, 0, 0, 0},
                                      .has_scissor = rc->has_scissor, .scissor = rc->scissor };
+            AsterGpuTexture *prev_parent = rc->parent_tex;
+            rc->parent_tex = dst_slot->tex;
             rc->cur_rt = src_slot->rt; rc->cur_tex = src_slot->tex;
             rc->suppress_blend = true;
             st = gpu_open_pass(rc, src_slot->rt, &clr);
@@ -1781,6 +1867,7 @@ static AsterStatus render_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTransfor
             }
             rc->suppress_blend = false;
             rc->cur_rt = prev_rt; rc->cur_tex = prev_tex;
+            rc->parent_tex = prev_parent;
         }
 
         /* Composite src_slot over dst_slot with exact CSS mix-blend-mode shader */
@@ -1998,6 +2085,7 @@ static AsterStatus render_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTransfor
 
                 AsterGpuRenderTarget *prev_rt = rc->cur_rt;
                 AsterGpuTexture *prev_tex = rc->cur_tex;
+                AsterGpuTexture *prev_parent = rc->parent_tex;
                 AsterGpuPassDesc clr = { .clear = true, .clear_color = {0, 0, 0, 0},
                                          .has_scissor = rc->has_scissor, .scissor = rc->scissor };
 
@@ -2012,6 +2100,7 @@ static AsterStatus render_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTransfor
                     }
                 }
                 if (st == ASTER_OK) {
+                    rc->parent_tex = prev_tex;
                     rc->cur_rt = slot->rt; rc->cur_tex = slot->tex;
                     st = gpu_open_pass(rc, slot->rt, &clr);
                     if (st == ASTER_OK) {
@@ -2026,6 +2115,7 @@ static AsterStatus render_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTransfor
                 }
 
                 rc->cur_rt = prev_rt; rc->cur_tex = prev_tex;
+                rc->parent_tex = prev_parent;
                 if (st == ASTER_OK) {
                     AsterGpuPassDesc resume = { .clear = false, .has_scissor = rc->has_scissor, .scissor = rc->scissor };
                     st = gpu_open_pass(rc, prev_rt, &resume);
@@ -2351,10 +2441,21 @@ static AsterStatus gpu_render(AsterGraphics *g, AsterColor clear, bool clear_tar
         .scissor = dirty
     };
 
+    uint32_t max_tex = 16384u;
+    if (dev->get_caps) {
+        AsterGpuCaps caps;
+        memset(&caps, 0, sizeof(caps));
+        if (dev->get_caps(dev->context, &caps) == ASTER_OK && caps.max_texture_size >= 64u) {
+            max_tex = caps.max_texture_size;
+        }
+    }
+
     GpuRenderCtx rc = {
         .g = g, .st = st, .dev = dev,
         .cur_rt = st->primary_rt, .cur_tex = st->primary_tex,
+        .parent_tex = NULL,
         .vp_w = w, .vp_h = h,
+        .max_tex = max_tex,
         .has_scissor = pdesc.has_scissor, .scissor = dirty,
         .pass_open = false,
         .error = ASTER_OK
