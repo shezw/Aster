@@ -93,8 +93,9 @@ int main(int argc,char **argv)
         CHECK(aster_memory_stats(a).live_bytes==reset_base);
     }
     /* QuickJS instantiates native methods on first property access. Materialize
-     * the intrinsics used by the Path2D bridge before the strict GC baseline. */
-    eval(script,"void [Array.prototype.every,Array.prototype.some,Array.prototype.flatMap,Math.min];");
+     * the Path2D helpers and drawImage before the strict GC baseline. The
+     * first drawImage lookup can otherwise retain a QuickJS function arena. */
+    eval(script,"void [Array.prototype.every,Array.prototype.some,Array.prototype.flatMap,Math.min,CanvasRenderingContext2D.prototype.drawImage];");
     /* The retained global shape hash can double on the first burst of live JS
      * shapes. Warm that table independently of the Canvas objects under test. */
     eval(script,"(()=>{const live=[];for(let i=0;i<64;i++)live.push(Object.create({}));})()");

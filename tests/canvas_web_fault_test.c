@@ -75,6 +75,10 @@ static void fault_phase(const char *app,AsterBackend backend,unsigned phase)
         aster_bitmap_release(old);OK(aster_script_destroy(script));OK(aster_document_destroy(doc));CHECK(aster_memory_stats(a).live_bytes==baseline);
         OK(aster_destroy(a));CHECK(!memory.bytes && !memory.blocks);
         if(offset && !injected){reached=offset-1;break;}
+        /* A fresh instance can allocate more than the successful preflight.
+         * Keep injecting every position until a clean, uninjected run proves
+         * the end of the sweep. Retain the runaway guard. */
+        if(offset && offset+1==positions){++positions;CHECK(positions<10000);}
     }
     CHECK(reached);printf("backend=%d phase=%u injected_positions=%zu reported_exceptions=%zu\n",backend,phase,reached,errors);
 }
