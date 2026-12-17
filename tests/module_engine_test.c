@@ -65,20 +65,32 @@ static void failures(void)
     }
     printf("PASS unresolved module compilation OOM positions: %zu\n",required);
 }
-static void json_and_desktop_scale(void)
+static void json_and_module_limits(void)
 {
-    /* Verify JSON module parsing, static + dynamic import attributes, and >256 desktop scale. */
-    TestMemory memory={0};
+    /* The MCU profile caps each graph even when the host has unlimited RAM. */
     AsterConfig cfg={.platform=aster_posix_platform(),.memory_limit=SIZE_MAX};
     Aster *a=NULL;OK(aster_create(&cfg,&a));
     AsterDocument *d;OK(aster_document_create(a,&d));
     AsterScriptConfig scfg={.stack_limit=4194304};
     AsterScript *s=NULL;OK(aster_script_create(d,&scfg,&s));
     const char *src="export const v=1;";
+    bool constrained=(aster_build_info().features & ASTER_FEATURE_MCU_OPTIMIZE)!=0;
     for(unsigned i=0;i<320;++i){
         ScriptModule *m=NULL;
-        OK(script_module_prepare(s,"desktop.mjs",src,strlen(src),false,&m));
+        AsterStatus status=script_module_prepare(s,"scale.mjs",src,strlen(src),false,&m);
+        if(constrained && i>=256){
+            CHECK(status==ASTER_LIMIT && !m);
+            continue;
+        }
+        CHECK(status==ASTER_OK && m);
         script_module_release(m);
+    }
+    if(constrained){
+        /* The MCU graph is full. Keep the desktop JSON checks on the populated graph. */
+        aster_close(a);CHECK(aster_memory_stats(a).live_bytes==sizeof(Aster));OK(aster_destroy(a));
+        OK(aster_create(&cfg,&a));
+        OK(aster_document_create(a,&d));
+        OK(aster_script_create(d,&scfg,&s));
     }
     const char *json_mod=
         "import cfg from 'data:application/json,%7B%22k%22%3A42%7D' with { type: 'json' };"
@@ -88,7 +100,6 @@ static void json_and_desktop_scale(void)
     OK(aster_script_checkpoint(s));
     check(s,"if(jsonStatic!==42 || jsonDyn!==true)throw Error('json module mismatch')");
     aster_close(a);CHECK(aster_memory_stats(a).live_bytes==sizeof(Aster));OK(aster_destroy(a));
-    (void)memory;
 }
 int main(void)
-{graph();failures();json_and_desktop_scale();puts("PASS parser dependency records, cyclic binding/reexports, JSON modules, desktop scale and asynchronous import hook");return 0;}
+{graph();failures();json_and_module_limits();puts("PASS parser dependency records, cyclic binding/reexports, JSON modules, profile limits and asynchronous import hook");return 0;}
