@@ -744,6 +744,18 @@ void aster_pixman_term(void) {
 }
 ''' + text[end:]
     p.write_text(text)
+    # Register alongside the scalar paths so Pixman still validates clipping,
+    # accessors, transforms and mask flags before calling the platform kernel.
+    p = pixman / "pixman-fast-path.c"
+    table = "static const pixman_fast_path_t c_fast_paths[] =\n{"
+    p.write_text(replace_once(p.read_text(), table, '''#ifdef ASTER_XTENSA_ROWS
+#include "platform/xtensa/pixman_over.h"
+#endif
+''' + table + '''
+#ifdef ASTER_XTENSA_ROWS
+    PIXMAN_STD_FAST_PATH (OVER, solid, null, a8r8g8b8, xtensa_solid_over),
+    PIXMAN_STD_FAST_PATH (OVER, solid, a8, a8r8g8b8, xtensa_solid_over),
+#endif'''))
     # These three factories dereference the allocation without checking it upstream.
     for name in ["general", "fast-path", "noop"]:
         p = pixman / ("pixman-" + name + ".c")
@@ -815,7 +827,7 @@ repeat_fixed (pixman_fixed_t *v, pixman_fixed_t size)
         (dest / ".aster-patch").write_text(stamp)
 
 
-def cairo(build, system_tools, sanitize, cross_file=None):
+def cairo(build, system_tools, sanitize, cross_file=None, xtensa_rows=False):
     spec = importlib.util.spec_from_file_location("aster_cairo_baseline", ROOT / "Playground/Cairo/tools/prepare_cairo.py")
     baseline = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(baseline)
@@ -925,6 +937,8 @@ def cairo(build, system_tools, sanitize, cross_file=None):
     if not meson or not ninja:
         raise RuntimeError("Meson and Ninja are required")
     flags = ["-O3", "-fno-math-errno", "-ffunction-sections", "-fdata-sections", "-DCAIRO_NO_MUTEX=1"]
+    if xtensa_rows:
+        flags.append("-DASTER_XTENSA_ROWS=1")
     if sanitize:
         flags += ["-fsanitize=address,undefined", "-fno-sanitize-recover=undefined", "-fno-omit-frame-pointer", "-g"]
     options = ["--buildtype=release", "--default-library=static", "--wrap-mode=nodownload",
@@ -946,6 +960,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("build", type=Path)
     parser.add_argument("--cairo", action="store_true")
+    parser.add_argument("--xtensa-rows", action="store_true")
     parser.add_argument("--meson-cross-file", type=Path)
     parser.add_argument("--pixman-source", type=Path)
     parser.add_argument("--thorvg", action="store_true")
@@ -959,4 +974,4 @@ if __name__ == "__main__":
     if args.thorvg:
         thorvg(build, args.radial_source)
     if args.cairo:
-        cairo(build, args.system_tools, args.sanitize, args.meson_cross_file)
+        cairo(build, args.system_tools, args.sanitize, args.meson_cross_file, args.xtensa_rows)

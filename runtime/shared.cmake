@@ -27,6 +27,9 @@ foreach(_opt_target
   aster_posix_net
   aster_posix_storage
   aster_emb_mock
+  aster_meditation
+  aster_inspector
+  aster_inspector_posix
 )
   if(TARGET "${_opt_target}")
     get_target_property(_t_type "${_opt_target}" TYPE)

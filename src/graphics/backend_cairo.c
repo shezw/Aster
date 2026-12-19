@@ -4,6 +4,9 @@
 #include "internal.h"
 #include "prof_internal.h"
 #include "cairo_pixels.h"
+#ifdef ASTER_XTENSA_ROWS
+#include "platform/xtensa/cairo_blit.h"
+#endif
 #include <cairo.h>
 #include <stdatomic.h>
 #include <math.h>
@@ -3750,10 +3753,15 @@ static void draw_node_alpha(cairo_t *cr, AsterDrawNode *n, unsigned depth, Cairo
             bool unit_int = axis_aligned &&
                 fabs(ctm.xx - 1.0) < 1e-6 && fabs(ctm.yy - 1.0) < 1e-6 &&
                 fabs(ctm.x0 - round(ctm.x0)) < 1e-6 && fabs(ctm.y0 - round(ctm.y0)) < 1e-6;
-            if (unit_int && !direct_alpha &&
-                try_fast_parallel_image_blit(n->graphics->owner, state, cr, i, &ctm)) {
-                /* Handled directly across worker cores without Pixman. */
-            } else {
+            bool handled = false;
+#ifdef ASTER_XTENSA_ROWS
+            if (!direct_alpha && !i->opaque)
+                handled = aster_xtensa_cairo_blit(cr, &ctm, i->pixels, i->width, i->height,
+                                                  n->image_sampling == ASTER_IMAGE_NEAREST);
+#endif
+            if (!handled && unit_int && !direct_alpha)
+                handled = try_fast_parallel_image_blit(n->graphics->owner, state, cr, i, &ctm);
+            if (!handled) {
             cairo_surface_t *surface = cairo_image_surface_create_for_data((unsigned char *)i->pixels,
                 CAIRO_FORMAT_ARGB32, (int)i->width, (int)i->height, (int)i->width*4);
             cairo_set_source_surface(cr, surface, 0, 0);
