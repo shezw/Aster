@@ -11,7 +11,8 @@ add_library(aster_inspector STATIC
   "${aster_root}/src/inspector/inspector_page.c"
   "${aster_root}/src/inspector/inspector_resources.c"
   "${aster_root}/src/inspector/inspector_app.c"
-  "${aster_root}/src/inspector/inspector_overlay.c")
+  "${aster_root}/src/inspector/inspector_overlay.c"
+  "${aster_root}/src/inspector/inspector_hotreload.c")
 target_include_directories(aster_inspector
   PUBLIC "${aster_root}/include"
   PRIVATE

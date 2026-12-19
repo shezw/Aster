@@ -5,6 +5,16 @@
 #include "miniz.h"
 #include <stdlib.h>
 
+typedef struct AsterOverlayNode {
+    struct AsterOverlayNode *next;
+    char *path;
+    unsigned char *data;
+    size_t size;
+    bool deleted;
+    uint8_t sha256[32];
+    uint32_t refcount;
+} AsterOverlayNode;
+
 struct AsterApp {
     Aster *owner;
     char *root;
@@ -13,16 +23,252 @@ struct AsterApp {
     mz_zip_archive zip;
     bool archive;
     AsterStatus io_error;
+    AsterOverlayNode *overlays;
+    size_t overlay_count;
+    size_t overlay_bytes;
 };
 struct AsterResource {
     AsterResource *next;
     Aster *owner;
     void *file;
+    AsterOverlayNode *overlay;
     uint64_t size, offset, data_offset;
     mz_zip_reader_extract_iter_state *iterator;
     bool stored;
     AsterStatus error;
 };
+
+static void aster_pbt_store_close(Aster *a);
+
+static void overlay_node_release(AsterOverlayNode *node)
+{
+    if (!node) return;
+    if (node->refcount > 1u) {
+        --node->refcount;
+        return;
+    }
+    free(node->path);
+    free(node->data);
+    free(node);
+}
+
+static AsterStatus normalize_host_path(const char *path, char **out)
+{
+    *out = NULL;
+    if (!path || !*path || path[0] == '/' || strchr(path, '\\')) return ASTER_INVALID;
+    if (strstr(path, "://")) return ASTER_UNSUPPORTED;
+    size_t length = strlen(path), used = 0;
+    char *s = (char *)malloc(length + 1u);
+    if (!s) return ASTER_NOMEM;
+    for (size_t i = 0; i < length;) {
+        while (i < length && path[i] == '/') i++;
+        size_t first = i;
+        while (i < length && path[i] != '/') i++;
+        size_t n = i - first;
+        if (!n || (n == 1 && path[first] == '.')) continue;
+        if (n == 2 && path[first] == '.' && path[first + 1] == '.') {
+            if (!used) { free(s); return ASTER_DENIED; }
+            while (used && s[used - 1] != '/') used--;
+            if (used) used--;
+            continue;
+        }
+        if (used) s[used++] = '/';
+        memcpy(s + used, path + first, n);
+        used += n;
+    }
+    s[used] = 0;
+    if (!used) { free(s); return ASTER_INVALID; }
+    *out = s;
+    return ASTER_OK;
+}
+
+static AsterOverlayNode *overlay_find(const AsterApp *app, const char *norm_path)
+{
+    if (!app || !norm_path) return NULL;
+    for (AsterOverlayNode *n = app->overlays; n; n = n->next) {
+        if (strcmp(n->path, norm_path) == 0) return n;
+    }
+    return NULL;
+}
+
+bool resource_overlay_lookup(const Aster *a, const char *rel_path,
+                             bool *out_deleted, uint64_t *out_size)
+{
+    if (!a || !a->app || !a->app->overlays || !rel_path) return false;
+    char *norm = NULL;
+    if (normalize_host_path(rel_path, &norm) != ASTER_OK) return false;
+    AsterOverlayNode *n = overlay_find(a->app, norm);
+    free(norm);
+    if (!n) return false;
+    if (out_deleted) *out_deleted = n->deleted;
+    if (out_size) *out_size = n->deleted ? 0u : (uint64_t)n->size;
+    return true;
+}
+
+AsterStatus aster_overlay_put(Aster *a, const char *relative_path,
+                              const void *data, size_t size)
+{
+    if (!a || !relative_path || (size && !data)) return ASTER_INVALID;
+    if (a->closed) return ASTER_CLOSED;
+    if (!a->app) return ASTER_INVALID;
+    char *norm = NULL;
+    AsterStatus st = normalize_host_path(relative_path, &norm);
+    if (st != ASTER_OK) return st;
+
+    AsterOverlayNode *node = (AsterOverlayNode *)calloc(1u, sizeof(*node));
+    if (!node) { free(norm); return ASTER_NOMEM; }
+    if (size > 0u) {
+        node->data = (unsigned char *)malloc(size + 1u);
+        if (!node->data) { free(norm); free(node); return ASTER_NOMEM; }
+        memcpy(node->data, data, size);
+        node->data[size] = 0;
+    } else {
+        node->data = (unsigned char *)calloc(1u, 1u);
+        if (!node->data) { free(norm); free(node); return ASTER_NOMEM; }
+    }
+    node->path = norm;
+    node->size = size;
+    node->deleted = false;
+    node->refcount = 1u;
+    pbt_sha256(size ? data : (const void *)"", size, node->sha256);
+
+    AsterApp *app = a->app;
+    AsterOverlayNode **pp = &app->overlays;
+    while (*pp) {
+        if (strcmp((*pp)->path, norm) == 0) {
+            AsterOverlayNode *old = *pp;
+            node->next = old->next;
+            *pp = node;
+            app->overlay_bytes = app->overlay_bytes - old->size + node->size;
+            overlay_node_release(old);
+            if (strcmp(norm, "app.pbt") == 0) {
+                aster_pbt_store_close(a);
+                a->pbt_probed = false;
+            }
+            return ASTER_OK;
+        }
+        pp = &(*pp)->next;
+    }
+    node->next = app->overlays;
+    app->overlays = node;
+    app->overlay_count += 1u;
+    app->overlay_bytes += node->size;
+    if (strcmp(norm, "app.pbt") == 0) {
+        aster_pbt_store_close(a);
+        a->pbt_probed = false;
+    }
+    return ASTER_OK;
+}
+
+AsterStatus aster_overlay_delete(Aster *a, const char *relative_path, bool tombstone)
+{
+    if (!a || !relative_path) return ASTER_INVALID;
+    if (a->closed) return ASTER_CLOSED;
+    if (!a->app) return ASTER_INVALID;
+    char *norm = NULL;
+    AsterStatus st = normalize_host_path(relative_path, &norm);
+    if (st != ASTER_OK) return st;
+
+    AsterApp *app = a->app;
+    bool is_pbt = (strcmp(norm, "app.pbt") == 0);
+    if (!tombstone) {
+        AsterOverlayNode **pp = &app->overlays;
+        while (*pp) {
+            if (strcmp((*pp)->path, norm) == 0) {
+                AsterOverlayNode *old = *pp;
+                *pp = old->next;
+                app->overlay_count -= 1u;
+                app->overlay_bytes -= old->size;
+                overlay_node_release(old);
+                free(norm);
+                if (is_pbt) {
+                    aster_pbt_store_close(a);
+                    a->pbt_probed = false;
+                }
+                return ASTER_OK;
+            }
+            pp = &(*pp)->next;
+        }
+        free(norm);
+        return ASTER_NOT_FOUND;
+    }
+
+    AsterOverlayNode *node = (AsterOverlayNode *)calloc(1u, sizeof(*node));
+    if (!node) { free(norm); return ASTER_NOMEM; }
+    node->path = norm;
+    node->size = 0u;
+    node->deleted = true;
+    node->refcount = 1u;
+
+    AsterOverlayNode **pp = &app->overlays;
+    while (*pp) {
+        if (strcmp((*pp)->path, norm) == 0) {
+            AsterOverlayNode *old = *pp;
+            node->next = old->next;
+            *pp = node;
+            app->overlay_bytes -= old->size;
+            overlay_node_release(old);
+            if (is_pbt) {
+                aster_pbt_store_close(a);
+                a->pbt_probed = false;
+            }
+            return ASTER_OK;
+        }
+        pp = &(*pp)->next;
+    }
+    node->next = app->overlays;
+    app->overlays = node;
+    app->overlay_count += 1u;
+    if (is_pbt) {
+        aster_pbt_store_close(a);
+        a->pbt_probed = false;
+    }
+    return ASTER_OK;
+}
+
+void aster_overlay_clear(Aster *a)
+{
+    if (!a || !a->app) return;
+    AsterApp *app = a->app;
+    bool had_pbt = false;
+    while (app->overlays) {
+        AsterOverlayNode *n = app->overlays;
+        app->overlays = n->next;
+        if (strcmp(n->path, "app.pbt") == 0) had_pbt = true;
+        overlay_node_release(n);
+    }
+    app->overlay_count = 0u;
+    app->overlay_bytes = 0u;
+    if (had_pbt) {
+        aster_pbt_store_close(a);
+        a->pbt_probed = false;
+    }
+}
+
+size_t aster_overlay_count(const Aster *a)
+{
+    return (a && a->app) ? a->app->overlay_count : 0u;
+}
+
+size_t aster_overlay_bytes(const Aster *a)
+{
+    return (a && a->app) ? a->app->overlay_bytes : 0u;
+}
+
+AsterStatus aster_overlay_list(const Aster *a, AsterOverlayVisitor visitor, void *context)
+{
+    if (!a || !visitor) return ASTER_INVALID;
+    if (!a->app) return ASTER_OK;
+    for (const AsterOverlayNode *n = a->app->overlays; n; n = n->next) {
+        AsterOverlayEntry entry;
+        entry.path = n->path;
+        entry.size = n->size;
+        entry.deleted = n->deleted;
+        memcpy(entry.sha256, n->sha256, sizeof(entry.sha256));
+        visitor(context, &entry);
+    }
+    return ASTER_OK;
+}
 
 const char *aster_mounted_path(Aster *a) { return a->app ? a->app->root : NULL; }
 
@@ -209,7 +455,18 @@ AsterStatus aster_resource_open(Aster *a, const char *path, AsterResource **out)
     memset(r, 0, sizeof(*r));
     r->owner = a;
     AsterApp *app = a->app;
-    if (app->archive) {
+    AsterOverlayNode *ov = overlay_find(app, name);
+    if (ov) {
+        if (ov->deleted) {
+            s = ASTER_NOT_FOUND;
+        } else {
+            ov->refcount += 1u;
+            r->overlay = ov;
+            r->size = (uint64_t)ov->size;
+            r->stored = true;
+            s = ASTER_OK;
+        }
+    } else if (app->archive) {
         mz_uint index;
         app->io_error = ASTER_OK;
         if (!mz_zip_reader_locate_file_v2(&app->zip, name, NULL, MZ_ZIP_FLAG_CASE_SENSITIVE, &index)) {
@@ -251,7 +508,9 @@ AsterStatus aster_resource_open(Aster *a, const char *path, AsterResource **out)
 uint64_t aster_resource_size(const AsterResource *r) { return r ? r->size : 0; }
 const void *aster_resource_map(const AsterResource *r)
 {
-    if (!r || !r->file || !r->owner || !r->owner->config.platform.file_map) return NULL;
+    if (!r) return NULL;
+    if (r->overlay) return r->overlay->data;
+    if (!r->file || !r->owner || !r->owner->config.platform.file_map) return NULL;
     return r->owner->config.platform.file_map(r->owner->config.platform.context, r->file);
 }
 AsterStatus aster_resource_read(AsterResource *r, void *buffer, size_t capacity, size_t *read)
@@ -262,6 +521,14 @@ AsterStatus aster_resource_read(AsterResource *r, void *buffer, size_t capacity,
     if (r->error != ASTER_OK) return r->error;
     if (!capacity) return ASTER_OK;
     size_t count = r->size - r->offset < capacity ? (size_t)(r->size - r->offset) : capacity;
+    if (r->overlay) {
+        if (count) {
+            memcpy(buffer, r->overlay->data + (size_t)r->offset, count);
+            *read = count;
+            r->offset += count;
+        }
+        return *read ? ASTER_OK : ASTER_EOF;
+    }
     if (r->iterator) {
         *read = mz_zip_reader_extract_iter_read(r->iterator, buffer, count);
         r->offset += *read;
@@ -298,6 +565,7 @@ void aster_resource_close(AsterResource *r)
     while (*p && *p != r) p = &(*p)->next;
     if (*p) *p = r->next;
     if (r->iterator) mz_zip_reader_extract_iter_free(r->iterator);
+    if (r->overlay) overlay_node_release(r->overlay);
     if (r->file) a->config.platform.file_close(a->config.platform.context, r->file);
     aster_free(a, r);
 }
@@ -373,6 +641,7 @@ void aster_app_shutdown(Aster *a)
 {
     AsterApp *app = a->app;
     if (!app) return;
+    aster_overlay_clear(a);
     if (app->zip.m_pState) mz_zip_reader_end(&app->zip);
     if (app->file) a->config.platform.file_close(a->config.platform.context, app->file);
     aster_free(a, app->root);
@@ -412,6 +681,7 @@ bool aster_pbt_map_local(Aster *a, const char *rel_path, PbtMappedFile *out)
     if (!a->config.platform.file_mmap_ro) return false;
     while (*rel_path == '/') ++rel_path;
     if (!*rel_path || strstr(rel_path, "..")) return false;
+    if (overlay_find(a->app, rel_path)) return false;
     size_t rlen = strlen(a->app->root), plen = strlen(rel_path);
     char stack_buf[512];
     char *full = (rlen + plen + 2 <= sizeof(stack_buf))
@@ -450,7 +720,8 @@ const PbtMappedFile *aster_pbt_bundle(Aster *a)
             if (!pbt_validate_bundle(mf.base, mf.size))
                 aster_pbt_unmap(a, &mf);
         }
-    } else if (a->app->archive) {
+    }
+    if (!mf.base && (a->app->archive || overlay_find(a->app, "app.pbt"))) {
         AsterResource *r = NULL;
         if (aster_resource_open(a, "app.pbt", &r) == ASTER_OK) {
             if (r->size > 0 && r->size <= (uint64_t)(16u * 1024u * 1024u)) {

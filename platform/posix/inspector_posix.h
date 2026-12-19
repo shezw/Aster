@@ -31,9 +31,13 @@ bool aster_inspector_posix_is_stdio(const AsterInspectorPosix *host);
  * Sets *quit = true when Runtime.quit was requested or stdio hit EOF. */
 AsterStatus aster_inspector_posix_poll(AsterInspectorPosix *host, int timeout_ms, bool *quit);
 
-/* Reusable POSIX directory enumerator for standalone local DevTools (no socket needed). */
+/* Reusable POSIX directory helpers for remote and standalone local DevTools. */
 AsterStatus aster_inspector_posix_list_files(void *ctx, const char *root_dir,
                                              AsterInspectorFileVisitor visitor, void *vctx);
+AsterStatus aster_inspector_posix_write_file(void *ctx, const char *root_dir,
+                                             const char *rel_path, const void *data, size_t size);
+AsterStatus aster_inspector_posix_delete_file(void *ctx, const char *root_dir,
+                                              const char *rel_path);
 
 #endif /* ASTER_INSPECTOR_ENABLE */
 

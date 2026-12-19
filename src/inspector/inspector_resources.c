@@ -135,14 +135,42 @@ static bool handle_network_get_policy(AsterInspector *ins, InsJsonWriter *w)
 }
 
 typedef struct {
+    const Aster *owner;
     InsJsonWriter *w;
     uint32_t count;
     uint32_t max_entries;
+    char **seen;
+    size_t seen_count;
+    size_t seen_cap;
 } FileListCtx;
 
-static void file_list_visitor(void *ctx, const char *rel_path, uint64_t size, bool is_dir)
+static void file_list_mark_seen(FileListCtx *fc, const char *rel_path)
 {
-    FileListCtx *fc = ctx;
+    if (fc->seen_count == fc->seen_cap) {
+        size_t ncap = fc->seen_cap ? fc->seen_cap * 2u : 64u;
+        char **ns = (char **)realloc(fc->seen, ncap * sizeof(*ns));
+        if (!ns) return;
+        fc->seen = ns;
+        fc->seen_cap = ncap;
+    }
+    size_t n = strlen(rel_path);
+    char *cp = (char *)malloc(n + 1u);
+    if (!cp) return;
+    memcpy(cp, rel_path, n + 1u);
+    fc->seen[fc->seen_count++] = cp;
+}
+
+static bool file_list_was_seen(const FileListCtx *fc, const char *rel_path)
+{
+    for (size_t i = 0u; i < fc->seen_count; ++i) {
+        if (strcmp(fc->seen[i], rel_path) == 0) return true;
+    }
+    return false;
+}
+
+static void file_list_emit(FileListCtx *fc, const char *rel_path, uint64_t size,
+                           bool is_dir, bool overlaid)
+{
     if (!rel_path || !rel_path[0] || fc->count >= fc->max_entries) return;
     bool is_text = false;
     const char *mime = is_dir ? "inode/directory" : infer_mime_from_path(rel_path, &is_text);
@@ -150,10 +178,37 @@ static void file_list_visitor(void *ctx, const char *rel_path, uint64_t size, bo
     ins_jw_key(fc->w, "path"); ins_jw_str(fc->w, rel_path);
     ins_jw_key(fc->w, "size"); ins_jw_u64(fc->w, size);
     ins_jw_key(fc->w, "isDir"); ins_jw_bool(fc->w, is_dir);
+    ins_jw_key(fc->w, "overlaid"); ins_jw_bool(fc->w, overlaid);
     ins_jw_key(fc->w, "kind"); ins_jw_str(fc->w, is_dir ? "dir" : aster_prof_infer_kind(rel_path, mime));
     ins_jw_key(fc->w, "mime"); ins_jw_str(fc->w, mime);
     ins_jw_obj_end(fc->w);
     ++fc->count;
+}
+
+static void file_list_visitor(void *ctx, const char *rel_path, uint64_t size, bool is_dir)
+{
+    FileListCtx *fc = ctx;
+    if (!rel_path || !rel_path[0] || fc->count >= fc->max_entries) return;
+    bool overlaid = false;
+    if (!is_dir && fc->owner) {
+        bool deleted = false;
+        uint64_t ov_size = 0u;
+        if (resource_overlay_lookup(fc->owner, rel_path, &deleted, &ov_size)) {
+            file_list_mark_seen(fc, rel_path);
+            if (deleted) return;
+            size = ov_size;
+            overlaid = true;
+        }
+    }
+    file_list_emit(fc, rel_path, size, is_dir, overlaid);
+}
+
+static void overlay_extra_visitor(void *ctx, const AsterOverlayEntry *entry)
+{
+    FileListCtx *fc = ctx;
+    if (!entry || entry->deleted || !entry->path) return;
+    if (file_list_was_seen(fc, entry->path)) return;
+    file_list_emit(fc, entry->path, (uint64_t)entry->size, false, true);
 }
 
 static void collect_dom_assets(AsterInspector *ins, AsterNode *node, InsJsonWriter *w, uint32_t *count)
@@ -246,7 +301,7 @@ static bool handle_resources_list(AsterInspector *ins, InsJsonWriter *w)
     ins_jw_key(w, "mountedPath"); ins_jw_str(w, mounted ? mounted : "");
     ins_jw_key(w, "isArchive"); ins_jw_bool(w, is_archive);
 
-    FileListCtx fc = { .w = w, .count = 0, .max_entries = 512u };
+    FileListCtx fc = { .owner = a, .w = w, .count = 0, .max_entries = 512u, .seen = NULL, .seen_count = 0u, .seen_cap = 0u };
     ins_jw_key(w, "files");
     ins_jw_arr_begin(w);
     if (a && mounted && mounted[0]) {
@@ -255,9 +310,13 @@ static bool handle_resources_list(AsterInspector *ins, InsJsonWriter *w)
         } else if (ins->transport.list_files) {
             (void)ins->transport.list_files(ins->transport.context, mounted, file_list_visitor, &fc);
         }
+        (void)aster_overlay_list(a, overlay_extra_visitor, &fc);
     }
     ins_jw_arr_end(w);
+    for (size_t i = 0u; i < fc.seen_count; ++i) free(fc.seen[i]);
+    free(fc.seen);
     ins_jw_key(w, "fileCount"); ins_jw_u64(w, fc.count);
+    ins_jw_key(w, "overlayCount"); ins_jw_u64(w, a ? aster_overlay_count(a) : 0u);
 
     uint32_t asset_count = 0;
     ins_jw_key(w, "assets");

@@ -21,7 +21,8 @@
 
 enum {
     INS_MAX_CLIENTS = 8,
-    INS_DEFAULT_MAX_MSG = 262144,
+    INS_MAX_HOT_UPLOADS = 4,
+    INS_DEFAULT_MAX_MSG = 2 * 1024 * 1024,
     INS_JSON_MAX_DEPTH = 16,
     INS_SUB_PROFILER_FRAME = 1u << 0,
     INS_SUB_CONSOLE        = 1u << 1,
@@ -29,7 +30,8 @@ enum {
     INS_SUB_MEMORY         = 1u << 3,
     INS_SUB_SCREENCAST     = 1u << 4,
     INS_SUB_NETWORK        = 1u << 5,
-    INS_SUB_OVERLAY        = 1u << 6
+    INS_SUB_OVERLAY        = 1u << 6,
+    INS_SUB_HOTRELOAD      = 1u << 7
 };
 
 /* Host-heap growable byte buffer (never charged to inspected Aster instance). */
@@ -123,6 +125,19 @@ typedef struct {
     uint64_t sc_last_sent_ns;
 } InsClient;
 
+typedef struct {
+    bool active;
+    uint32_t id;
+    char *path;
+    char sha256_hex[65];
+    bool has_sha256;
+    uint64_t expected_bytes;
+    bool has_expected_bytes;
+    uint8_t *data;
+    size_t len;
+    size_t cap;
+} InsHotUpload;
+
 struct AsterInspector {
     AsterView *view;
     Aster *prof_owner;
@@ -156,6 +171,8 @@ struct AsterInspector {
     uint32_t local_client_id;
     AsterInspectorLocalSend local_send;
     void *local_send_ctx;
+    uint32_t next_upload_id;
+    InsHotUpload uploads[INS_MAX_HOT_UPLOADS];
     InsJsonWriter out;
 };
 
@@ -189,6 +206,9 @@ bool ins_handle_application(AsterInspector *ins, const char *method, const InsJs
                             InsJsonWriter *w, int *err_code, const char **err_msg);
 bool ins_handle_overlay(AsterInspector *ins, const char *method, const InsJsonVal *params,
                         InsJsonWriter *w, int *err_code, const char **err_msg);
+bool ins_handle_hotreload(AsterInspector *ins, const char *method, const InsJsonVal *params,
+                          InsJsonWriter *w, int *err_code, const char **err_msg);
+void ins_hotreload_shutdown(AsterInspector *ins);
 void ins_write_net_record(InsJsonWriter *w, const AsterNetRecord *r);
 void ins_screencast_on_frame(AsterInspector *ins);
 

@@ -14,6 +14,8 @@ void aster_pbt_unmap(Aster *a, PbtMappedFile *f);
 /* Match a serialized, lowercase host (no port), including a final DNS root dot. */
 bool resource_loopback_host(const char *host,size_t length);
 bool resource_mounted_archive(const Aster *);
+bool resource_overlay_lookup(const Aster *a, const char *rel_path,
+                             bool *out_deleted, uint64_t *out_size);
 #if ASTER_INSPECTOR_ENABLE
 typedef void (*AsterArchiveEntryVisitor)(void *ctx, const char *rel_path, uint64_t size, bool is_dir);
 AsterStatus resource_list_archive(const Aster *, AsterArchiveEntryVisitor visitor, void *ctx);

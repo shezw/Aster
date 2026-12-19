@@ -27,7 +27,7 @@ extern const size_t aster_inspector_ui_html_len;
 
 enum {
     POSIX_MAX_CLIENTS = 8,
-    POSIX_MAX_RX = 300 * 1024,
+    POSIX_MAX_RX = 4 * 1024 * 1024,
     POSIX_MAX_TX = 8 * 1024 * 1024
 };
 
@@ -642,6 +642,114 @@ AsterStatus aster_inspector_posix_list_files(void *ctx, const char *root_dir,
     return ASTER_OK;
 }
 
+static bool posix_rel_path_safe(const char *rel_path)
+{
+    if (!rel_path || !rel_path[0] || rel_path[0] == '/') return false;
+    if (strchr(rel_path, '\\')) return false;
+    const char *p = rel_path;
+    while (*p) {
+        while (*p == '/') ++p;
+        if (!*p) break;
+        const char *seg = p;
+        while (*p && *p != '/') ++p;
+        size_t n = (size_t)(p - seg);
+        if (n == 2u && seg[0] == '.' && seg[1] == '.') return false;
+    }
+    return true;
+}
+
+static AsterStatus posix_ensure_parent_dirs(const char *full_path)
+{
+    size_t len = strlen(full_path);
+    char *buf = (char *)malloc(len + 1u);
+    if (!buf) return ASTER_NOMEM;
+    memcpy(buf, full_path, len + 1u);
+    for (size_t i = 1u; i < len; ++i) {
+        if (buf[i] == '/') {
+            buf[i] = '\0';
+            if (mkdir(buf, 0755) != 0 && errno != EEXIST) {
+                free(buf);
+                return ASTER_IO;
+            }
+            buf[i] = '/';
+        }
+    }
+    free(buf);
+    return ASTER_OK;
+}
+
+AsterStatus aster_inspector_posix_write_file(void *ctx, const char *root_dir,
+                                             const char *rel_path, const void *data, size_t size)
+{
+    (void)ctx;
+    if (!root_dir || !root_dir[0] || !posix_rel_path_safe(rel_path) || (size && !data)) {
+        return ASTER_INVALID;
+    }
+    size_t rlen = strlen(root_dir), plen = strlen(rel_path);
+    char *full = (char *)malloc(rlen + plen + 2u);
+    char *tmp = (char *)malloc(rlen + plen + 48u);
+    if (!full || !tmp) {
+        free(full);
+        free(tmp);
+        return ASTER_NOMEM;
+    }
+    snprintf(full, rlen + plen + 2u, "%s/%s", root_dir, rel_path);
+    snprintf(tmp, rlen + plen + 48u, "%s.aster_hot_%lu.tmp", full, (unsigned long)getpid());
+
+    AsterStatus st = posix_ensure_parent_dirs(full);
+    if (st != ASTER_OK) {
+        free(full);
+        free(tmp);
+        return st;
+    }
+    int fd = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd < 0) {
+        free(full);
+        free(tmp);
+        return ASTER_IO;
+    }
+    const uint8_t *p = (const uint8_t *)data;
+    size_t left = size;
+    while (left > 0u) {
+        ssize_t n = write(fd, p, left);
+        if (n < 0) {
+            if (errno == EINTR) continue;
+            close(fd);
+            (void)unlink(tmp);
+            free(full);
+            free(tmp);
+            return ASTER_IO;
+        }
+        p += (size_t)n;
+        left -= (size_t)n;
+    }
+    if (close(fd) != 0 || rename(tmp, full) != 0) {
+        (void)unlink(tmp);
+        free(full);
+        free(tmp);
+        return ASTER_IO;
+    }
+    free(full);
+    free(tmp);
+    return ASTER_OK;
+}
+
+AsterStatus aster_inspector_posix_delete_file(void *ctx, const char *root_dir,
+                                              const char *rel_path)
+{
+    (void)ctx;
+    if (!root_dir || !root_dir[0] || !posix_rel_path_safe(rel_path)) return ASTER_INVALID;
+    size_t rlen = strlen(root_dir), plen = strlen(rel_path);
+    char *full = (char *)malloc(rlen + plen + 2u);
+    if (!full) return ASTER_NOMEM;
+    snprintf(full, rlen + plen + 2u, "%s/%s", root_dir, rel_path);
+    int rc = unlink(full);
+    int err = errno;
+    free(full);
+    if (rc == 0) return ASTER_OK;
+    return err == ENOENT ? ASTER_NOT_FOUND : ASTER_IO;
+}
+
 AsterStatus aster_inspector_posix_open(const char *endpoint,
                                        const AsterInspectorConfig *base_config,
                                        AsterInspectorPosix **out)
@@ -697,6 +805,8 @@ AsterStatus aster_inspector_posix_open(const char *endpoint,
     cfg.transport.send_message = transport_send;
     cfg.transport.resize_target = transport_resize;
     cfg.transport.list_files = aster_inspector_posix_list_files;
+    cfg.transport.write_file = aster_inspector_posix_write_file;
+    cfg.transport.delete_file = aster_inspector_posix_delete_file;
 
     st = aster_inspector_create(&cfg, &h->core);
     if (st != ASTER_OK) {

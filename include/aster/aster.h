@@ -417,6 +417,28 @@ void aster_resource_close(AsterResource *resource);
 AsterStatus aster_resource_read_all(Aster *instance, const char *path,
                                     size_t limit, unsigned char **data,
                                     size_t *size);
+
+/* File-level hot-update overlay mounted above directory or .astp/.zip app
+ * storage. Overlay buffers live on the host heap so development hot-reload
+ * patches never perturb the inspected instance's memory budget. */
+typedef struct {
+    const char *path;
+    size_t size;
+    bool deleted;
+    uint8_t sha256[32];
+} AsterOverlayEntry;
+typedef void (*AsterOverlayVisitor)(void *context, const AsterOverlayEntry *entry);
+AsterStatus aster_overlay_put(Aster *instance, const char *relative_path,
+                              const void *data, size_t size);
+/* tombstone=false removes the overlay (reverts to base directory/.astp);
+ * tombstone=true hides the underlying file (returns ASTER_NOT_FOUND). */
+AsterStatus aster_overlay_delete(Aster *instance, const char *relative_path,
+                                 bool tombstone);
+void aster_overlay_clear(Aster *instance);
+size_t aster_overlay_count(const Aster *instance);
+size_t aster_overlay_bytes(const Aster *instance);
+AsterStatus aster_overlay_list(const Aster *instance,
+                               AsterOverlayVisitor visitor, void *context);
 bool aster_network_compiled(void);
 
 #ifdef __cplusplus

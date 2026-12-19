@@ -832,7 +832,8 @@ pre.json-view {
               <span id="fileActionStatus" class="mono" style="color:var(--green);font-size:10.5px"></span>
               <button id="btnFileViewMode" style="display:none" class="active">View</button>
               <button id="btnFileEditMode" style="display:none"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2.5l2.5 2.5L5.5 13H3v-2.5z"/></svg>Edit</button>
-              <button id="btnFileApplyLive" style="display:none" class="active">Apply Live</button>
+              <button id="btnFileApplyLive" style="display:none" class="active">Hot Reload</button>
+              <button id="btnFileRevert" style="display:none" title="Revert file-level overlay to baseline">Revert</button>
               <button id="btnFileImgZoom" style="display:none">Zoom: Fit</button>
               <button id="btnFileCopyPath" style="display:none"><svg class="ico-sm" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="5" y="5" width="8.5" height="8.5" rx="1"/><path d="M3 11V3h8"/></svg>Copy</button>
             </div>
@@ -1175,6 +1176,16 @@ pre.json-view {
       if ($('chkLayersAuto').checked && state.activeTab === 'layers') refreshLayers();
     } else if (method === 'Runtime.console') {
       appendConsole(params.level === 'error' ? 'err' : 'out', params.text);
+    } else if (method === 'HotReload.updated') {
+      const p = params || {};
+      appendConsole('out', `[hot-reload] ${p.op || 'put'} ${p.path || '(batch)'} -> ${p.action || 'ok'}`);
+      if (state.activeTab === 'sources') refreshSources();
+      if (p.action === 'css-hot-swap' || p.action === 'css-reverted') {
+        if (state.activeTab === 'elements') {
+          if (state.styleSubTab === 'sheets') refreshStyleSheets();
+          if (state.selectedNodeId) selectNode(state.selectedNodeId, true);
+        }
+      }
     } else if (method === 'Page.navigated') {
       const u = (params && params.url) || '';
       state.currentUrl = u;
@@ -2981,11 +2992,18 @@ pre.json-view {
     $('fileFindBar').classList.toggle('open', res.encoding === 'utf8' && !state.fileEditMode);
 
     const applyBtn = $('btnFileApplyLive');
-    if (res.encoding === 'utf8' && (isCss || isJs || isHtml)) {
+    const revertBtn = $('btnFileRevert');
+    const isLocalFile = !!(state.selectedSourceKey && state.selectedSourceKey.startsWith('local:'));
+    const curFileMeta = isLocalFile && state.filesData && state.filesData.files
+      ? state.filesData.files.find(f => f.path === res.path) : null;
+    if (res.encoding === 'utf8' && (isLocalFile || isCss || isJs || isHtml)) {
       applyBtn.style.display = '';
-      applyBtn.textContent = isCss ? 'Apply CSS' : (isJs ? 'Run JS' : 'Apply HTML');
+      applyBtn.textContent = isLocalFile ? (isCss ? 'Hot CSS (⌘S)' : 'Hot Reload (⌘S)') : (isCss ? 'Apply CSS' : (isJs ? 'Run JS' : 'Apply HTML'));
     } else {
       applyBtn.style.display = 'none';
+    }
+    if (revertBtn) {
+      revertBtn.style.display = (isLocalFile && curFileMeta && curFileMeta.overlaid) ? '' : 'none';
     }
 
     if (res.encoding === 'utf8') {
@@ -3002,7 +3020,7 @@ pre.json-view {
         ta.value = text;
         ta.oninput = () => { state.fileEditedText = ta.value; };
         ta.addEventListener('keydown', e => {
-          if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); applyCurrentFileLive(); }
+          if ((e.ctrlKey || e.metaKey) && (e.key === 'Enter' || e.key.toLowerCase() === 's')) { e.preventDefault(); applyCurrentFileLive(); }
         });
         body.appendChild(ta);
         try { ta.focus(); } catch {}
@@ -3045,8 +3063,21 @@ pre.json-view {
     if (!res || res.encoding !== 'utf8') return;
     const text = state.fileEditedText;
     const stEl = $('fileActionStatus');
+    const isLocalFile = !!(state.selectedSourceKey && state.selectedSourceKey.startsWith('local:'));
     try {
-      if (res.mime === 'text/css') {
+      if (isLocalFile && res.path) {
+        const hr = await rpc('HotReload.putFile', { path: res.path, text, apply: 'auto' });
+        res.text = text;
+        res.size = hr.size;
+        await refreshSources();
+        if (hr.action === 'css-hot-swap') {
+          await Promise.all([refreshStyleSheets(), state.selectedNodeId ? selectNode(state.selectedNodeId, true) : Promise.resolve()]);
+          stEl.textContent = `CSS hot-swapped (${hr.matchedSheets} sheet${hr.matchedSheets === 1 ? '' : 's'})`;
+        } else {
+          stEl.textContent = hr.reloaded ? 'Hot-reloaded file' : `Staged (${hr.action})`;
+        }
+        renderCurrentFileBody();
+      } else if (res.mime === 'text/css') {
         await refreshStyleSheets();
         const match = res.sheetNodeId
           ? { nodeId: res.sheetNodeId }
@@ -3073,7 +3104,22 @@ pre.json-view {
       setTimeout(() => { if (stEl.textContent) stEl.textContent = ''; }, 3000);
     } catch (e) {
       stEl.textContent = '';
-      appendConsole('err', 'Apply failed: ' + e.message);
+      appendConsole('err', 'Hot reload failed: ' + e.message);
+    }
+  }
+
+  async function revertCurrentFileOverlay() {
+    const res = state.lastFileRes;
+    if (!res || !res.path) return;
+    const stEl = $('fileActionStatus');
+    try {
+      const r = await rpc('HotReload.deleteFile', { path: res.path, tombstone: false, apply: 'auto' });
+      await refreshSources();
+      await openFilePreview(res.path);
+      stEl.textContent = `Reverted (${r.action})`;
+      setTimeout(() => { if (stEl.textContent) stEl.textContent = ''; }, 3000);
+    } catch (e) {
+      appendConsole('err', 'Revert failed: ' + e.message);
     }
   }
 
@@ -3108,6 +3154,7 @@ pre.json-view {
   $('btnFileViewMode').onclick = () => { state.fileEditMode = false; renderCurrentFileBody(); };
   $('btnFileEditMode').onclick = () => { state.fileEditMode = true; renderCurrentFileBody(); };
   $('btnFileApplyLive').onclick = applyCurrentFileLive;
+  if ($('btnFileRevert')) $('btnFileRevert').onclick = revertCurrentFileOverlay;
   $('btnFileImgZoom').onclick = () => { state.fileImgZoom = (state.fileImgZoom + 1) % 3; renderCurrentFileBody(); };
   $('fileFindInput').oninput = () => { if (state.lastFileRes && !state.fileEditMode) renderFileCodeView(state.fileEditedText); };
   $('btnFileCopyPath').onclick = () => {

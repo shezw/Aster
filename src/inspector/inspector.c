@@ -128,6 +128,7 @@ void aster_inspector_destroy(AsterInspector *ins)
 {
     if (!ins) return;
     ins_prof_detach(ins);
+    ins_hotreload_shutdown(ins);
     if (ins->prof.track_hotpath && ins->script) {
         aster_script_hotpath_enable(ins->script, false);
     }
@@ -428,7 +429,8 @@ static uint32_t parse_sub_mask(const InsJsonVal *arr)
         else if (sl == 15 && memcmp(s, "Memory.pressure", 15) == 0) mask |= INS_SUB_MEMORY;
         else if (sl == 7 && memcmp(s, "Network", 7) == 0) mask |= INS_SUB_NETWORK;
         else if (sl == 7 && memcmp(s, "Overlay", 7) == 0) mask |= INS_SUB_OVERLAY;
-        else if (sl == 3 && memcmp(s, "all", 3) == 0) mask |= (INS_SUB_PROFILER_FRAME | INS_SUB_CONSOLE | INS_SUB_PAGE | INS_SUB_MEMORY | INS_SUB_NETWORK | INS_SUB_OVERLAY);
+        else if (sl == 9 && memcmp(s, "HotReload", 9) == 0) mask |= INS_SUB_HOTRELOAD;
+        else if (sl == 3 && memcmp(s, "all", 3) == 0) mask |= (INS_SUB_PROFILER_FRAME | INS_SUB_CONSOLE | INS_SUB_PAGE | INS_SUB_MEMORY | INS_SUB_NETWORK | INS_SUB_OVERLAY | INS_SUB_HOTRELOAD);
     }
     return mask;
 }
@@ -482,6 +484,7 @@ static void write_hello(AsterInspector *ins, InsJsonWriter *w)
     ins_jw_str(w, "Resources");
     ins_jw_str(w, "Application");
     ins_jw_str(w, "Overlay");
+    ins_jw_str(w, "HotReload");
     ins_jw_arr_end(w);
     ins_jw_obj_end(w);
 }
@@ -668,7 +671,8 @@ AsterStatus aster_inspector_on_message(AsterInspector *ins, uint32_t client_id,
             ins_handle_page_runtime(ins, client_id, method, params, &result_w, &err_code, &err_msg) ||
             ins_handle_resources_network(ins, method, params, &result_w, &err_code, &err_msg) ||
             ins_handle_application(ins, method, params, &result_w, &err_code, &err_msg) ||
-            ins_handle_overlay(ins, method, params, &result_w, &err_code, &err_msg);
+            ins_handle_overlay(ins, method, params, &result_w, &err_code, &err_msg) ||
+            ins_handle_hotreload(ins, method, params, &result_w, &err_code, &err_msg);
         if (!handled) {
             err_code = -32601;
             err_msg = "method not found";

@@ -1020,7 +1020,9 @@ int main(int argc,char **argv)
             .transport={
                 .context=&inspector_resize_ctx,
                 .resize_target=inspector_resize_target,
-                .list_files=aster_inspector_posix_list_files
+                .list_files=aster_inspector_posix_list_files,
+                .write_file=aster_inspector_posix_write_file,
+                .delete_file=aster_inspector_posix_delete_file
             },
             .start_paused=inspector_pause
         };
@@ -1146,7 +1148,9 @@ int main(int argc,char **argv)
                             .transport={
                                 .context=&inspector_resize_ctx,
                                 .resize_target=inspector_resize_target,
-                                .list_files=aster_inspector_posix_list_files
+                                .list_files=aster_inspector_posix_list_files,
+                                .write_file=aster_inspector_posix_write_file,
+                                .delete_file=aster_inspector_posix_delete_file
                             }
                         };
                         if (aster_inspector_create(&icfg,&local_ins)==ASTER_OK) {

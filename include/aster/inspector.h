@@ -31,6 +31,11 @@ typedef struct {
     /* Optional: list files inside a mounted directory (for directory-backed apps). */
     AsterStatus (*list_files)(void *context, const char *root_dir,
                               AsterInspectorFileVisitor visitor, void *visitor_ctx);
+    /* Optional: persist file-level hot-reload updates into a mounted directory. */
+    AsterStatus (*write_file)(void *context, const char *root_dir,
+                              const char *rel_path, const void *data, size_t size);
+    AsterStatus (*delete_file)(void *context, const char *root_dir,
+                               const char *rel_path);
 } AsterInspectorTransport;
 
 typedef struct {
