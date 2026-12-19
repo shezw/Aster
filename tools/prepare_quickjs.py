@@ -2976,6 +2976,50 @@ for lbefore, lafter in [
      "    b->arguments_allowed = fd->arguments_allowed;\n    b->aster_muted = fd->aster_muted;\n    b->defined_arg_count = fd->defined_arg_count;"),
     ("    fd->js_mode = b_lazy->js_mode;\n    fd->has_prototype = b_lazy->has_prototype;",
      "    fd->js_mode = b_lazy->js_mode;\n    fd->aster_muted = b_lazy->aster_muted;\n    fd->has_prototype = b_lazy->has_prototype;"),
+    ("""        if (cur->is_eval || cur->is_materializing) {
+            for (int i = 0; i < cur->closure_var_count; ++i) {
+                JSClosureVar *cv = &cur->closure_var[i];
+                if (cv->closure_type == JS_CLOSURE_GLOBAL ||
+                    cv->closure_type == JS_CLOSURE_GLOBAL_DECL ||
+                    cv->closure_type == JS_CLOSURE_GLOBAL_REF)
+                    continue;
+                QJS_CHECK_AND_CAPTURE_NAME(cv->var_name, {
+                    if (get_closure_var(ctx, fd, cur, JS_CLOSURE_REF, i,
+                                        cv->var_name, cv->is_const, cv->is_lexical, cv->var_kind) < 0)
+                        goto fail;
+                });
+            }
+            break;
+        }""",
+     """        if (cur->is_eval || cur->is_materializing) {
+            for (int i = 0; i < cur->closure_var_count; ++i) {
+                JSClosureVar *cv = &cur->closure_var[i];
+                if (cv->closure_type == JS_CLOSURE_GLOBAL ||
+                    cv->closure_type == JS_CLOSURE_GLOBAL_DECL ||
+                    cv->closure_type == JS_CLOSURE_GLOBAL_REF)
+                    continue;
+                if ((need_this && cv->var_name == JS_ATOM_this) ||
+                    (need_nt && cv->var_name == JS_ATOM_new_target) ||
+                    (need_sup && (cv->var_name == JS_ATOM_home_object ||
+                                  cv->var_name == JS_ATOM_this_active_func)) ||
+                    (need_args && cv->var_name == JS_ATOM_arguments)) {
+                    if (get_closure_var(ctx, fd, cur, JS_CLOSURE_REF, i,
+                                        cv->var_name, cv->is_const, cv->is_lexical, cv->var_kind) < 0)
+                        goto fail;
+                    if (cv->var_name == JS_ATOM_this) need_this = FALSE;
+                    else if (cv->var_name == JS_ATOM_new_target) need_nt = FALSE;
+                    else if (cv->var_name == JS_ATOM_home_object) need_sup = FALSE;
+                    else if (cv->var_name == JS_ATOM_arguments) need_args = FALSE;
+                    continue;
+                }
+                QJS_CHECK_AND_CAPTURE_NAME(cv->var_name, {
+                    if (get_closure_var(ctx, fd, cur, JS_CLOSURE_REF, i,
+                                        cv->var_name, cv->is_const, cv->is_lexical, cv->var_kind) < 0)
+                        goto fail;
+                });
+            }
+            break;
+        }"""),
 ]:
     if lazy_text.count(lbefore) != 1:
         raise RuntimeError("quickjs-lazy.h patch precondition changed: " + lbefore[:100])
