@@ -87,7 +87,8 @@ static void px_rgb(const uint32_t *buf, uint32_t x, uint32_t y, int *r, int *g, 
 
 /* Mock acc2d driver to prove frosted glass dispatches HW blur, color_matrix, and mask_blit. */
 typedef struct {
-    unsigned fills, blits, blurs, color_matrices, mask_blits, persp_blits;
+    unsigned fills, blits, mask_fills, blurs, color_matrices, mask_blits, persp_blits;
+    unsigned allocs, alloc_a8, alloc_argb, frees;
 } MockAcc2D;
 
 static AsterStatus mock_query_caps(void *ctx, Aster2DCaps *out)
@@ -101,6 +102,7 @@ static AsterStatus mock_query_caps(void *ctx, Aster2DCaps *out)
     out->op_caps = ASTER_2D_CAP_SOLID_FILL | ASTER_2D_CAP_COPY_BLIT |
                    ASTER_2D_CAP_BLEND_PREMUL_SRCOVER | ASTER_2D_CAP_MULTI_ALPHA |
                    ASTER_2D_CAP_SCALE_BILINEAR | ASTER_2D_CAP_SCALE_NEAREST |
+                   ASTER_2D_CAP_MASK_A8_FILL |
                    ASTER_2D_CAP_GAUSSIAN_BLUR | ASTER_2D_CAP_BLEND_MODES_EXT |
                    ASTER_2D_CAP_COLOR_MATRIX | ASTER_2D_CAP_MASK_BLIT |
                    ASTER_2D_CAP_PERSPECTIVE;
@@ -110,11 +112,17 @@ static AsterStatus mock_query_caps(void *ctx, Aster2DCaps *out)
 }
 static AsterStatus mock_alloc(void *ctx, uint32_t w, uint32_t h, Aster2DPixelFormat fmt, uint32_t usage, Aster2DSurface *out)
 {
-    (void)ctx; (void)usage;
+    MockAcc2D *m = (MockAcc2D *)ctx;
+    (void)usage;
     uint32_t bpp = (fmt == ASTER_2D_FMT_A8) ? 1u : 4u;
     uint32_t stride = ((w * bpp) + 63u) & ~63u;
     void *mem = calloc(h, stride);
     if (!mem) return ASTER_NOMEM;
+    if (m) {
+        m->allocs++;
+        if (fmt == ASTER_2D_FMT_A8) m->alloc_a8++;
+        else m->alloc_argb++;
+    }
     *out = (Aster2DSurface){
         .width = w, .height = h, .stride_bytes = stride, .format = fmt,
         .vaddr = mem, .size_bytes = (size_t)stride * h,
@@ -122,7 +130,13 @@ static AsterStatus mock_alloc(void *ctx, uint32_t w, uint32_t h, Aster2DPixelFor
     };
     return ASTER_OK;
 }
-static void mock_free(void *ctx, Aster2DSurface *s) { (void)ctx; free(s->vaddr); s->vaddr = NULL; }
+static void mock_free(void *ctx, Aster2DSurface *s)
+{
+    MockAcc2D *m = (MockAcc2D *)ctx;
+    if (m && s && s->vaddr) m->frees++;
+    free(s->vaddr);
+    s->vaddr = NULL;
+}
 static AsterStatus mock_sync(void *ctx, Aster2DSurface *s, const AsterPixelRect *r) { (void)ctx; (void)s; (void)r; return ASTER_OK; }
 static AsterStatus mock_fill(void *ctx, const Aster2DFillOp *op)
 {
@@ -148,6 +162,12 @@ static AsterStatus mock_blit(void *ctx, const Aster2DBlitOp *op)
             dr[op->dst_rect.x + x] = sr[sx];
         }
     }
+    return ASTER_OK;
+}
+static AsterStatus mock_mask_fill(void *ctx, const Aster2DMaskFillOp *op)
+{
+    ((MockAcc2D *)ctx)->mask_fills++;
+    if (!op || !op->mask || !op->mask->vaddr || !op->dst || !op->dst->vaddr) return ASTER_INVALID;
     return ASTER_OK;
 }
 static AsterStatus mock_blur(void *ctx, const Aster2DBlurOp *op)
@@ -253,6 +273,7 @@ static void test_frosted_glass_cpu_and_hw(const char *assets)
         .sync_for_hw = mock_sync,
         .fill_rect = mock_fill,
         .blit = mock_blit,
+        .mask_fill = mock_mask_fill,
         .blur = mock_blur,
         .mask_blit = mock_mask_blit,
         .color_matrix = mock_color_matrix,
@@ -679,6 +700,133 @@ static void test_multirect_damage_and_async_batching(const char *fixture_root)
     puts("  [PASS] multi-rect damage (disjoint far-apart rects) + single async command-list batching");
 }
 
+/* Regression test: shared presentation domain + acc2d pooled surfaces (A8 mask staging / group / recycle)
+ * allocated while rendering a child Aster instance must be owned by the shared domain's parent Aster*,
+ * NOT the short-lived child Aster*. Destroying the child must leave zero leaked child blocks and zero
+ * dangling pointers when subsequent children or the parent render and when the accelerator detaches. */
+static void render_shared_child_glass(const char *assets,
+                                      AsterView *parent_view,
+                                      MockAcc2D *mock,
+                                      const char *html)
+{
+    TestMemory mem = {0};
+    Aster *owner = test_instance(&mem);
+    OK(aster_mount(owner, assets));
+    OK(aster_view_share_presentation(owner, parent_view));
+    AsterDocument *doc = NULL;
+    OK(aster_document_create(owner, &doc));
+    AsterViewFont font = { .path = "NotoSans-Regular.ttf", .family = "Test" };
+    AsterViewConfig vc;
+    aster_view_config_init(&vc);
+    vc.width = W; vc.height = H; vc.backend = ASTER_CAIRO;
+    vc.fonts = &font; vc.font_count = 1;
+    AsterView *view = NULL;
+    OK(aster_view_create(doc, &vc, &view));
+    AsterHTMLParser *p = NULL;
+    OK(aster_html_parser_create(doc, NULL, NULL, &p));
+    OK(aster_html_parser_feed(p, html, strlen(html), true));
+    OK(aster_html_parser_destroy(p));
+    OK(aster_pump(owner, 64, NULL));
+
+    Aster2DSurface tgt = {0};
+    OK(mock_alloc(mock, W, H, ASTER_2D_FMT_ARGB8888_PREMUL, ASTER_2D_USAGE_TARGET, &tgt));
+    OK(aster_view_set_target_surface(view, &tgt));
+    OK(aster_view_render(view, (AsterDrawTarget){ (uint32_t *)tgt.vaddr, W, H, tgt.stride_bytes >> 2 }));
+    OK(aster_view_set_target_surface(view, NULL));
+    mock_free(mock, &tgt);
+
+    OK(aster_view_destroy(view));
+    OK(aster_document_destroy(doc));
+    OK(aster_destroy(owner));
+    CHECK(mem.blocks == 0 && mem.bytes == 0);
+}
+
+static void test_shared_presentation_acc2d_child_teardown(const char *assets)
+{
+    const char *parent_html =
+        "<!doctype html><style>body{margin:0;background:#10141c}</style><div>chrome</div>";
+    const char *glass_html =
+        "<!doctype html><style>"
+        "body{margin:0;background:#ffffff}"
+        "#bg{position:absolute;left:0;top:0;width:320px;height:240px;background:#336699}"
+        "#card{position:absolute;left:40px;top:20px;width:200px;height:120px;border-radius:18px;"
+        "backdrop-filter:blur(6px) saturate(1.2);background:rgba(255,255,255,0.2)}"
+        "#pill{position:absolute;left:20px;top:160px;width:260px;height:56px;border-radius:28px;"
+        "background:#22aa66}"
+        "</style><div id=bg></div><div id=card></div><div id=pill></div>";
+
+    TestMemory parent_mem = {0};
+    Aster *parent_owner = test_instance(&parent_mem);
+    OK(aster_mount(parent_owner, assets));
+    AsterDocument *parent_doc = NULL;
+    OK(aster_document_create(parent_owner, &parent_doc));
+    AsterViewFont font = { .path = "NotoSans-Regular.ttf", .family = "Test" };
+    AsterViewConfig vc;
+    aster_view_config_init(&vc);
+    vc.width = W; vc.height = H; vc.backend = ASTER_CAIRO;
+    vc.fonts = &font; vc.font_count = 1;
+    AsterView *parent_view = NULL;
+    OK(aster_view_create(parent_doc, &vc, &parent_view));
+    AsterHTMLParser *p = NULL;
+    OK(aster_html_parser_create(parent_doc, NULL, NULL, &p));
+    OK(aster_html_parser_feed(p, parent_html, strlen(parent_html), true));
+    OK(aster_html_parser_destroy(p));
+    OK(aster_pump(parent_owner, 64, NULL));
+
+    MockAcc2D mock = {0};
+    Aster2DAccelerator acc = {
+        .abi_version = ASTER_ACC2D_ABI_VERSION,
+        .struct_size = sizeof(acc),
+        .context = &mock,
+        .query_caps = mock_query_caps,
+        .alloc_surface = mock_alloc,
+        .free_surface = mock_free,
+        .sync_for_cpu = mock_sync,
+        .sync_for_hw = mock_sync,
+        .fill_rect = mock_fill,
+        .blit = mock_blit,
+        .mask_fill = mock_mask_fill,
+        .blur = mock_blur,
+        .mask_blit = mock_mask_blit,
+        .color_matrix = mock_color_matrix,
+        .persp_blit = mock_persp_blit,
+    };
+    OK(aster_view_set_accelerator(parent_view, &acc));
+
+    /* 1. Render parent first (simple solid background; does NOT allocate A8 mask pool yet). */
+    Aster2DSurface parent_tgt = {0};
+    OK(mock_alloc(&mock, W, H, ASTER_2D_FMT_ARGB8888_PREMUL, ASTER_2D_USAGE_TARGET, &parent_tgt));
+    OK(aster_view_set_target_surface(parent_view, &parent_tgt));
+    OK(aster_view_render(parent_view, (AsterDrawTarget){ (uint32_t *)parent_tgt.vaddr, W, H, parent_tgt.stride_bytes >> 2 }));
+    CHECK(mock.alloc_a8 == 0);
+
+    /* 2. Child 1 shares presentation, allocates shared A8 staging & group pools, then is destroyed. */
+    render_shared_child_glass(assets, parent_view, &mock, glass_html);
+    CHECK(mock.alloc_a8 > 0);
+    CHECK(mock.mask_fills > 0);
+    CHECK(mock.mask_blits > 0);
+    CHECK(mock.blurs > 0);
+
+    /* 3. Child 2 shares presentation after Child 1's heap is gone -> reuses cached domain pools safely. */
+    unsigned a8_before_child2 = mock.alloc_a8;
+    render_shared_child_glass(assets, parent_view, &mock, glass_html);
+    CHECK(mock.mask_fills >= 2);
+    CHECK(mock.alloc_a8 <= a8_before_child2 + 1u); /* pooled A8 staging reused (only transient mask_blit allocates) */
+
+    /* 4. Parent continues rendering and then detaches accelerator (runs aster_acc2d_trim_pools). */
+    OK(aster_view_render(parent_view, (AsterDrawTarget){ (uint32_t *)parent_tgt.vaddr, W, H, parent_tgt.stride_bytes >> 2 }));
+    OK(aster_view_set_target_surface(parent_view, NULL));
+    OK(aster_view_set_accelerator(parent_view, NULL));
+    mock_free(&mock, &parent_tgt);
+    CHECK(mock.allocs > 0 && mock.allocs == mock.frees);
+
+    OK(aster_view_destroy(parent_view));
+    OK(aster_document_destroy(parent_doc));
+    OK(aster_destroy(parent_owner));
+    CHECK(parent_mem.blocks == 0 && parent_mem.bytes == 0);
+    puts("  [PASS] shared presentation acc2d pool ownership across child teardown");
+}
+
 int main(int argc, char **argv)
 {
     CHECK(argc >= 2);
@@ -686,6 +834,7 @@ int main(int argc, char **argv)
     test_scroll_physics_snap_and_trailing(argv[1]);
     test_easing_spring_blend_persp_scrollfx_and_hero(argv[1]);
     test_multirect_damage_and_async_batching(argv[1]);
+    test_shared_presentation_acc2d_child_teardown(argv[1]);
     puts("PASS: all visual & motion effects verified");
     return 0;
 }
