@@ -204,7 +204,7 @@ static AsterStatus rotate_args(Aster *owner,const CssSyntax *s,CssRange r,const 
     }
     if(count==4){
         unsigned num_base=0;
-        Argument ang={0},vec[3]={{0}};
+        Argument ang={0},vec[3]={0};
         if(argument(owner,s,parts[3],CSS_ANGLE_VALUE,false,false,ctx,&ang)!=ASTER_OK){
             num_base=1;
             AsterStatus st=argument(owner,s,parts[0],CSS_ANGLE_VALUE,false,false,ctx,&ang);
