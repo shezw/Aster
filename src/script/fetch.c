@@ -305,14 +305,15 @@ static void preflight_headers(Aster *a,const AsterHttpResult *res,void *context)
 {
     ScriptFetch *r=context;
     PendingFetch *p=r->pending;
+    Aster *owner=r->network->script->owner;
     CorsRequest cors=cors_request(r);
-    bool allowed=cors_accept_preflight(a,&r->network->cors_grants,&cors,res);
+    bool allowed=cors_accept_preflight(owner,&r->network->cors_grants,&cors,res);
     /* The OPTIONS body is not exposed or needed. Forget its transport before
      * submitting the actual request; other queued resources retain FIFO order. */
     net_http_forget(a,r->http_id);r->http_id=0;
     if(!allowed){finished(r,ASTER_DENIED,NULL,0);return;}
     p->preflight=false;
-    AsterStatus st=web_http_submit(a,&r->wait,p->deadline,r,admit_fetch,reject_waiter);
+    AsterStatus st=web_http_submit(owner,&r->wait,p->deadline,r,admit_fetch,reject_waiter);
     if(st!=ASTER_OK)finished(r,st,NULL,0);
 }
 static AsterStatus admit_fetch(void *context)
