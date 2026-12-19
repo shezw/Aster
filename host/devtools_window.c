@@ -176,7 +176,11 @@ AsterStatus host_devtools_open(HostDevToolsWindow **out, AsterSDL *app_sdl,
         AsterScriptConfig jcfg = {
             .context = dev,
             .log = devtools_log,
+#if defined(ASTER_DESKTOP_ENABLE) && ASTER_DESKTOP_ENABLE && !(defined(MCU_OPTIMIZE) && MCU_OPTIMIZE)
+            .stack_limit = 0, /* Use desktop runtime budget (8 MiB target, safely clamped). */
+#else
             .stack_limit = 2u * 1024u * 1024u,
+#endif
             .execution_limit_ns = UINT64_C(5000000000)
         };
         st = aster_script_create(dev->document, &jcfg, &dev->script);

@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-16
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "script_internal.h"
+#include "script_stack_budget.h"
 #include "qjs_modules.h"
 #include "pbt_natv.h"
 #include "../resource/resource_internal.h"
@@ -206,6 +207,54 @@ static AsterStatus checkpoint(void *opaque)
     if (!s->checkpoint_pending) script_network_checkpoint(s);
     return script_checkpoint_turn(s);
 }
+
+#if defined(ASTER_SCRIPT_NATIVE_STACK)
+size_t aster_script_native_stack_available(void);
+#endif
+
+static bool script_is_desktop_tier(const Aster *a)
+{
+#if ASTER_DESKTOP_ENABLE && !MCU_OPTIMIZE
+    return aster_budget_tier(a) == ASTER_BUDGET_TIER_DESKTOP;
+#else
+    (void)a;
+    return false;
+#endif
+}
+
+static size_t script_resolve_gc_threshold(const Aster *a)
+{
+    size_t limit = a->config.memory_limit;
+    if (script_is_desktop_tier(a)) {
+        if (limit == SIZE_MAX) return SCRIPT_DESKTOP_GC_THRESHOLD;
+        size_t usable = limit > a->config.reserved_bytes ? (limit - a->config.reserved_bytes) : 0;
+        size_t gc_threshold = usable / 4u;
+        if (gc_threshold < SCRIPT_DEFAULT_GC_THRESHOLD_MIN) gc_threshold = SCRIPT_DEFAULT_GC_THRESHOLD_MIN;
+        if (gc_threshold > SCRIPT_DESKTOP_GC_THRESHOLD) gc_threshold = SCRIPT_DESKTOP_GC_THRESHOLD;
+        return gc_threshold;
+    }
+    size_t gc_threshold = SCRIPT_DEFAULT_GC_THRESHOLD_MAX;
+    if (limit != SIZE_MAX) {
+        gc_threshold = limit / 32u;
+        if (gc_threshold < SCRIPT_DEFAULT_GC_THRESHOLD_MIN) gc_threshold = SCRIPT_DEFAULT_GC_THRESHOLD_MIN;
+        if (gc_threshold > SCRIPT_DEFAULT_GC_THRESHOLD_MAX) gc_threshold = SCRIPT_DEFAULT_GC_THRESHOLD_MAX;
+    }
+    return gc_threshold;
+}
+
+AsterScriptLimits aster_script_limits(const AsterScript *s)
+{
+    if (!s) return (AsterScriptLimits){0};
+#if ASTER_DESKTOP_ENABLE && !MCU_OPTIMIZE
+    return s->limits;
+#else
+    return (AsterScriptLimits){
+        .stack_limit = s->config.stack_limit ? s->config.stack_limit : SCRIPT_DEFAULT_STACK_LIMIT,
+        .gc_threshold = script_resolve_gc_threshold(s->owner)
+    };
+#endif
+}
+
 AsterStatus aster_script_create(AsterDocument *d,const AsterScriptConfig *config,AsterScript **out)
 {
     if (!d || !out) return ASTER_INVALID;
@@ -227,14 +276,17 @@ AsterStatus aster_script_create(AsterDocument *d,const AsterScriptConfig *config
     if(a->config.platform.wall_time_ms)s->wall_time_origin_ms=a->config.platform.wall_time_ms(a->config.platform.context);
     s->runtime=JS_NewRuntime2(&memory,a); if (!s->runtime) goto fail;
     JS_SetRuntimeOpaque(s->runtime,s);
-    JS_SetMaxStackSize(s->runtime,s->config.stack_limit ? s->config.stack_limit : 256*1024);
-    size_t gc_threshold=2u*1024u*1024u;
-    if(a->config.memory_limit!=SIZE_MAX){
-        gc_threshold=a->config.memory_limit/32u;
-        if(gc_threshold<128u*1024u)gc_threshold=128u*1024u;
-        if(gc_threshold>2u*1024u*1024u)gc_threshold=2u*1024u*1024u;
-    }
-    JS_SetGCThreshold(s->runtime,gc_threshold);
+#if ASTER_DESKTOP_ENABLE && !MCU_OPTIMIZE
+    size_t available = 0;
+#if defined(ASTER_SCRIPT_NATIVE_STACK)
+    if (script_is_desktop_tier(a)) available = aster_script_native_stack_available();
+#endif
+    s->limits = script_stack_budget(script_is_desktop_tier(a), s->config.stack_limit, available);
+    s->limits.gc_threshold = script_resolve_gc_threshold(a);
+#endif
+    AsterScriptLimits limits = aster_script_limits(s);
+    JS_SetMaxStackSize(s->runtime,limits.stack_limit);
+    JS_SetGCThreshold(s->runtime,limits.gc_threshold);
     JS_SetInterruptHandler(s->runtime,interrupt,s);
     script_enter(s); s->context=JS_NewContext(s->runtime); script_leave(s);
     if (!s->context) goto fail;

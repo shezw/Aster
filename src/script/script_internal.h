@@ -153,6 +153,9 @@ struct AsterScript {
     uint32_t next_timer, timer_nesting;
     size_t gc_nodes;
     size_t qjs_alloc_since_gc;
+#if ASTER_DESKTOP_ENABLE && !MCU_OPTIMIZE
+    AsterScriptLimits limits;
+#endif
     uint64_t collected_revision;
     unsigned executing;
     AsterStatus native_event_status;

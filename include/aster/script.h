@@ -31,7 +31,7 @@ typedef AsterScriptBytecode (*AsterClassicLookup)(void *context, const char *nam
 typedef struct {
     AsterScriptLog log;
     void *context;
-    size_t stack_limit; /* Zero selects 256 KiB; included in host stack reservation. */
+    size_t stack_limit; /* Zero selects 256 KiB (or up to 8 MiB on Desktop tier when native stack headroom is verified); safely clamped to measured thread stack. */
     uint64_t execution_limit_ns; /* Zero selects a one-second uninterrupted turn. */
     AsterClassicLookup lookup_classic;
     /* Optional durable profile; NULL selects private instance-owned storage.
@@ -60,6 +60,15 @@ AsterStatus aster_script_dispatch_event(AsterScript *, AsterNode *target, const 
                                         bool bubbles, bool cancelable, bool *cancelled);
 void aster_script_collect(AsterScript *);
 AsterStatus aster_script_destroy(AsterScript *); /* BUSY inside a running script. */
+
+typedef struct {
+    size_t stack_limit;            /* Effective QuickJS stack guard in bytes. */
+    size_t gc_threshold;           /* Initial QuickJS GC trigger threshold in bytes (not a heap cap). */
+    size_t native_stack_available; /* Measured remaining native thread stack at creation, or 0 if unknown. */
+    bool stack_clamped;            /* True when target/requested stack was safely clamped or fell back. */
+} AsterScriptLimits;
+
+AsterScriptLimits aster_script_limits(const AsterScript *);
 
 typedef struct {
     uint64_t create_el_cnt, create_el_ns;

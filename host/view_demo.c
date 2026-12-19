@@ -922,7 +922,9 @@ int main(int argc,char **argv)
     AsterScriptConfig js={.context=&log_ctx,.log=log_message};
     if(memory_limit==SIZE_MAX){
         /* Finite desktop turns can include a complete framework hydration checkpoint. */
+#if !(defined(ASTER_DESKTOP_ENABLE) && ASTER_DESKTOP_ENABLE && !(defined(MCU_OPTIMIZE) && MCU_OPTIMIZE))
         js.stack_limit=1024*1024;
+#endif
         js.execution_limit_ns=UINT64_C(10000000000);
     }
 #ifdef ASTER_DESKTOP_STORAGE
@@ -1429,6 +1431,7 @@ int main(int argc,char **argv)
     if(trace_images)host_page_trace_images(dialogs.page);
     if(trace_boxes && status==ASTER_OK)status=host_page_trace_boxes(dialogs.page,trace_boxes,target);
     trace_viewport(&dialogs);
+    AsterScriptLimits script_limits=(dialogs.page && dialogs.page->script) ? aster_script_limits(dialogs.page->script) : (AsterScriptLimits){0};
     host_page_close_children(&dialogs.page);
     if(setup.cleanup_failed && status==ASTER_OK)status=ASTER_IO;
     if(page.url)aster_free(a,page.url);
@@ -1452,9 +1455,10 @@ int main(int argc,char **argv)
             use_turn_budget?1:0,(double)first_frame_ns/1e6,turn_calls,turn_yields,(double)max_turn_ns/1e6,
             total_microtasks,total_inputs,(double)max_input_lat_ns/1e6);
     }
-    fprintf(summary_out,"status=%s exceptions=%zu backend=%d video=%s frames=%u heap_peak=%zu heap_live=%zu closed_live=%zu external_target=%zu rss_peak=%zu instance_bytes=%zu closed_blocks=%zu reserved=%zu\n",
+    fprintf(summary_out,"status=%s exceptions=%zu backend=%d video=%s frames=%u heap_peak=%zu heap_live=%zu closed_live=%zu external_target=%zu rss_peak=%zu instance_bytes=%zu closed_blocks=%zu reserved=%zu js_stack_limit=%zu js_gc_threshold=%zu\n",
         aster_status_string(status),errors,backend,driver,shown,
-        stats.peak_bytes,stats.live_bytes,closed.live_bytes,(size_t)target.width*target.height*4,rss,instance_bytes,closed.live_blocks,stats.reserved_bytes);
+        stats.peak_bytes,stats.live_bytes,closed.live_bytes,(size_t)target.width*target.height*4,rss,instance_bytes,closed.live_blocks,stats.reserved_bytes,
+        script_limits.stack_limit,script_limits.gc_threshold);
     if (dialogs.input) fclose(dialogs.input);free(dialogs.packet);
     aster_destroy(a); if(headless)aster_meditation_close(&target);
 #ifndef ASTER_MEDITATION_ONLY

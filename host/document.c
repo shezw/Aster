@@ -236,6 +236,7 @@ int main(int argc,char **argv)
                total_microtasks,max_turn_microtasks,max_turn_ns);
     }
     if(status==ASTER_OK && script)status=aster_document_set_visibility(d,false);
+    AsterScriptLimits script_limits=script ? aster_script_limits(script) : (AsterScriptLimits){0};
     AsterMemoryStats memory=aster_memory_stats(a);
     if (a) aster_close(a);
     size_t closed_live=aster_memory_stats(a).live_bytes;
@@ -246,9 +247,11 @@ int main(int argc,char **argv)
     uint64_t rss=(uint64_t)usage.ru_maxrss*1024;
 #endif
     printf("{\"kind\":\"result\",\"status\":\"%s\",\"exceptions\":%zu,\"heap_peak\":%zu,"
-           "\"heap_live\":%zu,\"closed_live\":%zu,\"budget\":%zu,\"reserved\":%zu,\"instance_live\":%zu,\"process_peak_rss\":%" PRIu64 "}\n",
+           "\"heap_live\":%zu,\"closed_live\":%zu,\"budget\":%zu,\"reserved\":%zu,\"instance_live\":%zu,\"process_peak_rss\":%" PRIu64
+           ",\"js_stack_limit\":%zu,\"js_gc_threshold\":%zu,\"js_stack_clamped\":%s}\n",
            aster_status_string(status),errors,memory.peak_bytes,memory.live_bytes,closed_live,
-           memory.limit_bytes,memory.reserved_bytes,instance_live,rss);
+           memory.limit_bytes,memory.reserved_bytes,instance_live,rss,
+           script_limits.stack_limit,script_limits.gc_threshold,script_limits.stack_clamped?"true":"false");
     aster_destroy(a);
 #ifdef ASTER_DESKTOP_STORAGE
 #ifdef ASTER_INDEXED_DB
