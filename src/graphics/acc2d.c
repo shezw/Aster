@@ -1093,17 +1093,17 @@ bool aster_acc2d_alloc_a8_surface(AsterGraphics *g,
         !(d->acc2d_caps.src_formats & ASTER_2D_FMT_A8) ||
         !d->acc2d.alloc_surface || !d->acc2d.free_surface)
         return false;
-    AsterAcc2DOwnedSurface *owned = aster_allocate(g->owner, sizeof(*owned));
+    AsterAcc2DOwnedSurface *owned = aster_allocate(d->owner, sizeof(*owned));
     if (!owned) return false;
     memset(owned, 0, sizeof(*owned));
     AsterStatus st = d->acc2d.alloc_surface(d->acc2d.context, width, height,
                                             ASTER_2D_FMT_A8, ASTER_2D_USAGE_MASK,
                                             &owned->surface);
     if (st != ASTER_OK || !owned->surface.vaddr) {
-        aster_free(g->owner, owned);
+        aster_free(d->owner, owned);
         return false;
     }
-    owned->owner = g->owner;
+    owned->owner = d->owner;
     owned->domain = d;
     owned->free_surface = d->acc2d.free_surface;
     owned->driver_context = d->acc2d.context;
