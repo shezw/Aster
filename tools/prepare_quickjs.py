@@ -2976,6 +2976,19 @@ for lbefore, lafter in [
      "    b->arguments_allowed = fd->arguments_allowed;\n    b->aster_muted = fd->aster_muted;\n    b->defined_arg_count = fd->defined_arg_count;"),
     ("    fd->js_mode = b_lazy->js_mode;\n    fd->has_prototype = b_lazy->has_prototype;",
      "    fd->js_mode = b_lazy->js_mode;\n    fd->aster_muted = b_lazy->aster_muted;\n    fd->has_prototype = b_lazy->has_prototype;"),
+    ("""        if (!capture_all && fd->lazy_ident_count == 0) {
+            if (cur->is_eval)
+                break;
+            continue;
+        }""",
+     """        if (!capture_all && fd->lazy_ident_count == 0) {
+            if (cur->is_eval || cur->is_materializing) {
+                if (need_this || need_nt || need_sup || need_args)
+                    goto check_parent_closures;
+                break;
+            }
+            continue;
+        }"""),
     ("""        if (cur->is_eval || cur->is_materializing) {
             for (int i = 0; i < cur->closure_var_count; ++i) {
                 JSClosureVar *cv = &cur->closure_var[i];
