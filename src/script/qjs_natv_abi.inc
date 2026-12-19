@@ -45,6 +45,10 @@ void aster_qjs_bind_jit_entry(void *func_bc, AsterJitEntry entry)
 static void aster_qjs_collect_fb(JSContext *ctx, JSFunctionBytecode *b,
                                  AsterQJSTreeFunc **arr, uint32_t *count, uint32_t *cap)
 {
+#if CONFIG_LAZY_COMPILE
+    if (b && b->is_lazy)
+        b = qjs_materialize_bytecode(ctx, b);
+#endif
     if (!b || !b->byte_code_buf || b->byte_code_len <= 0)
         return;
     if (*count == *cap) {

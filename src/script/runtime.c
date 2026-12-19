@@ -287,6 +287,7 @@ AsterStatus aster_script_create(AsterDocument *d,const AsterScriptConfig *config
     AsterScriptLimits limits = aster_script_limits(s);
     JS_SetMaxStackSize(s->runtime,limits.stack_limit);
     JS_SetGCThreshold(s->runtime,limits.gc_threshold);
+    JS_SetLazyCompile(s->runtime, script_is_desktop_tier(a));
     JS_SetInterruptHandler(s->runtime,interrupt,s);
     script_enter(s); s->context=JS_NewContext(s->runtime); script_leave(s);
     if (!s->context) goto fail;

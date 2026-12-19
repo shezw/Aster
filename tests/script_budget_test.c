@@ -247,9 +247,53 @@ static void check_small_pthread_clamping(void)
 }
 #endif
 
+static void check_lazy_tier_semantics(void)
+{
+    const size_t MiB = 1024u * 1024u;
+    const size_t limits[] = { 8u * MiB, 16u * MiB, 32u * MiB, SIZE_MAX };
+    /* >=160B script exercising lazy closure capture, class #priv, UTF-8, and early SyntaxError */
+    const char valid_script[] =
+        "/* 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef */\n"
+        "const 基值 = 20;\n"
+        "class Box { #v = 22; getVal(x){ return this.#v + 基值 + x; } }\n"
+        "function run(x){ const b = new Box(); return b.getVal(x); }\n"
+        "if (run(0) !== 42) throw new Error('bad result');\n";
+    const char invalid_script[] =
+        "/* 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef */\n"
+        "'use strict';\n"
+        "function uncalled(){ eval = 1; }\n";
+
+    for (size_t i = 0; i < sizeof(limits) / sizeof(limits[0]); ++i) {
+        AsterConfig cfg;
+        aster_config_init(&cfg);
+        cfg.platform = aster_posix_platform();
+        cfg.memory_limit = limits[i];
+        Aster *a = NULL; AsterDocument *d = NULL; AsterScript *s = NULL;
+        LogState log = {0};
+        OK(aster_create(&cfg, &a));
+        OK(aster_document_create(a, &d));
+        AsterScriptConfig jcfg = { .context = &log, .log = capture_log };
+        OK(aster_script_create(d, &jcfg, &s));
+
+        OK(aster_script_evaluate(s, valid_script, sizeof(valid_script) - 1u, "tier_valid.js", false));
+        CHECK(log.errors == 0);
+
+        AsterStatus st = aster_script_evaluate(s, invalid_script, sizeof(invalid_script) - 1u, "tier_invalid.js", false);
+        CHECK(st == ASTER_INVALID);
+        CHECK(log.errors == 1);
+
+        OK(aster_script_destroy(s));
+        OK(aster_document_destroy(d));
+        OK(aster_destroy(a));
+    }
+}
+
 int main(void)
 {
     check_tier_defaults();
+    check_lazy_tier_semantics();
     check_deep_recursion_and_overflow_guard();
 #if ASTER_DESKTOP_ENABLE && !MCU_OPTIMIZE && (defined(__APPLE__) || defined(__linux__))
     check_small_pthread_clamping();

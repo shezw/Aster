@@ -28,7 +28,14 @@ replace(anchor, """    JS_FreeAtom(ctx, rt->aster_error_site.filename);
 """ + anchor)
 # Feed the HTML tokenizer's origin into QuickJS's existing line table. Only
 # parser scratch and the compiling context grow; live functions keep the same ABI.
-replace("    const uint8_t *buf_start;\n} GetLineColCache;", "    const uint8_t *buf_start;\n    uint32_t aster_line, aster_column;\n} GetLineColCache;")
+replace("    const uint8_t *buf_start;\n#if CONFIG_LAZY_COMPILE",
+        "    const uint8_t *buf_start;\n    uint32_t aster_line, aster_column;\n#if CONFIG_LAZY_COMPILE")
+replace("""    s->get_line_col_cache.line_num = 0;
+    s->get_line_col_cache.col_num = 0;""",
+        """    s->get_line_col_cache.line_num = 0;
+    s->get_line_col_cache.col_num = 0;
+    s->get_line_col_cache.aster_line = 0;
+    s->get_line_col_cache.aster_column = 0;""")
 anchor = "    JSValue promise_ctor;"
 replace(anchor, "    uint32_t aster_next_line, aster_next_column;\n    JSObject *aster_object_ctor;\n    JSAtom aster_atom_hasOwn;\n    uint8_t aster_has_own_valid;\n" + anchor)
 anchor = "    js_parse_init(ctx, s, input, input_len, filename);"
@@ -51,6 +58,20 @@ replace(anchor, """JSValue aster_qjs_eval_at(JSContext *ctx, const char *source,
 anchor = "    *pcol_num = s->col_num;\n    return s->line_num;"
 replace(anchor, """    *pcol_num = min_int64((int64_t)s->col_num + (s->line_num ? 0 : s->aster_column), INT_MAX - 1);
     return min_int64((int64_t)s->line_num + s->aster_line, INT_MAX - 1);""")
+replace(
+    """    *pcol_num = (int)min_int64((int64_t)s->col_num + (s->line_num ? 0 : s->base_col), INT32_MAX - 1);
+    return (int)min_int64((int64_t)s->line_num + s->base_line, INT32_MAX - 1);""",
+    """    *pcol_num = (int)min_int64((int64_t)s->col_num + (s->line_num ? 0 : (int64_t)s->base_col + s->aster_column), INT32_MAX - 1);
+    return (int)min_int64((int64_t)s->line_num + (int64_t)s->base_line + s->aster_line, INT32_MAX - 1);"""
+)
+replace(
+    """        s->lazy_source = qjs_lazy_source_new(ctx, input, input_len, filename,
+                                             s->get_line_col_cache.base_line,
+                                             s->get_line_col_cache.base_col,""",
+    """        s->lazy_source = qjs_lazy_source_new(ctx, input, input_len, filename,
+                                             s->get_line_col_cache.base_line + s->get_line_col_cache.aster_line,
+                                             s->get_line_col_cache.base_col + s->get_line_col_cache.aster_column,"""
+)
 anchor = "    line_num = get_line_col(&col_num, s->buf_start, ptr - s->buf_start);"
 replace(anchor, anchor + """
     col_num = min_int64((int64_t)col_num + (line_num ? 0 : s->get_line_col_cache.aster_column), INT_MAX - 1);
@@ -219,6 +240,7 @@ int aster_qjs_exchange_reported(JSValueConst promise, int reported)
 replace('#include "libregexp.h"', '#include "libregexp.h"\n#include "regexp_env.h"')
 regexp_env = '&(AsterRegExpEnv){ctx, lre_realloc, lre_check_stack_overflow, lre_check_timeout}'
 for call in ('sizeof(error_msg), str, len, re_flags, ctx);',
+             'buf, buf_len, re_flags, ctx);',
              'str_buf, last_index, str->len,\n                      shift, ctx);',
              'str_buf, last_index, str->len, shift, ctx);'):
     replace(call, call.replace('ctx);', regexp_env + ');'))
@@ -733,9 +755,14 @@ static int aster_qjs_classify_op(int op)
     }
 }
 
-static void aster_qjs_inspect_fb(JSFunctionBytecode *b, AsterQJSBcStats *stats,
+static void aster_qjs_inspect_fb(JSContext *ctx, JSFunctionBytecode *b, AsterQJSBcStats *stats,
                                  AsterQJSFuncVisitor visitor, void *opaque)
 {
+#if CONFIG_LAZY_COMPILE
+    if (b && b->is_lazy)
+        b = qjs_materialize_bytecode(ctx, b);
+#endif
+    (void)ctx;
     if (!b) return;
     uint32_t fid = stats->func_count++;
     stats->total_bc_bytes += b->byte_code_len;
@@ -780,7 +807,7 @@ static void aster_qjs_inspect_fb(JSFunctionBytecode *b, AsterQJSBcStats *stats,
     for (int i = 0; i < b->cpool_count; ++i) {
         JSValue v = b->cpool[i];
         if (JS_VALUE_GET_TAG(v) == JS_TAG_FUNCTION_BYTECODE) {
-            aster_qjs_inspect_fb(JS_VALUE_GET_PTR(v), stats, visitor, opaque);
+            aster_qjs_inspect_fb(ctx, JS_VALUE_GET_PTR(v), stats, visitor, opaque);
         }
     }
 }
@@ -794,7 +821,7 @@ int aster_qjs_inspect_bytecode(JSContext *ctx, JSValueConst obj,
     memset(stats, 0, sizeof(*stats));
     uint32_t tag = JS_VALUE_GET_TAG(obj);
     if (tag == JS_TAG_FUNCTION_BYTECODE) {
-        aster_qjs_inspect_fb(JS_VALUE_GET_PTR(obj), stats, visitor, opaque);
+        aster_qjs_inspect_fb(ctx, JS_VALUE_GET_PTR(obj), stats, visitor, opaque);
         return 0;
     }
     if (tag == JS_TAG_MODULE) {
@@ -802,7 +829,7 @@ int aster_qjs_inspect_bytecode(JSContext *ctx, JSValueConst obj,
         if (m && JS_VALUE_GET_TAG(m->func_obj) == JS_TAG_OBJECT) {
             JSObject *p = JS_VALUE_GET_OBJ(m->func_obj);
             if (p->class_id == JS_CLASS_BYTECODE_FUNCTION && p->u.func.function_bytecode) {
-                aster_qjs_inspect_fb(p->u.func.function_bytecode, stats, visitor, opaque);
+                aster_qjs_inspect_fb(ctx, p->u.func.function_bytecode, stats, visitor, opaque);
                 return 0;
             }
         }
@@ -810,7 +837,7 @@ int aster_qjs_inspect_bytecode(JSContext *ctx, JSValueConst obj,
     if (tag == JS_TAG_OBJECT) {
         JSObject *p = JS_VALUE_GET_OBJ(obj);
         if (p->class_id == JS_CLASS_BYTECODE_FUNCTION && p->u.func.function_bytecode) {
-            aster_qjs_inspect_fb(p->u.func.function_bytecode, stats, visitor, opaque);
+            aster_qjs_inspect_fb(ctx, p->u.func.function_bytecode, stats, visitor, opaque);
             return 0;
         }
     }
@@ -2942,6 +2969,20 @@ DEF(  get_loc_get_field, 6, 0, 1, atom_u8)""",
 
 (output / "quickjs.c").write_text(text)
 auxiliary = {}
+lazy_orig = (source / "quickjs-lazy.h").read_text()
+lazy_text = lazy_orig
+for lbefore, lafter in [
+    ("    b->arguments_allowed = fd->arguments_allowed;\n    b->defined_arg_count = fd->defined_arg_count;",
+     "    b->arguments_allowed = fd->arguments_allowed;\n    b->aster_muted = fd->aster_muted;\n    b->defined_arg_count = fd->defined_arg_count;"),
+    ("    fd->js_mode = b_lazy->js_mode;\n    fd->has_prototype = b_lazy->has_prototype;",
+     "    fd->js_mode = b_lazy->js_mode;\n    fd->aster_muted = b_lazy->aster_muted;\n    fd->has_prototype = b_lazy->has_prototype;"),
+]:
+    if lazy_text.count(lbefore) != 1:
+        raise RuntimeError("quickjs-lazy.h patch precondition changed: " + lbefore[:100])
+    lazy_text = lazy_text.replace(lbefore, lafter, 1)
+(output / "quickjs-lazy.h").write_text(lazy_text)
+auxiliary["quickjs-lazy.h"] = {"source_sha256": hashlib.sha256(lazy_orig.encode()).hexdigest(),
+                               "patched_sha256": hashlib.sha256(lazy_text.encode()).hexdigest()}
 for filename, function in [("cutils.c", "dbuf_default_realloc"), ("libunicode.c", "cr_default_realloc")]:
     before = (source / filename).read_text()
     pattern = r"(static void \*" + function + r"\(void \*opaque, void \*ptr, size_t size\)\s*\{)\s*return realloc\(ptr, size\);\s*\}"

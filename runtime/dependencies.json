@@ -78,9 +78,9 @@
       "sha256": "9c4fad6e517338a098373acc9f35579ae2c325e6446666fb9ac2666ba15ceba4"
     },
     "quickjs": {
-      "directory": "quickjs-2026-06-04",
-      "url": "https://bellard.org/quickjs/quickjs-2026-06-04.tar.xz",
-      "sha256": "b376e839b322978313d929fd20663b11ba58b75df5a46c126dd19ea2fa70ad2a"
+      "directory": "quickjs-2026-06-04-shezw-6e686b34cd66",
+      "url": "https://codeload.github.com/shezw/quickjs/tar.gz/6e686b34cd665f4bf36f1e20cc283296729d987f",
+      "sha256": "dde091995a3d21000bc29418e1986866d1f8142cbaa7d114354baa0f5ee228bb"
     },
     "html5lib_tests": {
       "directory": "html5lib-tests-c5495c539ca8a79c3c5107f5f14010bcff9a35d5",

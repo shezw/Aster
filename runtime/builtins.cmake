@@ -17,7 +17,7 @@ set(host_qjs_sources "${aster_root}/tools/compile_builtin.c"
 file(GLOB host_qjs_headers "${aster_quickjs_source}/*.h")
 add_custom_command(OUTPUT "${aster_builtin_compiler}"
   COMMAND "${ASTER_HOST_CC}" -std=gnu11 -O1 -fwrapv -funsigned-char -D_GNU_SOURCE
-    -DASTER_QJS_HOST_COMPILER "-DCONFIG_VERSION=\"${aster_quickjs_version}\""
+    -DASTER_QJS_HOST_COMPILER -DCONFIG_LAZY_COMPILE=0 "-DCONFIG_VERSION=\"${aster_quickjs_version}\""
     "-I${aster_quickjs_source}" "-I${aster_root}/src/script"
     ${host_qjs_sources} -lm -o "${aster_builtin_compiler}.tmp"
   COMMAND "${CMAKE_COMMAND}" -E rename "${aster_builtin_compiler}.tmp" "${aster_builtin_compiler}"
