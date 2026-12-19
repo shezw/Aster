@@ -16,7 +16,7 @@ static bool named(AsterNode *n,const char *text,size_t length)
 static JSValue names(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv)
 {
     (void)self;AsterScript *s=script_context(ctx);int32_t op;if(argc<1||JS_ToInt32(ctx,&op,argv[0])<0)return JS_EXCEPTION;
-    if(s->owner->closed)return script_status(ctx,ASTER_CLOSED);
+    if(!s||!s->owner||s->owner->closed)return op==2?JS_NewArray(ctx):op==0?JS_NewInt32(ctx,0):JS_UNDEFINED;
     JSValue list=op==2?JS_NewArray(ctx):JS_UNDEFINED;if(JS_IsException(list))return list;
     size_t length=0,member_length=0;const char *key=op!=2&&argc>1?JS_ToCStringLen(ctx,&length,argv[1]):NULL,*member=NULL;
     if(op!=2&&!key)return JS_EXCEPTION;
@@ -41,6 +41,7 @@ static JSValue names(JSContext *ctx,JSValueConst self,int argc,JSValueConst *arg
 static JSValue history_op(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv)
 {
     (void)self;AsterScript *s=script_context(ctx);
+    if(!s||!s->owner||s->owner->closed)return JS_NewUint32(ctx,0);
     if(!argc)return JS_NewUint32(ctx,dom_history_length(s->document));
     int32_t delta;
     if(JS_ToInt32(ctx,&delta,argv[0])<0)return JS_EXCEPTION;
@@ -49,7 +50,9 @@ static JSValue history_op(JSContext *ctx,JSValueConst self,int argc,JSValueConst
 static JSValue viewport_size(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv)
 {
     (void)self;
-    AsterDocument *d=script_context(ctx)->document;
+    AsterScript *s=script_context(ctx);
+    if(!s||!s->document)return JS_NewUint32(ctx,0);
+    AsterDocument *d=s->document;
     int32_t metric;
     if(argc!=1 || JS_ToInt32(ctx,&metric,argv[0])<0)return JS_EXCEPTION;
     if(metric==2)return JS_NewFloat64(ctx,d->view?d->view_pixel_ratio:1);
@@ -59,7 +62,7 @@ enum { SCREEN_WIDTH, SCREEN_HEIGHT, SCREEN_AVAIL_WIDTH, SCREEN_AVAIL_HEIGHT, SCR
 static JSValue screen_get(JSContext *ctx,JSValueConst self,int field)
 {
     AsterScript *s=script_context(ctx);
-    if(!JS_IsObject(self) || JS_VALUE_GET_PTR(self)!=JS_VALUE_GET_PTR(s->screen))
+    if(!s||!s->owner||!JS_IsObject(self) || JS_VALUE_GET_PTR(self)!=JS_VALUE_GET_PTR(s->screen))
         return JS_ThrowTypeError(ctx,"Illegal Screen receiver");
     const AsterScreenInfo *screen=s->owner->config.platform.screen;
     if(field==SCREEN_DEPTH)return JS_NewUint32(ctx,screen && screen->color_depth?screen->color_depth:24);
@@ -97,7 +100,7 @@ enum { VISUAL_OFFSET_X,VISUAL_OFFSET_Y,VISUAL_PAGE_X,VISUAL_PAGE_Y,VISUAL_WIDTH,
 static JSValue visual_metric(JSContext *ctx,JSValueConst receiver,int field)
 {
     AsterScript *s=script_context(ctx);
-    if(!JS_IsObject(receiver) || JS_VALUE_GET_PTR(receiver)!=JS_VALUE_GET_PTR(s->visual_viewport))
+    if(!s||!s->document||!JS_IsObject(receiver) || JS_VALUE_GET_PTR(receiver)!=JS_VALUE_GET_PTR(s->visual_viewport))
         return JS_ThrowTypeError(ctx,"Illegal VisualViewport receiver");
     AsterDocument *d=s->document;
     if(!d->view)return JS_NewInt32(ctx,0);
@@ -131,7 +134,9 @@ static JSValue bind_visual_viewport(JSContext *ctx,JSValueConst self,int argc,JS
 static JSValue close_window(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv)
 {
     (void)self;(void)argc;(void)argv;
-    AsterNavigationHost *host=&script_context(ctx)->document->navigation_host;
+    AsterScript *s=script_context(ctx);
+    if(!s||!s->document)return JS_UNDEFINED;
+    AsterNavigationHost *host=&s->document->navigation_host;
     if(host->close)host->close(host->context);
     return JS_UNDEFINED;
 }
@@ -148,7 +153,9 @@ static JSValue open_target(JSContext *ctx,JSValueConst receiver,int argc,JSValue
         if(!args[i].data)goto done;
     }
     uint32_t id=0;bool self=false;
-    AsterDocument *d=script_context(ctx)->document;
+    AsterScript *s=script_context(ctx);
+    if(!s||!s->document){result=JS_NULL;goto done;}
+    AsterDocument *d=s->document;
     AsterStatus st=dom_window_open(d,args[0],args[1],args[2],&id,&self);
     if(st==ASTER_INVALID)result=script_dom_error(ctx,"SyntaxError","Invalid window URL");
     else if(st==ASTER_DENIED)result=script_dom_error(ctx,"SecurityError","Navigation denied by policy");
@@ -162,7 +169,9 @@ done:
 static JSValue window_relation(JSContext *ctx,JSValueConst receiver,int argc,JSValueConst *argv)
 {
     (void)receiver;
-    AsterWindowHost *host=&script_context(ctx)->document->window_host;
+    AsterScript *s=script_context(ctx);
+    if(!s||!s->document)return JS_NewUint32(ctx,0);
+    AsterWindowHost *host=&s->document->window_host;
     uint32_t op,id;
     if(argc!=2 || JS_ToUint32(ctx,&op,argv[0])<0 || JS_ToUint32(ctx,&id,argv[1])<0)return JS_EXCEPTION;
     if(!id)id=host->self;
@@ -179,6 +188,7 @@ static JSValue window_relation(JSContext *ctx,JSValueConst receiver,int argc,JSV
 static JSValue location_access(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv)
 {
     (void)self;AsterScript *s=script_context(ctx);int32_t op;
+    if(!s||!s->owner||!s->document)return JS_NewString(ctx,"");
     if(!argc || JS_ToInt32(ctx,&op,argv[0])<0)return JS_EXCEPTION;
     HtmlBuffer buf={0};Aster *a=s->owner;AsterStatus st;
     if(argc==1){

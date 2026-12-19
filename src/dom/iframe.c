@@ -560,9 +560,9 @@ static AsterStatus iframe_child_random(void *context, void *buf, size_t len)
     return top_owner->config.platform.random_bytes(top_owner->config.platform.context, buf, len);
 }
 
-static void teardown_child_instance(DomIframe *f)
+static bool teardown_child_instance(DomIframe *f)
 {
-    if (!f) return;
+    if (!f) return true;
     if (f->fetch_load) {
         aster_resource_load_release(f->fetch_load);
         f->fetch_load = NULL;
@@ -577,7 +577,7 @@ static void teardown_child_instance(DomIframe *f)
         f->child_doc->host_iframe = NULL;
     }
     if (f->child_script && f->parent_doc && f->parent_doc->script_destroy_iframe) {
-        f->parent_doc->script_destroy_iframe(f->child_script);
+        if (f->parent_doc->script_destroy_iframe(f->child_script) == ASTER_BUSY) return false;
         f->child_script = NULL;
     }
     if (f->child_aster) {
@@ -591,6 +591,7 @@ static void teardown_child_instance(DomIframe *f)
     f->child_doc = NULL;
     f->child_script = NULL;
     f->loading = false;
+    return true;
 }
 
 /* ---------------- Child navigation & window_host bridge ---------------- */
@@ -1171,15 +1172,43 @@ static void schedule_from_attributes(DomIframe *f)
     }
 }
 
-DomIframe *dom_iframe_ensure(AsterNode *node)
+DomIframe *dom_iframe_ensure_record(AsterNode *node)
 {
     if (!node || !dom_is(node, "iframe") || !node->document) return NULL;
     if (dom_tree_root(node, true) != node->document->root) return NULL;
-    DomIframe *f = node->iframe ? node->iframe : create_iframe_record(node);
+    return node->iframe ? node->iframe : create_iframe_record(node);
+}
+
+bool dom_iframe_is_pending_cross_origin(const DomIframe *f)
+{
+    if (!f || !f->parent_doc) return false;
+    uint32_t sb = f->element ? parse_sandbox_attr(f->element) : f->sandbox_flags;
+    if ((sb & DOM_SANDBOX_ACTIVE) && !(sb & DOM_SANDBOX_ALLOW_SAME_ORIGIN)) return true;
+    if ((!f->load_queued && !f->loading) || f->srcdoc_mode) return false;
+    const char *raw = html_string(&f->pending_url);
+    if (!raw || !raw[0] || !strcmp(raw, "about:blank")) return false;
+    if (!strncmp(raw, "data:", 5)) return true;
+    const char *parent_url = effective_doc_url(f->parent_doc);
+    if (url_is_http(raw)) return !dom_iframe_urls_same_origin(parent_url, raw);
+    char *resolved = NULL;
+    bool remote = false;
+    bool xorigin = false;
+    if (aster_resource_resolve(f->parent_doc->owner,
+                               (parent_url && parent_url[0]) ? parent_url : NULL,
+                               raw, &resolved, &remote) == ASTER_OK && resolved) {
+        xorigin = !dom_iframe_urls_same_origin(parent_url, resolved);
+    }
+    aster_free(f->parent_doc->owner, resolved);
+    return xorigin;
+}
+
+DomIframe *dom_iframe_ensure(AsterNode *node)
+{
+    DomIframe *f = dom_iframe_ensure_record(node);
     if (!f) return NULL;
-    if (!f->child_doc && !f->loading) {
+    if (!f->child_doc && !f->loading && !dom_iframe_is_pending_cross_origin(f)) {
         /* Synchronously establish initial about:blank browsing context so
-         * iframe.contentWindow / iframe.contentDocument work immediately! */
+         * same-origin iframe.contentWindow / iframe.contentDocument work immediately! */
         (void)commit_child_document(f, "about:blank", effective_doc_url(f->parent_doc),
                                     f->parent_doc->outgoing_policy, ASTER_REFERRER_DEFAULT, NULL,
                                     NULL, 0, false, true, false);
@@ -1199,6 +1228,31 @@ void dom_iframe_connect_subtree(AsterNode *root)
     }
 }
 
+static void free_iframe_record(Aster *parent_owner, DomIframe *f)
+{
+    html_buffer_free(parent_owner, &f->pending_url);
+    html_buffer_free(parent_owner, &f->pending_srcdoc);
+    html_buffer_free(parent_owner, &f->child_nav_url);
+    aster_free(parent_owner, f);
+}
+
+static void deferred_teardown_iframe(Aster *owner, void *context)
+{
+    DomIframe *f = context;
+    if (!f) return;
+    AsterDocument *parent_doc = f->parent_doc;
+    if (!teardown_child_instance(f)) {
+        (void)aster_defer(owner, &f->teardown_defer, deferred_teardown_iframe, f);
+        return;
+    }
+    if (parent_doc) {
+        if (f->prev) f->prev->next = f->next;
+        else if (parent_doc->iframe_zombies == f) parent_doc->iframe_zombies = f->next;
+        if (f->next) f->next->prev = f->prev;
+    }
+    free_iframe_record(owner, f);
+}
+
 static void destroy_iframe_record(DomIframe *f)
 {
     if (!f || f->detaching) return;
@@ -1210,20 +1264,26 @@ static void destroy_iframe_record(DomIframe *f)
     aster_deferred_cancel(parent_owner, &f->event_defer);
     aster_deferred_cancel(parent_owner, &f->child_nav_defer);
 
-    teardown_child_instance(f);
-
     if (f->element && f->element->iframe == f) f->element->iframe = NULL;
+    f->element = NULL;
     if (f->prev) f->prev->next = f->next;
     else parent_doc->iframes = f->next;
     if (f->next) f->next->prev = f->prev;
+    f->prev = f->next = NULL;
 
     AsterDocument *top_doc = dom_iframe_top_document(parent_doc);
     if (top_doc && top_doc->iframe_total_count > 0) --top_doc->iframe_total_count;
 
-    html_buffer_free(parent_owner, &f->pending_url);
-    html_buffer_free(parent_owner, &f->pending_srcdoc);
-    html_buffer_free(parent_owner, &f->child_nav_url);
-    aster_free(parent_owner, f);
+    if (!teardown_child_instance(f)) {
+        /* Child JS is currently executing on stack; defer child destruction until stack unwinds. */
+        f->next = parent_doc->iframe_zombies;
+        if (f->next) f->next->prev = f;
+        parent_doc->iframe_zombies = f;
+        (void)aster_defer(parent_owner, &f->teardown_defer, deferred_teardown_iframe, f);
+        return;
+    }
+
+    free_iframe_record(parent_owner, f);
 }
 
 void dom_iframe_detach_subtree(AsterNode *root)
@@ -1244,6 +1304,15 @@ void dom_iframe_destroy_document(AsterDocument *doc)
     if (!doc) return;
     while (doc->iframes) {
         destroy_iframe_record(doc->iframes);
+    }
+    while (doc->iframe_zombies) {
+        DomIframe *z = doc->iframe_zombies;
+        doc->iframe_zombies = z->next;
+        if (doc->iframe_zombies) doc->iframe_zombies->prev = NULL;
+        z->prev = z->next = NULL;
+        aster_deferred_cancel(doc->owner, &z->teardown_defer);
+        (void)teardown_child_instance(z);
+        free_iframe_record(doc->owner, z);
     }
     if (doc->owner && doc->owner->iframe_doc == doc) {
         doc->owner->iframe_doc = NULL;

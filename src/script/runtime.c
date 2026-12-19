@@ -425,6 +425,7 @@ fail:
 #if ENABLE_IFRAME
         if (s->shared_runtime) script_detach_all_wrappers(s);
 #endif
+        JS_SetContextOpaque(s->context, NULL);
         JS_FreeContext(s->context);
     }
     if (s->runtime) {
@@ -819,6 +820,7 @@ AsterStatus aster_script_destroy(AsterScript *s)
 #if ENABLE_IFRAME
     if (s->shared_runtime) script_detach_all_wrappers(s);
 #endif
+    JS_SetContextOpaque(s->context, NULL);
     JS_FreeContext(s->context);
     JS_FreeAtomRT(s->runtime,s->click_atom); JS_FreeAtomRT(s->runtime,s->load_atom);
     JS_FreeAtomRT(s->runtime,s->atom_length); JS_FreeAtomRT(s->runtime,s->atom_flags);

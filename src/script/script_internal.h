@@ -467,12 +467,14 @@ AsterNode *script_node(JSContext *, JSValueConst);
 static inline AsterScript *script_context(JSContext *ctx) { return JS_GetContextOpaque(ctx); }
 static inline ScriptNode *script_binding(AsterScript *s, JSValueConst val)
 {
+    if (!s) return NULL;
     ScriptNode *b = JS_GetOpaque(val, s->node_class);
     return b ? b : JS_GetOpaque(val, s->exotic_node_class);
 }
 static inline ScriptNode *script_binding2(JSContext *ctx, JSValueConst val)
 {
     AsterScript *s = script_context(ctx);
+    if (!s) { JS_ThrowTypeError(ctx, "Context has been detached"); return NULL; }
     ScriptNode *b = JS_GetOpaque(val, s->node_class);
     return b ? b : JS_GetOpaque2(ctx, val, s->exotic_node_class);
 }

@@ -413,7 +413,9 @@ static JSValue set_property(JSContext *ctx,JSValueConst self,JSValueConst value,
 }
 static JSValue set(JSContext *ctx,JSValueConst self,JSValueConst value,int magic)
 {
-    Aster *a=script_context(ctx)->owner;
+    AsterScript *s=script_context(ctx);
+    if (!s) return JS_ThrowTypeError(ctx,"Context has been detached");
+    Aster *a=s->owner;
     if (!a->binding_time_ns) return set_property(ctx,self,value,magic);
     uint64_t start=aster_now_ns(a);
     JSValue result=set_property(ctx,self,value,magic);
@@ -789,12 +791,14 @@ static const JSCFunctionListEntry character_functions[]={
 };
 static inline AsterNode *fast_node_elem(AsterScript *s,JSContext *ctx,JSValueConst v)
 {
+    if(!s){JS_ThrowTypeError(ctx,"Context has been detached");return NULL;}
     ScriptNode *b=JS_GetOpaque(v,s->node_class);
     if(!b)b=JS_GetOpaque2(ctx,v,s->exotic_node_class);
     return b?b->node:NULL;
 }
 static inline AsterNode *fast_node_doc(AsterScript *s,JSContext *ctx,JSValueConst v)
 {
+    if(!s){JS_ThrowTypeError(ctx,"Context has been detached");return NULL;}
     ScriptNode *b=JS_GetOpaque(v,s->exotic_node_class);
     if(!b)b=JS_GetOpaque2(ctx,v,s->node_class);
     return b?b->node:NULL;
@@ -840,6 +844,7 @@ static JSValue dom_get_class_name_fn(JSContext *ctx,JSValueConst self)
 static JSValue dom_set_class_name_fn(JSContext *ctx,JSValueConst self,JSValueConst value)
 {
     AsterScript *s=script_context(ctx);
+    if(!s)return JS_ThrowTypeError(ctx,"Context has been detached");
     if(s->owner->binding_time_ns)return set(ctx,self,value,P_CLASS);
     uint64_t hp0=s->hotpath_enabled?aster_now_ns(s->owner):0;
     AsterNode *n=fast_node_elem(s,ctx,self);
@@ -860,6 +865,7 @@ static JSValue dom_set_class_name_fn(JSContext *ctx,JSValueConst self,JSValueCon
 static JSValue dom_append_child_fn(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv)
 {
     AsterScript *s=script_context(ctx);
+    if(!s)return JS_ThrowTypeError(ctx,"Context has been detached");
     uint64_t hp0=s->hotpath_enabled?aster_now_ns(s->owner):0;
     AsterNode *n=fast_node_elem(s,ctx,self);
     if(!n)return JS_EXCEPTION;
@@ -877,6 +883,7 @@ static JSValue dom_append_child_fn(JSContext *ctx,JSValueConst self,int argc,JSV
 static JSValue dom_insert_before_fn(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv)
 {
     AsterScript *s=script_context(ctx);
+    if(!s)return JS_ThrowTypeError(ctx,"Context has been detached");
     uint64_t hp0=s->hotpath_enabled?aster_now_ns(s->owner):0;
     AsterNode *n=fast_node_elem(s,ctx,self);
     if(!n)return JS_EXCEPTION;
@@ -897,6 +904,7 @@ static JSValue dom_insert_before_fn(JSContext *ctx,JSValueConst self,int argc,JS
 static JSValue dom_remove_child_fn(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv)
 {
     AsterScript *s=script_context(ctx);
+    if(!s)return JS_ThrowTypeError(ctx,"Context has been detached");
     uint64_t hp0=s->hotpath_enabled?aster_now_ns(s->owner):0;
     AsterNode *n=fast_node_elem(s,ctx,self);
     if(!n)return JS_EXCEPTION;
@@ -914,6 +922,7 @@ static JSValue dom_remove_child_fn(JSContext *ctx,JSValueConst self,int argc,JSV
 static JSValue dom_create_element_fn(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv)
 {
     AsterScript *s=script_context(ctx);
+    if(!s)return JS_ThrowTypeError(ctx,"Context has been detached");
     uint64_t hp0=s->hotpath_enabled?aster_now_ns(s->owner):0;
     AsterNode *n=fast_node_doc(s,ctx,self);
     if(!n)return JS_EXCEPTION;
@@ -975,6 +984,7 @@ static JSValue dom_create_element_fn(JSContext *ctx,JSValueConst self,int argc,J
 static JSValue dom_create_text_fn(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv)
 {
     AsterScript *s=script_context(ctx);
+    if(!s)return JS_ThrowTypeError(ctx,"Context has been detached");
     uint64_t hp0=s->hotpath_enabled?aster_now_ns(s->owner):0;
     AsterNode *n=fast_node_doc(s,ctx,self);
     if(!n)return JS_EXCEPTION;
@@ -998,6 +1008,7 @@ static JSValue dom_create_text_fn(JSContext *ctx,JSValueConst self,int argc,JSVa
 static JSValue dom_set_attribute_fn(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv)
 {
     AsterScript *s=script_context(ctx);
+    if(!s)return JS_ThrowTypeError(ctx,"Context has been detached");
     uint64_t hp0=s->hotpath_enabled?aster_now_ns(s->owner):0;
     AsterNode *n=fast_node_elem(s,ctx,self);
     if(!n)return JS_EXCEPTION;
@@ -1065,6 +1076,7 @@ static JSValue dom_get_attribute_fn(JSContext *ctx,JSValueConst self,int argc,JS
 static JSValue dom_remove_attribute_fn(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv)
 {
     AsterScript *s=script_context(ctx);
+    if(!s)return JS_ThrowTypeError(ctx,"Context has been detached");
     uint64_t hp0=s->hotpath_enabled?aster_now_ns(s->owner):0;
     AsterNode *n=fast_node_elem(s,ctx,self);
     if(!n)return JS_EXCEPTION;
@@ -1135,7 +1147,7 @@ static const JSCFunctionListEntry properties[]={
 };
 static JSValue log_message(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv,int error)
 {
-    (void)self; AsterScript *s=script_context(ctx); HtmlBuffer text={0};
+    (void)self; AsterScript *s=script_context(ctx); if (!s) return JS_UNDEFINED; HtmlBuffer text={0};
     for (int i=0;i<argc;++i) {
         size_t length; const char *part=JS_ToCStringLen(ctx,&length,argv[i]); if (!part) { html_buffer_free(s->owner,&text); return JS_EXCEPTION; }
         bool ok=(!i || html_buffer_cp(s->owner,&text,' ')) && html_buffer_append(s->owner,&text,part,length);
@@ -1191,7 +1203,9 @@ static bool property_in(const char *name,const char *list)
 JSValue script_dom_error(JSContext *ctx,const char *name,const char *message)
 {
     bool quota=!strcmp(name,"QuotaExceededError");
-    JSValue ctor=JS_GetPropertyStr(ctx,script_context(ctx)->helpers,quota?"QuotaExceededError":"DOMException");
+    AsterScript *s=script_context(ctx);
+    if (!s) return JS_ThrowTypeError(ctx,"%s",message);
+    JSValue ctor=JS_GetPropertyStr(ctx,s->helpers,quota?"QuotaExceededError":"DOMException");
     JSValue args[]={JS_NewString(ctx,message),quota?JS_UNDEFINED:JS_NewString(ctx,name)};
     JSValue error=JS_EXCEPTION;
     if (!JS_IsException(ctor) && !JS_IsException(args[0]) && !JS_IsException(args[1]))

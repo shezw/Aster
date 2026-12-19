@@ -45,6 +45,15 @@ static uint32_t doc_frame_id(const AsterDocument *d, bool *is_top)
  * - Same document -> caller's own global
  * - Same-origin & same JSRuntime -> target's real global object
  * - Cross-origin (or isolated runtime) -> cached Cross-Origin WindowProxy via iframe_wrap_xorigin */
+static JSValue window_for_xorigin_id(AsterScript *s, uint32_t id)
+{
+    if (!s || !s->context || !JS_IsFunction(s->context, s->iframe_wrap_xorigin)) return JS_NULL;
+    JSValue arg = JS_NewUint32(s->context, id);
+    JSValue proxy = JS_Call(s->context, s->iframe_wrap_xorigin, JS_UNDEFINED, 1, &arg);
+    JS_FreeValue(s->context, arg);
+    return proxy;
+}
+
 static JSValue window_for_document(AsterScript *s, AsterDocument *target_doc)
 {
     if (!s || !target_doc || !target_doc->script) return JS_NULL;
@@ -56,11 +65,7 @@ static JSValue window_for_document(AsterScript *s, AsterDocument *target_doc)
     }
     bool is_top = false;
     uint32_t id = doc_frame_id(target_doc, &is_top);
-    if (!JS_IsFunction(s->context, s->iframe_wrap_xorigin)) return JS_NULL;
-    JSValue arg = JS_NewUint32(s->context, is_top ? 0u : id);
-    JSValue proxy = JS_Call(s->context, s->iframe_wrap_xorigin, JS_UNDEFINED, 1, &arg);
-    JS_FreeValue(s->context, arg);
-    return proxy;
+    return window_for_xorigin_id(s, is_top ? 0u : id);
 }
 
 /* ---------------- Async postMessage delivery on target realm ---------------- */
@@ -172,9 +177,10 @@ static AsterStatus script_iframe_attach_hook(void *parent_script_opaque, AsterDo
     return ASTER_OK;
 }
 
-static void script_iframe_destroy_hook(void *child_script_opaque)
+static AsterStatus script_iframe_destroy_hook(void *child_script_opaque)
 {
-    if (child_script_opaque) (void)aster_script_destroy((AsterScript *)child_script_opaque);
+    if (!child_script_opaque) return ASTER_OK;
+    return aster_script_destroy((AsterScript *)child_script_opaque);
 }
 
 void script_iframe_install_hooks(AsterScript *s)
@@ -208,7 +214,12 @@ void script_iframe_destroy_state(AsterScript *s)
 JSValue script_iframe_content_window(AsterScript *s, AsterNode *node)
 {
     if (!s || !node || !dom_is(node, "iframe")) return JS_NULL;
-    DomIframe *f = dom_iframe_ensure(node);
+    DomIframe *f = dom_iframe_ensure_record(node);
+    if (!f || f->detaching) return JS_NULL;
+    if (f->child_doc && f->child_script) return window_for_document(s, f->child_doc);
+    if (dom_iframe_is_pending_cross_origin(f) || f->loading)
+        return window_for_xorigin_id(s, f->frame_id);
+    f = dom_iframe_ensure(node);
     if (!f || !f->child_doc || !f->child_script) return JS_NULL;
     return window_for_document(s, f->child_doc);
 }
@@ -249,7 +260,7 @@ JSValue script_iframe_bridge(JSContext *ctx, JSValueConst self, int argc, JSValu
 {
     (void)self;
     AsterScript *s = script_context(ctx);
-    if (!s || s->owner->closed) return JS_NULL;
+    if (!s || s->closing || !s->owner || s->owner->closed) return JS_NULL;
     int32_t op = -1;
     if (argc < 1 || JS_ToInt32(ctx, &op, argv[0]) < 0) return JS_EXCEPTION;
 

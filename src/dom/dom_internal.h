@@ -354,10 +354,11 @@ struct AsterDocument {
     bool iframe_opaque_origin;
     struct DomIframe *host_iframe; /* Non-NULL if this document is hosted inside an <iframe>. */
     struct DomIframe *iframes;     /* Active child iframes in DOM order. */
+    struct DomIframe *iframe_zombies; /* Detached iframes awaiting JS stack unwind. */
     uint32_t iframe_total_count;   /* Tree-wide active iframe count (maintained on top doc). */
     uint32_t iframe_next_id;       /* Tree-wide monotonic frame ID (maintained on top doc). */
     AsterStatus (*script_attach_iframe)(void *parent_script, AsterDocument *child_doc, bool same_origin, void **out_child_script);
-    void (*script_destroy_iframe)(void *child_script);
+    AsterStatus (*script_destroy_iframe)(void *child_script);
     AsterStatus (*script_post_message)(void *target_script, uint32_t source_frame_id, bool source_is_top,
                                        const char *source_origin, const char *target_origin,
                                        const uint8_t *payload, size_t payload_len);

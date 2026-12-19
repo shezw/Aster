@@ -49,6 +49,7 @@ typedef struct DomIframe {
     AsterDeferred load_defer;
     AsterDeferred event_defer;
     AsterDeferred child_nav_defer;
+    AsterDeferred teardown_defer;
     HtmlBuffer child_nav_url;
     bool child_nav_pending;
     bool child_nav_replace;
@@ -60,6 +61,10 @@ void dom_iframe_destroy_node(AsterNode *node);
 void dom_iframe_destroy_document(AsterDocument *doc);
 void dom_iframe_attribute(AsterNode *node, AsterNamespace ns, const char *name);
 
+/* Ensure a DomIframe record exists for a connected iframe without forcing about:blank. */
+DomIframe *dom_iframe_ensure_record(AsterNode *node);
+/* True if iframe is sandboxed opaque or currently loading/queued for a cross-origin URL. */
+bool dom_iframe_is_pending_cross_origin(const DomIframe *f);
 /* Ensure an about:blank browsing context exists synchronously for a connected
  * iframe (needed when script reads contentWindow/contentDocument immediately). */
 DomIframe *dom_iframe_ensure(AsterNode *node);

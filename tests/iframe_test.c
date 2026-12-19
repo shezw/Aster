@@ -395,6 +395,42 @@ static void test_xfo_and_csp_frame_ancestors(AsterBackend backend)
 }
 #endif
 
+static void test_detached_context_and_pending_xorigin_identity(AsterBackend backend)
+{
+    const char *html =
+        "<!DOCTYPE html><html><body>"
+        "<script>"
+        "var f = document.createElement('iframe');"
+        "f.src = 'data:text/html,<script>window.parent.postMessage(\"XID_OK\",\"*\");</' + 'script>';"
+        "document.body.appendChild(f);"
+        "var savedCW = f.contentWindow;"
+        "var f2 = document.createElement('iframe');"
+        "document.body.appendChild(f2);"
+        "var oldBlankWin = f2.contentWindow;"
+        "f2.src = 'data:text/html,<script>window.parent.postMessage(\"REPLACED_OK\",\"*\");</' + 'script>';"
+        "window.addEventListener('message', function(e) {"
+        "  if (e.data === 'XID_OK') {"
+        "    console.log('XID_MATCH:' + (e.source === savedCW));"
+        "  } else if (e.data === 'REPLACED_OK') {"
+        "    /* Access detached same-origin about:blank global after cross-origin replacement: must NOT crash! */"
+        "    var a = oldBlankWin.top;"
+        "    var b = oldBlankWin.parent;"
+        "    var c = oldBlankWin.length;"
+        "    oldBlankWin.postMessage('noop', '*');"
+        "    console.log('DETACHED_CTX_SAFE:' + (a === null) + ':' + (b === null) + ':' + (c === null));"
+        "  }"
+        "});"
+        "</script></body></html>";
+
+    TestEnv e;
+    env_init(&e, backend, 300, 200, html);
+    env_pump(&e, 30);
+    CHECK(strstr(e.log.buf, "XID_MATCH:true") != NULL);
+    CHECK(strstr(e.log.buf, "DETACHED_CTX_SAFE:true:true:true") != NULL);
+    env_destroy(&e);
+    printf("PASS: test_detached_context_and_pending_xorigin_identity\n");
+}
+
 int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
@@ -412,6 +448,7 @@ int main(int argc, char **argv)
 #if NET_ENABLE && HTTP_ENABLE
     test_xfo_and_csp_frame_ancestors(backend);
 #endif
+    test_detached_context_and_pending_xorigin_identity(backend);
     printf("ALL IFRAME TESTS PASSED (%s)\n", backend == ASTER_CAIRO ? "cairo" : "thorvg");
     return 0;
 }
