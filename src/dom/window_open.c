@@ -2,6 +2,9 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "dom_internal.h"
 #include "../resource/web_url.h"
+#if ENABLE_IFRAME
+#include "iframe.h"
+#endif
 
 static bool match(AsterStringView s,const char *word)
 {
@@ -59,8 +62,18 @@ AsterStatus dom_window_open(AsterDocument *d,AsterStringView url,AsterStringView
     parse_features(features,&request.noopener,&request.noreferrer);
     request.noopener|=request.noreferrer;
     if(st==ASTER_OK && (match(target,"_self") || match(target,"_top") || match(target,"_parent"))){
-        *self=true;
-        if(dest)st=dom_address_navigate(d,dest,false,false,request.noreferrer);
+#if ENABLE_IFRAME
+        if(d->host_iframe && (match(target,"_top") || match(target,"_parent"))){
+            AsterStatus rst=ASTER_OK;
+            if(dest && dom_iframe_route_navigation(d,dest,false,target,NULL,request.noreferrer,&rst)){
+                st=rst;
+            }
+        } else
+#endif
+        {
+            *self=true;
+            if(dest)st=dom_address_navigate(d,dest,false,false,request.noreferrer);
+        }
     }else if(st==ASTER_OK && d->window_host.open){
         bool remote=match((AsterStringView){result.scheme.data,result.scheme.length},"http") ||
                     match((AsterStringView){result.scheme.data,result.scheme.length},"https");

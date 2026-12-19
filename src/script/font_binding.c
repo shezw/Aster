@@ -200,7 +200,7 @@ int script_face_api(AsterScript *s,JSValue api)
         JS_CFUNC_MAGIC_DEF("has",2,collection,SET_HAS),JS_CFUNC_MAGIC_DEF("size",1,collection,SET_SIZE),
         JS_CFUNC_MAGIC_DEF("match",3,collection,SET_MATCH)
     };
-    if(JS_NewClass(s->runtime,face_class,&cls)<0)return -1;
+    if(script_ensure_class(s->runtime,face_class,&cls)<0)return -1;
     return JS_SetPropertyFunctionList(s->context,api,methods,sizeof(methods)/sizeof(*methods));
 }
 void script_faces_close(AsterScript *s)

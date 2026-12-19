@@ -936,7 +936,7 @@ int script_attributes_init(AsterScript *s, JSValueConst state)
         .gc_mark = map_mark,
         .exotic = &named_map_exotic
     };
-    if (JS_NewClass(s->runtime, named_map_class, &cls) < 0) return -1;
+    if (script_ensure_class(s->runtime, named_map_class, &cls) < 0) return -1;
 
     JSValue global = JS_GetGlobalObject(ctx);
     JSValue proto = JS_NewObject(ctx);

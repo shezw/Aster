@@ -498,6 +498,9 @@ void aster_close(Aster *a)
     }
     a->timers_tail = NULL;
     if (a->executing_timer) a->executing_timer->cancelled = true;
+#if ENABLE_IFRAME
+    if (a->iframe_close) a->iframe_close(a->iframe_doc);
+#endif
     if (a->script_close) a->script_close(a->script);
     if (a->storage_close) a->storage_close(a);
     if (a->network_close) a->network_close(a->network);
@@ -650,6 +653,9 @@ AsterFrameMetrics aster_frame_metrics(const Aster *a)
     if (a->input_head) flags |= ASTER_ACTIVITY_INPUT;
     if (a->view && a->view_activity) flags |= a->view_activity(a->view);
     if (a->script && a->script_activity) flags |= a->script_activity(a->script);
+#if ENABLE_IFRAME
+    if (a->iframe_activity) flags |= a->iframe_activity(a->iframe_doc);
+#endif
     m.flags = flags;
     m.current_fps = aster_get_fps(a);
     m.js_fps = aster_get_js_fps(a);
@@ -757,6 +763,9 @@ AsterBuildInfo aster_build_info(void)
 #endif
 #if defined(ASTER_HEADLESS_ONLY) && ASTER_HEADLESS_ONLY
     f |= ASTER_FEATURE_HEADLESS_ONLY;
+#endif
+#if defined(ENABLE_IFRAME) && ENABLE_IFRAME
+    f |= ASTER_FEATURE_IFRAME;
 #endif
     AsterBuildInfo info;
 #ifdef ASTER_PROFILE_NAME

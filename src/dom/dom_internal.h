@@ -103,6 +103,9 @@ struct AsterNode {
     struct CanvasPaint *canvas; /* Sparse owned 2D context, independent of JS wrappers. */
     struct DomEdit *edit; /* Optional native form value/selection state. */
     struct DomCustomStates *custom_states; /* Sparse CustomStateSet entries for :state(). */
+#if ENABLE_IFRAME
+    struct DomIframe *iframe; /* Hot-plug child browsing context, only on connected <iframe>. */
+#endif
     void *binding; /* Private JS wrapper bookkeeping, never a public JSValue. */
     void *style_data; /* Optional CSS cache, reclaimed through document hooks. */
     uint64_t style_revision; /* Only null-namespace style-attribute mutations. */
@@ -347,6 +350,21 @@ struct AsterDocument {
     DomEventOffset view_image_position;
     bool (*view_used_value)(void *,AsterNode *,unsigned property,double *);
     bool updating_controls,controls_pending,has_explicit_form,a11y_busy;
+#if ENABLE_IFRAME
+    bool iframe_opaque_origin;
+    struct DomIframe *host_iframe; /* Non-NULL if this document is hosted inside an <iframe>. */
+    struct DomIframe *iframes;     /* Active child iframes in DOM order. */
+    uint32_t iframe_total_count;   /* Tree-wide active iframe count (maintained on top doc). */
+    uint32_t iframe_next_id;       /* Tree-wide monotonic frame ID (maintained on top doc). */
+    AsterStatus (*script_attach_iframe)(void *parent_script, AsterDocument *child_doc, bool same_origin, void **out_child_script);
+    void (*script_destroy_iframe)(void *child_script);
+    AsterStatus (*script_post_message)(void *target_script, uint32_t source_frame_id, bool source_is_top,
+                                       const char *source_origin, const char *target_origin,
+                                       const uint8_t *payload, size_t payload_len);
+    AsterStatus (*view_attach_iframe)(void *parent_view, struct DomIframe *iframe);
+    void (*view_detach_iframe)(void *parent_view, struct DomIframe *iframe);
+    void (*view_iframe_dirty)(void *parent_view, AsterNode *iframe_node);
+#endif
 };
 static inline void dom_sync_style_attr(const AsterNode *n)
 {

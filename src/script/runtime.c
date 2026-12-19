@@ -7,6 +7,9 @@
 #include "../resource/resource_internal.h"
 #include "libregexp.h"
 #include "document_style.h"
+#if ENABLE_IFRAME
+#include "../dom/iframe.h"
+#endif
 #include <stdlib.h>
 #if ENABLE_CMD_CONSOLE || ASTER_INSPECTOR_ENABLE
 #include "inspect.h"
@@ -63,6 +66,9 @@ static const JSMallocFunctions memory={allocate,release,resize,usable};
 static int interrupt(JSRuntime *rt,void *opaque)
 {
     (void)rt; AsterScript *s=opaque;
+#if ENABLE_IFRAME
+    if(s && s->rt_active)s=s->rt_active;
+#endif
     if(s->owner->closed)return 1;
     if(s->owner->config.platform.now_ns(s->owner->config.platform.context)>s->deadline){s->interrupted=true;return 1;}
     return 0;
@@ -77,6 +83,11 @@ void script_enter(AsterScript *s)
 {
     ++s->owner->callback_depth;
     if (!s->executing++) {
+#if ENABLE_IFRAME
+        AsterScript *rt_owner = s->rt_owner ? s->rt_owner : s;
+        s->prev_rt_active = rt_owner->rt_active;
+        rt_owner->rt_active = s;
+#endif
         s->interrupted=false;
         s->interrupt_logged=false;
         uint64_t now=s->owner->config.platform.now_ns(s->owner->config.platform.context);
@@ -86,7 +97,17 @@ void script_enter(AsterScript *s)
         JS_UpdateStackTop(s->runtime);
     }
 }
-void script_leave(AsterScript *s) { --s->executing; --s->owner->callback_depth; }
+void script_leave(AsterScript *s)
+{
+    if (!--s->executing) {
+#if ENABLE_IFRAME
+        AsterScript *rt_owner = s->rt_owner ? s->rt_owner : s;
+        if (rt_owner->rt_active == s) rt_owner->rt_active = s->prev_rt_active;
+        s->prev_rt_active = NULL;
+#endif
+    }
+    --s->owner->callback_depth;
+}
 void script_log(AsterScript *s,bool error,const char *text,size_t length)
 {
     if (!s->config.log) return;
@@ -255,7 +276,7 @@ AsterScriptLimits aster_script_limits(const AsterScript *s)
 #endif
 }
 
-AsterStatus aster_script_create(AsterDocument *d,const AsterScriptConfig *config,AsterScript **out)
+static AsterStatus script_create_internal(AsterDocument *d,const AsterScriptConfig *config,JSRuntime *shared_rt,AsterScript **out)
 {
     if (!d || !out) return ASTER_INVALID;
     *out=NULL; if (d->owner->closed) return ASTER_CLOSED;
@@ -269,26 +290,41 @@ AsterStatus aster_script_create(AsterDocument *d,const AsterScriptConfig *config
         .location_get=JS_UNDEFINED,.location_set=JS_UNDEFINED,.navigator=JS_UNDEFINED,.screen=JS_UNDEFINED,.visual_viewport=JS_UNDEFINED,
         .resource_prototype=JS_UNDEFINED,.resource_buffer_event=JS_UNDEFINED,.navigation_prototype=JS_UNDEFINED,.resource_capacity=250,
         .crypto=JS_UNDEFINED,.crypto_prototype=JS_UNDEFINED,
-        .html_constructor=JS_UNDEFINED,.navigator_languages=JS_UNDEFINED,.history_state=JS_NULL,.selection_object=JS_UNDEFINED,.selection_range=JS_UNDEFINED,.nodelist_proto=JS_UNDEFINED,.htmlcoll_proto=JS_UNDEFINED,.radio_proto=JS_UNDEFINED,.form_controls_proto=JS_UNDEFINED,.media_notify=JS_UNDEFINED,.next_timer=1,.next_frame=1};
+        .html_constructor=JS_UNDEFINED,.navigator_languages=JS_UNDEFINED,.history_state=JS_NULL,.selection_object=JS_UNDEFINED,.selection_range=JS_UNDEFINED,.nodelist_proto=JS_UNDEFINED,.htmlcoll_proto=JS_UNDEFINED,.radio_proto=JS_UNDEFINED,.form_controls_proto=JS_UNDEFINED,.media_notify=JS_UNDEFINED,.next_timer=1,.next_frame=1
+#if ENABLE_IFRAME
+        ,.iframe_handles=JS_UNDEFINED,.iframe_dispatch_msg=JS_UNDEFINED,.iframe_wrap_xorigin=JS_UNDEFINED
+#endif
+    };
     if (config) s->config=*config;
     for (size_t i=0;i<SCRIPT_PROTOTYPES;++i) s->prototypes[i]=JS_UNDEFINED;
     s->time_origin=a->config.platform.now_ns(a->config.platform.context);
     if(a->config.platform.wall_time_ms)s->wall_time_origin_ms=a->config.platform.wall_time_ms(a->config.platform.context);
-    s->runtime=JS_NewRuntime2(&memory,a); if (!s->runtime) goto fail;
-    JS_SetRuntimeOpaque(s->runtime,s);
+#if ENABLE_IFRAME
+    if (shared_rt) {
+        s->runtime=shared_rt;
+        s->shared_runtime=true;
+        s->rt_owner=JS_GetRuntimeOpaque(shared_rt);
+    } else
+#else
+    (void)shared_rt;
+#endif
+    {
+        s->runtime=JS_NewRuntime2(&memory,a); if (!s->runtime) goto fail;
+        JS_SetRuntimeOpaque(s->runtime,s);
 #if ASTER_DESKTOP_ENABLE && !MCU_OPTIMIZE
-    size_t available = 0;
+        size_t available = 0;
 #if defined(ASTER_SCRIPT_NATIVE_STACK)
-    if (script_is_desktop_tier(a)) available = aster_script_native_stack_available();
+        if (script_is_desktop_tier(a)) available = aster_script_native_stack_available();
 #endif
-    s->limits = script_stack_budget(script_is_desktop_tier(a), s->config.stack_limit, available);
-    s->limits.gc_threshold = script_resolve_gc_threshold(a);
+        s->limits = script_stack_budget(script_is_desktop_tier(a), s->config.stack_limit, available);
+        s->limits.gc_threshold = script_resolve_gc_threshold(a);
 #endif
-    AsterScriptLimits limits = aster_script_limits(s);
-    JS_SetMaxStackSize(s->runtime,limits.stack_limit);
-    JS_SetGCThreshold(s->runtime,limits.gc_threshold);
-    JS_SetLazyCompile(s->runtime, script_is_desktop_tier(a));
-    JS_SetInterruptHandler(s->runtime,interrupt,s);
+        AsterScriptLimits limits = aster_script_limits(s);
+        JS_SetMaxStackSize(s->runtime,limits.stack_limit);
+        JS_SetGCThreshold(s->runtime,limits.gc_threshold);
+        JS_SetLazyCompile(s->runtime, script_is_desktop_tier(a));
+        JS_SetInterruptHandler(s->runtime,interrupt,s);
+    }
     script_enter(s); s->context=JS_NewContext(s->runtime); script_leave(s);
     if (!s->context) goto fail;
     JS_SetContextOpaque(s->context,s);
@@ -297,8 +333,8 @@ AsterStatus aster_script_create(AsterDocument *d,const AsterScriptConfig *config
     s->node_class=JS_NewClassID(&node_class_id);
     s->exotic_node_class=JS_NewClassID(&exotic_node_class_id);
     a->binding_changed=script_binding_changed;
-    if (JS_NewClass(s->runtime,s->node_class,&cls)<0 ||
-        JS_NewClass(s->runtime,s->exotic_node_class,&exotic_cls)<0 ||
+    if (script_ensure_class(s->runtime,s->node_class,&cls)<0 ||
+        script_ensure_class(s->runtime,s->exotic_node_class,&exotic_cls)<0 ||
         script_dom_init(s)<0) goto fail;
 #if ASTER_SYSTEM_INTL
     /* System ICU owns shared process caches outside an instance allocator. */
@@ -351,6 +387,9 @@ AsterStatus aster_script_create(AsterDocument *d,const AsterScriptConfig *config
     a->script_idle=script_idle_pump;a->script_idle_delay=script_idle_delay;
     d->script_secure_context=script_secure_context;d->script_resource_timing=script_record_resource;
     d->script_navigation_timing=script_record_navigation;
+#if ENABLE_IFRAME
+    script_iframe_install_hooks(s);
+#endif
     *out=s; return ASTER_OK;
 fail:
     if(a->closed)failure_status=ASTER_CLOSED;
@@ -376,7 +415,18 @@ fail:
         JS_FreeValue(s->context,s->crypto);JS_FreeValue(s->context,s->crypto_prototype);JS_FreeValue(s->context,s->screen);JS_FreeValue(s->context,s->visual_viewport);JS_FreeValue(s->context,s->navigator);JS_FreeValue(s->context,s->navigator_languages);JS_FreeValue(s->context,s->history_state);JS_FreeValue(s->context,s->nodelist_proto);JS_FreeValue(s->context,s->htmlcoll_proto);JS_FreeValue(s->context,s->radio_proto);JS_FreeValue(s->context,s->form_controls_proto);script_media_close(s);script_selection_close(s);
     }
     a->binding_changed=NULL;
-    if (s->context) {script_release_activity(s);JS_FreeContext(s->context);}
+    if (s->context) {
+#if ENABLE_IFRAME
+        script_iframe_destroy_state(s);
+        JS_FreeValue(s->context, s->iframe_handles);
+        s->iframe_handles = JS_UNDEFINED;
+#endif
+        script_release_activity(s);
+#if ENABLE_IFRAME
+        if (s->shared_runtime) script_detach_all_wrappers(s);
+#endif
+        JS_FreeContext(s->context);
+    }
     if (s->runtime) {
         JS_FreeAtomRT(s->runtime,s->click_atom); JS_FreeAtomRT(s->runtime,s->load_atom);
         JS_FreeAtomRT(s->runtime,s->atom_length); JS_FreeAtomRT(s->runtime,s->atom_flags);
@@ -384,11 +434,26 @@ fail:
         JS_FreeAtomRT(s->runtime,s->atom_window_records); JS_FreeAtomRT(s->runtime,s->atom_activation);
         JS_FreeAtomRT(s->runtime,s->atom_begin); JS_FreeAtomRT(s->runtime,s->atom_finish);
         JS_FreeAtomRT(s->runtime,s->atom_event_prototypes);
+#if ENABLE_IFRAME
+        if (!s->shared_runtime) JS_FreeRuntime(s->runtime);
+        else JS_RunGC(s->runtime);
+#else
         JS_FreeRuntime(s->runtime);
+#endif
     }
     script_collect_documents(s,true);
     aster_free(a,s); aster_document_collect(d); return failure_status;
 }
+AsterStatus aster_script_create(AsterDocument *d,const AsterScriptConfig *config,AsterScript **out)
+{
+    return script_create_internal(d, config, NULL, out);
+}
+#if ENABLE_IFRAME
+AsterStatus script_create_with_runtime(AsterDocument *d,const AsterScriptConfig *config,JSRuntime *shared_rt,AsterScript **out)
+{
+    return script_create_internal(d, config, shared_rt, out);
+}
+#endif
 static JSValue script_eval_pbt_or_source(AsterScript *s,const char *source,size_t length,
                                          const char *name,bool muted,uint32_t line,uint32_t column)
 {
@@ -549,7 +614,11 @@ static AsterStatus script_drain_jobs_ex(AsterScript *s,bool allow_yield,bool *ou
     JSContext *context=NULL; int result;
     while ((result=JS_ExecutePendingJob(s->runtime,&context))!=0) {
         if (a->turn_ctx) ++a->turn_ctx->microtasks_run;
-        if (result<0) { script_report_uncaught(s,NULL,false); failed=true; }
+        if (result<0) {
+            AsterScript *job_s = (context && script_context(context)) ? script_context(context) : s;
+            script_report_uncaught(job_s,NULL,false);
+            failed=true;
+        }
         if (s->interrupted || interrupt(s->runtime,s)) {
             report_interrupt_once(s);
             s->checkpoint_pending=false;
@@ -719,6 +788,11 @@ AsterStatus aster_script_destroy(AsterScript *s)
     if (!s || s->closing) return ASTER_OK;
     if (s->executing) return ASTER_BUSY;
     s->closing=true; Aster *a=s->owner; AsterDocument *d=s->document;
+#if ENABLE_IFRAME
+    if (!s->shared_runtime && d->iframes) {
+        dom_iframe_destroy_document(d);
+    }
+#endif
     d->media_source_change=NULL;a->track_membership=NULL;script_tracks_close(s);script_playback_close(s);
     if(s->context){script_media_apis_destroy(s);script_slot_destroy(s);script_idb_destroy(s);script_custom_close(s);script_font_set_close(s);script_intersection_close(s);script_resize_close(s);script_observers_close(s);script_widgets_destroy(s);}
     script_network_destroy(s);
@@ -736,14 +810,28 @@ AsterStatus aster_script_destroy(AsterScript *s)
     JS_FreeValue(s->context,s->crypto);JS_FreeValue(s->context,s->crypto_prototype);JS_FreeValue(s->context,s->screen);JS_FreeValue(s->context,s->visual_viewport);JS_FreeValue(s->context,s->navigator);JS_FreeValue(s->context,s->navigator_languages);JS_FreeValue(s->context,s->history_state);JS_FreeValue(s->context,s->nodelist_proto);JS_FreeValue(s->context,s->htmlcoll_proto);JS_FreeValue(s->context,s->radio_proto);JS_FreeValue(s->context,s->form_controls_proto);script_media_close(s);script_selection_close(s);
     for (size_t i=0;i<SCRIPT_PROTOTYPES;++i) JS_FreeValue(s->context,s->prototypes[i]);
     a->binding_changed=NULL;
-    script_release_activity(s);JS_FreeContext(s->context);
+#if ENABLE_IFRAME
+    script_iframe_destroy_state(s);
+    JS_FreeValue(s->context, s->iframe_handles);
+    s->iframe_handles = JS_UNDEFINED;
+#endif
+    script_release_activity(s);
+#if ENABLE_IFRAME
+    if (s->shared_runtime) script_detach_all_wrappers(s);
+#endif
+    JS_FreeContext(s->context);
     JS_FreeAtomRT(s->runtime,s->click_atom); JS_FreeAtomRT(s->runtime,s->load_atom);
     JS_FreeAtomRT(s->runtime,s->atom_length); JS_FreeAtomRT(s->runtime,s->atom_flags);
     JS_FreeAtomRT(s->runtime,s->atom_callback); JS_FreeAtomRT(s->runtime,s->atom_handle_event);
     JS_FreeAtomRT(s->runtime,s->atom_window_records); JS_FreeAtomRT(s->runtime,s->atom_activation);
     JS_FreeAtomRT(s->runtime,s->atom_begin); JS_FreeAtomRT(s->runtime,s->atom_finish);
     JS_FreeAtomRT(s->runtime,s->atom_event_prototypes);
+#if ENABLE_IFRAME
+    if (!s->shared_runtime) JS_FreeRuntime(s->runtime);
+    else JS_RunGC(s->runtime);
+#else
     JS_FreeRuntime(s->runtime);
+#endif
     script_collect_documents(s,true);
     d->script_navigation_timing=NULL;d->script_resource_timing=NULL;d->script_secure_context=NULL;d->script=NULL; d->script_element=NULL; d->script_finish=NULL;d->script_abort=NULL; a->script=NULL; a->script_close=NULL; a->script_regexp_guard=NULL;
     css_document_scripting_changed(d);

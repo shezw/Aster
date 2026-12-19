@@ -248,7 +248,7 @@ int script_tree_walker_init(AsterScript *s,JSValueConst global)
     JSContext *ctx=s->context;
     JS_NewClassID(&walker_class);
     JSClassDef cls={.class_name="TreeWalker",.finalizer=finalize,.gc_mark=mark};
-    if(JS_NewClass(s->runtime,walker_class,&cls)<0)return -1;
+    if(script_ensure_class(s->runtime,walker_class,&cls)<0)return -1;
     static const JSCFunctionListEntry members[]={
         WALK_ATTR("root",NULL,ROOT),WALK_ATTR("whatToShow",NULL,SHOW),
         WALK_ATTR("filter",NULL,FILTER),WALK_ATTR("currentNode",set_current,CURRENT),

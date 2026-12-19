@@ -9,6 +9,22 @@
 #include "internal.h"
 #include "llhttp.h"
 typedef struct NetSystem NetSystem;
+static inline Aster *net_owner(Aster *a)
+{
+#if ENABLE_IFRAME
+    return a ? (a->network ? a : (a->presentation_owner ? a->presentation_owner : a)) : NULL;
+#else
+    return a;
+#endif
+}
+static inline const Aster *net_owner_const(const Aster *a)
+{
+#if ENABLE_IFRAME
+    return a ? (a->network ? a : (a->presentation_owner ? a->presentation_owner : a)) : NULL;
+#else
+    return a;
+#endif
+}
 typedef struct HttpRequest HttpRequest;
 typedef struct WSConnection WSConnection;
 typedef struct HttpIdle HttpIdle;

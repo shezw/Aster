@@ -7,6 +7,9 @@
 #include "edit.h"
 #include "named.h"
 #include "validation.h"
+#if ENABLE_IFRAME
+#include "iframe.h"
+#endif
 static void free_node(AsterNode *n)
 {
     AsterDocument *d=n->document; Aster *a=d->owner;
@@ -26,6 +29,9 @@ static void free_node(AsterNode *n)
     if(n->dom_flags & DOM_TAG_FORM_CONTROL)aster_free(a,((DomFormControl *)n)->error);
     dom_named_release(n);
     dom_image_destroy(n);
+#if ENABLE_IFRAME
+    if(n->iframe)dom_iframe_destroy_node(n);
+#endif
     canvas_paint_destroy(n->canvas);
     if (n->type==ASTER_NODE_ATTRIBUTE) dom_attribute_forget(n);
     if (n->template_content) n->template_content->template_host=NULL;
@@ -317,6 +323,9 @@ AsterStatus dom_document_destroy(AsterDocument *d)
     if (!d) return ASTER_OK;
     if (d->view_destroy) { AsterStatus status=d->view_destroy(d->view); if (status!=ASTER_OK) return status; }
     d->destroying=true;
+#if ENABLE_IFRAME
+    dom_iframe_destroy_document(d);
+#endif
     d->selection_changed=NULL;d->selection_paint=NULL;dom_selection_use(d,NULL,false);
     dom_history_destroy(d);
     dom_load_destroy(d);

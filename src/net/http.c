@@ -337,7 +337,7 @@ static void step(HttpRequest *r)
 /* Resource loaders intersect their own per-file bound with this transport
  * bound. A larger caller upper bound does not reserve that much memory. */
 size_t net_http_response_limit(const Aster *a)
-{const NetSystem *s=a?a->network:NULL;return s?s->limits.response_bytes:0;}
+{a=net_owner_const(a);const NetSystem *s=a?a->network:NULL;return s?s->limits.response_bytes:0;}
 enum { HTTP_MAX_PER_HOST = 6 };
 static bool host_busy(const NetSystem *s,const NetURL *u)
 {
@@ -357,6 +357,8 @@ static AsterStatus start_request(Aster *a,const AsterHttpRequest *request,const 
     if(id)*id=0;if(!a || !request || !completion || !id)return ASTER_INVALID;
     if(a->closed)return ASTER_CLOSED;
     if(!a->config.policy.network)return ASTER_DENIED;
+    a=net_owner(a);
+    if(a->closed)return ASTER_CLOSED;
     NetSystem *s=a->network;if(!s)return ASTER_UNSUPPORTED;
     if(s->in_hook)return ASTER_BUSY;
     if(!s->next_id || request->response_limit>s->limits.response_bytes)return ASTER_LIMIT;
@@ -423,15 +425,17 @@ AsterStatus aster_http_start(Aster *a,const AsterHttpRequest *request,AsterHttpC
 {return net_web_http_start(a,request,NULL,completion,context,id);}
 bool aster_http_cancel(Aster *a,uint64_t id)
 {
+    a=net_owner(a);
     NetSystem *s=a?a->network:NULL;if(!s || a->closed || s->in_hook)return false;
     for(HttpRequest *r=s->requests;r;r=r->next)if(r->id==id && !r->forgotten){aster_deferred_cancel(a,&r->headers_delivery);aster_deferred_cancel(a,&r->progress_delivery);aster_deferred_cancel(a,&r->upload_delivery);http_finish(r,ASTER_CANCELLED);return true;}
     return false;
 }
 void net_http_forget(Aster *a,uint64_t id)
-{NetSystem *s=a?a->network:NULL;for(HttpRequest *r=s?s->requests:NULL;r;r=r->next)if(r->id==id){http_dispose(r);return;}}
+{a=net_owner(a);NetSystem *s=a?a->network:NULL;for(HttpRequest *r=s?s->requests:NULL;r;r=r->next)if(r->id==id){http_dispose(r);return;}}
 HttpRequest *net_http_lookup(Aster *a,uint64_t id)
 {
-    NetSystem *s=a->network;
+    a=net_owner(a);
+    NetSystem *s=a?a->network:NULL;
     for(HttpRequest *r=s?s->requests:NULL;r;r=r->next)
         if(r->id==id && !r->forgotten)return r;
     return NULL;
@@ -439,6 +443,8 @@ HttpRequest *net_http_lookup(Aster *a,uint64_t id)
 AsterStatus net_http_watch_headers(Aster *a,uint64_t id,AsterHttpCompletion completion,void *context)
 {
     if(!a || !completion)return ASTER_INVALID;
+    if(a->closed)return ASTER_CLOSED;
+    a=net_owner(a);
     if(a->closed)return ASTER_CLOSED;
     NetSystem *s=a->network;if(!s)return ASTER_UNSUPPORTED;
     if(s->in_hook)return ASTER_BUSY;

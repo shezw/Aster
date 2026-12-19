@@ -12,6 +12,9 @@
 #include "../css/document_style.h"
 #include "filter_layer.h"
 #include "../text/visibility.h"
+#if ENABLE_IFRAME
+#include "../dom/iframe.h"
+#endif
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -29,6 +32,10 @@ void view_damage_reason(AsterView *v,const char *reason)
 {
     if(!v->damage_reason)v->damage_reason=reason;
     v->damage_all=true;
+#if ENABLE_IFRAME
+    if(v->document && v->document->host_iframe)
+        dom_iframe_notify_view_dirty(v->document->host_iframe);
+#endif
 }
 void view_damage_full(AsterView *v){view_damage_reason(v,"layout");}
 void view_repaint_full(AsterView *v){view_damage_full(v);v->paint_dirty=true;}
@@ -89,6 +96,10 @@ static void add(AsterView *v,AsterRect r)
     if(!finite_rect(r)){view_damage_full(v);return;}
     AsterPixelRect rect=pixels(v,r);
     insert_region(&v->pending_regions,rect);v->damage=combine(v->damage,rect);
+#if ENABLE_IFRAME
+    if(rect.width && rect.height && v->document && v->document->host_iframe)
+        dom_iframe_notify_view_dirty(v->document->host_iframe);
+#endif
 }
 void view_effect_bounds(AsterView *v,uint32_t index,AsterRect rect)
 {

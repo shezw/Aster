@@ -512,7 +512,7 @@ JSValue script_timing_bindings(AsterScript *s)
 {
     JSClassDef def={.class_name="PerformanceEntry",.finalizer=finalize,.gc_mark=mark_children};
     JS_NewClassID(&entry_class);
-    if(JS_NewClass(s->runtime,entry_class,&def)<0)return JS_EXCEPTION;
+    if(script_ensure_class(s->runtime,entry_class,&def)<0)return JS_EXCEPTION;
     static const JSCFunctionListEntry methods[]={
         JS_CFUNC_MAGIC_DEF("mark",4,make_mark,1),JS_CFUNC_MAGIC_DEF("construct",4,make_mark,0),
         JS_CFUNC_DEF("serverMetrics",2,server_metrics),

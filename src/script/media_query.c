@@ -21,7 +21,7 @@ int script_media_init(AsterScript *s)
 {
     JS_NewClassID(&media_class);
     JSClassDef def={.class_name="MediaQuery",.finalizer=finalize};
-    return JS_NewClass(s->runtime,media_class,&def);
+    return script_ensure_class(s->runtime,media_class,&def);
 }
 static JSValue make(AsterScript *s,JSValueConst value)
 {

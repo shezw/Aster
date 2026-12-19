@@ -137,7 +137,7 @@ int script_caret_init(AsterScript *s,JSValueConst convert_sequence)
     JSContext *ctx=s->context;
     JS_NewClassID(&caret_class);
     JSClassDef cls={.class_name="CaretPosition",.finalizer=release,.gc_mark=trace};
-    if(JS_NewClass(s->runtime,caret_class,&cls)<0)return -1;
+    if(script_ensure_class(s->runtime,caret_class,&cls)<0)return -1;
     JSValue global=JS_GetGlobalObject(ctx),proto=JS_NewObject(ctx);
     JSValue rect=JS_GetPropertyStr(ctx,global,"DOMRect");
     JSValue ctor=JS_NewCFunction2(ctx,illegal,"CaretPosition",0,JS_CFUNC_constructor,0);

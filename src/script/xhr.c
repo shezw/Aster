@@ -131,7 +131,7 @@ int script_xhr_init(AsterScript *s,JSValueConst native)
     JSContext *ctx=s->context;
     JS_NewClassID(&xhr_class);
     JSClassDef cls={.class_name="XMLHttpRequest state",.finalizer=finalize,.gc_mark=mark};
-    if(JS_NewClass(s->runtime,xhr_class,&cls)<0)return -1;
+    if(script_ensure_class(s->runtime,xhr_class,&cls)<0)return -1;
     JSValue proto=JS_NewObject(ctx);
     if(JS_IsException(proto))return -1;
     static const JSCFunctionListEntry members[]={

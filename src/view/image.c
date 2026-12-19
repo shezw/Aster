@@ -16,7 +16,11 @@
  * paragraph owns it so the existing layout teardown handles errors as well. */
 static AsterStatus alternative(AsterView *v,ViewNode *n)
 {
-    if(view_svg(n) || dom_is(n->node,"canvas") || dom_is(n->node,"video") || dom_image_has_content(n->node) || n->paragraphs)return ASTER_OK;
+    if(view_svg(n) || dom_is(n->node,"canvas") || dom_is(n->node,"video")
+#if ENABLE_IFRAME
+       || dom_is(n->node,"iframe")
+#endif
+       || dom_image_has_content(n->node) || n->paragraphs)return ASTER_OK;
     AsterStringView raw=dom_control_attr(n->node,"alt",NULL);
     if(!raw.length && dom_image_input(n->node))raw=(AsterStringView){"Submit",6};
     if(!raw.length)return ASTER_OK;
@@ -66,6 +70,9 @@ void view_image_changed(void *opaque,AsterNode *node)
 static AsterStatus natural_size(AsterView *v,ViewNode *n,double basis,double *w,double *h,double *ratio)
 {
     if(dom_is(n->node,"canvas")){*w=dom_canvas_dimension(n->node,false);*h=dom_canvas_dimension(n->node,true);*ratio=*h>0?*w / *h:0;return ASTER_OK;}
+#if ENABLE_IFRAME
+    if(dom_is(n->node,"iframe")){*w=300;*h=150;*ratio=0;return ASTER_OK;}
+#endif
     if(dom_is(n->node,"video")){
         uint32_t vw=0,vh=0;
         if(aster_media_video_query(v->owner,n->node,&vw,&vh,NULL) && vw && vh){*w=vw;*h=vh;}

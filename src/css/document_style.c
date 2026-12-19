@@ -1112,8 +1112,25 @@ static bool background_hint(Aster *a,HtmlBuffer *s,const AsterNode *n)
 static AsterStatus html_hints(CssDocumentStyle *d,AsterNode *node,NodeStyle *data)
 {
     bool heading=dom_html_heading(node),image=dom_is(node,"img") || dom_image_input(node);
+#if ENABLE_IFRAME
+    bool iframe=dom_is(node,"iframe");
+    if(!heading && !image && !iframe && !dom_name_in(node,"table thead tbody tfoot tr td th col colgroup"))return ASTER_OK;
+#else
     if(!heading && !image && !dom_name_in(node,"table thead tbody tfoot tr td th col colgroup"))return ASTER_OK;
+#endif
     HtmlBuffer source={0};Aster *a=d->owner;bool ok=true;
+#if ENABLE_IFRAME
+    if(iframe){
+        ok=dimension_hint(a,&source,node,"width","width",true);
+        if(ok)ok=dimension_hint(a,&source,node,"height","height",true);
+        if(ok){
+            bool has_fb=false;
+            AsterStringView fb=aster_node_attribute(node,"frameborder",&has_fb);
+            if(has_fb && fb.length==1 && fb.data[0]=='0')
+                ok=html_buffer_append(a,&source,"border:0;",9);
+        }
+    } else
+#endif
     if(image || dom_name_in(node,"table td th col colgroup")){
         AsterNode *dimensions=image?dom_image_dimensions(node):node;
         ok=dimension_hint(a,&source,dimensions,"width","width",true);

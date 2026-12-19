@@ -13,7 +13,7 @@
 enum { P_TYPE,P_NAME,P_LOCAL,P_NS,P_OWNER,P_PARENT,P_FIRST,P_LAST,P_NEXT,P_PREV,
        P_PARENT_ELEMENT,P_FIRST_ELEMENT,P_LAST_ELEMENT,P_CHILD_ELEMENT_COUNT,P_NEXT_ELEMENT,P_PREV_ELEMENT,
        P_DOCUMENT_ELEMENT,P_BODY,P_HEAD,P_CHILDREN,P_ELEMENTS,P_TEXT,P_VALUE,P_CONTENT,
-       P_ID,P_CLASS,P_SIZE,P_CONNECTED,P_READY,P_CURRENT_SCRIPT,P_INNER,P_OUTER,P_PREFIX,P_VIEW,P_TARGET,P_FRAME_CONTEXT,P_TITLE,P_INNER_TEXT,P_OUTER_TEXT,P_HIDDEN,P_VISIBILITY_STATE };
+       P_ID,P_CLASS,P_SIZE,P_CONNECTED,P_READY,P_CURRENT_SCRIPT,P_INNER,P_OUTER,P_PREFIX,P_VIEW,P_TARGET,P_FRAME_WINDOW,P_FRAME_DOCUMENT,P_TITLE,P_INNER_TEXT,P_OUTER_TEXT,P_HIDDEN,P_VISIBILITY_STATE };
 enum { M_APPEND,M_INSERT,M_REMOVE_CHILD,M_REPLACE,M_CREATE_ELEMENT,M_CREATE_TEXT,
        M_CREATE_COMMENT,M_CREATE_FRAGMENT,M_GET_ID,M_GET_TAG,M_SET_ATTR,M_GET_ATTR,M_HAS_ATTR,
        M_REMOVE_ATTR,M_CONTAINS,M_HAS_CHILDREN,M_CLONE,M_WRITE,M_WRITELN,M_QUERY,M_QUERY_ALL,M_MATCHES,M_CLOSEST,M_EQUAL_NODE,M_SAME_NODE,M_COMPARE_POSITION };
@@ -272,9 +272,20 @@ static JSValue get(JSContext *ctx,JSValueConst self,int magic)
     case P_PREV_ELEMENT:
         for (AsterNode *c=n->prev;c;c=c->prev) if (c->type==ASTER_NODE_ELEMENT) { result=c; break; }
         break;
-    case P_FRAME_CONTEXT:
+    case P_FRAME_WINDOW:
         if (!dom_is(n,"iframe")) return JS_ThrowTypeError(ctx,"HTMLIFrameElement required");
+#if ENABLE_IFRAME
+        return script_iframe_content_window(s, n);
+#else
         return JS_NULL; /* Single-window hosts have no child browsing context. */
+#endif
+    case P_FRAME_DOCUMENT:
+        if (!dom_is(n,"iframe")) return JS_ThrowTypeError(ctx,"HTMLIFrameElement required");
+#if ENABLE_IFRAME
+        return script_iframe_content_document(s, n);
+#else
+        return JS_NULL;
+#endif
     case P_CONTENT: result=n->template_content; break;
     case P_CURRENT_SCRIPT: result=n->document->current_script; break;
     case P_HIDDEN: case P_VISIBILITY_STATE:
@@ -1096,7 +1107,7 @@ static const JSCFunctionListEntry properties[]={
     DOM_CGETSET_MAGIC_DEF("documentElement",get,NULL,P_DOCUMENT_ELEMENT),
     DOM_CGETSET_MAGIC_DEF("body",get,NULL,P_BODY), DOM_CGETSET_MAGIC_DEF("head",get,NULL,P_HEAD),
     DOM_CGETSET_MAGIC_DEF("textContent",get,set,P_TEXT), DOM_CGETSET_MAGIC_DEF("nodeValue",get,set,P_VALUE),
-    DOM_CGETSET_MAGIC_DEF("contentWindow",get,NULL,P_FRAME_CONTEXT), DOM_CGETSET_MAGIC_DEF("contentDocument",get,NULL,P_FRAME_CONTEXT),
+    DOM_CGETSET_MAGIC_DEF("contentWindow",get,NULL,P_FRAME_WINDOW), DOM_CGETSET_MAGIC_DEF("contentDocument",get,NULL,P_FRAME_DOCUMENT),
     DOM_CGETSET_MAGIC_DEF("data",get,set,P_VALUE), DOM_CGETSET_MAGIC_DEF("content",get,NULL,P_CONTENT),
     DOM_CGETSET_MAGIC_DEF("title",get,set,P_TITLE), DOM_CGETSET_MAGIC_DEF("id",get,set,P_ID), DOM_CGETSET_DEF("className",dom_get_class_name_fn,dom_set_class_name_fn),
     DOM_CGETSET_MAGIC_DEF("size",get,set,P_SIZE), DOM_CGETSET_MAGIC_DEF("isConnected",get,NULL,P_CONNECTED),
@@ -1508,6 +1519,9 @@ int script_dom_init(AsterScript *s)
     }
     static const JSCFunctionListEntry object_props[]={DOM_CGETSET_DEF("contentDocument",object_document,NULL)};
     if(JS_SetPropertyFunctionList(ctx,s->prototypes[SCRIPT_OBJECT],object_props,1)<0)goto done;
+#if ENABLE_IFRAME
+    if(script_iframe_dom_init(s)<0)goto done;
+#endif
     {
         JSValue document=script_wrap(s,s->document->root);
         if (JS_IsException(document) || JS_SetPropertyStr(ctx,global,"document",document)<0) goto done;

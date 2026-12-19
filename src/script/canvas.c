@@ -947,7 +947,7 @@ int script_canvas_init(AsterScript *s, JSValueConst node_state)
 
     JS_NewClassID(&canvas2d_class);
     JSClassDef cls = {.class_name = "CanvasRenderingContext2D", .finalizer = ctx2d_finalize, .gc_mark = ctx2d_mark};
-    if (JS_NewClass(s->runtime, canvas2d_class, &cls) < 0) return -1;
+    if (script_ensure_class(s->runtime, canvas2d_class, &cls) < 0) return -1;
 
     JSValue global = JS_GetGlobalObject(ctx);
     JSValue proto = JS_NewObject(ctx);

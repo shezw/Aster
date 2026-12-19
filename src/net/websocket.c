@@ -4,7 +4,7 @@
 static uint64_t after(Aster *a,uint64_t delay)
 {uint64_t now=aster_now_ns(a);return UINT64_MAX-now<delay?UINT64_MAX:now+delay;}
 static WSConnection *find(const Aster *a,uint64_t id)
-{NetSystem *s=a?a->network:NULL;for(WSConnection *w=s?s->websockets:NULL;w;w=w->next)if(w->id==id)return w;return NULL;}
+{a=net_owner_const(a);NetSystem *s=a?a->network:NULL;for(WSConnection *w=s?s->websockets:NULL;w;w=w->next)if(w->id==id)return w;return NULL;}
 AsterStatus ws_random(WSConnection *w,void *data,size_t size)
 {
     NetSystem *s=w->system;AsterPlatform *p=&s->owner->config.platform;
@@ -164,6 +164,8 @@ AsterStatus aster_websocket_connect(Aster *a,const AsterWebSocketConfig *c,Aster
 {
     if(id)*id=0;if(!a || !c || !c->url || !listener || !id)return ASTER_INVALID;
     if(a->closed)return ASTER_CLOSED;if(!a->config.policy.network)return ASTER_DENIED;
+    a=net_owner(a);
+    if(a->closed)return ASTER_CLOSED;
     NetSystem *s=a->network;if(!s)return ASTER_UNSUPPORTED;if(s->in_hook)return ASTER_BUSY;
     if(!a->config.platform.random_bytes)return ASTER_UNSUPPORTED;
     if(!s->next_id || s->stats.requests>=s->limits.requests)return ASTER_LIMIT;

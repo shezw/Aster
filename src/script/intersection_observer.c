@@ -317,7 +317,7 @@ int script_intersection_init(AsterScript *s)
 {
     JS_NewClassID(&observer_class);
     JSClassDef cls={.class_name="IntersectionObserver",.gc_mark=trace,.finalizer=finalize};
-    if(JS_NewClass(s->runtime,observer_class,&cls)<0)return -1;
+    if(script_ensure_class(s->runtime,observer_class,&cls)<0)return -1;
     static const JSCFunctionListEntry ops[]={
         JS_CFUNC_DEF("create",6,create),JS_CFUNC_MAGIC_DEF("root",1,operation,ROOT),
         JS_CFUNC_MAGIC_DEF("rootMargin",1,operation,ROOT_MARGIN),JS_CFUNC_MAGIC_DEF("scrollMargin",1,operation,SCROLL_MARGIN),

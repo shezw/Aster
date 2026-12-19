@@ -17,6 +17,12 @@ option(ASTER_DESKTOP_ENABLE "Enable Desktop-tier conditional capabilities (mutua
 if(MCU_OPTIMIZE AND ASTER_DESKTOP_ENABLE)
   message(FATAL_ERROR "MCU_OPTIMIZE and ASTER_DESKTOP_ENABLE are mutually exclusive tiers; disable one explicitly.")
 endif()
+if(MCU_OPTIMIZE)
+  if(ENABLE_IFRAME)
+    message(WARNING "ENABLE_IFRAME is not supported when MCU_OPTIMIZE=ON; forcing ENABLE_IFRAME=OFF.")
+  endif()
+  set(ENABLE_IFRAME OFF CACHE BOOL "Compile optional HTML iframe browsing context support" FORCE)
+endif()
 set(aster_desktop_codec_default ON)
 if(MCU_OPTIMIZE OR ESP_PLATFORM OR CMAKE_SYSTEM_NAME STREQUAL "Generic")
   set(aster_desktop_codec_default OFF)
@@ -30,7 +36,7 @@ option(ASTER_HTTP_BROTLI "Decode Brotli (br) HTTP responses with the bundled Bro
 option(WEBP_ENABLE "Decode still WebP images" ${aster_desktop_codec_default})
 option(ASTER_PBT_JIT_ENABLE "Compile on-device multi-arch PBT JIT emitters into runtime" ${aster_desktop_codec_default})
 option(ENABLE_CMD_CONSOLE "Build the local JavaScript console in the desktop host" OFF)
-message(STATUS "Aster layering: ASTER_DESKTOP_ENABLE=${ASTER_DESKTOP_ENABLE}, MCU_OPTIMIZE=${MCU_OPTIMIZE}, WOFF2=${WOFF2_ENABLE}, WEBP=${WEBP_ENABLE}, PBT_JIT=${ASTER_PBT_JIT_ENABLE}")
+message(STATUS "Aster layering: ASTER_DESKTOP_ENABLE=${ASTER_DESKTOP_ENABLE}, MCU_OPTIMIZE=${MCU_OPTIMIZE}, ENABLE_IFRAME=${ENABLE_IFRAME}, WOFF2=${WOFF2_ENABLE}, WEBP=${WEBP_ENABLE}, PBT_JIT=${ASTER_PBT_JIT_ENABLE}")
 include("${CMAKE_CURRENT_SOURCE_DIR}/external_libs.cmake")
 include(FetchContent)
 if(POLICY CMP0135)
@@ -102,7 +108,7 @@ target_compile_definitions(aster PUBLIC MCU_OPTIMIZE=$<BOOL:${MCU_OPTIMIZE}>
   ASTER_FIXED_JS_FRAMES=${aster_fixed_js_def}
   NET_ENABLE=$<BOOL:${NET_ENABLE}>
   HTTP_ENABLE=$<BOOL:${HTTP_ENABLE}> WEBSOCKET_ENABLE=$<BOOL:${WEBSOCKET_ENABLE}> TLS_ENABLE=$<BOOL:${TLS_ENABLE}>)
-target_compile_definitions(aster PUBLIC EMB_ENABLE=$<BOOL:${EMB_ENABLE}> BACKDROP_FILTER_ENABLE=$<BOOL:${BACKDROP_FILTER_ENABLE}>)
+target_compile_definitions(aster PUBLIC EMB_ENABLE=$<BOOL:${EMB_ENABLE}> BACKDROP_FILTER_ENABLE=$<BOOL:${BACKDROP_FILTER_ENABLE}> ENABLE_IFRAME=$<BOOL:${ENABLE_IFRAME}>)
 target_compile_options(aster PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
 add_library(aster_posix STATIC
@@ -307,7 +313,7 @@ foreach(_t aster aster_host aster_graphics aster_text aster_html aster_css aster
   endif()
 endforeach()
 file(GENERATE OUTPUT "${_aster_pruning_manifest}" CONTENT
-  "{\n  \"profile\": \"${ASTER_PROFILE_NORMALIZED}\",\n  \"options\": {\n    \"ASTER_DESKTOP_ENABLE\": $<BOOL:${ASTER_DESKTOP_ENABLE}>,\n    \"MCU_OPTIMIZE\": $<BOOL:${MCU_OPTIMIZE}>,\n    \"ASTER_HEADLESS_ONLY\": $<BOOL:${ASTER_HEADLESS_ONLY}>,\n    \"ASTER_BACKEND_CAIRO\": $<BOOL:${ASTER_BACKEND_CAIRO}>,\n    \"ASTER_BACKEND_THORVG\": $<BOOL:${ASTER_BACKEND_THORVG}>,\n    \"ASTER_BACKEND_GPU\": $<BOOL:${ASTER_BACKEND_GPU}>,\n    \"SVG_ENABLE\": $<AND:$<BOOL:${SVG_ENABLE}>,$<BOOL:${ASTER_BUILD_GRAPHICS}>>,\n    \"XML_ENABLE\": $<AND:$<BOOL:${XML_ENABLE}>,$<BOOL:${ASTER_BUILD_DOCUMENT}>>,\n    \"NET_ENABLE\": $<BOOL:${NET_ENABLE}>,\n    \"HTTP_ENABLE\": $<AND:$<BOOL:${NET_ENABLE}>,$<BOOL:${HTTP_ENABLE}>>,\n    \"WEBSOCKET_ENABLE\": $<AND:$<BOOL:${NET_ENABLE}>,$<BOOL:${WEBSOCKET_ENABLE}>>,\n    \"TLS_ENABLE\": $<AND:$<BOOL:${NET_ENABLE}>,$<BOOL:${TLS_ENABLE}>>,\n    \"WOFF2_ENABLE\": $<BOOL:${WOFF2_ENABLE}>,\n    \"WEBP_ENABLE\": $<BOOL:${WEBP_ENABLE}>,\n    \"BACKDROP_FILTER_ENABLE\": $<BOOL:${BACKDROP_FILTER_ENABLE}>,\n    \"ASTER_SYSTEM_INTL\": $<AND:$<BOOL:${ASTER_SYSTEM_INTL}>,$<BOOL:${ASTER_BUILD_DOCUMENT}>>,\n    \"ASTER_POSIX_STORAGE\": $<AND:$<BOOL:${ASTER_POSIX_STORAGE}>,$<BOOL:${ASTER_BUILD_DOCUMENT}>>,\n    \"ASTER_INDEXED_DB\": $<AND:$<BOOL:${ASTER_INDEXED_DB}>,$<BOOL:${ASTER_BUILD_DOCUMENT}>>,\n    \"EMB_ENABLE\": $<BOOL:${EMB_ENABLE}>,\n    \"ASTER_INSPECTOR_ENABLE\": $<BOOL:${aster_inspector_enabled}>,\n    \"ENABLE_CMD_CONSOLE\": $<BOOL:${aster_desktop_console}>,\n    \"ASTER_PBT_JIT_ENABLE\": $<BOOL:${ASTER_PBT_JIT_ENABLE}>,\n    \"ASTER_AUDIO_SOLUTION\": ${ASTER_AUDIO_SOLUTION_LEVEL},\n    \"ASTER_VIDEO_SOLUTION\": ${ASTER_VIDEO_SOLUTION_LEVEL}\n  }\n}\n")
+  "{\n  \"profile\": \"${ASTER_PROFILE_NORMALIZED}\",\n  \"options\": {\n    \"ASTER_DESKTOP_ENABLE\": $<BOOL:${ASTER_DESKTOP_ENABLE}>,\n    \"MCU_OPTIMIZE\": $<BOOL:${MCU_OPTIMIZE}>,\n    \"ASTER_HEADLESS_ONLY\": $<BOOL:${ASTER_HEADLESS_ONLY}>,\n    \"ASTER_BACKEND_CAIRO\": $<BOOL:${ASTER_BACKEND_CAIRO}>,\n    \"ASTER_BACKEND_THORVG\": $<BOOL:${ASTER_BACKEND_THORVG}>,\n    \"ASTER_BACKEND_GPU\": $<BOOL:${ASTER_BACKEND_GPU}>,\n    \"SVG_ENABLE\": $<AND:$<BOOL:${SVG_ENABLE}>,$<BOOL:${ASTER_BUILD_GRAPHICS}>>,\n    \"ENABLE_IFRAME\": $<BOOL:${ENABLE_IFRAME}>,\n    \"XML_ENABLE\": $<AND:$<BOOL:${XML_ENABLE}>,$<BOOL:${ASTER_BUILD_DOCUMENT}>>,\n    \"NET_ENABLE\": $<BOOL:${NET_ENABLE}>,\n    \"HTTP_ENABLE\": $<AND:$<BOOL:${NET_ENABLE}>,$<BOOL:${HTTP_ENABLE}>>,\n    \"WEBSOCKET_ENABLE\": $<AND:$<BOOL:${NET_ENABLE}>,$<BOOL:${WEBSOCKET_ENABLE}>>,\n    \"TLS_ENABLE\": $<AND:$<BOOL:${NET_ENABLE}>,$<BOOL:${TLS_ENABLE}>>,\n    \"WOFF2_ENABLE\": $<BOOL:${WOFF2_ENABLE}>,\n    \"WEBP_ENABLE\": $<BOOL:${WEBP_ENABLE}>,\n    \"BACKDROP_FILTER_ENABLE\": $<BOOL:${BACKDROP_FILTER_ENABLE}>,\n    \"ASTER_SYSTEM_INTL\": $<AND:$<BOOL:${ASTER_SYSTEM_INTL}>,$<BOOL:${ASTER_BUILD_DOCUMENT}>>,\n    \"ASTER_POSIX_STORAGE\": $<AND:$<BOOL:${ASTER_POSIX_STORAGE}>,$<BOOL:${ASTER_BUILD_DOCUMENT}>>,\n    \"ASTER_INDEXED_DB\": $<AND:$<BOOL:${ASTER_INDEXED_DB}>,$<BOOL:${ASTER_BUILD_DOCUMENT}>>,\n    \"EMB_ENABLE\": $<BOOL:${EMB_ENABLE}>,\n    \"ASTER_INSPECTOR_ENABLE\": $<BOOL:${aster_inspector_enabled}>,\n    \"ENABLE_CMD_CONSOLE\": $<BOOL:${aster_desktop_console}>,\n    \"ASTER_PBT_JIT_ENABLE\": $<BOOL:${ASTER_PBT_JIT_ENABLE}>,\n    \"ASTER_AUDIO_SOLUTION\": ${ASTER_AUDIO_SOLUTION_LEVEL},\n    \"ASTER_VIDEO_SOLUTION\": ${ASTER_VIDEO_SOLUTION_LEVEL}\n  }\n}\n")
 add_test(NAME aster_profile_pruning_audit COMMAND "${Python3_EXECUTABLE}"
   "${aster_root}/tests/audit_profile_pruning.py" "${_aster_pruning_manifest}" ${_aster_pruning_targets})
 if(ENABLE_SHARED_ASTER)

@@ -257,7 +257,7 @@ int script_stylesheets_init(AsterScript *s,JSValueConst node_state,JSValueConst 
     JSContext *ctx=s->context;JS_NewClassID(&script_sheet_class);JS_NewClassID(&script_rule_class);
     JSClassDef sheets={.class_name="CSSStyleSheet",.finalizer=finalize,.gc_mark=mark};
     JSClassDef rules={.class_name="CSSRule",.finalizer=script_rule_final,.gc_mark=script_rule_mark};
-    if(JS_NewClass(s->runtime,script_sheet_class,&sheets)<0 || JS_NewClass(s->runtime,script_rule_class,&rules)<0)return -1;
+    if(script_ensure_class(s->runtime,script_sheet_class,&sheets)<0 || script_ensure_class(s->runtime,script_rule_class,&rules)<0)return -1;
     JSValue init=script_eval_builtin(ctx,stylesheets_bytecode,sizeof(stylesheets_bytecode));
     JSValue args[]={JS_NewCFunction(ctx,access,"sheetAccess",2),JS_DupValue(ctx,node_state),JS_DupValue(ctx,make_style),
                     JS_NewCFunction(ctx,script_rule_declaration,"ruleStyle",2)};

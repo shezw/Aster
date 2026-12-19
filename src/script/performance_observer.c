@@ -218,7 +218,7 @@ int script_performance_observer_install(AsterScript *s,JSValueConst bindings)
     JS_NewClassID(&watch_class);JS_NewClassID(&list_class);
     JSClassDef watch={.class_name="PerformanceObserver",.finalizer=watch_finalize,.gc_mark=watch_mark};
     JSClassDef list={.class_name="PerformanceObserverEntryList",.finalizer=list_finalize,.gc_mark=list_mark};
-    if(JS_NewClass(s->runtime,watch_class,&watch)<0 || JS_NewClass(s->runtime,list_class,&list)<0)return -1;
+    if(script_ensure_class(s->runtime,watch_class,&watch)<0 || script_ensure_class(s->runtime,list_class,&list)<0)return -1;
     static const JSCFunctionListEntry methods[]={
         JS_CFUNC_DEF("newObserver",2,construct),JS_CFUNC_DEF("observe",4,observe),
         JS_CFUNC_MAGIC_DEF("takeRecords",1,drain,0),JS_CFUNC_MAGIC_DEF("disconnect",1,drain,1),

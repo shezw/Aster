@@ -18,12 +18,15 @@ static void check_build_info(void)
     CHECK(info.audio_tier == (uint8_t)ASTER_AUDIO_SOLUTION);
     CHECK(info.video_tier == (uint8_t)ASTER_VIDEO_SOLUTION);
 
-    /* Mutual exclusion invariant: MCU_OPTIMIZE and ASTER_DESKTOP_ENABLE never coexist. */
+    /* Mutual exclusion invariant: MCU_OPTIMIZE and ASTER_DESKTOP_ENABLE/ENABLE_IFRAME never coexist. */
     CHECK(!((info.features & ASTER_FEATURE_MCU_OPTIMIZE) &&
             (info.features & ASTER_FEATURE_DESKTOP)));
+    CHECK(!((info.features & ASTER_FEATURE_MCU_OPTIMIZE) &&
+            (info.features & ASTER_FEATURE_IFRAME)));
 
     CHECK(((info.features & ASTER_FEATURE_DESKTOP) != 0u) == (ASTER_DESKTOP_ENABLE != 0));
     CHECK(((info.features & ASTER_FEATURE_MCU_OPTIMIZE) != 0u) == (MCU_OPTIMIZE != 0));
+    CHECK(((info.features & ASTER_FEATURE_IFRAME) != 0u) == (ENABLE_IFRAME != 0));
     CHECK(((info.features & ASTER_FEATURE_CAIRO) != 0u) == (ASTER_BACKEND_CAIRO_COMPILED != 0));
     CHECK(((info.features & ASTER_FEATURE_THORVG) != 0u) == (ASTER_BACKEND_THORVG_COMPILED != 0));
     CHECK(((info.features & ASTER_FEATURE_GPU) != 0u) == (ASTER_BACKEND_GPU_COMPILED != 0));

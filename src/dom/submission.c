@@ -159,7 +159,11 @@ static AsterStatus request_get(AsterNode *form,AsterNode *button)
         }
         return ASTER_OK;
     }
-    if(!d->navigation && !d->navigation_host.open)return ASTER_OK;
+    if(!d->navigation && !d->navigation_host.open
+#if ENABLE_IFRAME
+       && !d->iframes && !d->host_iframe
+#endif
+    )return ASTER_OK;
     bool specified=false;
     AsterStringView target={0};
     if(button)target=dom_control_attr(button,"formtarget",&specified);

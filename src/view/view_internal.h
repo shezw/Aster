@@ -126,7 +126,13 @@ static inline bool view_svg(const ViewNode *n)
 #endif
 }
 static inline bool view_bitmap_box(const ViewNode *n)
-{return !n->pseudo && (dom_name_in(n->node,"img canvas video") || dom_image_input(n->node));}
+{
+#if ENABLE_IFRAME
+    return !n->pseudo && (dom_name_in(n->node,"img canvas video iframe") || dom_image_input(n->node));
+#else
+    return !n->pseudo && (dom_name_in(n->node,"img canvas video") || dom_image_input(n->node));
+#endif
+}
 static inline bool view_replaced(const ViewNode *n){return view_bitmap_box(n) || (!n->pseudo && view_svg(n));}
 typedef struct { uint32_t node; float ascent,descent; uint32_t begin,end; AsterTextSpanKind kind; } ViewRunInfo;
 struct ViewParagraph {
@@ -301,7 +307,28 @@ struct AsterView {
     size_t text_img_bytes;
     unsigned text_img_count;
     AsterNode *last_overscan_dom;
+#if ENABLE_IFRAME
+    AsterBackend configured_backend;
+    AsterStatus (*iframe_register_host_fonts)(void *context, AsterView *view);
+    void *iframe_host_fonts_context;
+    AsterViewFont iframe_fonts[32];
+    size_t iframe_fonts_count;
+    AsterNode *focused_iframe;
+#endif
 };
+#if ENABLE_IFRAME
+struct DomIframe;
+void view_iframe_install_hooks(AsterView *, const AsterViewConfig *);
+void view_iframe_destroy_all(AsterView *);
+void view_iframe_detach_hook(void *, struct DomIframe *);
+void view_iframe_dirty_hook(void *, AsterNode *);
+void view_iframe_release_surface(AsterView *, AsterNode *);
+AsterStatus view_iframe_paint(AsterView *, ViewNode *, AsterDrawNode *);
+bool view_iframe_to_local(AsterView *, AsterNode *, double vx, double vy, double *lx, double *ly);
+AsterStatus view_iframe_forward_pointer(AsterView *, AsterNode *, const AsterInput *);
+AsterStatus view_iframe_forward_wheel(AsterView *, AsterNode *, const AsterInput *);
+AsterStatus view_iframe_forward_key_or_text(AsterView *, const AsterInput *, bool *handled);
+#endif
 void view_text_image_cache_clear(AsterView *v);
 #if SVG_ENABLE
 AsterStatus view_svg_paint(AsterView *,ViewNode *,AsterDrawNode *);

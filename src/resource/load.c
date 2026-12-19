@@ -36,6 +36,10 @@ struct AsterResourceLoad {
 #endif
     AsterStatus status;unsigned redirects,http_status;
     bool remote,remote_initiator,ready,delivered,dispatching,released,track_fragment,retain_body,counted_active,http_started;
+#if ENABLE_IFRAME && NET_ENABLE && HTTP_ENABLE
+    ResourceFrameCheck frame_check;
+    void *frame_check_ctx;
+#endif
 };
 static void stop(AsterResourceLoad *r)
 {
@@ -304,9 +308,10 @@ static bool attachment_response(const char *value)
     }
     return true;
 }
-static void http_done(Aster *a,const AsterHttpResult *v,void *context)
+static void http_done(Aster *net_a,const AsterHttpResult *v,void *context)
 {
-    AsterResourceLoad *r=context;r->http_id=0;r->http_status=v->http_status;r->status=v->status;
+    (void)net_a;
+    AsterResourceLoad *r=context;Aster *a=r->owner;r->http_id=0;r->http_status=v->http_status;r->status=v->status;
     if(aster_now_ns(a)>=r->deadline)r->status=ASTER_TIMEOUT;
     const char *origin=cors_origin(r);
     if(r->status==ASTER_OK && origin && !cors_origin_allowed(v,origin,r->cookies.credentials==COOKIE_INCLUDE))r->status=ASTER_DENIED;
@@ -350,6 +355,10 @@ static void http_done(Aster *a,const AsterHttpResult *v,void *context)
         if(v->http_status==204 || v->http_status==205 || attachment_response(header(v,"content-disposition")))
             r->status=ASTER_NO_DOCUMENT;
         else if(v->http_status<200 || v->http_status==304)r->status=ASTER_IO;
+#if ENABLE_IFRAME
+        else if(r->frame_check && !r->frame_check(r->frame_check_ctx,r->url,v->headers,v->header_count))
+            r->status=ASTER_DENIED;
+#endif
     }else if(r->status==ASTER_OK){
         if(v->http_status==404)r->status=ASTER_NOT_FOUND;
         else if(v->http_status<200 || v->http_status>=300)r->status=ASTER_IO;
@@ -379,7 +388,8 @@ static AsterStatus http_start(void *context)
     resource_filter_referrer(r->owner,&r->referrer,r->request_policy,r->url);
     if(r->referrer)fields[request.header_count++]=(AsterHttpHeader){"Referer",r->referrer};
     request.headers=fields;
-    AsterStatus status=net_web_http_receive(r->owner,&request,&r->cookies,http_done,r,&r->http_id,r->retain_body?&r->bytes:NULL);
+    unsigned char **recipient=(r->retain_body && r->owner->network!=NULL)?&r->bytes:NULL;
+    AsterStatus status=net_web_http_receive(r->owner,&request,&r->cookies,http_done,r,&r->http_id,recipient);
     if(status==ASTER_OK){r->http_started=true;r->timeout_on_admission=false;r->deadline=deadline;}
     return status;
 }
@@ -489,6 +499,14 @@ AsterStatus resource_document_load(Aster *a,const AsterResourceLoadOptions *opti
 #endif
     return status;
 }
+#if ENABLE_IFRAME && NET_ENABLE && HTTP_ENABLE
+void resource_set_frame_check(AsterResourceLoad *r,ResourceFrameCheck check,void *ctx)
+{
+    if(!r)return;
+    r->frame_check=check;
+    r->frame_check_ctx=ctx;
+}
+#endif
 bool aster_resource_load_cancel(AsterResourceLoad *r)
 {
     if(!r || r->owner->closed || r->delivered || r->released)return false;

@@ -342,7 +342,7 @@ int script_dataset_init(AsterScript *s)
         .gc_mark = dataset_mark,
         .exotic = &dataset_exotic
     };
-    if (JS_NewClass(s->runtime, dataset_class, &cls) < 0) return -1;
+    if (script_ensure_class(s->runtime, dataset_class, &cls) < 0) return -1;
 
     JSValue global = JS_GetGlobalObject(ctx);
     JSValue proto = JS_NewObject(ctx);

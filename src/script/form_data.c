@@ -198,7 +198,7 @@ int script_form_data_native(AsterScript *s,JSValueConst native)
 {
     JS_NewClassID(&form_class);
     JSClassDef cls={.class_name="FormData",.finalizer=finalize,.gc_mark=trace};
-    if(JS_NewClass(s->runtime,form_class,&cls)<0)return -1;
+    if(script_ensure_class(s->runtime,form_class,&cls)<0)return -1;
     static const JSCFunctionListEntry methods[]={
         JS_CFUNC_MAGIC_DEF("formCreate",1,operation,CREATE),JS_CFUNC_MAGIC_DEF("formBrand",1,operation,BRAND),
         JS_CFUNC_MAGIC_DEF("formCheck",1,operation,CHECK),JS_CFUNC_MAGIC_DEF("formAppend",3,operation,APPEND),

@@ -322,7 +322,7 @@ int script_url_params_init(AsterScript *s)
 {
     JSContext *ctx=s->context;JS_NewClassID(&params_class);
     JSClassDef cls={.class_name="URLSearchParams",.finalizer=finalize,.gc_mark=mark};
-    if(JS_NewClass(s->runtime,params_class,&cls)<0)return -1;
+    if(script_ensure_class(s->runtime,params_class,&cls)<0)return -1;
     JSValue init=script_eval_builtin(ctx,url_params_bytecode,sizeof(url_params_bytecode));
     JSValue args[]={JS_NewCFunction(ctx,create,"create",2),JS_NewCFunction(ctx,at,"at",2),
         JS_NewCFunction(ctx,append_initial,"append",3),JS_NewCFunction(ctx,convert,"scalar",1)};

@@ -358,6 +358,9 @@ AsterStatus aster_view_create(AsterDocument *document,const AsterViewConfig *con
 #if SVG_ENABLE
     if(status==ASTER_OK)document->view_svg_query=view_svg_query;
 #endif
+#if ENABLE_IFRAME
+    if(status==ASTER_OK)view_iframe_install_hooks(v,config);
+#endif
     if (status==ASTER_OK) { css_document_window_policy(v->styles,view_window_candidate,v);configure(v); document->view=v; document->view_motion_context=view_motion_context; document->view_style_damage=view_damage_style; document->view_range_change=view_range_change; document->view_control_value_change=view_control_value_change; document->view_content_change=view_content_change; document->view_tree_change=view_tree_change; document->view_widget=view_ui_request; document->view_validation=view_validation_notice; document->selection_paint=view_document_selection_changed; if(document->selection)view_document_selection_changed(v);document->view_selection=selection_changed; document->view_cache_image=view_cache_image;document->view_image_changed=view_image_changed; document->view_paint_changed=canvas_paint_changed; a->view=v; a->view_trim=view_compositor_trim; a->view_pump=view_scroll_pump; a->view_input=view_input; document->view_hit=hit_nodes; document->view_caret_point=view_caret_point; document->view_caret_geometry=caret_geometry; document->view_range_rects=view_range_rects; document->view_picker=view_show_picker; document->view_dialog_focus=view_dialog_focus; document->view_focus=view_focus; document->view_active=view_active; document->view_state=view_input_state; document->view_capture=view_capture; document->view_has_focus=view_has_focus; a->view_delay=view_scroll_delay; a->view_activity=view_frame_activity; document->view_cancel_events=view_scroll_events_clear; document->view_detach=detach_node; document->view_destroy=destroy_view; document->view_rect=query_rect; document->view_rect_cached=query_rect_cached; document->view_rects=query_rects; document->view_metrics=query_metrics;document->view_dimension=viewport_dimension;document->view_content_size=query_content_size; document->view_scroll_metrics=query_scroll;document->view_history_position=history_position; document->view_scroll_to=set_scroll; document->view_scroll=scroll_command; document->view_forget_scroll_requests=view_scroll_forget_requests; document->view_scrolling_element=scrolling_element; document->view_query_node=query_node;document->view_flush=flush_style; document->view_invalidate=invalidate_view; document->view_used_value=used_value;document->view_grid_used_value=view_grid_used_value;document->view_pseudo_used_value=pseudo_used_value; *out=v; }
     else aster_view_destroy(v);
     --a->callback_depth; if (a->closed) aster_close(a);
@@ -411,6 +414,9 @@ AsterStatus aster_view_destroy(AsterView *v)
     if (!v) return ASTER_OK;
     if (v->busy || v->dispatching || (v->ui && v->ui->first->synchronous)) return ASTER_BUSY;
     Aster *a=v->owner; view_ui_clear(v);view_scroll_events_clear(v); view_input_clear(v);
+#if ENABLE_IFRAME
+    view_iframe_destroy_all(v);
+#endif
     if (v->ime_changed && v->last_ime.active) {
         AsterImeState inactive = {0};
         v->last_ime = inactive;

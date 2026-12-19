@@ -850,7 +850,7 @@ int script_cssom_init(AsterScript *script, JSValueConst node_state)
         .gc_mark = style_mark,
         .exotic = &style_exotic
     };
-    if (JS_NewClass(script->runtime, style_class, &cls) < 0) return -1;
+    if (script_ensure_class(script->runtime, style_class, &cls) < 0) return -1;
     aster_qjs_set_index_only_exotic(script->runtime, style_class);
 
     JSValue global = JS_GetGlobalObject(ctx);

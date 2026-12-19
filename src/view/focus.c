@@ -94,7 +94,11 @@ bool view_focusable(AsterView *v,AsterNode *node)
     if(focus_blocked_by_ancestors(v,node))return false;
     AsterStringView type=aster_node_attribute(node,"type",NULL);
     if(dom_is(node,"input")&&(type.length==6 && (type.data[0]|32)=='h' && (type.data[1]|32)=='i' && (type.data[2]|32)=='d' && (type.data[3]|32)=='d' && (type.data[4]|32)=='e' && (type.data[5]|32)=='n'))return false;
-    int32_t ignored;if(!dom_tab_attribute(node,&ignored)&&!dom_default_focus(node) && !dom_is(node,"dialog") && !dom_editing_host(node))return false;
+    int32_t ignored;if(!dom_tab_attribute(node,&ignored)&&!dom_default_focus(node) && !dom_is(node,"dialog")
+#if ENABLE_IFRAME
+       && !dom_is(node,"iframe")
+#endif
+       && !dom_editing_host(node))return false;
 #if SVG_ENABLE
     if(node->ns==ASTER_NS_SVG)return view_svg_focusable(v,node);
 #endif

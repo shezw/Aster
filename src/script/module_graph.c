@@ -492,7 +492,9 @@ AsterStatus script_module_submit(AsterScript *s,const char *name,const char *sou
 }
 static void dynamic_import(JSContext *ctx,const char *base,const char *request,JSValueConst attrs,JSValueConst functions[2],void *context)
 {
-    AsterScript *s=context;HtmlBuffer name={0};ScriptModule *root=NULL;
+    AsterScript *s=script_context(ctx);
+    if(!s)s=context;
+    HtmlBuffer name={0};ScriptModule *root=NULL;
     int req_type=script_parse_module_type(ctx,attrs);
     if(req_type<0){
         JSValue error=JS_GetException(ctx);
@@ -512,7 +514,12 @@ static void dynamic_import(JSContext *ctx,const char *base,const char *request,J
     s->module_graph->jobs=job;settle(s->module_graph);
 }
 void script_module_graph_init(AsterScript *s)
-{aster_qjs_set_dynamic_import(s->runtime,dynamic_import,s);}
+{
+#if ENABLE_IFRAME
+    if(!s->shared_runtime)
+#endif
+        aster_qjs_set_dynamic_import(s->runtime,dynamic_import,s);
+}
 void script_module_graph_cancel(AsterScript *s)
 {
     ScriptModuleGraph *g=s->module_graph;if(!g)return;aster_timer_cancel(s->owner,g->retry);g->retry=0;
@@ -525,7 +532,11 @@ void script_module_graph_cancel(AsterScript *s)
 }
 void script_module_graph_destroy(AsterScript *s)
 {
-    aster_qjs_set_dynamic_import(s->runtime,NULL,NULL);ScriptModuleGraph *g=s->module_graph;if(!g)return;
+#if ENABLE_IFRAME
+    if(!s->shared_runtime)
+#endif
+        aster_qjs_set_dynamic_import(s->runtime,NULL,NULL);
+    ScriptModuleGraph *g=s->module_graph;if(!g)return;
     script_module_graph_cancel(s);
     while(g->first){ScriptModule *m=g->first;g->first=m->next;free_module(g,m);}
     aster_free(s->owner,g);s->module_graph=NULL;

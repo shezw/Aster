@@ -312,7 +312,7 @@ static int selection_init(AsterScript *s,JSValueConst global)
 {
     JSContext *ctx=s->context;JS_NewClassID(&selection_class);
     JSClassDef cls={.class_name="Selection"};
-    if(JS_NewClass(s->runtime,selection_class,&cls)<0)return -1;
+    if(script_ensure_class(s->runtime,selection_class,&cls)<0)return -1;
     static const JSCFunctionListEntry funcs[]={
         JS_CGETSET_MAGIC_DEF("anchorNode",selection_get,NULL,ANCHOR_NODE),JS_CGETSET_MAGIC_DEF("anchorOffset",selection_get,NULL,ANCHOR_OFFSET),
         JS_CGETSET_MAGIC_DEF("focusNode",selection_get,NULL,FOCUS_NODE),JS_CGETSET_MAGIC_DEF("focusOffset",selection_get,NULL,FOCUS_OFFSET),
@@ -346,7 +346,7 @@ int script_live_ranges_init(AsterScript *s)
     JSContext *ctx=s->context;
     JS_NewClassID(&range_class);
     JSClassDef cls={.class_name="Range",.finalizer=finalize};
-    if(JS_NewClass(s->runtime,range_class,&cls)<0)return -1;
+    if(script_ensure_class(s->runtime,range_class,&cls)<0)return -1;
     JSValue global=JS_GetGlobalObject(ctx),base=JS_NewObject(ctx),proto=JS_UNDEFINED;
     JSValue abstract=JS_UNDEFINED,ctor=JS_UNDEFINED;
     bool ok=!JS_IsException(base);

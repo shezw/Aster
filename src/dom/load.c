@@ -292,3 +292,42 @@ AsterStatus aster_document_load(AsterDocument *d,const char *path,const AsterHTM
     status=status==ASTER_OK?file(load):finish(load,status);
     --d->owner->callback_depth;aster_document_collect(d);return status;
 }
+#if ENABLE_IFRAME
+AsterStatus dom_document_load_buffer(AsterDocument *d,const char *url,const char *referrer,
+                                     AsterReferrerPolicy incoming_policy,AsterReferrerPolicy outgoing_policy,
+                                     const char *fragment,const char *bytes,size_t length,bool plain_text,
+                                     const AsterHTMLOptions *options,AsterDocumentLoaded completion,void *context)
+{
+    if(!d)return ASTER_INVALID;
+    if(d->owner->closed)return ASTER_CLOSED;
+    if(d->loading || d->parsers)return ASTER_BUSY;
+    if(d->root->first)return ASTER_INVALID;
+    DomDocumentLoad *load=create(d,options,completion,context);
+    if(!load)return ASTER_NOMEM;
+    AsterStatus status=ASTER_OK;
+    if(url && url[0]){
+        html_buffer_clear(&d->source_path);
+        if(!html_buffer_append(d->owner,&d->source_path,url,strlen(url)))status=ASTER_NOMEM;
+    }
+    if(status==ASTER_OK && referrer && referrer[0]){
+        size_t rlen=strlen(referrer)+1;
+        char *rcopy=aster_allocate(d->owner,rlen);
+        if(!rcopy)status=ASTER_NOMEM;
+        else {memcpy(rcopy,referrer,rlen);aster_free(d->owner,d->referrer);d->referrer=rcopy;}
+    }
+    d->incoming_policy=incoming_policy;
+    d->outgoing_policy=outgoing_policy;
+    if(status==ASTER_OK && url && url[0])status=dom_address_install(d,url,fragment);
+    d->plain_text_document=plain_text;
+    if(status==ASTER_OK)status=parser(load);
+    if(status==ASTER_OK && plain_text)status=html_parser_begin_plain_text(load->parser);
+    if(status!=ASTER_OK)return finish(load,status);
+    const char *src=bytes?bytes:"";
+    size_t skip=(length>=3 && !memcmp(src,"\xef\xbb\xbf",3))?3:0;
+    ++d->owner->callback_depth;
+    status=memory(load,src+skip,length-skip,false);
+    --d->owner->callback_depth;
+    aster_document_collect(d);
+    return status;
+}
+#endif

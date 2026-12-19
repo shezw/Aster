@@ -65,6 +65,8 @@ def main() -> int:
 
     if opts.get("MCU_OPTIMIZE") and opts.get("ASTER_DESKTOP_ENABLE"):
         errors.append("MCU_OPTIMIZE and ASTER_DESKTOP_ENABLE are both ON (must be mutually exclusive)")
+    if opts.get("MCU_OPTIMIZE") and opts.get("ENABLE_IFRAME"):
+        errors.append("MCU_OPTIMIZE and ENABLE_IFRAME are both ON (MCU_OPTIMIZE must force ENABLE_IFRAME=OFF)")
 
     # Collect symbols & dynamic deps per built artifact.
     sym_cache: dict[str, set[str]] = {}
@@ -116,6 +118,10 @@ def main() -> int:
     if not opts.get("SVG_ENABLE"):
         check_no_symbols(["aster_graphics", "aster_css", "aster_script", "aster_view", "aster_view_demo"],
                          r"^(svg_|aster_svg_|script_svg_|view_svg_)", "SVG_ENABLE=OFF", use_regex=True)
+
+    if not opts.get("ENABLE_IFRAME"):
+        check_no_symbols(["aster_html", "aster_script", "aster_view", "aster_view_demo"],
+                         r"^(dom_iframe_|script_iframe_|view_iframe_)", "ENABLE_IFRAME=OFF", use_regex=True)
 
     if not opts.get("XML_ENABLE"):
         check_no_symbols(["aster_html", "aster_script", "aster_view_demo"], "XML_ParserCreate", "XML_ENABLE=OFF")

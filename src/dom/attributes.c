@@ -6,6 +6,9 @@
 #include "select.h"
 #include "canvas.h"
 #include "validation.h"
+#if ENABLE_IFRAME
+#include "iframe.h"
+#endif
 /* DOM ordered sets and CSS ~= split on the same five ASCII whitespace bytes. */
 static AsterStringView next_token(AsterStringView value,size_t *at)
 {
@@ -192,6 +195,9 @@ static AsterStatus commit(AsterNode *n,size_t i,DomAttribute replacement)
         status=dom_image_attribute(n,replacement.ns,rname,type==DOM_INPUT_IMAGE);
     if(status==ASTER_OK && added && (df & DOM_TAG_DETAILS))status=details_toggle(n,&replacement,true);
     if(status!=ASTER_OK){n->attributes[i]=previous;if(added)--n->attribute_count;attr_refresh_mask(n);return status;}
+#if ENABLE_IFRAME
+    if(dom_is(n,"iframe"))dom_iframe_attribute(n,replacement.ns,rname);
+#endif
     if((df & DOM_TAG_INPUT) && replacement.ns==ASTER_NS_NONE && !strcmp(rname,"pattern"))
         dom_pattern_clear(n);
     if(added && n->document->lists)dom_lists_href_changed(n,&replacement);
@@ -417,6 +423,9 @@ AsterStatus dom_remove_attribute_at(AsterNode *n,size_t i)
     if(n->document->custom_attribute)n->document->custom_attribute(n,&removed,&removed.value,NULL);
     dom_form_attribute(n,removed.ns,html_string(&removed.name));dom_select_attribute(n,removed.ns,html_string(&removed.name),true);
     dom_canvas_attribute(n,removed.ns,html_string(&removed.name));
+#if ENABLE_IFRAME
+    if(dom_is(n,"iframe"))dom_iframe_attribute(n,removed.ns,html_string(&removed.name));
+#endif
     if(removed.ns==ASTER_NS_NONE&&!strcmp(html_string(&removed.name),"style"))++n->style_revision;
     if (removed.node) { dom_binding_changed(n); dom_binding_changed(removed.node); }
     AsterStringView removed_val={html_string(&removed.value),removed.value.length};

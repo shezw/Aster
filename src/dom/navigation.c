@@ -3,6 +3,9 @@
 #include "dom_internal.h"
 #include "../resource/web_url.h"
 #include "../resource/resource_internal.h"
+#if ENABLE_IFRAME
+#include "iframe.h"
+#endif
 
 typedef struct {
     size_t refs;
@@ -370,7 +373,11 @@ AsterStatus dom_navigation_source(AsterDocument *d,const char *url,bool remote,A
 {
     bool from_remote=!strncmp(html_string(&d->source_path),"https://",8)||!strncmp(html_string(&d->source_path),"http://",7);
     if(remote && (!d->owner->config.policy.network||!d->owner->config.policy.remote_resources))return ASTER_DENIED;
-    if(!remote && url && strcmp(url,"about:blank") && (!d->owner->config.policy.local_files||(from_remote&&!d->owner->config.policy.remote_to_local)))return ASTER_DENIED;
+    if(!remote && url && strcmp(url,"about:blank")
+#if ENABLE_IFRAME
+       && !((d->iframes || d->host_iframe) && !strncmp(url,"data:",5))
+#endif
+       && (!d->owner->config.policy.local_files||(from_remote&&!d->owner->config.policy.remote_to_local)))return ASTER_DENIED;
     const char *base=d->address && !strcmp(d->address,"about:blank")?dom_resource_path(d):d->address;
     *source=(AsterResourceLoadOptions){.url=url,.base=base,.remote_initiator=from_remote,
         .referrer=base,.referrer_policy=d->outgoing_policy};
@@ -391,6 +398,13 @@ static AsterStatus request_navigation(AsterDocument *d,const char *url,bool remo
         if(policy!=ASTER_REFERRER_DEFAULT)source.referrer_policy=policy;
     }
     if(noreferrer)source.referrer_policy=ASTER_REFERRER_NONE;
+#if ENABLE_IFRAME
+    {
+        AsterStatus iframe_st=ASTER_OK;
+        if(dom_iframe_route_navigation(d,url,remote,name,element,noreferrer,&iframe_st))
+            return iframe_st;
+    }
+#endif
     if(current_target(name)){
         AsterStatus st=d->navigation?d->navigation(d->navigation_context,&source):ASTER_OK;
         if(st==ASTER_OK){
@@ -530,7 +544,11 @@ AsterStatus dom_address_install(AsterDocument *d,const char *source,const char *
 {
     bool remote;char *address=NULL;
     AsterStatus st=ASTER_OK;
-    if(!strcmp(source,"about:blank")){
+    if(!strcmp(source,"about:blank")
+#if ENABLE_IFRAME
+       || !strcmp(source,"about:srcdoc") || !strncmp(source,"data:",5)
+#endif
+    ){
         address=copy_address(d->owner,source);
         if(!address)return ASTER_NOMEM;
     }else st=aster_resource_resolve(d->owner,NULL,source,&address,&remote);
@@ -669,7 +687,11 @@ AsterStatus dom_address_navigate(AsterDocument *d,const char *url,bool replace,b
     if(!force_load && hash && (size_t)(hash-url)==strlen(current) && !memcmp(url,current,(size_t)(hash-url)))
         return fragment_nav(d,hash+1,false,replace,false);
     bool remote=!strncmp(url,"https://",8) || !strncmp(url,"http://",7);
-    if(!remote && strncmp(url,"file:///",8))return ASTER_UNSUPPORTED;
+    if(!remote && strncmp(url,"file:///",8)
+#if ENABLE_IFRAME
+       && !(d->host_iframe && (!strncmp(url,"data:",5) || !strcmp(url,"about:blank")))
+#endif
+    )return ASTER_UNSUPPORTED;
     d->replace_navigation=replace || force_load;
     AsterStatus st=request_navigation(d,url,remote,(AsterStringView){0},NULL,NULL,noreferrer);
     if(st==ASTER_OK && force_load){
@@ -697,10 +719,26 @@ AsterStatus dom_follow_link(AsterNode *link,bool checkpoints)
     AsterStringView target_name=dom_navigation_target(d,has?name:(AsterStringView){0});
     const char *source=d->address?d->address:d->source_path.length?html_string(&d->source_path):"index.html";
     char *current=NULL,*dest=NULL;bool remote=false;
-    AsterStatus st=aster_resource_resolve(d->owner,NULL,source,&current,&remote);
+    AsterStatus st=ASTER_OK;
+#if ENABLE_IFRAME
+    if(!strcmp(source,"about:blank") || !strcmp(source,"about:srcdoc") || !strncmp(source,"data:",5)){
+        current=copy_address(d->owner,source);
+        if(!current)st=ASTER_NOMEM;
+    }else
+#endif
+    st=aster_resource_resolve(d->owner,NULL,source,&current,&remote);
     if(st==ASTER_OK && d->base_element)st=d->frozen_base_status;
+    bool data_ref=false;
+#if ENABLE_IFRAME
+    if(st==ASTER_OK && (d->iframes || d->host_iframe) &&
+       (!strncmp(ref.data,"data:",5) || !strcmp(ref.data,"about:blank"))){
+        dest=aster_allocate(d->owner,ref.length+1);
+        if(!dest)st=ASTER_NOMEM;
+        else{memcpy(dest,ref.data,ref.length);dest[ref.length]=0;remote=false;data_ref=!strncmp(ref.data,"data:",5);}
+    }else
+#endif
     if(st==ASTER_OK)st=aster_resource_resolve(d->owner,d->base_element?html_string(&d->frozen_base):current,ref.data,&dest,&remote);
-    const char *fragment=strchr(ref.data,'#');
+    const char *fragment=data_ref?NULL:strchr(ref.data,'#');
     HtmlBuffer encoded={0};
     if(st==ASTER_OK && fragment)st=encode_fragment(d->owner,&encoded,fragment+1,true);
     if(st==ASTER_OK && current_target(target_name) && fragment && !strcmp(current,dest))st=fragment_nav(d,html_string(&encoded),false,false,checkpoints);

@@ -745,6 +745,9 @@ static AsterStatus video_content(AsterView *v,ViewNode *n,AsterDrawNode *parent)
 static AsterStatus image_content(AsterView *v,ViewNode *n,AsterDrawNode *parent)
 {
     if(dom_is(n->node,"video"))return video_content(v,n,parent);
+#if ENABLE_IFRAME
+    if(dom_is(n->node,"iframe"))return view_iframe_paint(v,n,parent);
+#endif
     AsterBitmap *bitmap=NULL;
     if(!dom_is(n->node,"canvas"))return image_pixels(v,n,parent,dom_image_bitmap(n->node),false);
     if(!n->node->canvas || canvas_paint_info(n->node->canvas).lost)return ASTER_OK;
@@ -898,7 +901,12 @@ static AsterStatus visible_group(AsterView *v,uint32_t index,uint32_t canvas,uns
                                    n->y+n->box.border[VIEW_TOP]+n->box.padding[VIEW_TOP],
                                    n->box.content_width,n->box.content_height};
                 item->visible=intersects(content,clip);
-                if(!item->visible)view_raster_clipped(v,item->node);
+                if(!item->visible){
+                    view_raster_clipped(v,item->node);
+#if ENABLE_IFRAME
+                    if(dom_is(n->node,"iframe"))view_iframe_release_surface(v,n->node);
+#endif
+                }
             }else item->visible=true;
         }
 #endif
@@ -924,7 +932,12 @@ static AsterStatus visible_group(AsterView *v,uint32_t index,uint32_t canvas,uns
                                    n->y+n->box.border[VIEW_TOP]+n->box.padding[VIEW_TOP],
                                    n->box.content_width,n->box.content_height};
                 item->visible=intersects(content,clip);
-                if(!item->visible)view_raster_clipped(v,item->node);
+                if(!item->visible){
+                    view_raster_clipped(v,item->node);
+#if ENABLE_IFRAME
+                    if(dom_is(n->node,"iframe"))view_iframe_release_surface(v,n->node);
+#endif
+                }
             }else item->visible=true;
         }
         /* Controls keep their existing content-specific clipping. */

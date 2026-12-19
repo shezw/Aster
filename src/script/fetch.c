@@ -30,7 +30,7 @@ int script_fetch_timing_init(AsterScript *s)
 {
     JS_NewClassID(&trace_class);
     JSClassDef def={.class_name="Fetch timing",.finalizer=release_trace};
-    return JS_NewClass(s->runtime,trace_class,&def);
+    return script_ensure_class(s->runtime,trace_class,&def);
 }
 static JSValue new_trace(JSContext *ctx,JSValueConst url)
 {
@@ -415,6 +415,9 @@ static AsterStatus start_http(ScriptFetch *r,const char *url,const char *method,
     if(status==ASTER_OK && cross && !r->origin.length && !(flags&32))
         status=dom_location_read(s->document,LOC_ORIGIN,&r->origin);
     NetSystem *transport=s->owner->network;
+#if ENABLE_IFRAME
+    if(!transport && s->owner->presentation_owner)transport=s->owner->presentation_owner->network;
+#endif
     if(status==ASTER_OK && !s->owner->config.policy.network)status=ASTER_DENIED;
     if(status==ASTER_OK && !transport)status=ASTER_UNSUPPORTED;
     if(status==ASTER_OK && (length>transport->limits.request_bytes || header_count>transport->limits.header_count))status=ASTER_LIMIT;

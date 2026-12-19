@@ -181,7 +181,7 @@ int script_encoding_init(JSContext *ctx)
         JSClassID id = JS_NewClassID(decoder ? &decoder_id : &encoder_id);
         const char *name = decoder ? "TextDecoder" : "TextEncoder";
         JSClassDef cls = {.class_name=name, .finalizer=decoder ? finalize_decoder : NULL};
-        if (JS_NewClass(JS_GetRuntime(ctx), id, &cls) < 0) { status = -1; break; }
+        if (script_ensure_class(JS_GetRuntime(ctx), id, &cls) < 0) { status = -1; break; }
         JSValue proto = JS_NewObject(ctx);
         JSValue ctor = JS_NewCFunctionMagic(ctx, construct, name, 0, JS_CFUNC_constructor_magic, decoder);
         if (JS_IsException(proto) || JS_IsException(ctor) ||

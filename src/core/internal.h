@@ -190,6 +190,13 @@ struct Aster {
     uint64_t last_input_dispatch_latency_ns;
     AsterStatus (*script_idle)(void *script, size_t *remaining, uint64_t idle_deadline_ns, bool timed_out_only);
     uint64_t (*script_idle_delay)(void *script, bool *has_timed_out);
+#if ENABLE_IFRAME
+    void *iframe_doc;
+    void (*iframe_close)(void *doc);
+    AsterStatus (*iframe_pump)(void *doc, size_t max_tasks);
+    uint64_t (*iframe_delay)(void *doc);
+    uint32_t (*iframe_activity)(const void *doc);
+#endif
 };
 enum { ASTER_FRAME_EVENTS, ASTER_FRAME_CALLBACKS, ASTER_FRAME_LAYOUT, ASTER_FRAME_RESIZE };
 /* Render operations share a frozen snapshot; performance.now/timers use the

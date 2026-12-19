@@ -405,7 +405,7 @@ JSValue script_observer_bindings(AsterScript *s)
 {
     s->observer_class=JS_NewClassID(&observer_id);
     JSClassDef def={.class_name="MutationObserver",.finalizer=observer_free,.gc_mark=observer_mark};
-    if(JS_NewClass(s->runtime,s->observer_class,&def)<0)return JS_ThrowOutOfMemory(s->context);
+    if(script_ensure_class(s->runtime,s->observer_class,&def)<0)return JS_ThrowOutOfMemory(s->context);
     JSValue api=JS_NewObject(s->context);
     static const JSCFunctionListEntry ops[]={
         JS_CFUNC_DEF("create",2,create),JS_CFUNC_DEF("check",2,check),JS_CFUNC_DEF("observe",5,observe),

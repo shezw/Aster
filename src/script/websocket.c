@@ -107,7 +107,7 @@ JSValue script_socket_access(JSContext *ctx,JSValueConst self,int argc,JSValueCo
 int script_sockets_init(ScriptNetwork *n)
 {
     n->socket_class=JS_NewClassID(&socket_class);
-    JSClassDef cls={.class_name="AsterWebSocket",.finalizer=finalized,.gc_mark=mark};return JS_NewClass(n->script->runtime,n->socket_class,&cls);
+    JSClassDef cls={.class_name="AsterWebSocket",.finalizer=finalized,.gc_mark=mark};return script_ensure_class(n->script->runtime,n->socket_class,&cls);
 }
 void script_sockets_destroy(ScriptNetwork *n)
 {

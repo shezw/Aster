@@ -16,6 +16,9 @@ struct ViewPointer {
     int32_t dom_id;
     AsterPointerType type;
     AsterNode *hover,*down,*aux_down,*capture,*pending,*range,*media_drag,*outside_dialog;
+#if ENABLE_IFRAME
+    AsterNode *iframe_capture,*iframe_hover;
+#endif
     ViewPan pan;
     bool scrollbar;
     int spin_hover;
@@ -88,7 +91,11 @@ static void release_pointer(AsterView *v,ViewPointer *p)
     view_pan_finish(v,&p->pan,false);view_node_assign(&p->outside_dialog,NULL);
     dom_edit_commit(p->range);view_node_assign(&p->range,NULL);
     if(p->media_drag){view_media_control_drag_end(v,p->media_drag);view_node_assign(&p->media_drag,NULL);}
-    view_node_assign(&p->hover,NULL);view_node_assign(&p->down,NULL);view_node_assign(&p->aux_down,NULL);view_node_assign(&p->capture,NULL);view_node_assign(&p->pending,NULL);aster_free(v->owner,p);
+    view_node_assign(&p->hover,NULL);view_node_assign(&p->down,NULL);view_node_assign(&p->aux_down,NULL);view_node_assign(&p->capture,NULL);view_node_assign(&p->pending,NULL);
+#if ENABLE_IFRAME
+    view_node_assign(&p->iframe_capture,NULL);view_node_assign(&p->iframe_hover,NULL);
+#endif
+    aster_free(v->owner,p);
 }
 void view_input_forget_scroll_events(AsterView *v)
 {
@@ -138,6 +145,9 @@ void view_input_detach(AsterView *v,AsterNode *root)
     if(v->spin_node && view_ancestor(root,v->spin_node))view_spin_stop(v);
     view_select_detach(v,root);view_media_detach(v,root);unsigned state_mask=0;
     if(v->focus&&view_ancestor(root,v->focus)){view_composition_forget(v);v->composition_suppressed=false;dom_edit_commit(v->focus);view_node_assign(&v->focus,NULL);++v->focus_serial;state_mask|=ASTER_STATE_FOCUS_WITHIN;}
+#if ENABLE_IFRAME
+    if(v->focused_iframe && view_ancestor(root,v->focused_iframe))v->focused_iframe=NULL;
+#endif
     if(v->focus_start&&view_ancestor(root,v->focus_start))view_node_assign(&v->focus_start,NULL);
     if(v->space_target&&view_ancestor(root,v->space_target)){view_node_assign(&v->space_target,NULL);state_mask|=ASTER_STATE_ACTIVE;}
     for(ViewPointer *p=v->pointers;p;p=p->next){
@@ -149,6 +159,10 @@ void view_input_detach(AsterView *v,AsterNode *root)
         if(p->aux_down&&view_ancestor(root,p->aux_down)){view_node_assign(&p->aux_down,NULL);p->aux_button=-1;}
         if(p->pending&&view_ancestor(root,p->pending))view_node_assign(&p->pending,NULL);
         if(p->capture&&view_ancestor(root,p->capture))view_node_assign(&p->capture,v->document->root);
+#if ENABLE_IFRAME
+        if(p->iframe_capture && view_ancestor(root,p->iframe_capture))view_node_assign(&p->iframe_capture,NULL);
+        if(p->iframe_hover && view_ancestor(root,p->iframe_hover))view_node_assign(&p->iframe_hover,NULL);
+#endif
     }
     if(state_mask){
         AsterNode *parent=root->parent ? root->parent : dom_shadow_host(root);
@@ -433,8 +447,42 @@ static AsterStatus pointer(AsterView *v,const AsterInput *e)
     if((previous_buttons^p->buttons)&1u)view_state_changed(v,p->down,ASTER_STATE_ACTIVE);
     AsterStatus status=capture_pending(v,p,e);if(status!=ASTER_OK)return status;
     AsterNode *target=p->capture;if(!target)target=view_select_hit(v,e->x,e->y);if(!target)status=aster_view_hit_test(v,e->x,e->y,&target);if(status!=ASTER_OK)return status;
+    if(!target && p->down && (e->type==ASTER_POINTER_MOVE || e->type==ASTER_POINTER_UP || e->type==ASTER_POINTER_CANCEL))
+        target=v->document->root;
     if(target && !dom_dialog_allows(v->document,target))status=aster_view_hit_test(v,e->x,e->y,&target);
     if(status!=ASTER_OK)return status;
+#if ENABLE_IFRAME
+    /* Pointer capture into an active iframe (crucial for slider/puzzle drag like xiaoyunque.com):
+     * keep forwarding pointermove/pointerup/pointercancel even if cursor leaves iframe bounds. */
+    if(p->iframe_capture){
+        AsterNode *cap=p->iframe_capture;
+        (void)aster_node_retain(cap);
+        AsterStatus ist=view_iframe_forward_pointer(v,cap,e);
+        if(e->type==ASTER_POINTER_CANCEL || (e->type==ASTER_POINTER_UP && !e->buttons))
+            view_node_assign(&p->iframe_capture,NULL);
+        aster_node_release(cap);
+        return ist;
+    }
+    if(target && dom_is(target,"iframe")){
+        if(p->iframe_hover && p->iframe_hover!=target){
+            AsterInput leave={.type=ASTER_POINTER_LEAVE_VIEW,.pointer_id=e->pointer_id,.pointer_type=e->pointer_type};
+            (void)view_iframe_forward_pointer(v,p->iframe_hover,&leave);
+        }
+        view_node_assign(&p->iframe_hover,target);
+        if(e->type==ASTER_POINTER_DOWN){
+            v->focused_iframe=target;
+            (void)view_focus(v,target,true,-1);
+            view_node_assign(&p->iframe_capture,target);
+        }
+        return view_iframe_forward_pointer(v,target,e);
+    }
+    if(p->iframe_hover){
+        AsterInput leave={.type=ASTER_POINTER_LEAVE_VIEW,.pointer_id=e->pointer_id,.pointer_type=e->pointer_type};
+        (void)view_iframe_forward_pointer(v,p->iframe_hover,&leave);
+        view_node_assign(&p->iframe_hover,NULL);
+    }
+    if(e->type==ASTER_POINTER_DOWN)v->focused_iframe=NULL;
+#endif
     if(target)(void)aster_node_retain(target);
     if(e->type==ASTER_POINTER_DOWN && e->button==0)
         view_node_assign(&p->outside_dialog,outside_dialog(v,target,e));
@@ -792,7 +840,11 @@ static AsterStatus keyboard(AsterView *v,const AsterInput *e)
 static AsterStatus wheel(AsterView *v,const AsterInput *e)
 {
     AsterNode *target=view_select_hit(v,e->x,e->y);AsterStatus status=target?ASTER_OK:aster_view_hit_test(v,e->x,e->y,&target);if(status!=ASTER_OK)return status;
-    if(!target)return ASTER_OK;(void)aster_node_retain(target);bool cancelled=false;status=emit(v,NULL,target,NULL,e,"wheel",DOM_UI_WHEEL,true,true,&cancelled);
+    if(!target)return ASTER_OK;
+#if ENABLE_IFRAME
+    if(dom_is(target,"iframe"))return view_iframe_forward_wheel(v,target,e);
+#endif
+    (void)aster_node_retain(target);bool cancelled=false;status=emit(v,NULL,target,NULL,e,"wheel",DOM_UI_WHEEL,true,true,&cancelled);
     if(status==ASTER_OK&&!cancelled&&target->document==v->document&&view_ancestor(v->document->root,target)){
         bool handled=false;status=view_select_wheel(v,target,e,&handled);if(status!=ASTER_OK||handled){aster_node_release(target);return status;}
         status=aster_view_update(v);
@@ -852,11 +904,24 @@ AsterStatus view_input(void *opaque,const AsterInput *e)
         dom_notify_activation(v->document);
     if(e->type<=ASTER_POINTER_CANCEL || e->type==ASTER_POINTER_ENTER_VIEW || e->type==ASTER_POINTER_LEAVE_VIEW)status=pointer(v,e);
     else if(e->type==ASTER_WHEEL)status=wheel(v,e);
-    else if(e->type==ASTER_KEY_DOWN||e->type==ASTER_KEY_UP)status=keyboard(v,e);
-    else if(e->type==ASTER_TEXT_INPUT){AsterNode *n=view_select_popup_target(v);if(!n)n=key_target(v);if(n)(void)aster_node_retain(n);if(!v->text_cancelled){
-        if(view_value_field(n))status=view_field_open(v,n,e);
-        else status=dom_is(n,"select")?view_select_text(v,n,e):view_editor_text(v,n,e);
-    }v->text_cancelled=false;aster_node_release(n);}
+    else if(e->type==ASTER_KEY_DOWN||e->type==ASTER_KEY_UP){
+#if ENABLE_IFRAME
+        bool iframe_handled=false;
+        status=view_iframe_forward_key_or_text(v,e,&iframe_handled);
+        if(!iframe_handled)
+#endif
+        status=keyboard(v,e);
+    }else if(e->type==ASTER_TEXT_INPUT){
+#if ENABLE_IFRAME
+        bool iframe_handled=false;
+        status=view_iframe_forward_key_or_text(v,e,&iframe_handled);
+        if(!iframe_handled)
+#endif
+        {AsterNode *n=view_select_popup_target(v);if(!n)n=key_target(v);if(n)(void)aster_node_retain(n);if(!v->text_cancelled){
+            if(view_value_field(n))status=view_field_open(v,n,e);
+            else status=dom_is(n,"select")?view_select_text(v,n,e):view_editor_text(v,n,e);
+        }v->text_cancelled=false;aster_node_release(n);}
+    }
     else if(e->type==ASTER_VIEWPORT_RESIZE)status=aster_view_resize(v,e->width,e->height);
     else if(e->type==ASTER_FOCUS_IN||e->type==ASTER_FOCUS_OUT){
         v->text_cancelled=false;v->window_focused=e->type==ASTER_FOCUS_IN;view_interaction_changed(v);
@@ -864,10 +929,15 @@ AsterStatus view_input(void *opaque,const AsterInput *e)
         if(status!=ASTER_OK)goto done;
         const DomUIEvent event={.kind=DOM_UI_FOCUS};status=view_ui_event(v,NULL,v->window_focused?"focus":"blur",&event,NULL);
     }else if(e->type>=ASTER_COMPOSITION_START&&e->type<=ASTER_COMPOSITION_END){
-        AsterNode *target=key_target(v);if(target)(void)aster_node_retain(target);
+#if ENABLE_IFRAME
+        bool iframe_handled=false;
+        status=view_iframe_forward_key_or_text(v,e,&iframe_handled);
+        if(!iframe_handled)
+#endif
+        {AsterNode *target=key_target(v);if(target)(void)aster_node_retain(target);
         if(view_control_supported(target)||view_contenteditable_usable(v,target)||view_composition_active(v))status=view_composition_input(v,target,e);
         else {const char *names[]={"compositionstart","compositionupdate","compositionend"};status=emit(v,NULL,target,NULL,e,names[e->type-ASTER_COMPOSITION_START],DOM_UI_COMPOSITION,true,e->type==ASTER_COMPOSITION_START,NULL);}
-        aster_node_release(target);
+        aster_node_release(target);}
     }
 done:
     --v->owner->callback_depth;v->dispatching=false;

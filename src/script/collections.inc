@@ -766,9 +766,9 @@ static int init_collections_and_tokens(AsterScript *s, JSValue *out_factory, JSV
     JSClassDef iter_def = {.class_name = "ListIterator", .finalizer = list_iter_finalize, .gc_mark = list_iter_mark};
     JSClassDef coll_def = {.class_name = "Collection", .finalizer = coll_finalize, .gc_mark = coll_mark, .exotic = &coll_exotic};
     JSClassDef tl_def = {.class_name = "DOMTokenList", .finalizer = token_list_finalize, .gc_mark = token_list_mark, .exotic = &token_list_exotic};
-    if (JS_NewClass(s->runtime, list_iter_class, &iter_def) < 0 ||
-        JS_NewClass(s->runtime, collection_class, &coll_def) < 0 ||
-        JS_NewClass(s->runtime, token_list_class, &tl_def) < 0)
+    if (script_ensure_class(s->runtime, list_iter_class, &iter_def) < 0 ||
+        script_ensure_class(s->runtime, collection_class, &coll_def) < 0 ||
+        script_ensure_class(s->runtime, token_list_class, &tl_def) < 0)
         return -1;
     aster_qjs_set_index_only_exotic(s->runtime, token_list_class);
 

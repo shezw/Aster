@@ -7,6 +7,9 @@
 #include "live_range.h"
 #include "node_iterator.h"
 #include "image.h"
+#if ENABLE_IFRAME
+#include "iframe.h"
+#endif
 /* All other mutations retain the conservative document revision path. */
 static void content_changed(AsterDocument *d,AsterNode *parent,bool attribute)
 {
@@ -167,6 +170,9 @@ static void unlink_node(AsterNode *n)
     if(n->document->dialogs)dom_dialog_detach(n);
     if(n->document->popovers)dom_popover_detach(n);
     if(n->document->fullscreen)dom_fullscreen_detach(n);
+#if ENABLE_IFRAME
+    if(n->document->iframes)dom_iframe_detach_subtree(n);
+#endif
     if(n->document->style_detach)n->document->style_detach(n->document->style,n);
     if (n->document->view_detach) n->document->view_detach(n->document->view,n);
     if(n->document->owner->live_ranges)dom_ranges_remove(n);
@@ -247,6 +253,9 @@ static void link_node(AsterNode *parent,AsterNode *n,AsterNode *before)
     if(parent->document->select_elements){dom_controls_changed(n);dom_select_inserted(n);}
     if(n->subtree_flags & DOM_SUBTREE_FORM_WORK)dom_form_tree_changed(n);
     if(parent->dom_flags & DOM_TAG_TEXTAREA)dom_edit_children(parent);
+#if ENABLE_IFRAME
+    dom_iframe_connect_subtree(n);
+#endif
 }
 void dom_insert(AsterNode *parent,AsterNode *n,AsterNode *before)
 {

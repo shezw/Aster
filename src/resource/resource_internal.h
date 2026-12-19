@@ -43,4 +43,9 @@ bool resource_origin_clean(const AsterResourceLoad *);
 void resource_set_cors(AsterResourceLoad *,bool credentials);
 void resource_retain_navigation_body(AsterResourceLoad *);
 unsigned char *resource_take_navigation_body(AsterResourceLoad *);
+#if ENABLE_IFRAME && NET_ENABLE && HTTP_ENABLE
+#include "aster/net.h"
+typedef bool (*ResourceFrameCheck)(void *ctx,const char *final_url,const AsterHttpHeader *headers,size_t header_count);
+void resource_set_frame_check(AsterResourceLoad *,ResourceFrameCheck,void *ctx);
+#endif
 #endif

@@ -130,6 +130,6 @@ static JSValue access(JSContext *ctx,JSValueConst self,int argc,JSValueConst *ar
 JSValue script_canvas_gradients_init(AsterScript *s)
 {
     JS_NewClassID(&gradient_class);JSClassDef cls={.class_name="AsterCanvasGradient",.finalizer=finalized};
-    if(JS_NewClass(s->runtime,gradient_class,&cls)<0)return JS_EXCEPTION;
+    if(script_ensure_class(s->runtime,gradient_class,&cls)<0)return JS_EXCEPTION;
     return JS_NewCFunction(s->context,access,"gradientAccess",1);
 }

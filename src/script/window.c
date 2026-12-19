@@ -339,7 +339,11 @@ static JSValue navigator_get(JSContext *ctx,JSValueConst self,int field)
     case NAV_PDF:return JS_FALSE;
     case NAV_COOKIES:
 #if NET_ENABLE && HTTP_ENABLE
-        return JS_NewBool(ctx,a->config.policy.network && a->network!=NULL);
+        return JS_NewBool(ctx,a->config.policy.network && (a->network!=NULL
+#if ENABLE_IFRAME
+            || (a->presentation_owner && a->presentation_owner->network!=NULL)
+#endif
+        ));
 #else
         return JS_FALSE;
 #endif
@@ -496,7 +500,13 @@ int script_window_init(AsterScript *s)
         JS_NewCFunction(ctx,open_target,"openTarget",3),
         JS_NewCFunction(ctx,window_relation,"windowRelation",2),JS_NewCFunction(ctx,bind_screen,"bindScreen",2),
         JS_NewCFunction(ctx,bind_visual_viewport,"bindViewport",2),
-        JS_NewCFunction(ctx,script_task_bridge,"taskBridge",4)};
+        JS_NewCFunction(ctx,script_task_bridge,"taskBridge",4),
+#if ENABLE_IFRAME
+        JS_NewCFunction(ctx,script_iframe_bridge,"frameBridge",4)
+#else
+        JS_NULL
+#endif
+    };
     int count=(int)(sizeof(args)/sizeof(args[0]));bool failed=JS_IsException(init);
     for(int i=0;i<count;++i)failed|=JS_IsException(args[i]);
     JSValue result=failed?JS_EXCEPTION:JS_Call(ctx,init,JS_UNDEFINED,count,args);

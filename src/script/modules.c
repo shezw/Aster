@@ -84,8 +84,9 @@ static void queue_notifications(AsterScript *s,ScriptRejection *items,bool handl
 static void rejected(JSContext *ctx,JSValueConst promise,JSValueConst reason,JS_BOOL handled,void *opaque)
 {
     (void)reason;
-    AsterScript *s=opaque;
-    if(s->closing || aster_qjs_running_script_muted(ctx))return;
+    AsterScript *s=script_context(ctx);
+    if(!s)s=opaque;
+    if(!s || s->closing || aster_qjs_running_script_muted(ctx))return;
     if(handled && !aster_qjs_exchange_reported(promise,0))return;
     ScriptRejection *r=aster_allocate(s->owner,sizeof(*r));
     if(!r){s->rejection_lost=true;return;}
@@ -131,7 +132,10 @@ void script_modules_destroy(AsterScript *s)
 {
     script_module_graph_destroy(s);
     script_import_map_destroy(s);
-    JS_SetHostPromiseRejectionTracker(s->runtime,NULL,NULL);
+#if ENABLE_IFRAME
+    if(!s->shared_runtime)
+#endif
+        JS_SetHostPromiseRejectionTracker(s->runtime,NULL,NULL);
     while (s->promises) {
         ScriptPromise *pending=s->promises; s->promises=pending->next;
         JS_FreeValue(s->context,pending->value); aster_free(s->owner,pending);
@@ -208,7 +212,9 @@ AsterStatus script_module_url(AsterScript *s,const char *base,const char *reques
 
 static char *normalize(JSContext *ctx,const char *base,const char *name,void *opaque)
 {
-    AsterScript *s=opaque; HtmlBuffer path={0};
+    AsterScript *s=script_context(ctx);
+    if(!s)s=opaque;
+    HtmlBuffer path={0};
     AsterStatus status=script_module_url(s,script_module_base(s,base),name,&path); char *result=NULL;
     if (status==ASTER_OK) {
         result=js_malloc(ctx,path.length+1);
@@ -288,13 +294,21 @@ static int check_attributes(JSContext *ctx,void *opaque,JSValueConst attributes)
 }
 static JSModuleDef *load(JSContext *ctx,const char *name,void *opaque,JSValueConst attributes)
 {
+    AsterScript *s=script_context(ctx);
+    if(!s)s=opaque;
     int type=script_parse_module_type(ctx,attributes);
     if(type<0)return NULL;
-    return script_module_cached_typed(opaque,name,(ScriptModuleType)type);
+    return script_module_cached_typed(s,name,(ScriptModuleType)type);
 }
 void script_modules_init(AsterScript *s)
 {
-    JS_SetModuleLoaderFunc2(s->runtime,normalize,load,check_attributes,s);
+#if ENABLE_IFRAME
+    if(!s->shared_runtime)
+#endif
+        JS_SetModuleLoaderFunc2(s->runtime,normalize,load,check_attributes,s);
     script_module_graph_init(s);
-    JS_SetHostPromiseRejectionTracker(s->runtime,rejected,s);
+#if ENABLE_IFRAME
+    if(!s->shared_runtime)
+#endif
+        JS_SetHostPromiseRejectionTracker(s->runtime,rejected,s);
 }

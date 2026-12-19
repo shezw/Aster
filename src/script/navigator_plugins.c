@@ -116,7 +116,7 @@ int script_navigator_plugins_init(AsterScript *s)
     for(int kind=0;ok && kind<INTERFACES;++kind){
         JS_NewClassID(&classes[kind]);
         JSClassDef cls={.class_name=names[kind],.exotic=kind==MIME_TYPE?NULL:&collection_exotic};
-        if(JS_NewClass(s->runtime,classes[kind],&cls)<0){ok=false;break;}
+        if(script_ensure_class(s->runtime,classes[kind],&cls)<0){ok=false;break;}
         JSValue proto=JS_NewObject(ctx);
         JSValue ctor=JS_NewCFunction2(ctx,illegal,names[kind],0,JS_CFUNC_constructor,0);
         ok=!JS_IsException(proto) && !JS_IsException(ctor) && define_members(ctx,proto,kind)>=0 &&

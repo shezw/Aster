@@ -61,6 +61,6 @@ static JSValue access(JSContext *ctx,JSValueConst self,int argc,JSValueConst *ar
 JSValue script_canvas_paths_init(AsterScript *s)
 {
     JS_NewClassID(&path_class);JSClassDef cls={.class_name="AsterCanvasPath",.finalizer=finalized};
-    if(JS_NewClass(s->runtime,path_class,&cls)<0)return JS_EXCEPTION;
+    if(script_ensure_class(s->runtime,path_class,&cls)<0)return JS_EXCEPTION;
     return JS_NewCFunction(s->context,access,"pathAccess",1);
 }

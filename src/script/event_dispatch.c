@@ -533,7 +533,7 @@ JSValue script_event_bindings(AsterScript *s)
 {
     static const JSClassDef cls={.class_name="Event",.finalizer=event_free,.gc_mark=event_mark};
     JS_NewClassID(&event_class);
-    if (JS_NewClass(s->runtime,event_class,&cls)<0) return JS_EXCEPTION;
+    if (script_ensure_class(s->runtime,event_class,&cls)<0) return JS_EXCEPTION;
     s->click_atom=JS_NewAtom(s->context,"click");
     if (!s->click_atom) return JS_EXCEPTION;
     s->load_atom=JS_NewAtom(s->context,"load");

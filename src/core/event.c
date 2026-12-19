@@ -403,6 +403,12 @@ static AsterStatus pump_core(Aster *a, size_t max_tasks, uint64_t task_batch_ns,
             }
         }
     }
+#if ENABLE_IFRAME
+    if (a->iframe_pump && !a->closed && (status==ASTER_OK || status==ASTER_INVALID)) {
+        AsterStatus ist = a->iframe_pump(a->iframe_doc, max_tasks);
+        if (ist != ASTER_OK && ist != ASTER_INVALID && status == ASTER_OK) status = ist;
+    }
+#endif
 finish:
     {
         uint64_t pump_end = aster_now_ns(a);
@@ -437,6 +443,13 @@ finish:
         uint64_t rdelay = render_delay(a);
         if (rdelay < delay) delay = rdelay;
         if (a->rendering || rdelay == 0) pending |= ASTER_TURN_PENDING_RENDER;
+#if ENABLE_IFRAME
+        if (a->iframe_delay) {
+            uint64_t fdelay = a->iframe_delay(a->iframe_doc);
+            if (fdelay < delay) delay = fdelay;
+            if (fdelay == 0) pending |= ASTER_TURN_PENDING_TASKS;
+        }
+#endif
         if (a->script_idle_delay) {
             bool has_timed_out = false;
             uint64_t idelay = a->script_idle_delay(a->script, &has_timed_out);

@@ -3,9 +3,10 @@
 #include "script_internal.h"
 static void finalize(JSRuntime *rt,JSValue value)
 {
-    AsterScript *s=JS_GetRuntimeOpaque(rt);
-    ScriptNode *b=script_binding(s,value);
+    AsterScript *rt_owner=JS_GetRuntimeOpaque(rt);
+    ScriptNode *b=script_binding(rt_owner,value);
     if (!b) return;
+    AsterScript *s=b->script;
     if (b->prev) b->prev->next=b->next; else s->nodes=b->next;
     if (b->next) b->next->prev=b->prev;
     else s->nodes_tail=b->prev;
@@ -32,8 +33,8 @@ static void finalize(JSRuntime *rt,JSValue value)
 }
 static void trace(JSRuntime *rt,JSValueConst value,JS_MarkFunc *mark)
 {
-    AsterScript *s=JS_GetRuntimeOpaque(rt);
-    ScriptNode *b=script_binding(s,value);
+    AsterScript *rt_owner=JS_GetRuntimeOpaque(rt);
+    ScriptNode *b=script_binding(rt_owner,value);
     if (b) {
         for (size_t i=0;i<SCRIPT_NODE_EDGES;++i) JS_MarkValue(rt,b->edges[i],mark);
         JS_MarkValue(rt,b->listeners,mark);
@@ -347,3 +348,43 @@ void script_release_activity(AsterScript *s)
     for(ScriptNode *b=s->nodes;b;b=b->next){JSValue value=b->activity;b->activity=JS_UNDEFINED;JS_FreeValue(s->context,value);}
     for(ScriptNode *b=s->nodes;b;){ScriptNode *next=b->next;JSValue value=b->hold;b->hold=JS_UNDEFINED;JS_FreeValue(s->context,value);b=next;}
 }
+#if ENABLE_IFRAME
+/* Detach all remaining DOM wrappers owned by a shared-runtime child context
+ * before freeing AsterScript, preventing dangling b->script pointers if a
+ * same-origin parent still holds a JS reference to a child DOM node. */
+void script_detach_all_wrappers(AsterScript *s)
+{
+    if (!s || !s->runtime) return;
+    JSRuntime *rt = s->runtime;
+    while (s->nodes) {
+        ScriptNode *b = s->nodes;
+        s->nodes = b->next;
+        if (b->next) b->next->prev = NULL;
+        else s->nodes_tail = NULL;
+        JS_SetOpaque(b->weak, NULL);
+        if (b->node) {
+            if (b->node->script_flags & DOM_MEDIA_ELEMENT) script_playback_free(rt, b);
+            if (b->node->script_flags & DOM_TRACK_ELEMENT) JS_FreeValueRT(rt, ((ScriptTrackElement *)b)->track);
+            if (b->node->canvas) canvas_paint_observe(b->node->canvas, (CanvasStateObserver){0});
+            b->node->binding = NULL;
+            aster_node_release(b->node);
+        }
+        script_custom_node_free(b);
+        script_intersection_node_free(b);
+        script_resize_node_free(b);
+        script_observer_node_free(b);
+        for (size_t i = 0; i < SCRIPT_NODE_EDGES; ++i) JS_FreeValueRT(rt, b->edges[i]);
+        JS_FreeValueRT(rt, b->listeners);
+        JS_FreeValueRT(rt, b->state);
+        JS_FreeValueRT(rt, b->style);
+        JS_FreeValueRT(rt, b->class_list);
+        JS_FreeValueRT(rt, b->attrs);
+        JS_FreeValueRT(rt, b->dataset);
+        JS_FreeValueRT(rt, b->child_nodes);
+        JS_FreeValueRT(rt, b->children);
+        aster_free(s->owner, b);
+        if (s->hotpath.wrappers_live) --s->hotpath.wrappers_live;
+    }
+    s->pending = s->pending_tail = NULL;
+}
+#endif

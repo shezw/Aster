@@ -1,11 +1,21 @@
 /* Aster | A S T E R | 2026-11-17
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
-((read,helpers,navigate,viewportSize,closeWindow,locationAccess,bindNavigator,preferredLanguage,storageAccess,historyState,mediaQuery,fillRandom,timing,openTarget,relation,bindScreen,bindViewport,taskBridge)=>{
+((read,helpers,navigate,viewportSize,closeWindow,locationAccess,bindNavigator,preferredLanguage,storageAccess,historyState,mediaQuery,fillRandom,timing,openTarget,relation,bindScreen,bindViewport,taskBridge,frameBridge)=>{
     'use strict';
     const global=globalThis,base=EventTarget.prototype;
     const own=Function.call.bind(Object.prototype.hasOwnProperty),has=Reflect.has;
     class Window {constructor(){throw new TypeError('Illegal constructor');}}
     const prototype=Window.prototype;
+    const isIndexKey=k=>typeof k==='string'&&k.length>0&&k.length<=10&&/^(0|[1-9][0-9]*)$/.test(k);
+    function frameIndex(key){
+        if(!frameBridge||!isIndexKey(key))return undefined;
+        const idx=+key;
+        return idx<frameBridge(3,-1)?frameBridge(4,-1,idx):undefined;
+    }
+    function frameNamed(key){
+        if(!frameBridge||typeof key!=='string'||key===''||own(global,key)||own(prototype,key)||has(base,key))return undefined;
+        return frameBridge(5,key);
+    }
     function visible(key){return typeof key==='string'&&key!==''&&!own(global,key)&&!own(prototype,key)&&!has(base,key)&&read(0,key)>0;}
     function value(key){
         if(!visible(key))return undefined;
@@ -15,10 +25,22 @@
     // Web IDL named properties object: dynamic names live in the prototype
     // chain, so ordinary globals and lexical bindings retain precedence.
     const named=new Proxy(Object.create(base),{
-        get(t,key,receiver){return visible(key)?value(key):Reflect.get(t,key,receiver);},
-        has(t,key){return visible(key)||has(t,key);},
-        ownKeys(){return [...new Set(read(2))].filter(visible);},
-        getOwnPropertyDescriptor(t,key){return visible(key)?{value:value(key),writable:true,enumerable:false,configurable:true}:undefined;},
+        get(t,key,receiver){
+            const fi=frameIndex(key);if(fi!==undefined)return fi;
+            const fn=frameNamed(key);if(fn!==undefined)return fn;
+            return visible(key)?value(key):Reflect.get(t,key,receiver);
+        },
+        has(t,key){return frameIndex(key)!==undefined||frameNamed(key)!==undefined||visible(key)||has(t,key);},
+        ownKeys(){
+            const keys=[...new Set(read(2))].filter(visible);
+            if(frameBridge){const n=frameBridge(3,-1);for(let i=0;i<n;++i)keys.push(String(i));}
+            return keys;
+        },
+        getOwnPropertyDescriptor(t,key){
+            const fi=frameIndex(key);if(fi!==undefined)return{value:fi,writable:false,enumerable:true,configurable:true};
+            const fn=frameNamed(key);if(fn!==undefined)return{value:fn,writable:true,enumerable:false,configurable:true};
+            return visible(key)?{value:value(key),writable:true,enumerable:false,configurable:true}:undefined;
+        },
         defineProperty(){return false;},deleteProperty(t,key){return !visible(key);},
         preventExtensions(){return false;},setPrototypeOf(t,p){return p===base;}
     });
@@ -27,14 +49,86 @@
     Object.defineProperty(prototype,Symbol.toStringTag,{value:'Window',configurable:true});
     Object.defineProperty(global,Symbol.toStringTag,{value:'Window',configurable:true});
     Object.defineProperty(global,'Window',{value:Window,writable:true,configurable:true});
-    // The currently hosted realm is a top-level browsing context.
-    Object.defineProperty(global,'top',{get(){return global;},enumerable:true});
-    Object.defineProperty(global,'parent',{get(){return global;},enumerable:true,configurable:true,
+    function parsePostOrigin(targetOriginOrOptions){
+        if(targetOriginOrOptions===undefined)return '/';
+        if(typeof targetOriginOrOptions==='object'&&targetOriginOrOptions!==null){
+            return targetOriginOrOptions.targetOrigin===undefined?'/':String(targetOriginOrOptions.targetOrigin);
+        }
+        return String(targetOriginOrOptions);
+    }
+    let xoriginHandles;
+    function xoriginWindow(id){
+        if(!frameBridge)return null;
+        if(!xoriginHandles)xoriginHandles=new Map();
+        const cached=xoriginHandles.get(id)?.deref();
+        if(cached)return cached;
+        for(const [k,ref] of xoriginHandles)if(!ref.deref())xoriginHandles.delete(k);
+        const locReplace=url=>{frameBridge(8,id,String(url),true);};
+        const xloc=new Proxy(Object.create(null),{
+            get(_,k){
+                if(k==='replace')return locReplace;
+                if(k==='then'||k===Symbol.toStringTag||k===Symbol.hasInstance||k===Symbol.isConcatSpreadable)return undefined;
+                throw new DOMException('Blocked a frame from accessing a cross-origin frame.','SecurityError');
+            },
+            set(_,k,v){
+                if(k==='href'){frameBridge(8,id,String(v),false);return true;}
+                throw new DOMException('Blocked a frame from accessing a cross-origin frame.','SecurityError');
+            },
+            defineProperty(){return false;},deleteProperty(){return false;},
+            setPrototypeOf(){return false;},preventExtensions(){return false;}
+        });
+        const postMsg=(message,targetOriginOrOptions='/')=>{
+            if(!arguments.length && message===undefined){}
+            frameBridge(6,id,message,parsePostOrigin(targetOriginOrOptions));
+        };
+        const noop=()=>{};
+        const proxy=new Proxy(Object.create(null),{
+            get(_,key){
+                switch(key){
+                case 'window':case 'self':case 'frames':return proxy;
+                case 'top':return frameBridge(10,id);
+                case 'parent':return frameBridge(9,id);
+                case 'length':return frameBridge(3,id);
+                case 'closed':return frameBridge(7,id);
+                case 'close':case 'focus':case 'blur':return noop;
+                case 'postMessage':return postMsg;
+                case 'location':return xloc;
+                case 'then':case Symbol.toStringTag:case Symbol.hasInstance:
+                case Symbol.isConcatSpreadable:return undefined;
+                default:
+                    if(isIndexKey(key)){const idx=+key;if(idx<frameBridge(3,id))return frameBridge(4,id,idx);}
+                    throw new DOMException('Blocked a frame from accessing a cross-origin frame.','SecurityError');
+                }
+            },
+            set(_,key,v){
+                if(key==='location'){frameBridge(8,id,String(v),false);return true;}
+                throw new DOMException('Blocked a frame from accessing a cross-origin frame.','SecurityError');
+            },
+            defineProperty(){return false;},deleteProperty(){return false;},
+            setPrototypeOf(){return false;},preventExtensions(){return false;}
+        });
+        xoriginHandles.set(id,new WeakRef(proxy));
+        return proxy;
+    }
+    Object.defineProperty(global,'top',{get(){return frameBridge?frameBridge(0):global;},enumerable:true});
+    Object.defineProperty(global,'parent',{get(){return frameBridge?frameBridge(1):global;},enumerable:true,configurable:true,
         set(value){Object.defineProperty(this,'parent',{value,writable:true,enumerable:true,configurable:true});}});
+    Object.defineProperty(global,'frameElement',{get(){return frameBridge?frameBridge(2):null;},enumerable:true,configurable:true});
     Object.defineProperty(global,'frames',{get(){checkWindow(this);return global;},enumerable:true,configurable:true,
         set(value){checkWindow(this);Object.defineProperty(this,'frames',{value,writable:true,enumerable:true,configurable:true});}});
-    Object.defineProperty(global,'length',{get(){checkWindow(this);return 0;},enumerable:true,configurable:true,
+    Object.defineProperty(global,'length',{get(){checkWindow(this);return frameBridge?frameBridge(3,-1):0;},enumerable:true,configurable:true,
         set(value){checkWindow(this);Object.defineProperty(this,'length',{value,writable:true,enumerable:true,configurable:true});}});
+    Object.defineProperty(global,'postMessage',{writable:true,enumerable:true,configurable:true,
+        value:function postMessage(message,targetOriginOrOptions='/'){
+            if(!arguments.length)throw new TypeError('Message required');
+            const origin=parsePostOrigin(targetOriginOrOptions);
+            if(frameBridge){frameBridge(6,this===undefined||this===null?global:this,message,origin);return;}
+            const cloned=global.structuredClone(message);
+            const curOrigin=global.location?.origin??'null';
+            if(origin==='*'||origin==='/'||origin===curOrigin){
+                taskBridge(0,()=>{helpers.native.dispatch(global,new MessageEvent('message',{data:cloned,origin:curOrigin,source:global}),true,true);});
+            }
+        }});
     // IDs never escape these closures. Documents in other runtimes cannot
     // donate JS objects to this realm. Keep identity while a handle is live.
     let handles;
@@ -808,6 +902,13 @@
     }
     helpers.installHandler(BroadcastChannel.prototype,'message');
     helpers.installHandler(BroadcastChannel.prototype,'messageerror');
+    helpers.installHandler(global,'message');
+    helpers.installHandler(global,'messageerror');
+    if(frameBridge){
+        frameBridge(11,(data,origin,source)=>{
+            helpers.native.dispatch(global,new MessageEvent('message',{data,origin,source}),true,true);
+        },xoriginWindow);
+    }
     for(const ctor of [MessageEvent,MessagePort,MessageChannel,BroadcastChannel]){
         Object.defineProperty(global,ctor.name,{value:ctor,configurable:true,writable:true});
         Object.defineProperty(ctor.prototype,Symbol.toStringTag,{value:ctor.name,configurable:true});

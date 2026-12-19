@@ -103,7 +103,7 @@ int script_node_iterator_init(AsterScript *s,JSValueConst global)
     JSContext *ctx=s->context;
     JS_NewClassID(&iterator_class);
     JSClassDef cls={.class_name="NodeIterator",.finalizer=release,.gc_mark=mark};
-    if(JS_NewClass(s->runtime,iterator_class,&cls)<0)return -1;
+    if(script_ensure_class(s->runtime,iterator_class,&cls)<0)return -1;
     static const JSCFunctionListEntry members[]={
         CURSOR_ATTR("root",ROOT),CURSOR_ATTR("referenceNode",REFERENCE),
         CURSOR_ATTR("pointerBeforeReferenceNode",BEFORE),CURSOR_ATTR("whatToShow",SHOW),

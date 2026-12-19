@@ -1020,7 +1020,7 @@ static int install_value(JSContext *ctx,JSValueConst global,JSClassID *class_id,
 {
     JS_NewClassID(class_id);
     JSClassDef def={.class_name=name};
-    if(JS_NewClass(JS_GetRuntime(ctx),*class_id,&def)<0)return -1;
+    if(script_ensure_class(JS_GetRuntime(ctx),*class_id,&def)<0)return -1;
     JSValue proto=JS_NewObject(ctx),ctor=JS_NewCFunction2(ctx,illegal,name,0,JS_CFUNC_constructor,0);
     int status=-1;
     if(JS_IsException(proto)||JS_IsException(ctor) || JS_SetPropertyFunctionList(ctx,proto,props,count)<0)goto done;

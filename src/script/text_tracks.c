@@ -352,7 +352,7 @@ static int install_class(JSContext *ctx,JSValueConst global,JSClassID *id,const 
                          const JSCFunctionListEntry *props,int count)
 {
     JS_NewClassID(id);
-    if(JS_NewClass(JS_GetRuntime(ctx),*id,def)<0)return -1;
+    if(script_ensure_class(JS_GetRuntime(ctx),*id,def)<0)return -1;
     JSValue ctor=JS_GetPropertyStr(ctx,global,def->class_name);
     JSValue proto=JS_IsException(ctor)?JS_EXCEPTION:JS_GetPropertyStr(ctx,ctor,"prototype");
     int result=JS_IsException(proto)?-1:JS_SetPropertyFunctionList(ctx,proto,props,count);

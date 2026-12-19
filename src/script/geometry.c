@@ -687,11 +687,11 @@ int script_geometry_init(AsterScript *script)
     JSClassDef list_def = {.class_name = "DOMRectList", .finalizer = rect_list_finalize, .gc_mark = rect_list_mark, .exotic = &rect_list_exotic};
     JSClassDef pt_ro_def = {.class_name = "DOMPointReadOnly", .finalizer = point_finalize};
     JSClassDef pt_def = {.class_name = "DOMPoint", .finalizer = point_finalize};
-    if (JS_NewClass(script->runtime, rect_ro_class, &rect_ro_def) < 0 ||
-        JS_NewClass(script->runtime, rect_class, &rect_def) < 0 ||
-        JS_NewClass(script->runtime, rect_list_class, &list_def) < 0 ||
-        JS_NewClass(script->runtime, point_ro_class, &pt_ro_def) < 0 ||
-        JS_NewClass(script->runtime, point_class, &pt_def) < 0)
+    if (script_ensure_class(script->runtime, rect_ro_class, &rect_ro_def) < 0 ||
+        script_ensure_class(script->runtime, rect_class, &rect_def) < 0 ||
+        script_ensure_class(script->runtime, rect_list_class, &list_def) < 0 ||
+        script_ensure_class(script->runtime, point_ro_class, &pt_ro_def) < 0 ||
+        script_ensure_class(script->runtime, point_class, &pt_def) < 0)
         return -1;
 
     JSValue global = JS_GetGlobalObject(ctx);

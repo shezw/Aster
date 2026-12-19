@@ -1055,13 +1055,15 @@ int script_media_apis_init(AsterScript *s)
 
     st->listener_id = aster_media_add_listener(s->owner, on_media_apis_event, st);
 
-    JS_NewClassID(&st->audio_ctx_class);
-    JS_NewClassID(&st->audio_buf_class);
-    JS_NewClassID(&st->buf_src_class);
-    JS_NewClassID(&st->gain_node_class);
-    JS_NewClassID(&st->media_stream_class);
-    JS_NewClassID(&st->utterance_class);
-    JS_NewClassID(&st->speech_rec_class);
+    static JSClassID s_audio_ctx_class, s_audio_buf_class, s_buf_src_class, s_gain_node_class;
+    static JSClassID s_media_stream_class, s_utterance_class, s_speech_rec_class;
+    st->audio_ctx_class    = JS_NewClassID(&s_audio_ctx_class);
+    st->audio_buf_class    = JS_NewClassID(&s_audio_buf_class);
+    st->buf_src_class      = JS_NewClassID(&s_buf_src_class);
+    st->gain_node_class    = JS_NewClassID(&s_gain_node_class);
+    st->media_stream_class = JS_NewClassID(&s_media_stream_class);
+    st->utterance_class    = JS_NewClassID(&s_utterance_class);
+    st->speech_rec_class   = JS_NewClassID(&s_speech_rec_class);
 
     JSClassDef ac_def = { .class_name = "AudioContext", .finalizer = audio_ctx_finalizer };
     JSClassDef ab_def = { .class_name = "AudioBuffer", .finalizer = audio_buf_finalizer };
@@ -1071,13 +1073,13 @@ int script_media_apis_init(AsterScript *s)
     JSClassDef ut_def = { .class_name = "SpeechSynthesisUtterance" };
     JSClassDef sr_def = { .class_name = "SpeechRecognition", .finalizer = speech_rec_finalizer };
 
-    if (JS_NewClass(rt, st->audio_ctx_class, &ac_def) < 0 ||
-        JS_NewClass(rt, st->audio_buf_class, &ab_def) < 0 ||
-        JS_NewClass(rt, st->buf_src_class, &bs_def) < 0 ||
-        JS_NewClass(rt, st->gain_node_class, &gn_def) < 0 ||
-        JS_NewClass(rt, st->media_stream_class, &ms_def) < 0 ||
-        JS_NewClass(rt, st->utterance_class, &ut_def) < 0 ||
-        JS_NewClass(rt, st->speech_rec_class, &sr_def) < 0)
+    if (script_ensure_class(rt, st->audio_ctx_class, &ac_def) < 0 ||
+        script_ensure_class(rt, st->audio_buf_class, &ab_def) < 0 ||
+        script_ensure_class(rt, st->buf_src_class, &bs_def) < 0 ||
+        script_ensure_class(rt, st->gain_node_class, &gn_def) < 0 ||
+        script_ensure_class(rt, st->media_stream_class, &ms_def) < 0 ||
+        script_ensure_class(rt, st->utterance_class, &ut_def) < 0 ||
+        script_ensure_class(rt, st->speech_rec_class, &sr_def) < 0)
         return -1;
 
     /* AudioBuffer prototype */

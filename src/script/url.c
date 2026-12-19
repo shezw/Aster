@@ -293,7 +293,7 @@ int script_url_init(AsterScript *s)
     JSContext *ctx=s->context;
     JS_NewClassID(&url_class);
     JSClassDef cls={.class_name="URL",.finalizer=finalize,.gc_mark=mark};
-    if(JS_NewClass(s->runtime,url_class,&cls)<0)return -1;
+    if(script_ensure_class(s->runtime,url_class,&cls)<0)return -1;
     JSValue proto=JS_NewObject(ctx),global=JS_GetGlobalObject(ctx);
     JSValue ctor=JS_NewCFunction2(ctx,construct,"URL",1,JS_CFUNC_constructor,0);
     bool ok=!JS_IsException(proto) && !JS_IsException(ctor);

@@ -177,7 +177,30 @@ struct AsterScript {
     ScriptSource *pending_script_finish;
     bool pending_script_failed;
     AsterDeferred loading_resume;
+#if ENABLE_IFRAME
+    bool shared_runtime;
+    AsterScript *rt_owner;
+    AsterScript *rt_active;
+    AsterScript *prev_rt_active;
+    JSValue iframe_handles;
+    JSValue iframe_dispatch_msg;
+    JSValue iframe_wrap_xorigin;
+    struct ScriptPostMsg *post_msgs, *post_msgs_tail;
+    AsterDeferred post_msg_defer;
+#endif
 };
+static inline int script_ensure_class(JSRuntime *rt, JSClassID id, const JSClassDef *def)
+{ return JS_IsRegisteredClass(rt, id) ? 0 : JS_NewClass(rt, id, def); }
+#if ENABLE_IFRAME
+AsterStatus script_create_with_runtime(AsterDocument *, const AsterScriptConfig *, JSRuntime *shared_rt, AsterScript **out);
+void script_detach_all_wrappers(AsterScript *);
+void script_iframe_install_hooks(AsterScript *);
+void script_iframe_destroy_state(AsterScript *);
+JSValue script_iframe_bridge(JSContext *, JSValueConst, int, JSValueConst *);
+JSValue script_iframe_content_window(AsterScript *, AsterNode *);
+JSValue script_iframe_content_document(AsterScript *, AsterNode *);
+int script_iframe_dom_init(AsterScript *);
+#endif
 JSValue script_wrap(AsterScript *, AsterNode *);
 JSValue script_wrap_pending(AsterScript *,AsterNode *);
 int script_node_mutations_init(AsterScript *);

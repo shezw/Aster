@@ -910,7 +910,7 @@ int script_emb_init(AsterScript *s)
     s->emb_binding = b;
     b->class_id = JS_NewClassID(&emb_handle_class_id);
     JSClassDef cls = { .class_name = "AsterEmbHandle", .finalizer = handle_finalizer };
-    if (JS_NewClass(s->runtime, b->class_id, &cls) < 0) return -1;
+    if (script_ensure_class(s->runtime, b->class_id, &cls) < 0) return -1;
 
     JSContext *ctx = s->context;
     JSValue native = JS_NewCFunction(ctx, emb_native_dispatch, "embNative", 4);

@@ -325,7 +325,7 @@ int script_resize_init(AsterScript *s)
     JSContext *ctx=s->context;
     JS_NewClassID(&resize_id);
     JSClassDef cls={.class_name="ResizeObserver",.gc_mark=mark_callback,.finalizer=finalize};
-    if(JS_NewClass(s->runtime,resize_id,&cls)<0)return -1;
+    if(script_ensure_class(s->runtime,resize_id,&cls)<0)return -1;
     static const JSCFunctionListEntry ops[]={
         JS_CFUNC_DEF("create",2,create),JS_CFUNC_MAGIC_DEF("check",2,operation,CHECK),
         JS_CFUNC_MAGIC_DEF("observe",3,operation,OBSERVE),JS_CFUNC_MAGIC_DEF("unobserve",2,operation,UNOBSERVE),

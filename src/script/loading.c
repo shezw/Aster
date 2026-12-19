@@ -4,6 +4,9 @@
 #include "script_internal.h"
 #include "../resource/data_url.h"
 #include "document_style.h"
+#if ENABLE_IFRAME
+#include "../dom/iframe.h"
+#endif
 typedef enum { SOURCE_BLOCKING,SOURCE_ASYNC,SOURCE_DEFERRED,SOURCE_ORDERED } SourceMode;
 struct ScriptSource {
     ScriptSource *next;
@@ -103,6 +106,10 @@ static AsterStatus dispatch_complete(AsterScript *s)
         status=script_window_load(s);
         script_navigation_phase(s,NAV_LOAD_END);
     }
+#if ENABLE_IFRAME
+    if (s->document->host_iframe)
+        dom_iframe_fire_load(s->document->host_iframe);
+#endif
     return status;
 }
 static void run_complete(Aster *owner,void *opaque)
