@@ -18,8 +18,10 @@
 ### 文档与脚本（`document.h`、`script.h`）
 - `aster_document_load(doc, "index.html", &opts)` — 流式加载挂载应用内的 HTML；若遇到异步外部脚本/CSS 暂停，返回 `ASTER_OK`，通过 `aster_pump()` 推进并用 `aster_document_loading()` 查询完成状态。
 - `aster_document_set_navigation_handler` / `aster_document_set_navigation_host` — 拦截同窗口或新目标导航请求。
-- `AsterScriptConfig`：`log` 回调、`stack_limit`（`0` = 256 KiB）、`execution_limit_ns`（`0` = 1 秒单轮时限保护）、`lookup_classic`（`.astbc` ROM 字节码钩子）、`local_storage`、`open_indexed_db`。
+- `AsterScriptConfig`：`log` 回调、`stack_limit`（`0` = 256 KiB；桌面预算档在实测原生线程栈余量充足时自动扩至最高 8 MiB 并按安全余量钳位）、`execution_limit_ns`（`0` = 1 秒单轮时限保护）、`lookup_classic`（`.astbc` ROM 字节码钩子）、`local_storage`、`open_indexed_db`。桌面预算档同时按比例提升 QuickJS 初始 GC 阈值（不限预算最高 16 MiB）并启用惰性预解析（`CONFIG_LAZY_COMPILE`），8/16 MiB 嵌入式档位行为保持不变。
+- `aster_script_limits(script)` — 查询生效的 `AsterScriptLimits`（`stack_limit`、`gc_threshold`、`native_stack_available`、`stack_clamped`）。
 - `aster_script_hotpath_enable/reset/snapshot` — 采集 `AsterHotpathStats`（DOM 变更次数/耗时、事件派发、包装对象数量、QuickJS 堆统计）。
+- **无障碍语义树（`accessibility.h`）**：基于实时 DOM/CSS/布局状态导出有界语义树快照（`aster_a11y_*`），供宿主辅助功能桥接与自动化核验使用。
 
 ### 视图、字体流、宿主 IME、空间焦点与增量绘制（`view.h`、`text.h`）
 - `AsterViewConfig`：`backend`（`ASTER_CAIRO` / `ASTER_THORVG`）、`width`/`height`、`fonts`/`font_count`、`register_host_fonts`/`host_fonts_context`（可选 OS/ROM 字体流注册回调，按 `config->fonts` 之后、内嵌 8.9 KiB Noto Sans ASCII 回退字体之前调用）、`glyph_cache_bytes`、`compositor_cache_bytes`（`ASTER_VIEW_CACHE_AUTO` 或 `0` 关闭）、`device_pixel_ratio`、`font_cache_tier`、`transparent_background`、`ime_changed`/`ime_context`、`navigation_mode`（`ASTER_NAV_DEFAULT` / `ASTER_NAV_SPATIAL`）、`wait_dialog`。

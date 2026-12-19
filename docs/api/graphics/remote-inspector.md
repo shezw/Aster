@@ -56,6 +56,7 @@ Add `--inspector-pause` to halt before the first frame until a client sends `Run
 | `Runtime` | `evaluate`, `resume`, `quit` | Side-effect-safe expression preview (`JS_PrintValueRT`), resume startup pause, clean exit. |
 | `Input` | `dispatch` | Remote mouse, touch, wheel, keyboard (with modifiers/repeat), text, IME composition, and focus injection. |
 | `Overlay` | `setHighlight`, `setConfig`, `setPickMode`, `nodePicked` | Zero-screencast native box-model/layer/damage overlay and live Pick Element in desktop local mode. |
+| `HotReload` | `putFile`, `deleteFile`, `clear`, `status`, chunked upload | Host-heap file-level hot-reload overlay (`aster_overlay_*` in `aster.h`) above directory or `.astp` storage, optional directory persistence via `AsterInspectorTransport.write_file`/`delete_file`, and WebSocket watcher CLI `tools/aster-hotreload.mjs`. |
 
 ## 4. Zero-Dependency Developer & AI CLI (`tools/aster_inspect.py`)
 

@@ -18,8 +18,10 @@ Headers: `include/aster/document.h`, `script.h`, `view.h`, `input.h` · CMake ta
 ### Document & Script (`document.h`, `script.h`)
 - `aster_document_load(doc, "index.html", &opts)` — Streams mounted local HTML; returns `ASTER_OK` immediately if paused on async scripts/CSS (poll `aster_document_loading()` across `aster_pump()`).
 - `aster_document_set_navigation_handler` / `aster_document_set_navigation_host` — Intercept same-window or target navigations.
-- `AsterScriptConfig`: `log` callback, `stack_limit` (`0` = 256 KiB), `execution_limit_ns` (`0` = 1 s turn guard), `lookup_classic` (`.astbc` ROM bytecode hook), `local_storage`, `open_indexed_db`.
+- `AsterScriptConfig`: `log` callback, `stack_limit` (`0` = 256 KiB, or up to 8 MiB on Desktop tier when native thread stack headroom is verified and clamped safely), `execution_limit_ns` (`0` = 1 s turn guard), `lookup_classic` (`.astbc` ROM bytecode hook), `local_storage`, `open_indexed_db`. Desktop tier also scales the initial QuickJS GC threshold (up to 16 MiB for unlimited instances) and enables lazy pre-parsing (`CONFIG_LAZY_COMPILE`) without changing 8/16 MiB embedded profiles.
+- `aster_script_limits(script)` — Inspects `AsterScriptLimits` (`stack_limit`, `gc_threshold`, `native_stack_available`, `stack_clamped`).
 - `aster_script_hotpath_enable/reset/snapshot` — Read `AsterHotpathStats` (DOM mutations, selector/event timing, wrapper counts, QuickJS object stats).
+- **Accessibility Tree (`accessibility.h`)**: Exports bounded semantic tree snapshots (`aster_a11y_*`) over the live DOM/CSS/layout state for screen readers, host assistive bridges, and automated verification.
 
 ### View, Fonts, IME, Spatial Focus & Incremental Rendering (`view.h`, `text.h`)
 - `AsterViewConfig`: `backend` (`ASTER_CAIRO` / `ASTER_THORVG`), `width`, `height`, `fonts`/`font_count`, `register_host_fonts` / `host_fonts_context` (optional OS/ROM font stream hook invoked after `config->fonts` and before the built-in 8.9 KiB Noto Sans ASCII fallback), `glyph_cache_bytes`, `compositor_cache_bytes` (`ASTER_VIEW_CACHE_AUTO` or `0` to disable), `device_pixel_ratio`, `font_cache_tier`, `transparent_background`, `ime_changed` / `ime_context`, `navigation_mode` (`ASTER_NAV_DEFAULT` / `ASTER_NAV_SPATIAL`), `wait_dialog`.

@@ -56,6 +56,7 @@ cmake --build build-inspector --target aster_view_demo
 | `Runtime` | `evaluate`、`resume`、`quit` | 无副作用安全求值预览（`JS_PrintValueRT`）、解除启动暂停与优雅退出。 |
 | `Input` | `dispatch` | 远端注入完整鼠标/触控/滚轮/键盘（修饰键与 repeat）/文本/IME 组合与焦点事件。 |
 | `Overlay` | `setHighlight`、`setConfig`、`setPickMode`、`nodePicked` | 桌面本地模式直接在真实主窗口绘制盒模型/图层/脏区叠画与 Pick 点选（零传图）。 |
+| `HotReload` | `putFile`、`deleteFile`、`clear`、`status`、分片上传 | 宿主堆文件级热更新覆写层（`aster.h` 中的 `aster_overlay_*`），叠加在目录或 `.astp` 存储之上；可选通过 `AsterInspectorTransport.write_file`/`delete_file` 落盘目录，并配套 `tools/aster-hotreload.mjs` 监听同步 CLI。 |
 
 ## 4. 零依赖开发者与 AI CLI（`tools/aster_inspect.py`）
 
