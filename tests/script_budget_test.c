@@ -259,11 +259,53 @@ static void check_lazy_tier_semantics(void)
         "class Box { #v = 22; getVal(x){ return this.#v + 基值 + x; } }\n"
         "function run(x){ const b = new Box(); return b.getVal(x); }\n"
         "if (run(0) !== 42) throw new Error('bad result');\n";
+    /* >=160B script exercising nested lazy arrow pseudo-var closures (zero-ref & with-ref,
+     * this/super/new.target/arguments, shadowed arguments, derived ctor TDZ) across all tiers. */
+    const char nested_arrow_script[] =
+        "/* 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef */\n"
+        "const obj = { tag: 'OBJ', m(k) {\n"
+        "  const f = () => { const g = () => { return this.tag; }; const h = () => { return this.tag + ':' + k; }; return g() + '|' + h(); };\n"
+        "  return f();\n"
+        "} };\n"
+        "if (obj.m(9) !== 'OBJ|OBJ:9') throw new Error('nested this');\n"
+        "function Ctor(k) {\n"
+        "  const f = () => { const g = () => { return new.target === Ctor ? 'N' : 'C'; }; const h = () => { return (new.target ? new.target.name : '-') + ':' + k; }; return g() + '|' + h(); };\n"
+        "  return { r: f() };\n"
+        "}\n"
+        "if (new Ctor(1).r !== 'N|Ctor:1' || Ctor(2).r !== 'C|-:2') throw new Error('nested new.target');\n"
+        "class Base { constructor(v) { this.v = v; } say() { return 'B:' + this.v; } }\n"
+        "class Sub extends Base {\n"
+        "  extra = 100;\n"
+        "  constructor(k) { const f = () => { const g = () => { super(k); }; g(); }; f(); }\n"
+        "  m(p) {\n"
+        "    const f = () => { const g = () => { return super.say(); }; const h = () => { return [this.v, super.say(), new.target === undefined, arguments[0], p].join(','); }; return g() + '/' + h(); };\n"
+        "    return f();\n"
+        "  }\n"
+        "}\n"
+        "const sub = new Sub(7);\n"
+        "if (sub.v + sub.extra !== 107 || sub.m('P') !== 'B:7/7,B:7,true,P,P') throw new Error('nested super/args');\n"
+        "function argsZero() { const f = () => { const g = () => { return arguments.length + ':' + arguments[0]; }; return g(); }; return f(); }\n"
+        "function argsShadowLet() { { let arguments = 'LET'; const f = () => { const g = () => { return arguments; }; return g(); }; return f(); } }\n"
+        "function argsShadowParam(arguments) { const f = () => { const g = () => { return arguments; }; return g(); }; return f(); }\n"
+        "if (argsZero('a', 'b') !== '2:a' || argsShadowLet(1) !== 'LET' || argsShadowParam('P') !== 'P') throw new Error('nested arguments');\n"
+        "class TdzSub extends Base {\n"
+        "  constructor() {\n"
+        "    const f = () => { const g = () => { return this; }; return g(); };\n"
+        "    let ok = false; try { f(); } catch (e) { ok = (e instanceof ReferenceError); }\n"
+        "    super(0); this.tdzOk = ok;\n"
+        "  }\n"
+        "}\n"
+        "if (!new TdzSub().tdzOk) throw new Error('derived tdz');\n";
     const char invalid_script[] =
         "/* 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
         "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef */\n"
         "'use strict';\n"
         "function uncalled(){ eval = 1; }\n";
+    const char invalid_nested_super[] =
+        "/* 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef */\n"
+        "class Base {} class Sub extends Base { m() { const f = () => { const g = () => { super(); }; return g; }; return f; } }\n";
 
     for (size_t i = 0; i < sizeof(limits) / sizeof(limits[0]); ++i) {
         AsterConfig cfg;
@@ -280,9 +322,16 @@ static void check_lazy_tier_semantics(void)
         OK(aster_script_evaluate(s, valid_script, sizeof(valid_script) - 1u, "tier_valid.js", false));
         CHECK(log.errors == 0);
 
+        OK(aster_script_evaluate(s, nested_arrow_script, sizeof(nested_arrow_script) - 1u, "tier_nested_arrow.js", false));
+        CHECK(log.errors == 0);
+
         AsterStatus st = aster_script_evaluate(s, invalid_script, sizeof(invalid_script) - 1u, "tier_invalid.js", false);
         CHECK(st == ASTER_INVALID);
         CHECK(log.errors == 1);
+
+        st = aster_script_evaluate(s, invalid_nested_super, sizeof(invalid_nested_super) - 1u, "tier_invalid_super.js", false);
+        CHECK(st == ASTER_INVALID);
+        CHECK(log.errors == 2);
 
         OK(aster_script_destroy(s));
         OK(aster_document_destroy(d));
