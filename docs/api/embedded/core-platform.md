@@ -82,7 +82,7 @@ AsterBuildInfo info = aster_build_info();
  * info.features: AsterBuildFeatureFlags bitmask (ASTER_FEATURE_DESKTOP, _MCU_OPTIMIZE,
  *                _CAIRO, _THORVG, _GPU, _SVG, _XML, _NET, _HTTP, _WEBSOCKET, _TLS,
  *                _WOFF2, _WEBP, _BACKDROP, _SYSTEM_INTL, _INDEXED_DB, _EMB,
- *                _INSPECTOR, _CMD_CONSOLE, _PBT_JIT, _HEADLESS_ONLY)
+ *                _INSPECTOR, _CMD_CONSOLE, _PBT_JIT, _HEADLESS_ONLY, _IFRAME)
  * info.audio_tier, info.video_tier, info.max_fps */
 ```
 

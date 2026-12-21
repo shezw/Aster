@@ -12,7 +12,7 @@
 | `MCU_MINIMAL` | 极简 MCU | 无窗口、ThorVG、`MCU_OPTIMIZE=ON`、`ASTER_DESKTOP_ENABLE=OFF`、`ASTER_PBT_JIT_ENABLE=OFF`、`EMB_ENABLE=ON`；关闭 Cairo、GPU、SVG、XML、网络、HTTP Brotli、SQLite、POSIX 存储、系统 Intl、`backdrop-filter`、WOFF2、WebP 与媒体（`NONE`）。 |
 | `EMBEDDED_LITE` | 轻量嵌入式 UI | 与 `MCU_MINIMAL` 同基线（`ASTER_DESKTOP_ENABLE=OFF`、`ASTER_PBT_JIT_ENABLE=OFF`、`ASTER_HTTP_BROTLI=OFF`），开启 `USE_AUDIO_SOLUTION=TINY` 与 `USE_VIDEO_SOLUTION=TINY`（`GPU=OFF`）。 |
 | `EMBEDDED_UI` | 嵌入式 Linux HMI | 无窗口、`ASTER_DESKTOP_ENABLE=OFF`、Cairo + GPU（`ASTER_BACKEND_GPU=ON`）、`ASTER_PBT_JIT_ENABLE=ON`、SVG、XML、`backdrop-filter`、WOFF2、WebP、HTTP/WS/TLS + `ASTER_HTTP_BROTLI=ON`、EMB、SQLite 存储、`USE_{AUDIO,VIDEO}_SOLUTION=MID`。 |
-| `DESKTOP_FULL` | 全功能桌面宿主 | SDL2、`ASTER_DESKTOP_ENABLE=ON`、Cairo + ThorVG + GPU（`ASTER_BACKEND_GPU=ON`）、`ASTER_PBT_JIT_ENABLE=ON`、SVG/XML、网络/TLS + `ASTER_HTTP_BROTLI=ON`、Storage + IndexedDB、`USE_{AUDIO,VIDEO}_SOLUTION=FULL`。 |
+| `DESKTOP_FULL` | 全功能桌面宿主 | SDL2、`ASTER_DESKTOP_ENABLE=ON`、Cairo + ThorVG + GPU（`ASTER_BACKEND_GPU=ON`）、`ASTER_PBT_JIT_ENABLE=ON`、SVG/XML、`ENABLE_IFRAME=ON`、网络/TLS + `ASTER_HTTP_BROTLI=ON`、Storage + IndexedDB、`USE_{AUDIO,VIDEO}_SOLUTION=FULL`。 |
 
 > **互斥约束：** `ASTER_DESKTOP_ENABLE=ON` 与 `MCU_OPTIMIZE=ON` 互斥；同时开启时 CMake 会直接报 `FATAL_ERROR` 终止配置。
 
@@ -41,6 +41,7 @@
 | `ASTER_MAX_FPS` / `ASTER_FIXED_JS_FRAMES` | `120` / `0` | DFPS 编译上限（`1..1000`）与可选 JS `requestAnimationFrame` 编译期硬锁定（`0` = 跟随动态帧率）。 |
 | `ASTER_ENABLE_INSTALL` | 顶层 `ON` | 生成标准 CMake `install()` 规则与可重定位 `find_package(Aster)`（导出 `Aster::*` 目标与 `ASTER_PKG_*` 元数据变量，含 `ASTER_PKG_DESKTOP_ENABLE`、`ASTER_PKG_GPU`、`ASTER_PKG_PBT_JIT`）。 |
 | `XML_ENABLE` / `SVG_ENABLE` | `ON` / `ON` | 独立控制 Expat XML DOM 与 SVG 矢量/图片能力。 |
+| `ENABLE_IFRAME` | `OFF` | 编译可选 HTML `<iframe>` L2 混合浏览上下文支持（`DESKTOP_FULL` 默认 `ON`，MCU/嵌入式 Profile 默认 `OFF`，运行期可通过 `ASTER_FEATURE_IFRAME` 查询）。 |
 | `BACKDROP_FILTER_ENABLE` | `ON` | 控制 CSS `backdrop-filter` 背景采样与滤镜。 |
 | `WOFF2_ENABLE` / `WEBP_ENABLE` | 自动（`MCU_OPTIMIZE` 下 `OFF`） | 控制 Brotli WOFF2 字体与静态 WebP 解码。 |
 | `ASTER_INDEXED_DB` / `ASTER_SYSTEM_INTL` / `ASTER_POSIX_STORAGE` | 自动（`INTL`/`POSIX_STORAGE` 在 `MCU_OPTIMIZE` 下 `OFF`） | 控制 IndexedDB、系统 ICU `Intl` 集成与 POSIX 文件系统存储 Provider。 |

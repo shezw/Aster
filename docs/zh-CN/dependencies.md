@@ -16,7 +16,7 @@ Aster 的全部运行时第三方依赖均在 [runtime/dependencies.json](../../
 | 依赖库 | 锁定版本 | 用途与裁剪 | 控制开关 | 上游许可证 |
 | --- | --- | --- | --- | --- |
 | **miniz** | `3.0.2` | `.astp` ZIP 中央目录、`STORE`/`DEFLATE` 流式读取与 CRC；关闭写归档/stdio/zlib 兼容接口。 | 必选（`aster`） | [licenses/miniz/LICENSE](../../licenses/miniz/LICENSE) (MIT) |
-| **QuickJS** | `2026-06-04`（`shezw/quickjs@6e686b34`） | 核心 JS 引擎（ES2022+、正则、模块、Promise、BigInt），基于上游 `bellard/quickjs@3d5e064`；关闭 `quickjs-libc`/OS/std/Atomics，补齐 OOM 与模块钩子；桌面构建（`ASTER_DESKTOP_ENABLE=ON && !MCU_OPTIMIZE`）启用 `CONFIG_LAZY_COMPILE=1` 并在运行期通过 `JS_SetLazyCompile()` 仅对桌面预算档开启惰性预解析（MCU/非桌面/ROM 预编译器为 `CONFIG_LAZY_COMPILE=0` 零开销裁剪）。 | `ASTER_BUILD_DOCUMENT` | [licenses/quickjs/LICENSE](../../licenses/quickjs/LICENSE) (MIT) |
+| **QuickJS** | `2026-06-04`（`shezw/quickjs@d80b4aa4`） | 核心 JS 引擎（ES2022+、正则、模块、Promise、BigInt），基于上游 `bellard/quickjs@3d5e064`；关闭 `quickjs-libc`/OS/std/Atomics，补齐 OOM 与模块钩子；桌面构建（`ASTER_DESKTOP_ENABLE=ON && !MCU_OPTIMIZE`）启用 `CONFIG_LAZY_COMPILE=1` 并在运行期通过 `JS_SetLazyCompile()` 仅对桌面预算档开启惰性预解析（MCU/非桌面/ROM 预编译器为 `CONFIG_LAZY_COMPILE=0` 零开销裁剪）。 | `ASTER_BUILD_DOCUMENT` | [licenses/quickjs/LICENSE](../../licenses/quickjs/LICENSE) (MIT) |
 | **Cairo** | `1.18.6` (`018b3424`) | Image surface 与 CPU 路径绘制；关闭 X11/PDF/SVG/字体后端与 mutex。 | `ASTER_BACKEND_CAIRO` | [licenses/cairo/LICENSE](../../licenses/cairo/LICENSE) (LGPL-2.1 / MPL-1.1) |
 | **Pixman** | `0.46.4` | Cairo 像素合成与采样；显式所有权与 TLS 清理。 | `ASTER_BACKEND_CAIRO` | [licenses/pixman/LICENSE](../../licenses/pixman/LICENSE) (MIT) |
 | **ThorVG** | `1.1.2` (`b004a778`) | CPU C API 与 raw image loader；关闭线程、GPU、SVG/Lottie/字体/动画解析；实例域分配器。 | `ASTER_BACKEND_THORVG` | [licenses/thorvg/LICENSE](../../licenses/thorvg/LICENSE) (MIT) |

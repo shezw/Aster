@@ -12,7 +12,7 @@ Select a pre-validated feature bundle via `-DASTER_PROFILE=<name>` (`runtime/pro
 | `MCU_MINIMAL` | Minimal MCU | Headless, ThorVG, `MCU_OPTIMIZE=ON`, `ASTER_DESKTOP_ENABLE=OFF`, `ASTER_PBT_JIT_ENABLE=OFF`, `EMB_ENABLE=ON`; disables Cairo, GPU, SVG, XML, Net, HTTP Brotli, SQLite, POSIX storage, System Intl, backdrop-filter, WOFF2, WebP, Media (`NONE`). |
 | `EMBEDDED_LITE` | Lightweight Embedded UI | Same minimal base as `MCU_MINIMAL` (`ASTER_DESKTOP_ENABLE=OFF`, `ASTER_PBT_JIT_ENABLE=OFF`, `ASTER_HTTP_BROTLI=OFF`), with `USE_AUDIO_SOLUTION=TINY` & `USE_VIDEO_SOLUTION=TINY` (`GPU=OFF`). |
 | `EMBEDDED_UI` | Embedded Linux HMI | Headless, `ASTER_DESKTOP_ENABLE=OFF`, Cairo + GPU (`ASTER_BACKEND_GPU=ON`), `ASTER_PBT_JIT_ENABLE=ON`, SVG, XML, backdrop-filter, WOFF2, WebP, HTTP/WS/TLS + `ASTER_HTTP_BROTLI=ON`, EMB, SQLite storage, `USE_{AUDIO,VIDEO}_SOLUTION=MID`. |
-| `DESKTOP_FULL` | Full Desktop Dev Host | SDL2, `ASTER_DESKTOP_ENABLE=ON`, Cairo + ThorVG + GPU (`ASTER_BACKEND_GPU=ON`), `ASTER_PBT_JIT_ENABLE=ON`, SVG/XML, Net/TLS + `ASTER_HTTP_BROTLI=ON`, Storage + IndexedDB, `USE_{AUDIO,VIDEO}_SOLUTION=FULL`. |
+| `DESKTOP_FULL` | Full Desktop Dev Host | SDL2, `ASTER_DESKTOP_ENABLE=ON`, Cairo + ThorVG + GPU (`ASTER_BACKEND_GPU=ON`), `ASTER_PBT_JIT_ENABLE=ON`, SVG/XML, `ENABLE_IFRAME=ON`, Net/TLS + `ASTER_HTTP_BROTLI=ON`, Storage + IndexedDB, `USE_{AUDIO,VIDEO}_SOLUTION=FULL`. |
 
 > **Mutual Exclusion Rule:** `ASTER_DESKTOP_ENABLE=ON` and `MCU_OPTIMIZE=ON` are mutually exclusive. Configuring both triggers a CMake `FATAL_ERROR`.
 
@@ -41,6 +41,7 @@ Select a pre-validated feature bundle via `-DASTER_PROFILE=<name>` (`runtime/pro
 | `ASTER_MAX_FPS` / `ASTER_FIXED_JS_FRAMES` | `120` / `0` | DFPS compile-time max FPS (`1..1000`) and optional compile-time hard lock for JS `requestAnimationFrame` (`0` = follow dynamic FPS). |
 | `ASTER_ENABLE_INSTALL` | Top-level `ON` | Generate standard CMake `install()` rules and relocatable `find_package(Aster)` (`Aster::*` targets and `ASTER_PKG_*` metadata variables including `ASTER_PKG_DESKTOP_ENABLE`, `ASTER_PKG_GPU`, `ASTER_PKG_PBT_JIT`). |
 | `XML_ENABLE` / `SVG_ENABLE` | `ON` / `ON` | Toggle Expat XML DOM and SVG vector/image support independently. |
+| `ENABLE_IFRAME` | `OFF` | Compile optional HTML `<iframe>` L2 hybrid browsing context support (`ON` in `DESKTOP_FULL`, `OFF` in MCU/Embedded profiles; exposed via `ASTER_FEATURE_IFRAME`). |
 | `BACKDROP_FILTER_ENABLE` | `ON` | Toggle CSS `backdrop-filter` sampling & filtering. |
 | `WOFF2_ENABLE` / `WEBP_ENABLE` | Auto (`OFF` under `MCU_OPTIMIZE`) | Toggle Brotli WOFF2 font decoding and static WebP decoding. |
 | `ASTER_INDEXED_DB` / `ASTER_SYSTEM_INTL` / `ASTER_POSIX_STORAGE` | Auto (`INTL`/`POSIX_STORAGE` `OFF` under `MCU_OPTIMIZE`) | Toggle IndexedDB support, system ICU `Intl` integration, and POSIX filesystem storage provider. |

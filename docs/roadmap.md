@@ -113,22 +113,24 @@ English | [简体中文](zh-CN/roadmap.md)
 
 ## Active Forward Roadmap
 
-### Short-Term
+### Short-Term (`v0.3.0` · Hardening & Dual Embedded-Scenario Closure)
 
-- **Real-Board Satellite Ecosystem & Hardware-in-the-Loop Validation**: Expand production board providers atop `aster.emb` + `AsterRing`, **Media ABI v1** (ALSA/TinyALSA/I2S, hardware VPU/MPP/FFmpeg decoders, V4L2/DVP camera), `acc2d.h` SoC drivers, **embedded Linux `ASTER_GPU` DRM/GBM/Wayland zero-copy `DMA-BUF` presentation** (Mali/Adreno/Vivante/Vulkan), and real-device DFPS power/latency profiling across RTOS and embedded Linux satellites.
-- **Modern Web Compatibility & Release Gate Closure**: Continue closing real-world visual/control edge cases and tuning cooperative turn budgets on heavy SPAs; expand `SubtleCrypto` beyond `digest()` (keys/cipher/sign) and add structured accessibility-tree export.
+- **Core Quality & Dual-Backend Hardening**: Clear the remaining v0.2.0 test-matrix known failures (document lifecycle, font handling, Canvas patterns, constrained-memory stress, layout compatibility); harden `ENABLE_IFRAME` and desktop QuickJS lazy compilation under ASan/UBSan and OOM stress; continue dual **Cairo + ThorVG** verification while tracking ThorVG peak memory.
+- **Host-Embedded & Lightweight Headless Web Engine Closure**: Complete real measured 4-config offline release-gate runs (`tests/modern_web/round3_release_gate.py`), tune cooperative turn budgets on complex SPAs, and formalize the `Meditation` + `accessibility.h` semantic tree + `Remote Inspector` (`Inspector.aiSnapshot`) workflow for embedded desktop apps, AI agents, and lightweight headless rendering (including multi-instance isolation and OOM/timeout recovery).
+- **Real-Board Hardware-in-the-Loop Closure**: Close MCU real-board interaction & concurrent SRAM/DMA targets (virtual-list row pooling, safe scroll pixel reuse, UI + Wi-Fi/BLE + audio concurrency), plus embedded Linux `ASTER_GPU` DRM/GBM/Wayland zero-copy `DMA-BUF` presentation, `media.h` hardware codec/audio regression, and DFPS power/latency profiling across RTOS and Linux satellites.
 
-### Mid-Term
+### Mid-Term (`v0.4.0` · Security, Signed Delivery & Embedded Diagnostics)
 
-- **GPU Advanced Vector & Offscreen Pipeline**: Extend `ASTER_GPU` with GPU-native curve rasterization, `OffscreenCanvas`, and multi-pass SVG/CSS filter graphs.
-- **Signed Binary Delivery & Delta Hot-Reload**: Complete `Ed25519` cryptographic verification (reserved in the PBT format) and transactional delta updates / rollback-safe hot-reload for `.astp` and `.pbt` packages.
-- **Remote Inspector Embedded Transports & Telemetry**: Add MCU serial/UART/USB-CDC/RTT transport adapters over `include/aster/inspector.h`, plus live DFPS, GPU, and Media ABI telemetry panels in DevTools.
+- **Signed Binary Delivery & Delta Hot-Reload**: Complete `Ed25519` cryptographic verification (reserved in the PBT format), transactional delta updates / rollback-safe hot-reload for `.astp` and `.pbt` packages, and strict compile-time separation between dev overlays/Inspector and production builds.
+- **Remote Inspector Embedded Transports & Telemetry**: Add MCU serial/UART/USB-CDC/RTT transport adapters over `include/aster/inspector.h`, plus live DFPS, GPU, Media ABI, and heap/PSRAM telemetry panels in DevTools.
+- **Targeted Web & Host Extensions**: Expand `SubtleCrypto` beyond `digest()` for practical key/cipher/sign workflows and wire `accessibility.h` semantic snapshots into host assistive/automation consumers (while downstream AsterOS satellites formalize multi-device discovery, pairing, permission gating, and `SubView` isolation outside core).
 
-### Long-Term
+### Long-Term (`v0.5.0` → Beta ABI Freeze & Ecosystem)
 
-- **3D Transforms & 3D Compositor Pipeline**: Activate CSS 3D (`perspective`, `preserve-3d`) and 3D layer sorting atop the GPU backend and the 4×4 transform property-tree boundaries already reserved in the compositor architecture.
-- **Constrained WebGL Subset**: Explore a memory-budgeted WebGL subset for advanced dashboards, automotive clusters, and spatial HMIs.
+- **Public C11 ABI Freeze Review**: Audit and stabilize public headers (`aster.h`, `emb.h`, `ring.h`, `media.h`, `acc2d.h`, `gpu.h`, `inspector.h`, `accessibility.h`) prior to Beta.
+- **GPU Advanced Vector & Offscreen Pipeline**: Extend `ASTER_GPU` as needed with GPU-native curve rasterization, `OffscreenCanvas`, and multi-pass SVG/CSS filter graphs.
 - **Open Cross-Framework Staticization Ecosystem**: Evolve SLOT ABI, `--aster-*`, PBT, and companion build tools (`shezw/aster-tools`) into an open intermediate contract consumable by mainstream Web frameworks and AI code generators.
+- **Deferred Exploratory Pool**: CSS 3D transforms & 3D compositor sorting (`perspective`, `preserve-3d`) and a memory-budgeted WebGL subset remain deferred until after core Beta stabilization.
 
 ---
 

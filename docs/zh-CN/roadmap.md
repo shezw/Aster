@@ -113,22 +113,24 @@
 
 ## 后续演进路线
 
-### Short-term（近期）
+### Short-term（`v0.3.0` · 质量收口与双嵌入场景闭环）
 
-- **真实板级卫星生态与硬件在环验证**：基于已收敛的 `aster.emb` + `AsterRing`、**Media ABI v1**（ALSA/TinyALSA/I2S、硬件 VPU/MPP/FFmpeg 解码器、V4L2/DVP 摄像头）、`acc2d.h` 芯片驱动、**嵌入式 Linux `ASTER_GPU` DRM/GBM/Wayland 零拷贝 `DMA-BUF` 直呈**（Mali/Adreno/Vivante/Vulkan）与 DFPS 实机功耗/延迟剖析，持续补齐 RTOS 与嵌入式 Linux 卫星仓的真实板级 Provider。
-- **现代 Web 兼容与发布门槛收口**：持续收口真实站点视觉/控件边缘差异并调优重型 SPA 协作式回合预算；在 `digest()` 之外扩展 `SubtleCrypto`（密钥/加解密/签名），补齐结构化无障碍语义树导出接口。
+- **内核质量清债与双后端稳态**：逐项清零 v0.2.0 测试矩阵已知失败（文档生命周期、字体、Canvas pattern、受限内存压测、布局兼容）；为 `ENABLE_IFRAME` 与桌面 QuickJS 懒编译补齐 ASan/UBSan 及 OOM 长稳压测；继续保留 **Cairo + ThorVG** 双 CPU 后端并持续跟踪 ThorVG 峰值内存。
+- **主机应用内嵌与轻量无头浏览器闭环**：完成 4 套桌面配置真实实测并接入离线发布门禁（`tests/modern_web/round3_release_gate.py`），持续收口重型 SPA 协作式回合调度；将 `Meditation` + `accessibility.h` 语义树快照 + `Remote Inspector`（`Inspector.aiSnapshot`）沉淀为面向桌面内嵌、AI Agent 与轻量无头渲染的标准宿主范式（含多实例隔离与 OOM/超时自恢复）。
+- **真实板级卫星生态与硬件在环闭环**：收口 MCU 实板交互与并发内存硬指标（定高虚拟列表行池、安全重叠像素复用，以及 UI + Wi-Fi/BLE + 音频并发内部 SRAM/DMA 水位）；闭环嵌入式 Linux `ASTER_GPU` 的 **DRM/GBM/Wayland 零拷贝 `DMA-BUF` 直呈**、`media.h` 实板硬件编解码/音频长稳回归及 DFPS 功耗/延迟剖析。
 
-### Mid-term（中期）
+### Mid-term（`v0.4.0` · 安全分发、嵌入式调试与按需扩展）
 
-- **GPU 高级矢量与离屏管线**：将 `ASTER_GPU` 扩展至 GPU 原生曲线光栅化、`OffscreenCanvas` 与多通道 SVG/CSS 滤镜图。
-- **二进制签名与差分热更新**：完善 PBT 规范已预留的 `Ed25519` 签名校验，以及面向 `.astp` / `.pbt` 的差分增量更新与可回滚热重载机制。
-- **Remote Inspector 嵌入式传输与遥测扩展**：基于 `include/aster/inspector.h` 补齐 MCU UART/USB-CDC/RTT 传输适配，并在 DevTools 中扩展 DFPS、GPU 与 Media ABI 实时遥测面板。
+- **二进制签名与差分热更新**：完善 PBT 规范已预留的 `Ed25519` 签名校验、面向 `.astp` / `.pbt` 的差分增量更新与可回滚机制，并强化开发态热重载/Inspector 与生产态固件的编译期隔离。
+- **Remote Inspector 嵌入式传输与遥测扩展**：基于 `include/aster/inspector.h` 补齐 MCU UART/USB-CDC/RTT 传输适配，并在 DevTools 中扩展 DFPS、GPU、Media ABI 与堆/PSRAM 水位实时遥测面板。
+- **按需 Web 与宿主对接**：将 `SubtleCrypto` 从 `digest()` 扩展至实际密钥/加解密/签名子集，打通 `accessibility.h` 语义树在宿主辅助功能与自动化场景的消费（多设备发现、配对授权、联动与 `SubView` 隔离归属下游 AsterOS 系统层，不进入内核）。
 
-### Long-term（远期）
+### Long-term（`v0.5.0` → Beta ABI 冻结与生态扩展）
 
-- **3D 变换与 3D 合成管线**：在 GPU 后端与合成器已预留的 4×4 变换属性树边界之上，落地 CSS 3D（`perspective`、`preserve-3d`）与空间图层排序合成。
-- **轻量化受控 WebGL 子集**：面向复杂仪表盘、座舱与空间 HMI 场景，探索受内存预算约束的 WebGL 子集。
+- **公开 C11 ABI 冻结审查**：在进入 Beta 前系统审计并稳定 `aster.h`、`emb.h`、`ring.h`、`media.h`、`acc2d.h`、`gpu.h`、`inspector.h`、`accessibility.h` 等公开契约。
+- **GPU 高级矢量与离屏管线**：按产品需求扩展 `ASTER_GPU` 原生曲线光栅化、`OffscreenCanvas` 与多通道 SVG/CSS 滤镜图。
 - **跨框架开放静态化生态**：将 SLOT ABI、`--aster-*`、PBT 与配套前端构建工具（`shezw/aster-tools`）演进为面向主流前端框架及 AI 代码生成工具的开放中间契约。
+- **远期保留池（Beta 稳态后再评估）**：CSS 3D（`perspective`、`preserve-3d`）与 3D 图层排序合成、以及受内存预算约束的轻量化 WebGL 子集。
 
 ---
 
