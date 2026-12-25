@@ -349,6 +349,10 @@ static AsterStatus script_create_internal(AsterDocument *d,const AsterScriptConf
     if(slot_status<0)goto fail;
     script_enter(s);int media_status=script_media_apis_init(s);script_leave(s);
     if(media_status<0)goto fail;
+#if ASTER_RTC_ENABLE
+    script_enter(s);int rtc_status=script_rtc_init(s);script_leave(s);
+    if(rtc_status<0)goto fail;
+#endif
     script_enter(s);int ui_status=script_widgets_init(s);script_leave(s);
     if(ui_status<0)goto fail;
     script_enter(s); int network_status=script_network_init(s); script_leave(s);
@@ -399,7 +403,12 @@ fail:
     if (s->context && JS_HasException(s->context)) script_report_exception(s);
     /* Once published, undo all document/owner hooks as on normal detach. */
     if(d->script==s){aster_script_destroy(s);return failure_status;}
-    if(s->context){script_media_apis_destroy(s);script_slot_destroy(s);script_idb_destroy(s);script_custom_close(s);script_font_set_close(s);script_intersection_close(s);script_resize_close(s);script_observers_close(s);script_widgets_destroy(s);}
+    if(s->context){
+#if ASTER_RTC_ENABLE
+        script_rtc_destroy(s);
+#endif
+        script_media_apis_destroy(s);script_slot_destroy(s);script_idb_destroy(s);script_custom_close(s);script_font_set_close(s);script_intersection_close(s);script_resize_close(s);script_observers_close(s);script_widgets_destroy(s);
+    }
     script_network_destroy(s);
 #if EMB_ENABLE
     script_emb_destroy(s);
@@ -795,7 +804,12 @@ AsterStatus aster_script_destroy(AsterScript *s)
     }
 #endif
     d->media_source_change=NULL;a->track_membership=NULL;script_tracks_close(s);script_playback_close(s);
-    if(s->context){script_media_apis_destroy(s);script_slot_destroy(s);script_idb_destroy(s);script_custom_close(s);script_font_set_close(s);script_intersection_close(s);script_resize_close(s);script_observers_close(s);script_widgets_destroy(s);}
+    if(s->context){
+#if ASTER_RTC_ENABLE
+        script_rtc_destroy(s);
+#endif
+        script_media_apis_destroy(s);script_slot_destroy(s);script_idb_destroy(s);script_custom_close(s);script_font_set_close(s);script_intersection_close(s);script_resize_close(s);script_observers_close(s);script_widgets_destroy(s);
+    }
     script_network_destroy(s);
 #if EMB_ENABLE
     script_emb_destroy(s);

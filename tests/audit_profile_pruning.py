@@ -158,6 +158,9 @@ def main() -> int:
     if not opts.get("ASTER_INSPECTOR_ENABLE"):
         check_no_symbols(runtime_all, r"^(aster_inspector_|aster_prof_)", "ASTER_INSPECTOR_ENABLE=OFF", use_regex=True)
 
+    if not opts.get("ASTER_RTC_ENABLE"):
+        check_no_symbols(runtime_all, r"^(aster_rtc_|script_rtc_)", "ASTER_RTC_ENABLE=OFF", use_regex=True)
+
     if errors:
         sys.stderr.write(f"FAIL: profile pruning audit ({profile}):\n")
         for e in errors:

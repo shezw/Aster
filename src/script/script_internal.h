@@ -102,6 +102,9 @@ struct AsterScript {
     bool settling_scroll;
     ScriptControlEvent *control_events;
     void *emb_binding,*network_binding,*media_binding;
+#if ASTER_RTC_ENABLE
+    void *rtc_binding;
+#endif
     struct ScriptCrypto *crypto_state;
     struct Playback *playback_nodes;
     uint64_t playback_listener_id;
@@ -263,6 +266,18 @@ int script_playback_init(AsterScript *);
 int script_media_apis_init(AsterScript *);
 void script_media_apis_destroy(AsterScript *);
 const char *script_media_stream_uri(AsterScript *,JSValueConst,bool *out_is_video);
+JSValue script_media_create_track(AsterScript *,const char *track_id,const char *stream_id,
+                                  const char *kind,const char *label,const char *uri,
+                                  uint32_t width,uint32_t height);
+JSValue script_media_create_stream(AsterScript *,const char *stream_id,const char *uri,
+                                   bool has_video,bool has_audio);
+bool script_media_stream_add_track_js(AsterScript *,JSValueConst stream_obj,JSValueConst track_obj);
+bool script_media_track_info(AsterScript *,JSValueConst track_obj,
+                             const char **out_id,const char **out_stream_id,const char **out_kind);
+#if ASTER_RTC_ENABLE
+int script_rtc_init(AsterScript *);
+void script_rtc_destroy(AsterScript *);
+#endif
 JSValue *script_text_track_slot(ScriptNode *);
 typedef struct {ScriptNode binding; JSValue track;} ScriptTrackElement;
 int script_tracks_init(AsterScript *);

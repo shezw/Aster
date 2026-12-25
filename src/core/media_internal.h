@@ -54,7 +54,21 @@ AsterStatus aster_media_video_attach(Aster *owner, void *dom_node, uint64_t sess
                                      AsterMediaVideoSurface *surface,
                                      const AsterMediaDecoder *decoder,
                                      const AsterMediaCamera *camera);
+AsterStatus aster_media_video_attach_live_stream(Aster *owner, void *dom_node, uint64_t session_id,
+                                                 const char *stream_id,
+                                                 AsterMediaVideoSurface *surface);
 void        aster_media_video_detach(Aster *owner, void *dom_node);
+
+/* Live stream session subscription & control hooks (called by playback.c / media_apis.c). */
+AsterStatus aster_media_live_stream_attach_session(Aster *owner, const char *stream_id,
+                                                   uint64_t session_id,
+                                                   const AsterMediaDecoderHost *host);
+void        aster_media_live_stream_detach_session(Aster *owner, const char *stream_id,
+                                                   uint64_t session_id);
+void        aster_media_live_stream_set_muted(Aster *owner, const char *stream_id, bool muted);
+void        aster_media_live_stream_set_volume(Aster *owner, const char *stream_id, float volume);
+void        aster_media_live_stream_set_track_enabled(Aster *owner, const char *stream_id,
+                                                      bool is_video, bool enabled);
 void        aster_media_video_set_size(Aster *owner, void *dom_node, uint32_t w, uint32_t h);
 bool        aster_media_video_query(Aster *owner, void *dom_node,
                                     uint32_t *out_w, uint32_t *out_h, bool *out_hole_punch);

@@ -6,6 +6,7 @@
 #include "script_internal.h"
 #include "media_internal.h"
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 #define MAX_ACTIVE_VOICES     32u
@@ -33,11 +34,14 @@ typedef struct {
 typedef struct MediaApisState {
     AsterScript         *script;
     uint64_t             listener_id;
+    uint64_t             next_id;
     JSClassID            audio_ctx_class;
     JSClassID            audio_buf_class;
     JSClassID            buf_src_class;
     JSClassID            gain_node_class;
+    JSClassID            analyser_class;
     JSClassID            media_stream_class;
+    JSClassID            media_track_class;
     JSClassID            utterance_class;
     JSClassID            speech_rec_class;
     bool                 speech_paused;
@@ -45,6 +49,14 @@ typedef struct MediaApisState {
     ActiveUtteranceEntry utterances[MAX_ACTIVE_UTTERANCES];
     ActiveAsrEntry       asrs[MAX_ACTIVE_ASR];
 } MediaApisState;
+
+typedef struct {
+    AsterScript *script;
+    uint32_t     fft_size;
+    float        smoothing;
+    float        min_decibels;
+    float        max_decibels;
+} JsAnalyserNode;
 
 typedef struct {
     AsterScript *script;
@@ -78,12 +90,36 @@ typedef struct {
     uint64_t     voice_id;
 } JsBufferSource;
 
+enum { MEDIA_STREAM_MAX_TRACKS = 16 };
+
 typedef struct {
     AsterScript *script;
-    char         uri[64];
-    bool         has_video;
-    bool         has_audio;
-    bool         stopped;
+    char         id[64];
+    char         kind[16];
+    char         label[64];
+    char         stream_id[64];
+    char         uri[96];
+    char         content_hint[32];
+    bool         enabled;
+    bool         muted;
+    bool         ended;
+    uint32_t     width;
+    uint32_t     height;
+    uint32_t     fps;
+    uint32_t     sample_rate;
+    JSValue      onended;
+    JSValue      onmute;
+    JSValue      onunmute;
+} JsMediaStreamTrack;
+
+typedef struct {
+    AsterScript *script;
+    char         id[64];
+    char         uri[96];
+    JSValue      tracks[MEDIA_STREAM_MAX_TRACKS];
+    size_t       track_count;
+    JSValue      onaddtrack;
+    JSValue      onremovetrack;
 } JsMediaStream;
 
 typedef struct {
@@ -629,6 +665,113 @@ static JSValue audio_ctx_create_gain(JSContext *ctx, JSValueConst self, int argc
     return obj;
 }
 
+static void analyser_finalizer(JSRuntime *rt, JSValue val)
+{
+    (void)rt;
+    JsAnalyserNode *an = (JsAnalyserNode *)JS_GetOpaque(val, JS_GetClassID(val));
+    if (an) aster_free(an->script->owner, an);
+}
+
+static JSValue analyser_get(JSContext *ctx, JSValueConst self, int id)
+{
+    AsterScript *s = script_context(ctx);
+    MediaApisState *st = get_state(s);
+    JsAnalyserNode *an = st ? (JsAnalyserNode *)JS_GetOpaque(self, st->analyser_class) : NULL;
+    if (!an) return JS_ThrowTypeError(ctx, "AnalyserNode required");
+    if (id == 0) return JS_NewUint32(ctx, an->fft_size);
+    if (id == 1) return JS_NewUint32(ctx, an->fft_size / 2u);
+    if (id == 2) return JS_NewFloat64(ctx, (double)an->smoothing);
+    if (id == 3) return JS_NewFloat64(ctx, (double)an->min_decibels);
+    return JS_NewFloat64(ctx, (double)an->max_decibels);
+}
+
+static JSValue analyser_set(JSContext *ctx, JSValueConst self, JSValueConst val, int id)
+{
+    AsterScript *s = script_context(ctx);
+    MediaApisState *st = get_state(s);
+    JsAnalyserNode *an = st ? (JsAnalyserNode *)JS_GetOpaque(self, st->analyser_class) : NULL;
+    if (!an) return JS_ThrowTypeError(ctx, "AnalyserNode required");
+    if (id == 0) {
+        uint32_t v = 2048u;
+        if (JS_ToUint32(ctx, &v, val) < 0) return JS_EXCEPTION;
+        if (v < 32u || v > 32768u || (v & (v - 1u)) != 0u) {
+            return script_dom_error(ctx, "IndexSizeError", "fftSize must be power of two in [32, 32768]");
+        }
+        an->fft_size = v;
+    } else {
+        double d = 0.0;
+        if (JS_ToFloat64(ctx, &d, val) < 0) return JS_EXCEPTION;
+        if (id == 2) an->smoothing = (float)d;
+        else if (id == 3) an->min_decibels = (float)d;
+        else if (id == 4) an->max_decibels = (float)d;
+    }
+    return JS_UNDEFINED;
+}
+
+static JSValue analyser_fill_data(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv, int mode)
+{
+    (void)self;
+    if (argc < 1) return JS_UNDEFINED;
+    size_t boff = 0, blen = 0, bpe = 0, raw_sz = 0;
+    JSValue abuf = JS_GetTypedArrayBuffer(ctx, argv[0], &boff, &blen, &bpe);
+    if (JS_IsException(abuf)) {
+        JS_FreeValue(ctx, JS_GetException(ctx));
+        return JS_UNDEFINED;
+    }
+    uint8_t *raw = JS_GetArrayBuffer(ctx, &raw_sz, abuf);
+    if (raw && boff + blen <= raw_sz) {
+        uint8_t *dst = raw + boff;
+        if (mode == 0) {
+            memset(dst, 128, blen); /* byte time domain silence = 128 */
+        } else if (mode == 1) {
+            memset(dst, 0, blen);   /* byte frequency domain silence = 0 */
+        } else if (mode == 2 && bpe == sizeof(float)) {
+            memset(dst, 0, blen);   /* float time domain = 0.0f */
+        } else if (mode == 3 && bpe == sizeof(float)) {
+            float *f = (float *)dst;
+            size_t cnt = blen / sizeof(float);
+            for (size_t i = 0; i < cnt; ++i) f[i] = -100.0f;
+        }
+    }
+    JS_FreeValue(ctx, abuf);
+    return JS_UNDEFINED;
+}
+
+static JSValue audio_node_disconnect(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)ctx; (void)self; (void)argc; (void)argv;
+    return JS_UNDEFINED;
+}
+
+static JSValue audio_ctx_create_analyser(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)self; (void)argc; (void)argv;
+    AsterScript *s = script_context(ctx);
+    MediaApisState *st = get_state(s);
+    JSValue obj = JS_NewObjectClass(ctx, st->analyser_class);
+    if (JS_IsException(obj)) return obj;
+    JsAnalyserNode *an = (JsAnalyserNode *)aster_allocate(s->owner, sizeof(*an));
+    if (!an) { JS_FreeValue(ctx, obj); return JS_ThrowOutOfMemory(ctx); }
+    *an = (JsAnalyserNode){
+        .script = s, .fft_size = 2048u, .smoothing = 0.8f,
+        .min_decibels = -100.0f, .max_decibels = -30.0f
+    };
+    JS_SetOpaque(obj, an);
+    return obj;
+}
+
+static JSValue audio_ctx_create_media_stream_source(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)self;
+    if (argc < 1 || !JS_IsObject(argv[0])) return JS_ThrowTypeError(ctx, "MediaStream required");
+    JSValue node = JS_NewObject(ctx);
+    if (JS_IsException(node)) return node;
+    (void)JS_SetPropertyStr(ctx, node, "mediaStream", JS_DupValue(ctx, argv[0]));
+    (void)JS_SetPropertyStr(ctx, node, "connect", JS_NewCFunction(ctx, gain_connect, "connect", 1));
+    (void)JS_SetPropertyStr(ctx, node, "disconnect", JS_NewCFunction(ctx, audio_node_disconnect, "disconnect", 0));
+    return node;
+}
+
 static JSValue audio_ctx_create_source(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
 {
     (void)self; (void)argc; (void)argv;
@@ -938,87 +1081,697 @@ static JSValue speech_rec_op(JSContext *ctx, JSValueConst self, int argc, JSValu
 }
 
 /* =========================================================================
- * C. Local Capture MediaStream (navigator.mediaDevices.getUserMedia)
+ * C. MediaStream, MediaStreamTrack & navigator.mediaDevices
  * ========================================================================= */
 
-static void media_stream_finalizer(JSRuntime *rt, JSValue val)
+static void copy_cstr_trunc(char *dst, size_t cap, const char *src)
 {
-    (void)rt;
-    JsMediaStream *ms = (JsMediaStream *)JS_GetOpaque(val, JS_GetClassID(val));
-    if (ms) aster_free(ms->script->owner, ms);
+    if (!dst || !cap) return;
+    if (!src) { dst[0] = '\0'; return; }
+    size_t n = strlen(src);
+    if (n >= cap) n = cap - 1u;
+    memcpy(dst, src, n);
+    dst[n] = '\0';
 }
 
-static JSValue track_stop(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+static void dispatch_js_event_simple(AsterScript *s, JSValueConst target, const char *type,
+                                     const char *on_prop)
 {
-    (void)argc; (void)argv;
-    (void)JS_SetPropertyStr(ctx, self, "readyState", JS_NewString(ctx, "ended"));
+    JSContext *ctx = s->context;
+    JSValue global = JS_GetGlobalObject(ctx);
+    JSValue ev_ctor = JS_GetPropertyStr(ctx, global, "Event");
+    JSValue ev = JS_UNDEFINED;
+    if (JS_IsFunction(ctx, ev_ctor)) {
+        JSValue tstr = JS_NewString(ctx, type);
+        ev = JS_CallConstructor(ctx, ev_ctor, 1, &tstr);
+        JS_FreeValue(ctx, tstr);
+    }
+    JS_FreeValue(ctx, ev_ctor);
+    JS_FreeValue(ctx, global);
+    if (JS_IsUndefined(ev) || JS_IsException(ev)) {
+        if (JS_IsException(ev)) JS_FreeValue(ctx, JS_GetException(ctx));
+        ev = JS_NewObject(ctx);
+        (void)JS_SetPropertyStr(ctx, ev, "type", JS_NewString(ctx, type));
+    }
+    if (on_prop) call_handler_prop(s, target, on_prop, 1, &ev);
+    JSValue disp = JS_GetPropertyStr(ctx, target, "dispatchEvent");
+    if (JS_IsFunction(ctx, disp)) {
+        JSValue r = JS_Call(ctx, disp, target, 1, &ev);
+        if (JS_IsException(r)) script_report_exception(s);
+        JS_FreeValue(ctx, r);
+    }
+    JS_FreeValue(ctx, disp);
+    JS_FreeValue(ctx, ev);
+}
+
+static void media_track_finalizer(JSRuntime *rt, JSValue val)
+{
+    JsMediaStreamTrack *tr = (JsMediaStreamTrack *)JS_GetOpaque(val, JS_GetClassID(val));
+    if (!tr) return;
+    JS_FreeValueRT(rt, tr->onended);
+    JS_FreeValueRT(rt, tr->onmute);
+    JS_FreeValueRT(rt, tr->onunmute);
+    aster_free(tr->script->owner, tr);
+}
+
+static void media_track_mark(JSRuntime *rt, JSValueConst val, JS_MarkFunc *mark_func)
+{
+    JsMediaStreamTrack *tr = (JsMediaStreamTrack *)JS_GetOpaque(val, JS_GetClassID(val));
+    if (!tr) return;
+    JS_MarkValue(rt, tr->onended, mark_func);
+    JS_MarkValue(rt, tr->onmute, mark_func);
+    JS_MarkValue(rt, tr->onunmute, mark_func);
+}
+
+static JsMediaStreamTrack *get_track_opaque(JSContext *ctx, JSValueConst val)
+{
+    AsterScript *s = script_context(ctx);
+    MediaApisState *st = get_state(s);
+    return st ? (JsMediaStreamTrack *)JS_GetOpaque(val, st->media_track_class) : NULL;
+}
+
+static JSValue media_track_get(JSContext *ctx, JSValueConst self, int id)
+{
+    JsMediaStreamTrack *tr = get_track_opaque(ctx, self);
+    if (!tr) return JS_ThrowTypeError(ctx, "MediaStreamTrack required");
+    switch (id) {
+    case 0: return JS_NewString(ctx, tr->id);
+    case 1: return JS_NewString(ctx, tr->kind);
+    case 2: return JS_NewString(ctx, tr->label);
+    case 3: return JS_NewBool(ctx, tr->enabled);
+    case 4: return JS_NewBool(ctx, tr->muted);
+    case 5: return JS_NewString(ctx, tr->ended ? "ended" : "live");
+    case 6: return JS_NewString(ctx, tr->content_hint);
+    case 7: return JS_DupValue(ctx, tr->onended);
+    case 8: return JS_DupValue(ctx, tr->onmute);
+    case 9: return JS_DupValue(ctx, tr->onunmute);
+    default: return JS_UNDEFINED;
+    }
+}
+
+static JSValue media_track_set(JSContext *ctx, JSValueConst self, JSValueConst val, int id)
+{
+    JsMediaStreamTrack *tr = get_track_opaque(ctx, self);
+    if (!tr) return JS_ThrowTypeError(ctx, "MediaStreamTrack required");
+    if (id == 3) {
+        bool en = JS_ToBool(ctx, val) != 0;
+        tr->enabled = en;
+        if (tr->stream_id[0]) {
+            aster_media_live_stream_set_track_enabled(tr->script->owner, tr->stream_id,
+                                                      strcmp(tr->kind, "video") == 0, en);
+        }
+    } else if (id == 6) {
+        const char *cs = JS_ToCString(ctx, val);
+        if (!cs) return JS_EXCEPTION;
+        copy_cstr_trunc(tr->content_hint, sizeof(tr->content_hint), cs);
+        JS_FreeCString(ctx, cs);
+    } else if (id == 7) {
+        JS_FreeValue(ctx, tr->onended);
+        tr->onended = JS_IsFunction(ctx, val) ? JS_DupValue(ctx, val) : JS_NULL;
+    } else if (id == 8) {
+        JS_FreeValue(ctx, tr->onmute);
+        tr->onmute = JS_IsFunction(ctx, val) ? JS_DupValue(ctx, val) : JS_NULL;
+    } else if (id == 9) {
+        JS_FreeValue(ctx, tr->onunmute);
+        tr->onunmute = JS_IsFunction(ctx, val) ? JS_DupValue(ctx, val) : JS_NULL;
+    }
     return JS_UNDEFINED;
 }
 
-static JSValue media_stream_get_tracks(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+static JSValue media_track_stop(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
 {
     (void)argc; (void)argv;
+    JsMediaStreamTrack *tr = get_track_opaque(ctx, self);
+    if (!tr) return JS_ThrowTypeError(ctx, "MediaStreamTrack required");
+    if (!tr->ended) {
+        tr->ended = true;
+        tr->enabled = false;
+        if (tr->stream_id[0]) {
+            aster_media_live_stream_set_track_enabled(tr->script->owner, tr->stream_id,
+                                                      strcmp(tr->kind, "video") == 0, false);
+        }
+        dispatch_js_event_simple(tr->script, self, "ended", "onended");
+    }
+    return JS_UNDEFINED;
+}
+
+static JSValue media_track_clone(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)argc; (void)argv;
+    JsMediaStreamTrack *tr = get_track_opaque(ctx, self);
+    if (!tr) return JS_ThrowTypeError(ctx, "MediaStreamTrack required");
+    JSValue c = script_media_create_track(tr->script, NULL, tr->stream_id[0] ? tr->stream_id : NULL,
+                                          tr->kind, tr->label, tr->uri[0] ? tr->uri : NULL,
+                                          tr->width, tr->height);
+    if (!JS_IsException(c)) {
+        JsMediaStreamTrack *ctr = get_track_opaque(ctx, c);
+        if (ctr) {
+            ctr->enabled = tr->enabled;
+            ctr->muted = tr->muted;
+            ctr->ended = tr->ended;
+            ctr->fps = tr->fps;
+            ctr->sample_rate = tr->sample_rate;
+        }
+    }
+    return c;
+}
+
+static JSValue media_track_get_settings(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)argc; (void)argv;
+    JsMediaStreamTrack *tr = get_track_opaque(ctx, self);
+    if (!tr) return JS_ThrowTypeError(ctx, "MediaStreamTrack required");
+    JSValue o = JS_NewObject(ctx);
+    if (JS_IsException(o)) return o;
+    (void)JS_SetPropertyStr(ctx, o, "deviceId", JS_NewString(ctx, tr->stream_id[0] ? tr->stream_id : "0"));
+    if (strcmp(tr->kind, "video") == 0) {
+        uint32_t w = tr->width, h = tr->height;
+        if (tr->stream_id[0]) {
+            AsterMediaLiveStreamInfo info;
+            if (aster_media_live_stream_find(tr->script->owner, tr->stream_id, &info)) {
+                if (info.width) w = info.width;
+                if (info.height) h = info.height;
+            }
+        }
+        (void)JS_SetPropertyStr(ctx, o, "width", JS_NewUint32(ctx, w ? w : 640u));
+        (void)JS_SetPropertyStr(ctx, o, "height", JS_NewUint32(ctx, h ? h : 480u));
+        (void)JS_SetPropertyStr(ctx, o, "frameRate", JS_NewUint32(ctx, tr->fps ? tr->fps : 30u));
+    } else {
+        (void)JS_SetPropertyStr(ctx, o, "sampleRate", JS_NewUint32(ctx, tr->sample_rate ? tr->sample_rate : 48000u));
+        (void)JS_SetPropertyStr(ctx, o, "channelCount", JS_NewUint32(ctx, 1u));
+        (void)JS_SetPropertyStr(ctx, o, "echoCancellation", JS_TRUE);
+        (void)JS_SetPropertyStr(ctx, o, "noiseSuppression", JS_TRUE);
+    }
+    return o;
+}
+
+static JSValue media_track_get_capabilities(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    return media_track_get_settings(ctx, self, argc, argv);
+}
+
+static JSValue media_track_get_constraints(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)self; (void)argc; (void)argv;
+    return JS_NewObject(ctx);
+}
+
+static JSValue media_track_apply_constraints(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)self; (void)argc; (void)argv;
+    JSValue funcs[2], prom = JS_NewPromiseCapability(ctx, funcs);
+    if (!JS_IsException(prom)) {
+        JSValue r = JS_Call(ctx, funcs[0], JS_UNDEFINED, 0, NULL);
+        JS_FreeValue(ctx, r);
+        JS_FreeValue(ctx, funcs[0]);
+        JS_FreeValue(ctx, funcs[1]);
+    }
+    return prom;
+}
+
+JSValue script_media_create_track(AsterScript *s, const char *track_id, const char *stream_id,
+                                  const char *kind, const char *label, const char *uri,
+                                  uint32_t width, uint32_t height)
+{
+    if (!s || !kind) return JS_ThrowTypeError(s->context, "Invalid track arguments");
+    JSContext *ctx = s->context;
+    MediaApisState *st = get_state(s);
+    if (!st) return JS_ThrowTypeError(ctx, "Media APIs unavailable");
+    JSValue obj = JS_NewObjectClass(ctx, st->media_track_class);
+    if (JS_IsException(obj)) return obj;
+    JsMediaStreamTrack *tr = (JsMediaStreamTrack *)aster_allocate(s->owner, sizeof(*tr));
+    if (!tr) { JS_FreeValue(ctx, obj); return JS_ThrowOutOfMemory(ctx); }
+    memset(tr, 0, sizeof(*tr));
+    tr->script = s;
+    tr->enabled = true;
+    tr->width = width;
+    tr->height = height;
+    tr->fps = 30u;
+    tr->sample_rate = 48000u;
+    tr->onended = JS_NULL;
+    tr->onmute = JS_NULL;
+    tr->onunmute = JS_NULL;
+    if (track_id && *track_id) {
+        copy_cstr_trunc(tr->id, sizeof(tr->id), track_id);
+    } else {
+        snprintf(tr->id, sizeof(tr->id), "aster-track-%llu", (unsigned long long)(++st->next_id));
+    }
+    copy_cstr_trunc(tr->kind, sizeof(tr->kind), kind);
+    copy_cstr_trunc(tr->label, sizeof(tr->label), (label && *label) ? label : kind);
+    if (stream_id && *stream_id) copy_cstr_trunc(tr->stream_id, sizeof(tr->stream_id), stream_id);
+    if (uri && *uri) {
+        copy_cstr_trunc(tr->uri, sizeof(tr->uri), uri);
+    } else if (stream_id && *stream_id) {
+        snprintf(tr->uri, sizeof(tr->uri), "aster-stream://%s", tr->stream_id);
+    }
+    JS_SetOpaque(obj, tr);
+    return obj;
+}
+
+bool script_media_track_info(AsterScript *s, JSValueConst track_obj,
+                             const char **out_id, const char **out_stream_id, const char **out_kind)
+{
+    MediaApisState *st = get_state(s);
+    if (!st) return false;
+    JsMediaStreamTrack *tr = (JsMediaStreamTrack *)JS_GetOpaque(track_obj, st->media_track_class);
+    if (!tr) return false;
+    if (out_id) *out_id = tr->id;
+    if (out_stream_id) *out_stream_id = tr->stream_id[0] ? tr->stream_id : NULL;
+    if (out_kind) *out_kind = tr->kind;
+    return true;
+}
+
+static void media_stream_finalizer(JSRuntime *rt, JSValue val)
+{
+    JsMediaStream *ms = (JsMediaStream *)JS_GetOpaque(val, JS_GetClassID(val));
+    if (!ms) return;
+    for (size_t i = 0; i < ms->track_count; ++i) JS_FreeValueRT(rt, ms->tracks[i]);
+    JS_FreeValueRT(rt, ms->onaddtrack);
+    JS_FreeValueRT(rt, ms->onremovetrack);
+    aster_free(ms->script->owner, ms);
+}
+
+static void media_stream_mark(JSRuntime *rt, JSValueConst val, JS_MarkFunc *mark_func)
+{
+    JsMediaStream *ms = (JsMediaStream *)JS_GetOpaque(val, JS_GetClassID(val));
+    if (!ms) return;
+    for (size_t i = 0; i < ms->track_count; ++i) JS_MarkValue(rt, ms->tracks[i], mark_func);
+    JS_MarkValue(rt, ms->onaddtrack, mark_func);
+    JS_MarkValue(rt, ms->onremovetrack, mark_func);
+}
+
+static JsMediaStream *get_stream_opaque(JSContext *ctx, JSValueConst val)
+{
     AsterScript *s = script_context(ctx);
     MediaApisState *st = get_state(s);
-    JsMediaStream *ms = st ? (JsMediaStream *)JS_GetOpaque(self, st->media_stream_class) : NULL;
+    return st ? (JsMediaStream *)JS_GetOpaque(val, st->media_stream_class) : NULL;
+}
+
+bool script_media_stream_add_track_js(AsterScript *s, JSValueConst stream_obj, JSValueConst track_obj)
+{
+    if (!s) return false;
+    MediaApisState *st = get_state(s);
+    if (!st) return false;
+    JsMediaStream *ms = (JsMediaStream *)JS_GetOpaque(stream_obj, st->media_stream_class);
+    JsMediaStreamTrack *tr = (JsMediaStreamTrack *)JS_GetOpaque(track_obj, st->media_track_class);
+    if (!ms || !tr) return false;
+    for (size_t i = 0; i < ms->track_count; ++i) {
+        JsMediaStreamTrack *ex = (JsMediaStreamTrack *)JS_GetOpaque(ms->tracks[i], st->media_track_class);
+        if (ex && strcmp(ex->id, tr->id) == 0) return true;
+    }
+    if (ms->track_count >= MEDIA_STREAM_MAX_TRACKS) return false;
+    ms->tracks[ms->track_count++] = JS_DupValue(s->context, track_obj);
+    if (!ms->uri[0] && tr->uri[0]) copy_cstr_trunc(ms->uri, sizeof(ms->uri), tr->uri);
+    return true;
+}
+
+JSValue script_media_create_stream(AsterScript *s, const char *stream_id, const char *uri,
+                                   bool has_video, bool has_audio)
+{
+    JSContext *ctx = s->context;
+    MediaApisState *st = get_state(s);
+    if (!st) return JS_ThrowTypeError(ctx, "Media APIs unavailable");
+    JSValue obj = JS_NewObjectClass(ctx, st->media_stream_class);
+    if (JS_IsException(obj)) return obj;
+    JsMediaStream *ms = (JsMediaStream *)aster_allocate(s->owner, sizeof(*ms));
+    if (!ms) { JS_FreeValue(ctx, obj); return JS_ThrowOutOfMemory(ctx); }
+    memset(ms, 0, sizeof(*ms));
+    ms->script = s;
+    ms->onaddtrack = JS_NULL;
+    ms->onremovetrack = JS_NULL;
+    if (stream_id && *stream_id) {
+        copy_cstr_trunc(ms->id, sizeof(ms->id), stream_id);
+    } else {
+        snprintf(ms->id, sizeof(ms->id), "aster-stream-%llu", (unsigned long long)(++st->next_id));
+    }
+    if (uri && *uri) {
+        copy_cstr_trunc(ms->uri, sizeof(ms->uri), uri);
+    } else if (stream_id && *stream_id) {
+        snprintf(ms->uri, sizeof(ms->uri), "aster-stream://%s", ms->id);
+    }
+    JS_SetOpaque(obj, ms);
+
+    uint32_t w = 0u, h = 0u;
+    const char *label = NULL;
+    if (stream_id && *stream_id) {
+        AsterMediaLiveStreamInfo info;
+        if (aster_media_live_stream_find(s->owner, stream_id, &info)) {
+            w = info.width;
+            h = info.height;
+            label = info.label;
+        }
+    }
+    if (has_video) {
+        JSValue vt = script_media_create_track(s, NULL, stream_id, "video",
+                                               label ? label : "Aster Video",
+                                               ms->uri[0] ? ms->uri : "camera://0", w, h);
+        if (!JS_IsException(vt)) {
+            (void)script_media_stream_add_track_js(s, obj, vt);
+            JS_FreeValue(ctx, vt);
+        }
+    }
+    if (has_audio) {
+        JSValue at = script_media_create_track(s, NULL, stream_id, "audio",
+                                               label ? label : "Aster Audio",
+                                               ms->uri[0] ? ms->uri : "mic://0", 0u, 0u);
+        if (!JS_IsException(at)) {
+            (void)script_media_stream_add_track_js(s, obj, at);
+            JS_FreeValue(ctx, at);
+        }
+    }
+    return obj;
+}
+
+static JSValue media_stream_get_tracks_filtered(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv, int mode)
+{
+    (void)argc; (void)argv;
+    JsMediaStream *ms = get_stream_opaque(ctx, self);
     JSValue arr = JS_NewArray(ctx);
     if (!ms || JS_IsException(arr)) return arr;
-    uint32_t idx = 0;
-    if (ms->has_video) {
-        JSValue t = JS_NewObject(ctx);
-        (void)JS_SetPropertyStr(ctx, t, "kind", JS_NewString(ctx, "video"));
-        (void)JS_SetPropertyStr(ctx, t, "readyState", JS_NewString(ctx, ms->stopped ? "ended" : "live"));
-        (void)JS_SetPropertyStr(ctx, t, "stop", JS_NewCFunction(ctx, track_stop, "stop", 0));
-        (void)JS_SetPropertyUint32(ctx, arr, idx++, t);
-    }
-    if (ms->has_audio) {
-        JSValue t = JS_NewObject(ctx);
-        (void)JS_SetPropertyStr(ctx, t, "kind", JS_NewString(ctx, "audio"));
-        (void)JS_SetPropertyStr(ctx, t, "readyState", JS_NewString(ctx, ms->stopped ? "ended" : "live"));
-        (void)JS_SetPropertyStr(ctx, t, "stop", JS_NewCFunction(ctx, track_stop, "stop", 0));
-        (void)JS_SetPropertyUint32(ctx, arr, idx++, t);
+    uint32_t idx = 0u;
+    for (size_t i = 0; i < ms->track_count; ++i) {
+        JsMediaStreamTrack *tr = get_track_opaque(ctx, ms->tracks[i]);
+        if (!tr) continue;
+        if (mode == 1 && strcmp(tr->kind, "video") != 0) continue;
+        if (mode == 2 && strcmp(tr->kind, "audio") != 0) continue;
+        (void)JS_SetPropertyUint32(ctx, arr, idx++, JS_DupValue(ctx, ms->tracks[i]));
     }
     return arr;
+}
+
+static JSValue media_stream_get_track_by_id(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    JsMediaStream *ms = get_stream_opaque(ctx, self);
+    if (!ms) return JS_ThrowTypeError(ctx, "MediaStream required");
+    if (argc < 1) return JS_NULL;
+    const char *tid = JS_ToCString(ctx, argv[0]);
+    if (!tid) return JS_EXCEPTION;
+    JSValue found = JS_NULL;
+    for (size_t i = 0; i < ms->track_count; ++i) {
+        JsMediaStreamTrack *tr = get_track_opaque(ctx, ms->tracks[i]);
+        if (tr && strcmp(tr->id, tid) == 0) {
+            found = JS_DupValue(ctx, ms->tracks[i]);
+            break;
+        }
+    }
+    JS_FreeCString(ctx, tid);
+    return found;
+}
+
+static JSValue media_stream_add_track(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    AsterScript *s = script_context(ctx);
+    if (!get_stream_opaque(ctx, self)) return JS_ThrowTypeError(ctx, "MediaStream required");
+    if (argc < 1 || !get_track_opaque(ctx, argv[0])) return JS_ThrowTypeError(ctx, "MediaStreamTrack required");
+    (void)script_media_stream_add_track_js(s, self, argv[0]);
+    return JS_UNDEFINED;
+}
+
+static JSValue media_stream_remove_track(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    JsMediaStream *ms = get_stream_opaque(ctx, self);
+    if (!ms) return JS_ThrowTypeError(ctx, "MediaStream required");
+    if (argc < 1) return JS_UNDEFINED;
+    JsMediaStreamTrack *target = get_track_opaque(ctx, argv[0]);
+    if (!target) return JS_UNDEFINED;
+    for (size_t i = 0; i < ms->track_count; ++i) {
+        JsMediaStreamTrack *tr = get_track_opaque(ctx, ms->tracks[i]);
+        if (tr == target) {
+            JS_FreeValue(ctx, ms->tracks[i]);
+            for (size_t j = i + 1u; j < ms->track_count; ++j) ms->tracks[j - 1u] = ms->tracks[j];
+            --ms->track_count;
+            break;
+        }
+    }
+    return JS_UNDEFINED;
+}
+
+static JSValue media_stream_clone(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)argc; (void)argv;
+    JsMediaStream *ms = get_stream_opaque(ctx, self);
+    if (!ms) return JS_ThrowTypeError(ctx, "MediaStream required");
+    JSValue copy = script_media_create_stream(ms->script, NULL, ms->uri[0] ? ms->uri : NULL, false, false);
+    if (JS_IsException(copy)) return copy;
+    for (size_t i = 0; i < ms->track_count; ++i) {
+        JSValue ct = media_track_clone(ctx, ms->tracks[i], 0, NULL);
+        if (!JS_IsException(ct)) {
+            (void)script_media_stream_add_track_js(ms->script, copy, ct);
+            JS_FreeValue(ctx, ct);
+        }
+    }
+    return copy;
+}
+
+static JSValue media_stream_prop_get(JSContext *ctx, JSValueConst self, int id)
+{
+    JsMediaStream *ms = get_stream_opaque(ctx, self);
+    if (!ms) return JS_ThrowTypeError(ctx, "MediaStream required");
+    if (id == 0) return JS_NewString(ctx, ms->id);
+    if (id == 1) {
+        for (size_t i = 0; i < ms->track_count; ++i) {
+            JsMediaStreamTrack *tr = get_track_opaque(ctx, ms->tracks[i]);
+            if (tr && !tr->ended) return JS_TRUE;
+        }
+        return JS_FALSE;
+    }
+    if (id == 2) return JS_DupValue(ctx, ms->onaddtrack);
+    return JS_DupValue(ctx, ms->onremovetrack);
+}
+
+static JSValue media_stream_prop_set(JSContext *ctx, JSValueConst self, JSValueConst val, int id)
+{
+    JsMediaStream *ms = get_stream_opaque(ctx, self);
+    if (!ms) return JS_ThrowTypeError(ctx, "MediaStream required");
+    if (id == 2) {
+        JS_FreeValue(ctx, ms->onaddtrack);
+        ms->onaddtrack = JS_IsFunction(ctx, val) ? JS_DupValue(ctx, val) : JS_NULL;
+    } else if (id == 3) {
+        JS_FreeValue(ctx, ms->onremovetrack);
+        ms->onremovetrack = JS_IsFunction(ctx, val) ? JS_DupValue(ctx, val) : JS_NULL;
+    }
+    return JS_UNDEFINED;
+}
+
+static JSValue media_stream_ctor(JSContext *ctx, JSValueConst new_target, int argc, JSValueConst *argv)
+{
+    (void)new_target;
+    AsterScript *s = script_context(ctx);
+    JSValue stream = script_media_create_stream(s, NULL, NULL, false, false);
+    if (JS_IsException(stream) || argc < 1 || JS_IsUndefined(argv[0]) || JS_IsNull(argv[0])) return stream;
+
+    JsMediaStream *src_ms = get_stream_opaque(ctx, argv[0]);
+    if (src_ms) {
+        for (size_t i = 0; i < src_ms->track_count; ++i) {
+            (void)script_media_stream_add_track_js(s, stream, src_ms->tracks[i]);
+        }
+        return stream;
+    }
+    if (JS_IsArray(ctx, argv[0])) {
+        JSValue len_v = JS_GetPropertyStr(ctx, argv[0], "length");
+        uint32_t len = 0u;
+        (void)JS_ToUint32(ctx, &len, len_v);
+        JS_FreeValue(ctx, len_v);
+        for (uint32_t i = 0; i < len && i < MEDIA_STREAM_MAX_TRACKS; ++i) {
+            JSValue item = JS_GetPropertyUint32(ctx, argv[0], i);
+            if (get_track_opaque(ctx, item)) (void)script_media_stream_add_track_js(s, stream, item);
+            JS_FreeValue(ctx, item);
+        }
+    }
+    return stream;
+}
+
+/* MediaStream.fromId(streamId): binds an EMB / native external live stream to a standard MediaStream. */
+static JSValue media_stream_from_id(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)self;
+    AsterScript *s = script_context(ctx);
+    if (argc < 1) return JS_ThrowTypeError(ctx, "streamId required");
+    const char *sid = JS_ToCString(ctx, argv[0]);
+    if (!sid) return JS_EXCEPTION;
+    if (!*sid) {
+        JS_FreeCString(ctx, sid);
+        return JS_ThrowTypeError(ctx, "Non-empty streamId required");
+    }
+    AsterMediaLiveStreamInfo info;
+    bool found = aster_media_live_stream_find(s->owner, sid, &info);
+    bool has_v = found ? ((info.flags & ASTER_LIVE_STREAM_VIDEO) != 0u) : true;
+    bool has_a = found ? ((info.flags & ASTER_LIVE_STREAM_AUDIO) != 0u) : true;
+    char uri[96];
+    snprintf(uri, sizeof(uri), "aster-stream://%s", sid);
+    JSValue ms = script_media_create_stream(s, sid, uri, has_v, has_a);
+    JS_FreeCString(ctx, sid);
+    return ms;
+}
+
+static JSValue media_track_illegal_ctor(JSContext *ctx, JSValueConst new_target, int argc, JSValueConst *argv)
+{
+    (void)new_target; (void)argc; (void)argv;
+    return JS_ThrowTypeError(ctx, "Illegal constructor");
+}
+
+static JSValue enumerate_devices(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)self; (void)argc; (void)argv;
+    AsterScript *s = script_context(ctx);
+    JSValue funcs[2], prom = JS_NewPromiseCapability(ctx, funcs);
+    if (JS_IsException(prom)) return prom;
+
+    JSValue arr = JS_NewArray(ctx);
+    uint32_t idx = 0u;
+    const AsterMediaCamera *cam = aster_media_get_camera(s->owner);
+    if (cam && cam->list_devices) {
+        AsterMediaCameraInfo devs[8];
+        size_t n = cam->list_devices(cam->context, devs, 8u);
+        for (size_t i = 0; i < n; ++i) {
+            JSValue d = JS_NewObject(ctx);
+            (void)JS_SetPropertyStr(ctx, d, "deviceId", JS_NewString(ctx, devs[i].device_id ? devs[i].device_id : "0"));
+            (void)JS_SetPropertyStr(ctx, d, "kind", JS_NewString(ctx, "videoinput"));
+            (void)JS_SetPropertyStr(ctx, d, "label", JS_NewString(ctx, devs[i].label ? devs[i].label : "Camera"));
+            (void)JS_SetPropertyStr(ctx, d, "groupId", JS_NewString(ctx, "aster-video"));
+            (void)JS_SetPropertyUint32(ctx, arr, idx++, d);
+        }
+    } else if (cam) {
+        JSValue d = JS_NewObject(ctx);
+        (void)JS_SetPropertyStr(ctx, d, "deviceId", JS_NewString(ctx, "0"));
+        (void)JS_SetPropertyStr(ctx, d, "kind", JS_NewString(ctx, "videoinput"));
+        (void)JS_SetPropertyStr(ctx, d, "label", JS_NewString(ctx, cam->name ? cam->name : "Camera"));
+        (void)JS_SetPropertyStr(ctx, d, "groupId", JS_NewString(ctx, "aster-video"));
+        (void)JS_SetPropertyUint32(ctx, arr, idx++, d);
+    }
+    const AsterMediaAudioIn *ain = aster_media_get_audio_in(s->owner);
+    if (ain) {
+        JSValue d = JS_NewObject(ctx);
+        (void)JS_SetPropertyStr(ctx, d, "deviceId", JS_NewString(ctx, "default"));
+        (void)JS_SetPropertyStr(ctx, d, "kind", JS_NewString(ctx, "audioinput"));
+        (void)JS_SetPropertyStr(ctx, d, "label", JS_NewString(ctx, ain->name ? ain->name : "Microphone"));
+        (void)JS_SetPropertyStr(ctx, d, "groupId", JS_NewString(ctx, "aster-audio-in"));
+        (void)JS_SetPropertyUint32(ctx, arr, idx++, d);
+    }
+    const AsterMediaAudioOut *ao = aster_media_get_audio_out(s->owner);
+    if (ao) {
+        JSValue d = JS_NewObject(ctx);
+        (void)JS_SetPropertyStr(ctx, d, "deviceId", JS_NewString(ctx, "default"));
+        (void)JS_SetPropertyStr(ctx, d, "kind", JS_NewString(ctx, "audiooutput"));
+        (void)JS_SetPropertyStr(ctx, d, "label", JS_NewString(ctx, ao->name ? ao->name : "Speaker"));
+        (void)JS_SetPropertyStr(ctx, d, "groupId", JS_NewString(ctx, "aster-audio-out"));
+        (void)JS_SetPropertyUint32(ctx, arr, idx++, d);
+    }
+    size_t lsc = aster_media_live_stream_count(s->owner);
+    for (size_t i = 0; i < lsc; ++i) {
+        AsterMediaLiveStreamInfo info;
+        if (aster_media_live_stream_info(s->owner, i, &info) != ASTER_OK) break;
+        if (!(info.flags & ASTER_LIVE_STREAM_LOCAL)) continue;
+        if (info.flags & ASTER_LIVE_STREAM_VIDEO) {
+            JSValue d = JS_NewObject(ctx);
+            (void)JS_SetPropertyStr(ctx, d, "deviceId", JS_NewString(ctx, info.stream_id));
+            (void)JS_SetPropertyStr(ctx, d, "kind", JS_NewString(ctx, "videoinput"));
+            (void)JS_SetPropertyStr(ctx, d, "label", JS_NewString(ctx, info.label));
+            (void)JS_SetPropertyStr(ctx, d, "groupId", JS_NewString(ctx, "aster-live-local"));
+            (void)JS_SetPropertyUint32(ctx, arr, idx++, d);
+        }
+        if (info.flags & ASTER_LIVE_STREAM_AUDIO) {
+            JSValue d = JS_NewObject(ctx);
+            (void)JS_SetPropertyStr(ctx, d, "deviceId", JS_NewString(ctx, info.stream_id));
+            (void)JS_SetPropertyStr(ctx, d, "kind", JS_NewString(ctx, "audioinput"));
+            (void)JS_SetPropertyStr(ctx, d, "label", JS_NewString(ctx, info.label));
+            (void)JS_SetPropertyStr(ctx, d, "groupId", JS_NewString(ctx, "aster-live-local"));
+            (void)JS_SetPropertyUint32(ctx, arr, idx++, d);
+        }
+    }
+    JSValue r = JS_Call(ctx, funcs[0], JS_UNDEFINED, 1, &arr);
+    JS_FreeValue(ctx, r);
+    JS_FreeValue(ctx, arr);
+    JS_FreeValue(ctx, funcs[0]);
+    JS_FreeValue(ctx, funcs[1]);
+    return prom;
+}
+
+static JSValue get_supported_constraints(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)self; (void)argc; (void)argv;
+    JSValue o = JS_NewObject(ctx);
+    if (JS_IsException(o)) return o;
+    static const char *const keys[] = {
+        "width", "height", "frameRate", "facingMode", "deviceId",
+        "echoCancellation", "noiseSuppression", "autoGainControl",
+        "sampleRate", "channelCount"
+    };
+    for (size_t i = 0; i < sizeof(keys) / sizeof(keys[0]); ++i) {
+        (void)JS_SetPropertyStr(ctx, o, keys[i], JS_TRUE);
+    }
+    return o;
+}
+
+static bool find_local_live_stream(Aster *owner, bool want_video, bool want_audio, char *out_id, size_t cap)
+{
+    size_t n = aster_media_live_stream_count(owner);
+    for (size_t i = 0; i < n; ++i) {
+        AsterMediaLiveStreamInfo info;
+        if (aster_media_live_stream_info(owner, i, &info) != ASTER_OK) break;
+        if (!(info.flags & ASTER_LIVE_STREAM_LOCAL)) continue;
+        if (want_video && !(info.flags & ASTER_LIVE_STREAM_VIDEO)) continue;
+        if (want_audio && !(info.flags & ASTER_LIVE_STREAM_AUDIO)) continue;
+        copy_cstr_trunc(out_id, cap, info.stream_id);
+        return true;
+    }
+    return false;
 }
 
 static JSValue get_user_media(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
 {
     (void)self;
     AsterScript *s = script_context(ctx);
-    MediaApisState *st = get_state(s);
     JSValue funcs[2], prom = JS_NewPromiseCapability(ctx, funcs);
     if (JS_IsException(prom)) return prom;
 
     bool want_video = false, want_audio = false;
+    char req_dev[64] = {0};
     if (argc > 0 && JS_IsObject(argv[0])) {
         JSValue vv = JS_GetPropertyStr(ctx, argv[0], "video");
         JSValue av = JS_GetPropertyStr(ctx, argv[0], "audio");
-        want_video = JS_ToBool(ctx, vv) != 0;
-        want_audio = JS_ToBool(ctx, av) != 0;
+        want_video = JS_IsObject(vv) ? true : (JS_ToBool(ctx, vv) != 0);
+        want_audio = JS_IsObject(av) ? true : (JS_ToBool(ctx, av) != 0);
+        if (JS_IsObject(vv)) {
+            JSValue dv = JS_GetPropertyStr(ctx, vv, "deviceId");
+            if (JS_IsString(dv)) {
+                const char *ds = JS_ToCString(ctx, dv);
+                if (ds) { copy_cstr_trunc(req_dev, sizeof(req_dev), ds); JS_FreeCString(ctx, ds); }
+            }
+            JS_FreeValue(ctx, dv);
+        }
         JS_FreeValue(ctx, vv); JS_FreeValue(ctx, av);
     }
+
+    char local_sid[64] = {0};
+    bool has_local_live = false;
+    if (req_dev[0] && aster_media_live_stream_find(s->owner, req_dev, NULL)) {
+        copy_cstr_trunc(local_sid, sizeof(local_sid), req_dev);
+        has_local_live = true;
+    } else {
+        has_local_live = find_local_live_stream(s->owner, want_video, want_audio, local_sid, sizeof(local_sid));
+    }
+
     const AsterMediaCamera *cam = aster_media_get_camera(s->owner);
     const AsterMediaAudioIn *ain = aster_media_get_audio_in(s->owner);
-    bool ok_v = !want_video || (cam != NULL);
-    bool ok_a = !want_audio || (ain != NULL);
+    bool ok_v = !want_video || (cam != NULL) || has_local_live;
+    bool ok_a = !want_audio || (ain != NULL) || has_local_live;
     if ((!want_video && !want_audio) || !ok_v || !ok_a) {
         script_dom_error(ctx, "NotFoundError", "Requested capture device unavailable");
         JSValue err = JS_GetException(ctx);
         JSValue r = JS_Call(ctx, funcs[1], JS_UNDEFINED, 1, &err);
         JS_FreeValue(ctx, r); JS_FreeValue(ctx, err);
     } else {
-        JSValue stream = JS_NewObjectClass(ctx, st->media_stream_class);
-        JsMediaStream *ms = (JsMediaStream *)aster_allocate(s->owner, sizeof(*ms));
-        if (!ms || JS_IsException(stream)) {
-            if (ms) aster_free(s->owner, ms);
-            JS_FreeValue(ctx, stream);
+        char uri[96];
+        const char *sid_for_tracks = NULL;
+        if (has_local_live) {
+            snprintf(uri, sizeof(uri), "aster-stream://%s", local_sid);
+            sid_for_tracks = local_sid;
         } else {
-            memset(ms, 0, sizeof(*ms));
-            ms->script = s;
-            ms->has_video = want_video;
-            ms->has_audio = want_audio;
-            strcpy(ms->uri, want_video ? "camera://0" : "mic://0");
-            JS_SetOpaque(stream, ms);
+            snprintf(uri, sizeof(uri), "%s", want_video ? "camera://0" : "mic://0");
+        }
+        JSValue stream = script_media_create_stream(s, sid_for_tracks, uri, want_video, want_audio);
+        if (!JS_IsException(stream)) {
             JSValue r = JS_Call(ctx, funcs[0], JS_UNDEFINED, 1, &stream);
             JS_FreeValue(ctx, r);
             JS_FreeValue(ctx, stream);
@@ -1035,8 +1788,20 @@ const char *script_media_stream_uri(AsterScript *s, JSValueConst val, bool *out_
     if (!st) return NULL;
     JsMediaStream *ms = (JsMediaStream *)JS_GetOpaque(val, st->media_stream_class);
     if (!ms) return NULL;
-    if (out_is_video) *out_is_video = ms->has_video;
-    return ms->uri;
+    bool has_v = false;
+    const char *uri = ms->uri[0] ? ms->uri : NULL;
+    for (size_t i = 0; i < ms->track_count; ++i) {
+        JsMediaStreamTrack *tr = (JsMediaStreamTrack *)JS_GetOpaque(ms->tracks[i], st->media_track_class);
+        if (!tr) continue;
+        if (strcmp(tr->kind, "video") == 0) {
+            has_v = true;
+            if (tr->uri[0]) uri = tr->uri;
+        } else if (!uri && tr->uri[0]) {
+            uri = tr->uri;
+        }
+    }
+    if (out_is_video) *out_is_video = has_v;
+    return uri;
 }
 
 /* =========================================================================
@@ -1055,13 +1820,15 @@ int script_media_apis_init(AsterScript *s)
 
     st->listener_id = aster_media_add_listener(s->owner, on_media_apis_event, st);
 
-    static JSClassID s_audio_ctx_class, s_audio_buf_class, s_buf_src_class, s_gain_node_class;
-    static JSClassID s_media_stream_class, s_utterance_class, s_speech_rec_class;
+    static JSClassID s_audio_ctx_class, s_audio_buf_class, s_buf_src_class, s_gain_node_class, s_analyser_class;
+    static JSClassID s_media_stream_class, s_media_track_class, s_utterance_class, s_speech_rec_class;
     st->audio_ctx_class    = JS_NewClassID(&s_audio_ctx_class);
     st->audio_buf_class    = JS_NewClassID(&s_audio_buf_class);
     st->buf_src_class      = JS_NewClassID(&s_buf_src_class);
     st->gain_node_class    = JS_NewClassID(&s_gain_node_class);
+    st->analyser_class     = JS_NewClassID(&s_analyser_class);
     st->media_stream_class = JS_NewClassID(&s_media_stream_class);
+    st->media_track_class  = JS_NewClassID(&s_media_track_class);
     st->utterance_class    = JS_NewClassID(&s_utterance_class);
     st->speech_rec_class   = JS_NewClassID(&s_speech_rec_class);
 
@@ -1069,7 +1836,9 @@ int script_media_apis_init(AsterScript *s)
     JSClassDef ab_def = { .class_name = "AudioBuffer", .finalizer = audio_buf_finalizer };
     JSClassDef bs_def = { .class_name = "AudioBufferSourceNode", .finalizer = buf_src_finalizer, .gc_mark = buf_src_mark };
     JSClassDef gn_def = { .class_name = "GainNode", .finalizer = gain_node_finalizer };
-    JSClassDef ms_def = { .class_name = "MediaStream", .finalizer = media_stream_finalizer };
+    JSClassDef an_def = { .class_name = "AnalyserNode", .finalizer = analyser_finalizer };
+    JSClassDef ms_def = { .class_name = "MediaStream", .finalizer = media_stream_finalizer, .gc_mark = media_stream_mark };
+    JSClassDef mt_def = { .class_name = "MediaStreamTrack", .finalizer = media_track_finalizer, .gc_mark = media_track_mark };
     JSClassDef ut_def = { .class_name = "SpeechSynthesisUtterance" };
     JSClassDef sr_def = { .class_name = "SpeechRecognition", .finalizer = speech_rec_finalizer };
 
@@ -1077,7 +1846,9 @@ int script_media_apis_init(AsterScript *s)
         script_ensure_class(rt, st->audio_buf_class, &ab_def) < 0 ||
         script_ensure_class(rt, st->buf_src_class, &bs_def) < 0 ||
         script_ensure_class(rt, st->gain_node_class, &gn_def) < 0 ||
+        script_ensure_class(rt, st->analyser_class, &an_def) < 0 ||
         script_ensure_class(rt, st->media_stream_class, &ms_def) < 0 ||
+        script_ensure_class(rt, st->media_track_class, &mt_def) < 0 ||
         script_ensure_class(rt, st->utterance_class, &ut_def) < 0 ||
         script_ensure_class(rt, st->speech_rec_class, &sr_def) < 0)
         return -1;
@@ -1097,14 +1868,34 @@ int script_media_apis_init(AsterScript *s)
     /* GainNode prototype */
     static const JSCFunctionListEntry gn_props[] = {
         JS_CFUNC_DEF("connect", 1, gain_connect),
+        JS_CFUNC_DEF("disconnect", 0, audio_node_disconnect),
     };
     JSValue gn_proto = JS_NewObject(ctx);
     JS_SetPropertyFunctionList(ctx, gn_proto, gn_props, sizeof(gn_props) / sizeof(*gn_props));
     JS_SetClassProto(ctx, st->gain_node_class, gn_proto);
 
+    /* AnalyserNode prototype */
+    static const JSCFunctionListEntry an_props[] = {
+        JS_CFUNC_DEF("connect", 1, gain_connect),
+        JS_CFUNC_DEF("disconnect", 0, audio_node_disconnect),
+        JS_CFUNC_MAGIC_DEF("getByteTimeDomainData", 1, analyser_fill_data, 0),
+        JS_CFUNC_MAGIC_DEF("getByteFrequencyData", 1, analyser_fill_data, 1),
+        JS_CFUNC_MAGIC_DEF("getFloatTimeDomainData", 1, analyser_fill_data, 2),
+        JS_CFUNC_MAGIC_DEF("getFloatFrequencyData", 1, analyser_fill_data, 3),
+        JS_CGETSET_MAGIC_DEF("fftSize", analyser_get, analyser_set, 0),
+        JS_CGETSET_MAGIC_DEF("frequencyBinCount", analyser_get, NULL, 1),
+        JS_CGETSET_MAGIC_DEF("smoothingTimeConstant", analyser_get, analyser_set, 2),
+        JS_CGETSET_MAGIC_DEF("minDecibels", analyser_get, analyser_set, 3),
+        JS_CGETSET_MAGIC_DEF("maxDecibels", analyser_get, analyser_set, 4),
+    };
+    JSValue an_proto = JS_NewObject(ctx);
+    JS_SetPropertyFunctionList(ctx, an_proto, an_props, sizeof(an_props) / sizeof(*an_props));
+    JS_SetClassProto(ctx, st->analyser_class, an_proto);
+
     /* AudioBufferSourceNode prototype */
     static const JSCFunctionListEntry bs_props[] = {
         JS_CFUNC_DEF("connect", 1, buf_src_connect),
+        JS_CFUNC_DEF("disconnect", 0, audio_node_disconnect),
         JS_CFUNC_DEF("start", 0, buf_src_start),
         JS_CFUNC_DEF("stop", 0, buf_src_stop),
         JS_CGETSET_MAGIC_DEF("buffer", buf_src_get, buf_src_set, 0),
@@ -1120,6 +1911,8 @@ int script_media_apis_init(AsterScript *s)
         JS_CFUNC_DEF("createBuffer", 3, audio_ctx_create_buffer),
         JS_CFUNC_DEF("decodeAudioData", 1, audio_ctx_decode),
         JS_CFUNC_DEF("createGain", 0, audio_ctx_create_gain),
+        JS_CFUNC_DEF("createAnalyser", 0, audio_ctx_create_analyser),
+        JS_CFUNC_DEF("createMediaStreamSource", 1, audio_ctx_create_media_stream_source),
         JS_CFUNC_DEF("createBufferSource", 0, audio_ctx_create_source),
         JS_CFUNC_MAGIC_DEF("resume", 0, audio_ctx_state_op, 0),
         JS_CFUNC_MAGIC_DEF("suspend", 0, audio_ctx_state_op, 1),
@@ -1133,15 +1926,58 @@ int script_media_apis_init(AsterScript *s)
     JSValue ac_ctor = JS_NewCFunction2(ctx, audio_ctx_ctor, "AudioContext", 0, JS_CFUNC_constructor, 0);
     JS_SetConstructor(ctx, ac_ctor, ac_proto);
 
-    /* MediaStream prototype */
+    JSValue global = JS_GetGlobalObject(ctx);
+    JSValue et_ctor = JS_GetPropertyStr(ctx, global, "EventTarget");
+    JSValue et_proto = JS_IsFunction(ctx, et_ctor) ? JS_GetPropertyStr(ctx, et_ctor, "prototype") : JS_UNDEFINED;
+    JS_FreeValue(ctx, et_ctor);
+
+    /* MediaStreamTrack prototype + constructor (inherits EventTarget) */
+    static const JSCFunctionListEntry mt_props[] = {
+        JS_CFUNC_DEF("stop", 0, media_track_stop),
+        JS_CFUNC_DEF("clone", 0, media_track_clone),
+        JS_CFUNC_DEF("getSettings", 0, media_track_get_settings),
+        JS_CFUNC_DEF("getCapabilities", 0, media_track_get_capabilities),
+        JS_CFUNC_DEF("getConstraints", 0, media_track_get_constraints),
+        JS_CFUNC_DEF("applyConstraints", 1, media_track_apply_constraints),
+        JS_CGETSET_MAGIC_DEF("id", media_track_get, NULL, 0),
+        JS_CGETSET_MAGIC_DEF("kind", media_track_get, NULL, 1),
+        JS_CGETSET_MAGIC_DEF("label", media_track_get, NULL, 2),
+        JS_CGETSET_MAGIC_DEF("enabled", media_track_get, media_track_set, 3),
+        JS_CGETSET_MAGIC_DEF("muted", media_track_get, NULL, 4),
+        JS_CGETSET_MAGIC_DEF("readyState", media_track_get, NULL, 5),
+        JS_CGETSET_MAGIC_DEF("contentHint", media_track_get, media_track_set, 6),
+        JS_CGETSET_MAGIC_DEF("onended", media_track_get, media_track_set, 7),
+        JS_CGETSET_MAGIC_DEF("onmute", media_track_get, media_track_set, 8),
+        JS_CGETSET_MAGIC_DEF("onunmute", media_track_get, media_track_set, 9),
+    };
+    JSValue mt_proto = JS_NewObject(ctx);
+    if (JS_IsObject(et_proto)) (void)JS_SetPrototype(ctx, mt_proto, et_proto);
+    JS_SetPropertyFunctionList(ctx, mt_proto, mt_props, sizeof(mt_props) / sizeof(*mt_props));
+    JS_SetClassProto(ctx, st->media_track_class, JS_DupValue(ctx, mt_proto));
+    JSValue mt_ctor = JS_NewCFunction2(ctx, media_track_illegal_ctor, "MediaStreamTrack", 0, JS_CFUNC_constructor, 0);
+    JS_SetConstructor(ctx, mt_ctor, mt_proto);
+
+    /* MediaStream prototype + constructor + static fromId (inherits EventTarget) */
     static const JSCFunctionListEntry ms_props[] = {
-        JS_CFUNC_DEF("getTracks", 0, media_stream_get_tracks),
-        JS_CFUNC_DEF("getVideoTracks", 0, media_stream_get_tracks),
-        JS_CFUNC_DEF("getAudioTracks", 0, media_stream_get_tracks),
+        JS_CFUNC_MAGIC_DEF("getTracks", 0, media_stream_get_tracks_filtered, 0),
+        JS_CFUNC_MAGIC_DEF("getVideoTracks", 0, media_stream_get_tracks_filtered, 1),
+        JS_CFUNC_MAGIC_DEF("getAudioTracks", 0, media_stream_get_tracks_filtered, 2),
+        JS_CFUNC_DEF("getTrackById", 1, media_stream_get_track_by_id),
+        JS_CFUNC_DEF("addTrack", 1, media_stream_add_track),
+        JS_CFUNC_DEF("removeTrack", 1, media_stream_remove_track),
+        JS_CFUNC_DEF("clone", 0, media_stream_clone),
+        JS_CGETSET_MAGIC_DEF("id", media_stream_prop_get, NULL, 0),
+        JS_CGETSET_MAGIC_DEF("active", media_stream_prop_get, NULL, 1),
+        JS_CGETSET_MAGIC_DEF("onaddtrack", media_stream_prop_get, media_stream_prop_set, 2),
+        JS_CGETSET_MAGIC_DEF("onremovetrack", media_stream_prop_get, media_stream_prop_set, 3),
     };
     JSValue ms_proto = JS_NewObject(ctx);
+    if (JS_IsObject(et_proto)) (void)JS_SetPrototype(ctx, ms_proto, et_proto);
     JS_SetPropertyFunctionList(ctx, ms_proto, ms_props, sizeof(ms_props) / sizeof(*ms_props));
-    JS_SetClassProto(ctx, st->media_stream_class, ms_proto);
+    JS_SetClassProto(ctx, st->media_stream_class, JS_DupValue(ctx, ms_proto));
+    JSValue ms_ctor = JS_NewCFunction2(ctx, media_stream_ctor, "MediaStream", 0, JS_CFUNC_constructor, 0);
+    (void)JS_SetPropertyStr(ctx, ms_ctor, "fromId", JS_NewCFunction(ctx, media_stream_from_id, "fromId", 1));
+    JS_SetConstructor(ctx, ms_ctor, ms_proto);
 
     /* SpeechSynthesis + SpeechSynthesisUtterance + SpeechRecognition */
     JSValue ut_proto = JS_NewObject(ctx);
@@ -1173,22 +2009,29 @@ int script_media_apis_init(AsterScript *s)
     JSValue synth = JS_NewObject(ctx);
     JS_SetPropertyFunctionList(ctx, synth, synth_props, sizeof(synth_props) / sizeof(*synth_props));
 
-    JSValue global = JS_GetGlobalObject(ctx);
     (void)JS_DefinePropertyValueStr(ctx, global, "AudioContext", JS_DupValue(ctx, ac_ctor), JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE);
     (void)JS_DefinePropertyValueStr(ctx, global, "webkitAudioContext", ac_ctor, JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE);
+    (void)JS_DefinePropertyValueStr(ctx, global, "MediaStream", ms_ctor, JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE);
+    (void)JS_DefinePropertyValueStr(ctx, global, "MediaStreamTrack", mt_ctor, JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE);
     (void)JS_DefinePropertyValueStr(ctx, global, "SpeechSynthesisUtterance", ut_ctor, JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE);
     (void)JS_DefinePropertyValueStr(ctx, global, "SpeechRecognition", JS_DupValue(ctx, sr_ctor), JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE);
     (void)JS_DefinePropertyValueStr(ctx, global, "webkitSpeechRecognition", sr_ctor, JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE);
     (void)JS_DefinePropertyValueStr(ctx, global, "speechSynthesis", synth, JS_PROP_CONFIGURABLE | JS_PROP_WRITABLE);
 
-    /* Attach navigator.mediaDevices.getUserMedia */
+    /* Attach navigator.mediaDevices (inherits EventTarget) */
     JSValue nav = JS_GetPropertyStr(ctx, global, "navigator");
     if (JS_IsObject(nav)) {
         JSValue md = JS_NewObject(ctx);
+        if (JS_IsObject(et_proto)) (void)JS_SetPrototype(ctx, md, et_proto);
         (void)JS_SetPropertyStr(ctx, md, "getUserMedia", JS_NewCFunction(ctx, get_user_media, "getUserMedia", 1));
+        (void)JS_SetPropertyStr(ctx, md, "enumerateDevices", JS_NewCFunction(ctx, enumerate_devices, "enumerateDevices", 0));
+        (void)JS_SetPropertyStr(ctx, md, "getSupportedConstraints", JS_NewCFunction(ctx, get_supported_constraints, "getSupportedConstraints", 0));
         (void)JS_SetPropertyStr(ctx, nav, "mediaDevices", md);
     }
     JS_FreeValue(ctx, nav);
+    JS_FreeValue(ctx, et_proto);
+    JS_FreeValue(ctx, mt_proto);
+    JS_FreeValue(ctx, ms_proto);
     JS_FreeValue(ctx, ac_proto);
     JS_FreeValue(ctx, ut_proto);
     JS_FreeValue(ctx, sr_proto);

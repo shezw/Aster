@@ -116,6 +116,13 @@ struct Aster {
     void *media;
     void (*media_close)(void *media);
     void (*media_pump)(void *media);
+    bool (*media_pending)(void *media);
+#if ASTER_RTC_ENABLE
+    void *rtc;
+    void (*rtc_close)(void *rtc);
+    void (*rtc_pump)(void *rtc);
+    bool (*rtc_pending)(void *rtc);
+#endif
     void *network;
     void (*network_close)(void *network);
     void *documents;

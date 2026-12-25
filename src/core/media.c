@@ -38,12 +38,38 @@ typedef struct MediaVideoEntry {
     AsterMediaVideoSurface  *surface;
     const AsterMediaDecoder *decoder;
     const AsterMediaCamera  *camera;
+    char                     live_stream_id[64];
     uint32_t                 video_w;
     uint32_t                 video_h;
     AsterMediaViewport       last_vp;
     bool                     has_last_vp;
     bool                     seen_in_paint;
 } MediaVideoEntry;
+
+enum { MEDIA_LIVE_MAX_SESSIONS = 8 };
+
+typedef struct MediaLiveStream {
+    struct MediaLiveStream  *next;
+    char                     stream_id[64];
+    char                     label[64];
+    AsterMediaLiveStreamDesc desc;
+    bool                     video_enabled;
+    bool                     audio_enabled;
+    bool                     muted;
+    float                    volume;
+    uint32_t                 width;
+    uint32_t                 height;
+    uint32_t                *frame_buf;
+    size_t                   frame_buf_bytes;
+    uint32_t                 frame_w;
+    uint32_t                 frame_h;
+    bool                     has_frame;
+    AsterMediaAudioTrack    *audio_track;
+    uint32_t                 audio_track_rate;
+    uint8_t                  audio_track_ch;
+    uint64_t                 sessions[MEDIA_LIVE_MAX_SESSIONS];
+    size_t                   session_count;
+} MediaLiveStream;
 
 typedef struct MediaControlEntry {
     struct MediaControlEntry *next;
@@ -88,6 +114,7 @@ typedef struct {
     uint64_t                  next_id;
     MediaListener             listeners[MEDIA_MAX_LISTENERS];
     MediaVideoEntry          *videos;
+    MediaLiveStream          *live_streams;
     MediaControlEntry        *controls;
     AsterMediaControlActionFn control_handler;
     void                     *control_handler_opaque;
@@ -102,6 +129,7 @@ typedef struct {
     bool emb_camera_bound;
     bool emb_tts_bound;
     bool emb_asr_bound;
+    bool emb_stream_bound;
 #endif
 } MediaCore;
 
@@ -170,6 +198,16 @@ static AsterMediaEventSink media_make_sink(MediaCore *mc)
     return sink;
 }
 
+static bool media_pending_core(void *media_core)
+{
+    MediaCore *mc = (MediaCore *)media_core;
+    if (!mc || !mc->lock_ready) return false;
+    aster_lock_acquire(mc->owner, &mc->lock);
+    bool has = (mc->q_count > 0u);
+    aster_lock_release(mc->owner, &mc->lock);
+    return has;
+}
+
 void aster_media_pump_core(void *media_core)
 {
     MediaCore *mc = (MediaCore *)media_core;
@@ -216,7 +254,24 @@ static void emb_bind_camera(MediaCore *mc);
 #endif
 static void emb_bind_tts(MediaCore *mc);
 static void emb_bind_asr(MediaCore *mc);
+static void emb_bind_stream(MediaCore *mc);
 #endif
+
+static void free_live_stream(MediaCore *mc, MediaLiveStream *ls)
+{
+    if (!mc || !ls) return;
+    if (ls->audio_track && mc->has_audio_out && mc->audio_out.close_track) {
+        if (mc->audio_out.stop) (void)mc->audio_out.stop(mc->audio_out.context, ls->audio_track);
+        mc->audio_out.close_track(mc->audio_out.context, ls->audio_track);
+        ls->audio_track = NULL;
+    }
+    if (ls->frame_buf) {
+        aster_free(mc->owner, ls->frame_buf);
+        ls->frame_buf = NULL;
+        ls->frame_buf_bytes = 0u;
+    }
+    aster_free(mc->owner, ls);
+}
 
 static void media_core_close(void *media_core)
 {
@@ -225,6 +280,7 @@ static void media_core_close(void *media_core)
     Aster *owner = mc->owner;
 
 #if EMB_ENABLE
+    emb_unbind_name(owner, &mc->emb_stream_bound, "media.stream");
     emb_unbind_name(owner, &mc->emb_asr_bound, "media.asr");
     emb_unbind_name(owner, &mc->emb_tts_bound, "media.tts");
     emb_unbind_name(owner, &mc->emb_camera_bound, "media.camera");
@@ -253,6 +309,12 @@ static void media_core_close(void *media_core)
         aster_free(owner, v);
     }
     mc->active_surfaces = 0u;
+
+    while (mc->live_streams) {
+        MediaLiveStream *ls = mc->live_streams;
+        mc->live_streams = ls->next;
+        free_live_stream(mc, ls);
+    }
 
     if (mc->has_asr && mc->asr.shutdown) mc->asr.shutdown(mc->asr.context);
     mc->has_asr = false;
@@ -284,6 +346,7 @@ static void media_core_close(void *media_core)
     owner->media = NULL;
     owner->media_close = NULL;
     owner->media_pump = NULL;
+    owner->media_pending = NULL;
     aster_free(owner, mc);
 }
 
@@ -304,6 +367,7 @@ static MediaCore *ensure_media(Aster *owner)
     owner->media = mc;
     owner->media_close = media_core_close;
     owner->media_pump = aster_media_pump_core;
+    owner->media_pending = media_pending_core;
     return mc;
 }
 
@@ -725,7 +789,7 @@ static void maybe_free_idle_media(MediaCore *mc)
     if (!mc) return;
     if (mc->has_audio_out || mc->has_audio_in || mc->has_video_out ||
         mc->decoder_count > 0u || mc->has_camera || mc->has_tts || mc->has_asr ||
-        mc->videos || mc->controls || mc->control_handler || mc->stream_opener) {
+        mc->videos || mc->live_streams || mc->controls || mc->control_handler || mc->stream_opener) {
         return;
     }
     for (size_t i = 0; i < MEDIA_MAX_LISTENERS; ++i) {
@@ -753,7 +817,7 @@ bool aster_media_has_playback_backend(Aster *owner)
 {
     MediaCore *mc = owner ? (MediaCore *)owner->media : NULL;
     if (!mc) return false;
-    return mc->decoder_count > 0u || mc->has_camera;
+    return mc->decoder_count > 0u || mc->has_camera || mc->live_streams != NULL;
 }
 
 AsterMediaCanPlay aster_media_can_play_type(Aster *owner, const char *mime_type)
@@ -1000,7 +1064,58 @@ AsterStatus aster_media_video_attach(Aster *owner, void *dom_node, uint64_t sess
     e->surface = surface;
     e->decoder = decoder;
     e->camera = camera;
+    e->live_stream_id[0] = '\0';
     e->has_last_vp = false;
+    return ASTER_OK;
+#endif
+}
+
+static MediaLiveStream *find_live_stream_locked(MediaCore *mc, const char *stream_id)
+{
+    if (!mc || !stream_id || !*stream_id) return NULL;
+    for (MediaLiveStream *ls = mc->live_streams; ls; ls = ls->next) {
+        if (strcmp(ls->stream_id, stream_id) == 0) return ls;
+    }
+    return NULL;
+}
+
+AsterStatus aster_media_video_attach_live_stream(Aster *owner, void *dom_node, uint64_t session_id,
+                                                 const char *stream_id,
+                                                 AsterMediaVideoSurface *surface)
+{
+    if (!owner || !dom_node || !stream_id || !*stream_id) return ASTER_INVALID;
+#if ASTER_VIDEO_SOLUTION == ASTER_MEDIA_TIER_NONE
+    (void)session_id; (void)surface;
+    return ASTER_UNSUPPORTED;
+#else
+    MediaCore *mc = ensure_media(owner);
+    if (!mc) return ASTER_NOMEM;
+    MediaVideoEntry *e = find_video_entry(mc, dom_node);
+    if (!e) {
+        e = (MediaVideoEntry *)aster_allocate(owner, sizeof(*e));
+        if (!e) return ASTER_NOMEM;
+        memset(e, 0, sizeof(*e));
+        e->dom_node = dom_node;
+        e->next = mc->videos;
+        mc->videos = e;
+    }
+    e->session_id = session_id;
+    e->session = NULL;
+    e->surface = surface;
+    e->decoder = NULL;
+    e->camera = NULL;
+    size_t slen = strlen(stream_id);
+    if (slen >= sizeof(e->live_stream_id)) slen = sizeof(e->live_stream_id) - 1u;
+    memcpy(e->live_stream_id, stream_id, slen);
+    e->live_stream_id[slen] = '\0';
+    e->has_last_vp = false;
+    aster_lock_acquire(owner, &mc->lock);
+    MediaLiveStream *ls = find_live_stream_locked(mc, e->live_stream_id);
+    if (ls && ls->width > 0u && ls->height > 0u) {
+        e->video_w = ls->width;
+        e->video_h = ls->height;
+    }
+    aster_lock_release(owner, &mc->lock);
     return ASTER_OK;
 #endif
 }
@@ -1010,7 +1125,14 @@ static void push_viewport(MediaCore *mc, MediaVideoEntry *e, const AsterMediaVie
     if (e->surface && mc->has_video_out && mc->video_out.set_viewport) {
         (void)mc->video_out.set_viewport(mc->video_out.context, e->surface, vp);
     }
-    if (e->decoder && e->decoder->set_viewport && e->session) {
+    if (e->live_stream_id[0]) {
+        aster_lock_acquire(mc->owner, &mc->lock);
+        MediaLiveStream *ls = find_live_stream_locked(mc, e->live_stream_id);
+        AsterStatus (*fn)(void *, const char *, const AsterMediaViewport *) = ls ? ls->desc.set_viewport : NULL;
+        void *lctx = ls ? ls->desc.context : NULL;
+        aster_lock_release(mc->owner, &mc->lock);
+        if (fn) (void)fn(lctx, e->live_stream_id, vp);
+    } else if (e->decoder && e->decoder->set_viewport && e->session) {
         (void)e->decoder->set_viewport(e->decoder->context, e->session, vp);
     } else if (e->camera && e->camera->set_viewport && e->session) {
         (void)e->camera->set_viewport(e->camera->context, e->session, vp);
@@ -1050,8 +1172,12 @@ void aster_media_video_set_size(Aster *owner, void *dom_node, uint32_t w, uint32
 bool aster_media_has_hole_punch_video(Aster *owner)
 {
     MediaCore *mc = owner ? (MediaCore *)owner->media : NULL;
-    if (!mc || !mc->videos || !mc->has_video_out) return false;
-    return (mc->video_out.caps & ASTER_VIDEO_OUT_CAP_HOLE_PUNCH) != 0u;
+    if (!mc || !mc->videos) return false;
+    for (MediaVideoEntry *e = mc->videos; e; e = e->next) {
+        bool hp = false;
+        if (aster_media_video_query(owner, e->dom_node, NULL, NULL, &hp) && hp) return true;
+    }
+    return false;
 }
 
 bool aster_media_video_query(Aster *owner, void *dom_node,
@@ -1064,9 +1190,24 @@ bool aster_media_video_query(Aster *owner, void *dom_node,
     if (out_h) *out_h = e->video_h;
     if (out_hole_punch) {
         bool hp = false;
-        if (e->surface && mc->has_video_out && (mc->video_out.caps & ASTER_VIDEO_OUT_CAP_HOLE_PUNCH)) hp = true;
-        if (e->decoder && (e->decoder->caps & ASTER_DECODER_CAP_HOLE_PUNCH)) hp = true;
-        if (e->camera && (e->camera->caps & ASTER_CAMERA_CAP_HOLE_PUNCH)) hp = true;
+        if (e->live_stream_id[0]) {
+            aster_lock_acquire(owner, &mc->lock);
+            MediaLiveStream *ls = find_live_stream_locked(mc, e->live_stream_id);
+            if (ls) {
+                if (ls->desc.flags & ASTER_LIVE_STREAM_HOLE_PUNCH) {
+                    hp = true;
+                } else if (!(ls->desc.flags & ASTER_LIVE_STREAM_SNAPSHOT) &&
+                           e->surface && mc->has_video_out &&
+                           (mc->video_out.caps & ASTER_VIDEO_OUT_CAP_HOLE_PUNCH)) {
+                    hp = true;
+                }
+            }
+            aster_lock_release(owner, &mc->lock);
+        } else {
+            if (e->surface && mc->has_video_out && (mc->video_out.caps & ASTER_VIDEO_OUT_CAP_HOLE_PUNCH)) hp = true;
+            if (e->decoder && (e->decoder->caps & ASTER_DECODER_CAP_HOLE_PUNCH)) hp = true;
+            if (e->camera && (e->camera->caps & ASTER_CAMERA_CAP_HOLE_PUNCH)) hp = true;
+        }
         *out_hole_punch = hp;
     }
     return true;
@@ -1102,12 +1243,76 @@ void aster_media_video_update_viewport(Aster *owner, void *dom_node,
     }
 }
 
+typedef struct {
+    Aster    *owner;
+    uint32_t *pixels;
+} LiveSnapBuf;
+
+static void live_snap_release(void *ctx)
+{
+    LiveSnapBuf *b = (LiveSnapBuf *)ctx;
+    if (!b) return;
+    Aster *owner = b->owner;
+    if (b->pixels) aster_free(owner, b->pixels);
+    aster_free(owner, b);
+}
+
 bool aster_media_video_snapshot(Aster *owner, void *dom_node, AsterMediaSnapshot *out_snap)
 {
+    static const uint32_t k_disabled_black[4] = {
+        0xFF000000u, 0xFF000000u, 0xFF000000u, 0xFF000000u
+    };
     MediaCore *mc = owner ? (MediaCore *)owner->media : NULL;
     MediaVideoEntry *e = find_video_entry(mc, dom_node);
     if (!e || !out_snap) return false;
     memset(out_snap, 0, sizeof(*out_snap));
+    if (e->live_stream_id[0]) {
+        aster_lock_acquire(owner, &mc->lock);
+        MediaLiveStream *ls = find_live_stream_locked(mc, e->live_stream_id);
+        if (!ls) {
+            aster_lock_release(owner, &mc->lock);
+            return false;
+        }
+        if (!ls->video_enabled) {
+            aster_lock_release(owner, &mc->lock);
+            out_snap->width = 2u;
+            out_snap->height = 2u;
+            out_snap->stride_bytes = 8u;
+            out_snap->argb8888 = k_disabled_black;
+            out_snap->release_ctx = NULL;
+            out_snap->release = NULL;
+            return true;
+        }
+        if (ls->has_frame && ls->frame_buf && ls->frame_w > 0u && ls->frame_h > 0u) {
+            size_t bytes = (size_t)ls->frame_w * (size_t)ls->frame_h * sizeof(uint32_t);
+            LiveSnapBuf *b = (LiveSnapBuf *)aster_allocate(owner, sizeof(*b));
+            uint32_t *copy = b ? (uint32_t *)aster_allocate(owner, bytes) : NULL;
+            if (b && copy) {
+                memcpy(copy, ls->frame_buf, bytes);
+                b->owner = owner;
+                b->pixels = copy;
+                out_snap->width = ls->frame_w;
+                out_snap->height = ls->frame_h;
+                out_snap->stride_bytes = ls->frame_w * (uint32_t)sizeof(uint32_t);
+                out_snap->argb8888 = copy;
+                out_snap->release_ctx = b;
+                out_snap->release = live_snap_release;
+                aster_lock_release(owner, &mc->lock);
+                return true;
+            }
+            if (copy) aster_free(owner, copy);
+            if (b) aster_free(owner, b);
+            aster_lock_release(owner, &mc->lock);
+            return false;
+        }
+        AsterStatus (*snap_fn)(void *, const char *, AsterMediaSnapshot *) = ls->desc.snapshot;
+        void *lctx = ls->desc.context;
+        aster_lock_release(owner, &mc->lock);
+        if (snap_fn) {
+            return snap_fn(lctx, e->live_stream_id, out_snap) == ASTER_OK &&
+                   out_snap->argb8888 != NULL;
+        }
+    }
     if (e->surface && mc->has_video_out && mc->video_out.snapshot &&
         (mc->video_out.caps & ASTER_VIDEO_OUT_CAP_SNAPSHOT)) {
         return mc->video_out.snapshot(mc->video_out.context, e->surface, out_snap) == ASTER_OK &&
@@ -1122,6 +1327,550 @@ bool aster_media_video_snapshot(Aster *owner, void *dom_node, AsterMediaSnapshot
                out_snap->argb8888 != NULL;
     }
     return false;
+}
+
+/* =========================================================================
+ * External Live Stream Registry Implementation
+ * ========================================================================= */
+
+static void live_stream_emit_to_sessions(MediaCore *mc, const uint64_t *sids, size_t count,
+                                         const AsterMediaEvent *tpl)
+{
+    for (size_t i = 0; i < count; ++i) {
+        if (!sids[i]) continue;
+        AsterMediaEvent ev = *tpl;
+        ev.target_id = sids[i];
+        media_sink_emit(mc, &ev);
+    }
+}
+
+AsterStatus aster_media_live_stream_register(Aster *owner, const AsterMediaLiveStreamDesc *desc)
+{
+    if (!owner || !desc || !desc->stream_id || !*desc->stream_id) return ASTER_INVALID;
+    MediaCore *mc = ensure_media(owner);
+    if (!mc) return ASTER_NOMEM;
+
+    aster_lock_acquire(owner, &mc->lock);
+    MediaLiveStream *ls = find_live_stream_locked(mc, desc->stream_id);
+    bool created = false;
+    if (!ls) {
+        ls = (MediaLiveStream *)aster_allocate(owner, sizeof(*ls));
+        if (!ls) {
+            aster_lock_release(owner, &mc->lock);
+            return ASTER_NOMEM;
+        }
+        memset(ls, 0, sizeof(*ls));
+        ls->video_enabled = true;
+        ls->audio_enabled = true;
+        ls->volume = 1.0f;
+        created = true;
+    }
+    size_t slen = strlen(desc->stream_id);
+    if (slen >= sizeof(ls->stream_id)) slen = sizeof(ls->stream_id) - 1u;
+    memcpy(ls->stream_id, desc->stream_id, slen);
+    ls->stream_id[slen] = '\0';
+
+    if (desc->label && *desc->label) {
+        size_t llen = strlen(desc->label);
+        if (llen >= sizeof(ls->label)) llen = sizeof(ls->label) - 1u;
+        memcpy(ls->label, desc->label, llen);
+        ls->label[llen] = '\0';
+    } else {
+        memcpy(ls->label, ls->stream_id, slen + 1u);
+    }
+    ls->desc = *desc;
+    ls->desc.stream_id = ls->stream_id;
+    ls->desc.label = ls->label;
+    if (desc->width > 0u) ls->width = desc->width;
+    if (desc->height > 0u) ls->height = desc->height;
+    if (created) {
+        ls->next = mc->live_streams;
+        mc->live_streams = ls;
+    }
+    aster_lock_release(owner, &mc->lock);
+
+#if EMB_ENABLE
+    emb_bind_umbrella(mc);
+    emb_bind_stream(mc);
+#endif
+    return ASTER_OK;
+}
+
+AsterStatus aster_media_live_stream_unregister(Aster *owner, const char *stream_id)
+{
+    if (!owner || !stream_id || !*stream_id) return ASTER_INVALID;
+    MediaCore *mc = (MediaCore *)owner->media;
+    if (!mc) return ASTER_NOT_FOUND;
+
+    uint64_t sids[MEDIA_LIVE_MAX_SESSIONS];
+    size_t scount = 0u;
+    MediaLiveStream *removed = NULL;
+
+    aster_lock_acquire(owner, &mc->lock);
+    MediaLiveStream **pp = &mc->live_streams;
+    while (*pp) {
+        if (strcmp((*pp)->stream_id, stream_id) == 0) {
+            removed = *pp;
+            *pp = removed->next;
+            scount = removed->session_count;
+            if (scount > MEDIA_LIVE_MAX_SESSIONS) scount = MEDIA_LIVE_MAX_SESSIONS;
+            if (scount > 0u) memcpy(sids, removed->sessions, scount * sizeof(uint64_t));
+            break;
+        }
+        pp = &(*pp)->next;
+    }
+    aster_lock_release(owner, &mc->lock);
+
+    if (!removed) return ASTER_NOT_FOUND;
+
+    if (scount > 0u) {
+        AsterMediaEvent ev;
+        memset(&ev, 0, sizeof(ev));
+        ev.kind = ASTER_MEDIA_EVT_ENDED;
+        live_stream_emit_to_sessions(mc, sids, scount, &ev);
+        aster_wake(owner);
+    }
+    free_live_stream(mc, removed);
+    return ASTER_OK;
+}
+
+AsterStatus aster_media_live_stream_push_video_argb(Aster *owner, const char *stream_id,
+                                                    uint32_t width, uint32_t height,
+                                                    uint32_t stride_bytes,
+                                                    const uint32_t *argb8888)
+{
+    if (!owner || !stream_id || !*stream_id || !argb8888 || !width || !height) return ASTER_INVALID;
+    if (stride_bytes < width * sizeof(uint32_t)) return ASTER_INVALID;
+    MediaCore *mc = (MediaCore *)owner->media;
+    if (!mc) return ASTER_NOT_FOUND;
+
+    size_t row_bytes = (size_t)width * sizeof(uint32_t);
+    size_t total_bytes = row_bytes * (size_t)height;
+    uint64_t sids[MEDIA_LIVE_MAX_SESSIONS];
+    size_t scount = 0u;
+    bool dim_changed = false;
+    bool first_frame = false;
+    bool has_audio = false;
+    uint32_t arate = 0u;
+    uint8_t ach = 0u;
+
+    aster_lock_acquire(owner, &mc->lock);
+    MediaLiveStream *ls = find_live_stream_locked(mc, stream_id);
+    if (!ls) {
+        aster_lock_release(owner, &mc->lock);
+        return ASTER_NOT_FOUND;
+    }
+    if (ls->frame_buf_bytes < total_bytes) {
+        uint32_t *nb = (uint32_t *)aster_allocate(owner, total_bytes);
+        if (!nb) {
+            aster_lock_release(owner, &mc->lock);
+            return ASTER_NOMEM;
+        }
+        if (ls->frame_buf) aster_free(owner, ls->frame_buf);
+        ls->frame_buf = nb;
+        ls->frame_buf_bytes = total_bytes;
+    }
+    const uint8_t *src = (const uint8_t *)argb8888;
+    uint8_t *dst = (uint8_t *)ls->frame_buf;
+    if (stride_bytes == row_bytes) {
+        memcpy(dst, src, total_bytes);
+    } else {
+        for (uint32_t y = 0; y < height; ++y) {
+            memcpy(dst + (size_t)y * row_bytes, src + (size_t)y * stride_bytes, row_bytes);
+        }
+    }
+    first_frame = !ls->has_frame;
+    dim_changed = (ls->width != width || ls->height != height || first_frame);
+    ls->frame_w = width;
+    ls->frame_h = height;
+    ls->width = width;
+    ls->height = height;
+    ls->has_frame = true;
+    ls->desc.flags |= (ASTER_LIVE_STREAM_VIDEO | ASTER_LIVE_STREAM_SNAPSHOT);
+    has_audio = (ls->desc.flags & ASTER_LIVE_STREAM_AUDIO) != 0u;
+    arate = ls->desc.audio_rate_hz;
+    ach = ls->desc.audio_channels;
+    scount = ls->session_count;
+    if (scount > MEDIA_LIVE_MAX_SESSIONS) scount = MEDIA_LIVE_MAX_SESSIONS;
+    if (scount > 0u) memcpy(sids, ls->sessions, scount * sizeof(uint64_t));
+    aster_lock_release(owner, &mc->lock);
+
+    if (scount > 0u) {
+        if (dim_changed) {
+            AsterMediaEvent meta;
+            memset(&meta, 0, sizeof(meta));
+            meta.kind = ASTER_MEDIA_EVT_LOADED_METADATA;
+            meta.u.metadata.duration_ms = -1.0;
+            meta.u.metadata.video_width = width;
+            meta.u.metadata.video_height = height;
+            meta.u.metadata.audio_rate_hz = arate;
+            meta.u.metadata.audio_channels = ach;
+            meta.u.metadata.has_video = true;
+            meta.u.metadata.has_audio = has_audio;
+            live_stream_emit_to_sessions(mc, sids, scount, &meta);
+        }
+        if (first_frame) {
+            AsterMediaEvent cp;
+            memset(&cp, 0, sizeof(cp));
+            cp.kind = ASTER_MEDIA_EVT_CAN_PLAY;
+            live_stream_emit_to_sessions(mc, sids, scount, &cp);
+        }
+        AsterMediaEvent vf;
+        memset(&vf, 0, sizeof(vf));
+        vf.kind = ASTER_MEDIA_EVT_VIDEO_FRAME;
+        live_stream_emit_to_sessions(mc, sids, scount, &vf);
+        aster_wake(owner);
+    }
+    return ASTER_OK;
+}
+
+AsterStatus aster_media_live_stream_notify_frame(Aster *owner, const char *stream_id,
+                                                 uint32_t width, uint32_t height)
+{
+    if (!owner || !stream_id || !*stream_id) return ASTER_INVALID;
+    MediaCore *mc = (MediaCore *)owner->media;
+    if (!mc) return ASTER_NOT_FOUND;
+
+    uint64_t sids[MEDIA_LIVE_MAX_SESSIONS];
+    size_t scount = 0u;
+    bool dim_changed = false;
+    bool has_audio = false;
+    uint32_t cur_w = 0u, cur_h = 0u, arate = 0u;
+    uint8_t ach = 0u;
+
+    aster_lock_acquire(owner, &mc->lock);
+    MediaLiveStream *ls = find_live_stream_locked(mc, stream_id);
+    if (!ls) {
+        aster_lock_release(owner, &mc->lock);
+        return ASTER_NOT_FOUND;
+    }
+    if (width > 0u && height > 0u && (ls->width != width || ls->height != height)) {
+        ls->width = width;
+        ls->height = height;
+        dim_changed = true;
+    }
+    cur_w = ls->width;
+    cur_h = ls->height;
+    has_audio = (ls->desc.flags & ASTER_LIVE_STREAM_AUDIO) != 0u;
+    arate = ls->desc.audio_rate_hz;
+    ach = ls->desc.audio_channels;
+    scount = ls->session_count;
+    if (scount > MEDIA_LIVE_MAX_SESSIONS) scount = MEDIA_LIVE_MAX_SESSIONS;
+    if (scount > 0u) memcpy(sids, ls->sessions, scount * sizeof(uint64_t));
+    aster_lock_release(owner, &mc->lock);
+
+    if (scount > 0u) {
+        if (dim_changed && cur_w > 0u && cur_h > 0u) {
+            AsterMediaEvent meta;
+            memset(&meta, 0, sizeof(meta));
+            meta.kind = ASTER_MEDIA_EVT_LOADED_METADATA;
+            meta.u.metadata.duration_ms = -1.0;
+            meta.u.metadata.video_width = cur_w;
+            meta.u.metadata.video_height = cur_h;
+            meta.u.metadata.audio_rate_hz = arate;
+            meta.u.metadata.audio_channels = ach;
+            meta.u.metadata.has_video = true;
+            meta.u.metadata.has_audio = has_audio;
+            live_stream_emit_to_sessions(mc, sids, scount, &meta);
+        }
+        AsterMediaEvent vf;
+        memset(&vf, 0, sizeof(vf));
+        vf.kind = ASTER_MEDIA_EVT_VIDEO_FRAME;
+        live_stream_emit_to_sessions(mc, sids, scount, &vf);
+        aster_wake(owner);
+    }
+    return ASTER_OK;
+}
+
+AsterStatus aster_media_live_stream_push_audio_pcm(Aster *owner, const char *stream_id,
+                                                   uint32_t sample_rate_hz, uint8_t channels,
+                                                   const int16_t *pcm, uint32_t frames)
+{
+    if (!owner || !stream_id || !*stream_id || !pcm || !frames || !sample_rate_hz || !channels) {
+        return ASTER_INVALID;
+    }
+    MediaCore *mc = (MediaCore *)owner->media;
+    if (!mc) return ASTER_NOT_FOUND;
+
+    aster_lock_acquire(owner, &mc->lock);
+    MediaLiveStream *ls = find_live_stream_locked(mc, stream_id);
+    if (!ls) {
+        aster_lock_release(owner, &mc->lock);
+        return ASTER_NOT_FOUND;
+    }
+    bool playable = ls->audio_enabled && !ls->muted;
+    float vol = ls->volume;
+    ls->desc.flags |= ASTER_LIVE_STREAM_AUDIO;
+    ls->desc.audio_rate_hz = sample_rate_hz;
+    ls->desc.audio_channels = channels;
+    AsterMediaAudioTrack *track = ls->audio_track;
+    bool need_open = playable && mc->has_audio_out && mc->audio_out.open_track &&
+                     mc->audio_out.write_frames &&
+                     (!track || ls->audio_track_rate != sample_rate_hz || ls->audio_track_ch != channels);
+    if (need_open) {
+        if (track && mc->audio_out.close_track) {
+            if (mc->audio_out.stop) (void)mc->audio_out.stop(mc->audio_out.context, track);
+            mc->audio_out.close_track(mc->audio_out.context, track);
+            ls->audio_track = NULL;
+            track = NULL;
+        }
+        AsterMediaAudioTrackConfig acfg = {
+            .sample_rate_hz = sample_rate_hz,
+            .channels = channels,
+            .format = (uint32_t)ASTER_AUDIO_FMT_PCM_S16LE,
+            .period_frames = 0u,
+            .track_slot = 0u
+        };
+        if (mc->audio_out.open_track(mc->audio_out.context, &acfg, NULL, NULL, &track) == ASTER_OK && track) {
+            ls->audio_track = track;
+            ls->audio_track_rate = sample_rate_hz;
+            ls->audio_track_ch = channels;
+            if (mc->audio_out.set_volume) (void)mc->audio_out.set_volume(mc->audio_out.context, track, vol);
+            if (mc->audio_out.start) (void)mc->audio_out.start(mc->audio_out.context, track);
+        }
+    }
+    aster_lock_release(owner, &mc->lock);
+
+    if (playable && track && mc->has_audio_out && mc->audio_out.write_frames) {
+        uint32_t written = 0u;
+        return mc->audio_out.write_frames(mc->audio_out.context, track, pcm, frames, &written);
+    }
+    return ASTER_OK;
+}
+
+size_t aster_media_live_stream_count(Aster *owner)
+{
+    MediaCore *mc = owner ? (MediaCore *)owner->media : NULL;
+    if (!mc) return 0u;
+    size_t n = 0u;
+    aster_lock_acquire(owner, &mc->lock);
+    for (MediaLiveStream *ls = mc->live_streams; ls; ls = ls->next) ++n;
+    aster_lock_release(owner, &mc->lock);
+    return n;
+}
+
+static void fill_live_stream_info(const MediaLiveStream *ls, AsterMediaLiveStreamInfo *out)
+{
+    out->stream_id = ls->stream_id;
+    out->label = ls->label;
+    out->flags = ls->desc.flags;
+    out->width = ls->width;
+    out->height = ls->height;
+    out->audio_rate_hz = ls->desc.audio_rate_hz;
+    out->audio_channels = ls->desc.audio_channels;
+    out->video_enabled = ls->video_enabled;
+    out->audio_enabled = ls->audio_enabled;
+}
+
+AsterStatus aster_media_live_stream_info(Aster *owner, size_t index, AsterMediaLiveStreamInfo *out_info)
+{
+    if (!owner || !out_info) return ASTER_INVALID;
+    MediaCore *mc = (MediaCore *)owner->media;
+    if (!mc) return ASTER_NOT_FOUND;
+    aster_lock_acquire(owner, &mc->lock);
+    size_t i = 0u;
+    for (MediaLiveStream *ls = mc->live_streams; ls; ls = ls->next, ++i) {
+        if (i == index) {
+            fill_live_stream_info(ls, out_info);
+            aster_lock_release(owner, &mc->lock);
+            return ASTER_OK;
+        }
+    }
+    aster_lock_release(owner, &mc->lock);
+    return ASTER_NOT_FOUND;
+}
+
+bool aster_media_live_stream_find(Aster *owner, const char *stream_id, AsterMediaLiveStreamInfo *out_info)
+{
+    if (!owner || !stream_id || !*stream_id) return false;
+    MediaCore *mc = (MediaCore *)owner->media;
+    if (!mc) return false;
+    aster_lock_acquire(owner, &mc->lock);
+    MediaLiveStream *ls = find_live_stream_locked(mc, stream_id);
+    if (ls && out_info) fill_live_stream_info(ls, out_info);
+    bool found = (ls != NULL);
+    aster_lock_release(owner, &mc->lock);
+    return found;
+}
+
+AsterStatus aster_media_live_stream_attach_session(Aster *owner, const char *stream_id,
+                                                   uint64_t session_id,
+                                                   const AsterMediaDecoderHost *host)
+{
+    if (!owner || !stream_id || !*stream_id || !session_id) return ASTER_INVALID;
+    MediaCore *mc = (MediaCore *)owner->media;
+    if (!mc) return ASTER_NOT_FOUND;
+
+    AsterStatus (*on_attach)(void *, const char *, const AsterMediaDecoderHost *) = NULL;
+    void *lctx = NULL;
+    uint32_t w = 0u, h = 0u, arate = 0u;
+    uint8_t ach = 0u;
+    bool has_v = false, has_a = false;
+
+    aster_lock_acquire(owner, &mc->lock);
+    MediaLiveStream *ls = find_live_stream_locked(mc, stream_id);
+    if (!ls) {
+        aster_lock_release(owner, &mc->lock);
+        return ASTER_NOT_FOUND;
+    }
+    bool already = false;
+    for (size_t i = 0; i < ls->session_count; ++i) {
+        if (ls->sessions[i] == session_id) { already = true; break; }
+    }
+    if (!already) {
+        if (ls->session_count >= MEDIA_LIVE_MAX_SESSIONS) {
+            aster_lock_release(owner, &mc->lock);
+            return ASTER_LIMIT;
+        }
+        ls->sessions[ls->session_count++] = session_id;
+    }
+    on_attach = ls->desc.on_attach;
+    lctx = ls->desc.context;
+    w = ls->width;
+    h = ls->height;
+    arate = ls->desc.audio_rate_hz;
+    ach = ls->desc.audio_channels;
+    has_v = (ls->desc.flags & ASTER_LIVE_STREAM_VIDEO) != 0u;
+    has_a = (ls->desc.flags & ASTER_LIVE_STREAM_AUDIO) != 0u;
+    aster_lock_release(owner, &mc->lock);
+
+    if (on_attach) {
+        AsterStatus st = on_attach(lctx, stream_id, host);
+        if (st != ASTER_OK) {
+            aster_media_live_stream_detach_session(owner, stream_id, session_id);
+            return st;
+        }
+    }
+
+    if (w > 0u && h > 0u) {
+        AsterMediaEvent meta;
+        memset(&meta, 0, sizeof(meta));
+        meta.kind = ASTER_MEDIA_EVT_LOADED_METADATA;
+        meta.target_id = session_id;
+        meta.u.metadata.duration_ms = -1.0;
+        meta.u.metadata.video_width = w;
+        meta.u.metadata.video_height = h;
+        meta.u.metadata.audio_rate_hz = arate;
+        meta.u.metadata.audio_channels = ach;
+        meta.u.metadata.has_video = has_v;
+        meta.u.metadata.has_audio = has_a;
+        media_sink_emit(mc, &meta);
+    }
+    AsterMediaEvent cp;
+    memset(&cp, 0, sizeof(cp));
+    cp.kind = ASTER_MEDIA_EVT_CAN_PLAY;
+    cp.target_id = session_id;
+    media_sink_emit(mc, &cp);
+    aster_wake(owner);
+    return ASTER_OK;
+}
+
+void aster_media_live_stream_detach_session(Aster *owner, const char *stream_id,
+                                            uint64_t session_id)
+{
+    if (!owner || !stream_id || !*stream_id || !session_id) return;
+    MediaCore *mc = (MediaCore *)owner->media;
+    if (!mc) return;
+
+    void (*on_detach)(void *, const char *) = NULL;
+    void *lctx = NULL;
+    aster_lock_acquire(owner, &mc->lock);
+    MediaLiveStream *ls = find_live_stream_locked(mc, stream_id);
+    if (ls) {
+        for (size_t i = 0; i < ls->session_count; ++i) {
+            if (ls->sessions[i] == session_id) {
+                for (size_t j = i + 1u; j < ls->session_count; ++j) {
+                    ls->sessions[j - 1u] = ls->sessions[j];
+                }
+                --ls->session_count;
+                if (ls->session_count == 0u) {
+                    on_detach = ls->desc.on_detach;
+                    lctx = ls->desc.context;
+                }
+                break;
+            }
+        }
+    }
+    aster_lock_release(owner, &mc->lock);
+    if (on_detach) on_detach(lctx, stream_id);
+}
+
+void aster_media_live_stream_set_muted(Aster *owner, const char *stream_id, bool muted)
+{
+    if (!owner || !stream_id || !*stream_id) return;
+    MediaCore *mc = (MediaCore *)owner->media;
+    if (!mc) return;
+    AsterStatus (*fn)(void *, const char *, bool) = NULL;
+    void *lctx = NULL;
+    AsterMediaAudioTrack *track = NULL;
+    aster_lock_acquire(owner, &mc->lock);
+    MediaLiveStream *ls = find_live_stream_locked(mc, stream_id);
+    if (ls) {
+        ls->muted = muted;
+        fn = ls->desc.set_muted;
+        lctx = ls->desc.context;
+        track = ls->audio_track;
+    }
+    aster_lock_release(owner, &mc->lock);
+    if (track && mc->has_audio_out && mc->audio_out.set_muted) {
+        (void)mc->audio_out.set_muted(mc->audio_out.context, track, muted);
+    }
+    if (fn) (void)fn(lctx, stream_id, muted);
+}
+
+void aster_media_live_stream_set_volume(Aster *owner, const char *stream_id, float volume)
+{
+    if (!owner || !stream_id || !*stream_id) return;
+    MediaCore *mc = (MediaCore *)owner->media;
+    if (!mc) return;
+    AsterStatus (*fn)(void *, const char *, float) = NULL;
+    void *lctx = NULL;
+    AsterMediaAudioTrack *track = NULL;
+    aster_lock_acquire(owner, &mc->lock);
+    MediaLiveStream *ls = find_live_stream_locked(mc, stream_id);
+    if (ls) {
+        ls->volume = volume;
+        fn = ls->desc.set_volume;
+        lctx = ls->desc.context;
+        track = ls->audio_track;
+    }
+    aster_lock_release(owner, &mc->lock);
+    if (track && mc->has_audio_out && mc->audio_out.set_volume) {
+        (void)mc->audio_out.set_volume(mc->audio_out.context, track, volume);
+    }
+    if (fn) (void)fn(lctx, stream_id, volume);
+}
+
+void aster_media_live_stream_set_track_enabled(Aster *owner, const char *stream_id,
+                                               bool is_video, bool enabled)
+{
+    if (!owner || !stream_id || !*stream_id) return;
+    MediaCore *mc = (MediaCore *)owner->media;
+    if (!mc) return;
+    AsterStatus (*fn)(void *, const char *, bool, bool) = NULL;
+    void *lctx = NULL;
+    uint64_t sids[MEDIA_LIVE_MAX_SESSIONS];
+    size_t scount = 0u;
+    aster_lock_acquire(owner, &mc->lock);
+    MediaLiveStream *ls = find_live_stream_locked(mc, stream_id);
+    if (ls) {
+        if (is_video) ls->video_enabled = enabled;
+        else ls->audio_enabled = enabled;
+        fn = ls->desc.set_track_enabled;
+        lctx = ls->desc.context;
+        scount = ls->session_count;
+        if (scount > MEDIA_LIVE_MAX_SESSIONS) scount = MEDIA_LIVE_MAX_SESSIONS;
+        if (scount > 0u) memcpy(sids, ls->sessions, scount * sizeof(uint64_t));
+    }
+    aster_lock_release(owner, &mc->lock);
+    if (fn) (void)fn(lctx, stream_id, is_video, enabled);
+    if (is_video && scount > 0u) {
+        AsterMediaEvent vf;
+        memset(&vf, 0, sizeof(vf));
+        vf.kind = ASTER_MEDIA_EVT_VIDEO_FRAME;
+        live_stream_emit_to_sessions(mc, sids, scount, &vf);
+        aster_wake(owner);
+    }
 }
 
 void aster_media_video_begin_paint(Aster *owner)
@@ -1538,6 +2287,96 @@ static AsterStatus emb_asr_call(void *ctx, AsterEmbHandle *handle, const char *m
     return ASTER_UNSUPPORTED;
 }
 
+/* --- 8. "media.stream" custom domain (External Live Stream Bridge) --- */
+static AsterStatus emb_stream_call(void *ctx, AsterEmbHandle *handle, const char *method,
+                                   const AsterEmbValue *args, AsterEmbValue *out_res,
+                                   AsterEmbError *err)
+{
+    (void)handle;
+    MediaCore *mc = (MediaCore *)ctx;
+    if (!mc || !method) return ASTER_INVALID;
+
+    if (strcmp(method, "list") == 0) {
+        size_t n = aster_media_live_stream_count(mc->owner);
+        AsterEmbValue *items = n ? (AsterEmbValue *)aster_allocate(mc->owner, n * sizeof(AsterEmbValue)) : NULL;
+        if (n && !items) return ASTER_NOMEM;
+        size_t actual = 0u;
+        for (size_t i = 0; i < n; ++i) {
+            AsterMediaLiveStreamInfo info;
+            if (aster_media_live_stream_info(mc->owner, i, &info) != ASTER_OK) break;
+            AsterEmbField sf[] = {
+                { "streamId",     emb_str_or_null(info.stream_id) },
+                { "label",        emb_str_or_null(info.label) },
+                { "hasVideo",     aster_emb_val_bool((info.flags & ASTER_LIVE_STREAM_VIDEO) != 0u) },
+                { "hasAudio",     aster_emb_val_bool((info.flags & ASTER_LIVE_STREAM_AUDIO) != 0u) },
+                { "isLocal",      aster_emb_val_bool((info.flags & ASTER_LIVE_STREAM_LOCAL) != 0u) },
+                { "isRemote",     aster_emb_val_bool((info.flags & ASTER_LIVE_STREAM_REMOTE) != 0u) },
+                { "holePunch",    aster_emb_val_bool((info.flags & ASTER_LIVE_STREAM_HOLE_PUNCH) != 0u) },
+                { "width",        aster_emb_val_u64(info.width) },
+                { "height",       aster_emb_val_u64(info.height) },
+                { "videoEnabled", aster_emb_val_bool(info.video_enabled) },
+                { "audioEnabled", aster_emb_val_bool(info.audio_enabled) }
+            };
+            AsterEmbValue sobj = { .type = ASTER_EMB_VAL_OBJECT,
+                                   .as.obj = { .fields = sf, .count = sizeof(sf) / sizeof(sf[0]) } };
+            AsterStatus st = aster_emb_value_clone(mc->owner, &sobj, &items[actual]);
+            if (st != ASTER_OK) {
+                for (size_t j = 0; j < actual; ++j) aster_emb_value_free(mc->owner, &items[j]);
+                aster_free(mc->owner, items);
+                return st;
+            }
+            ++actual;
+        }
+        out_res->type = ASTER_EMB_VAL_ARRAY;
+        out_res->as.arr.items = items;
+        out_res->as.arr.count = actual;
+        return ASTER_OK;
+    }
+    if (strcmp(method, "info") == 0) {
+        const char *sid = NULL;
+        if (!aster_emb_obj_get_str(args, "streamId", &sid, NULL) || !sid) {
+            aster_emb_error_set(err, ASTER_EMB_ERR_INVALID_ARG, 0, "streamId required");
+            return ASTER_INVALID;
+        }
+        AsterMediaLiveStreamInfo info;
+        if (!aster_media_live_stream_find(mc->owner, sid, &info)) {
+            aster_emb_error_set(err, ASTER_EMB_ERR_NOT_FOUND, 0, "live stream not found");
+            return ASTER_NOT_FOUND;
+        }
+        AsterEmbField sf[] = {
+            { "streamId",     emb_str_or_null(info.stream_id) },
+            { "label",        emb_str_or_null(info.label) },
+            { "hasVideo",     aster_emb_val_bool((info.flags & ASTER_LIVE_STREAM_VIDEO) != 0u) },
+            { "hasAudio",     aster_emb_val_bool((info.flags & ASTER_LIVE_STREAM_AUDIO) != 0u) },
+            { "isLocal",      aster_emb_val_bool((info.flags & ASTER_LIVE_STREAM_LOCAL) != 0u) },
+            { "isRemote",     aster_emb_val_bool((info.flags & ASTER_LIVE_STREAM_REMOTE) != 0u) },
+            { "holePunch",    aster_emb_val_bool((info.flags & ASTER_LIVE_STREAM_HOLE_PUNCH) != 0u) },
+            { "width",        aster_emb_val_u64(info.width) },
+            { "height",       aster_emb_val_u64(info.height) },
+            { "videoEnabled", aster_emb_val_bool(info.video_enabled) },
+            { "audioEnabled", aster_emb_val_bool(info.audio_enabled) }
+        };
+        AsterEmbValue sobj = { .type = ASTER_EMB_VAL_OBJECT,
+                               .as.obj = { .fields = sf, .count = sizeof(sf) / sizeof(sf[0]) } };
+        return aster_emb_value_clone(mc->owner, &sobj, out_res);
+    }
+    if (strcmp(method, "setTrackEnabled") == 0) {
+        const char *sid = NULL, *kind = NULL;
+        bool enabled = true;
+        if (!aster_emb_obj_get_str(args, "streamId", &sid, NULL) || !sid ||
+            !aster_emb_obj_get_str(args, "kind", &kind, NULL) || !kind ||
+            !aster_emb_obj_get_bool(args, "enabled", &enabled)) {
+            aster_emb_error_set(err, ASTER_EMB_ERR_INVALID_ARG, 0, "streamId, kind, enabled required");
+            return ASTER_INVALID;
+        }
+        aster_media_live_stream_set_track_enabled(mc->owner, sid, strcmp(kind, "video") == 0, enabled);
+        *out_res = aster_emb_val_bool(true);
+        return ASTER_OK;
+    }
+    aster_emb_error_set(err, ASTER_EMB_ERR_UNSUPPORTED, 0, "unknown media.stream method");
+    return ASTER_UNSUPPORTED;
+}
+
 static void bind_custom_domain(MediaCore *mc, const char *name, bool *flag,
                                AsterStatus (*call_fn)(void *, AsterEmbHandle *, const char *,
                                                       const AsterEmbValue *, AsterEmbValue *,
@@ -1568,5 +2407,6 @@ static void emb_bind_camera(MediaCore *mc)    { bind_custom_domain(mc, "media.ca
 #endif
 static void emb_bind_tts(MediaCore *mc)       { bind_custom_domain(mc, "media.tts",      &mc->emb_tts_bound,       emb_tts_call); }
 static void emb_bind_asr(MediaCore *mc)       { bind_custom_domain(mc, "media.asr",      &mc->emb_asr_bound,       emb_asr_call); }
+static void emb_bind_stream(MediaCore *mc)    { bind_custom_domain(mc, "media.stream",   &mc->emb_stream_bound,    emb_stream_call); }
 
 #endif /* EMB_ENABLE */

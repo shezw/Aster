@@ -604,6 +604,71 @@ typedef struct AsterMediaAsr {
 } AsterMediaAsr;
 
 /* =========================================================================
+ * 10b. External Live Stream Registry (EMB / Vendor C SDK / WebRTC -> <video>/<audio>)
+ *      Allows any native producer (vendor embedded RTC C SDK, RTMP/RTSP/WHEP
+ *      receiver, local camera push preview, or WebRTC engine) to publish a
+ *      named live stream and bind it to <video>/<audio> via MediaStream or
+ *      "aster-stream://<stream_id>". Works even when ASTER_RTC_ENABLE=0.
+ * ========================================================================= */
+
+typedef enum {
+    ASTER_LIVE_STREAM_VIDEO      = 1u << 0,
+    ASTER_LIVE_STREAM_AUDIO      = 1u << 1,
+    ASTER_LIVE_STREAM_LOCAL      = 1u << 2,
+    ASTER_LIVE_STREAM_REMOTE     = 1u << 3,
+    ASTER_LIVE_STREAM_HOLE_PUNCH = 1u << 4,
+    ASTER_LIVE_STREAM_SNAPSHOT   = 1u << 5
+} AsterMediaLiveStreamFlags;
+
+typedef struct {
+    const char *stream_id;  /* Unique stream identifier, e.g. "pub-preview", "rtc-remote-1" */
+    const char *label;      /* Optional human-readable label */
+    uint32_t    flags;      /* Bitmask of AsterMediaLiveStreamFlags */
+    uint32_t    width;      /* Initial video width (0 if unknown yet) */
+    uint32_t    height;     /* Initial video height (0 if unknown yet) */
+    uint32_t    audio_rate_hz;
+    uint8_t     audio_channels;
+    uint8_t     reserved[3];
+    void       *context;
+
+    /* Optional provider hooks invoked when <video>/<audio> attaches/detaches or updates controls. */
+    AsterStatus (*on_attach)(void *ctx, const char *stream_id, const AsterMediaDecoderHost *host);
+    void        (*on_detach)(void *ctx, const char *stream_id);
+    AsterStatus (*set_viewport)(void *ctx, const char *stream_id, const AsterMediaViewport *vp);
+    AsterStatus (*snapshot)(void *ctx, const char *stream_id, AsterMediaSnapshot *out_snapshot);
+    AsterStatus (*set_muted)(void *ctx, const char *stream_id, bool muted);
+    AsterStatus (*set_volume)(void *ctx, const char *stream_id, float volume);
+    AsterStatus (*set_track_enabled)(void *ctx, const char *stream_id, bool is_video, bool enabled);
+} AsterMediaLiveStreamDesc;
+
+typedef struct {
+    const char *stream_id;
+    const char *label;
+    uint32_t    flags;
+    uint32_t    width;
+    uint32_t    height;
+    uint32_t    audio_rate_hz;
+    uint8_t     audio_channels;
+    bool        video_enabled;
+    bool        audio_enabled;
+} AsterMediaLiveStreamInfo;
+
+AsterStatus aster_media_live_stream_register(Aster *owner, const AsterMediaLiveStreamDesc *desc);
+AsterStatus aster_media_live_stream_unregister(Aster *owner, const char *stream_id);
+AsterStatus aster_media_live_stream_push_video_argb(Aster *owner, const char *stream_id,
+                                                    uint32_t width, uint32_t height,
+                                                    uint32_t stride_bytes,
+                                                    const uint32_t *argb8888);
+AsterStatus aster_media_live_stream_notify_frame(Aster *owner, const char *stream_id,
+                                                 uint32_t width, uint32_t height);
+AsterStatus aster_media_live_stream_push_audio_pcm(Aster *owner, const char *stream_id,
+                                                   uint32_t sample_rate_hz, uint8_t channels,
+                                                   const int16_t *pcm, uint32_t frames);
+size_t      aster_media_live_stream_count(Aster *owner);
+AsterStatus aster_media_live_stream_info(Aster *owner, size_t index, AsterMediaLiveStreamInfo *out_info);
+bool        aster_media_live_stream_find(Aster *owner, const char *stream_id, AsterMediaLiveStreamInfo *out_info);
+
+/* =========================================================================
  * 11. Per-Module Registration & Lookup APIs (Independent & Composable)
  * ========================================================================= */
 

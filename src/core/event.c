@@ -254,6 +254,9 @@ static AsterStatus pump_core(Aster *a, size_t max_tasks, uint64_t task_batch_ns,
     }
     for (; performed < task_limit && !a->closed;) {
         if (a->media_pump) a->media_pump(a->media);
+#if ASTER_RTC_ENABLE
+        if (a->rtc_pump) a->rtc_pump(a->rtc);
+#endif
         if (a->emb_pump) a->emb_pump(a->emb);
         if (a->script_checkpoint) {
             status=a->script_checkpoint(a->script);
@@ -297,7 +300,18 @@ static AsterStatus pump_core(Aster *a, size_t max_tasks, uint64_t task_batch_ns,
             }
             if (selected == 3 && a->input_head) selected = 1;
         }
-        if (selected==3) break;
+        if (selected==3) {
+            bool more_native = (a->media_pending && a->media_pending(a->media));
+#if ASTER_RTC_ENABLE
+            if (a->rtc_pending && a->rtc_pending(a->rtc)) more_native = true;
+#endif
+            if (more_native) {
+                ++performed;
+                if (turn_ctx) turn_ctx->tasks_run = performed;
+                continue;
+            }
+            break;
+        }
         a->task_cursor=(unsigned char)((selected+1)%3);
         ++performed;
         if (turn_ctx) turn_ctx->tasks_run = performed;
@@ -448,6 +462,16 @@ finish:
             uint64_t fdelay = a->iframe_delay(a->iframe_doc);
             if (fdelay < delay) delay = fdelay;
             if (fdelay == 0) pending |= ASTER_TURN_PENDING_TASKS;
+        }
+#endif
+        if (a->media_pending && a->media_pending(a->media)) {
+            delay = 0;
+            pending |= ASTER_TURN_PENDING_TASKS;
+        }
+#if ASTER_RTC_ENABLE
+        if (a->rtc_pending && a->rtc_pending(a->rtc)) {
+            delay = 0;
+            pending |= ASTER_TURN_PENDING_TASKS;
         }
 #endif
         if (a->script_idle_delay) {
