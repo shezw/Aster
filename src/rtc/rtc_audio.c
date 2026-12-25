@@ -88,7 +88,8 @@ RtcAudioBridge *rtc_audio_create(Aster *owner, uint32_t codec_rate_hz, uint8_t c
     AsterRingConfig rcfg;
     aster_ring_config_init(&rcfg);
     rcfg.frame_bytes = sizeof(int16_t);
-    rcfg.capacity_frames = 8192u;
+    /* Keep uplink capture ring tight (~128ms @ 16kHz) so mic audio never queues stale latency! */
+    rcfg.capacity_frames = 2048u;
     rcfg.overflow_policy = ASTER_RING_OVERWRITE;
     rcfg.sample_format = ASTER_RING_FMT_I16_LE;
     if (aster_ring_create(owner, &rcfg, &ab->cap_ring) != ASTER_OK) {
