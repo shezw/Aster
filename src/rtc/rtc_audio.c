@@ -356,7 +356,17 @@ AsterStatus rtc_audio_decode_and_play(RtcAudioBridge *ab, uint8_t payload_type,
     memcpy(pcm, payload, frames * sizeof(int16_t));
 #endif
 
-    ab->last_rx_ns = aster_now_ns(ab->owner);
+    /* Only trigger MCU echo gate when remote AI audio actually has audible speech
+     * (peak > 600 / -35 dBFS), never on silent comfort-noise / DTX RTP packets! */
+    int32_t peak = 0;
+    for (size_t i = 0; i < frames; i += 4u) {
+        int32_t v = pcm[i];
+        if (v < 0) v = -v;
+        if (v > peak) peak = v;
+    }
+    if (peak > 600) {
+        ab->last_rx_ns = aster_now_ns(ab->owner);
+    }
     play_decoded_pcm(ab, pcm, frames);
     return ASTER_OK;
 }
