@@ -53,6 +53,31 @@ static bool srtp_init_dir(NetTLS *tls_ctx, RtcSrtpDir *dir,
     if (!srtp_kdf(tls_ctx, master_key, master_salt, 0x03u, dir->srtcp_cipher_key, 16u)) return false;
     if (!srtp_kdf(tls_ctx, master_key, master_salt, 0x04u, dir->srtcp_auth_key,   20u)) return false;
     if (!srtp_kdf(tls_ctx, master_key, master_salt, 0x05u, dir->srtcp_salt,       14u)) return false;
+
+    /* Pre-import persistent PSA AES-CTR and HMAC-SHA1 keys once per SRTP session
+     * so the 100 pkt/s RTP hot path never calls psa_import_key / psa_destroy_key. */
+    NetTLS *prev = tls_enter(tls_ctx);
+    psa_key_attributes_t cattr = PSA_KEY_ATTRIBUTES_INIT;
+    psa_set_key_type(&cattr, PSA_KEY_TYPE_AES);
+    psa_set_key_bits(&cattr, 128u);
+    psa_set_key_usage_flags(&cattr, PSA_KEY_USAGE_ENCRYPT);
+    psa_set_key_algorithm(&cattr, PSA_ALG_CTR);
+    psa_status_t st1 = psa_import_key(&cattr, dir->cipher_key, 16u, &dir->cipher_key_id);
+
+    psa_key_attributes_t aattr = PSA_KEY_ATTRIBUTES_INIT;
+    psa_set_key_type(&aattr, PSA_KEY_TYPE_HMAC);
+    psa_set_key_usage_flags(&aattr, PSA_KEY_USAGE_SIGN_MESSAGE);
+    psa_set_key_algorithm(&aattr, PSA_ALG_HMAC(PSA_ALG_SHA_1));
+    psa_status_t st2 = psa_import_key(&aattr, dir->auth_key, 20u, &dir->auth_key_id);
+    tls_leave(prev);
+
+    if (st1 != PSA_SUCCESS || st2 != PSA_SUCCESS) {
+        prev = tls_enter(tls_ctx);
+        if (dir->cipher_key_id != 0) { (void)psa_destroy_key(dir->cipher_key_id); dir->cipher_key_id = 0; }
+        if (dir->auth_key_id != 0) { (void)psa_destroy_key(dir->auth_key_id); dir->auth_key_id = 0; }
+        tls_leave(prev);
+        return false;
+    }
     dir->ready = true;
     return true;
 }
@@ -75,6 +100,14 @@ AsterStatus rtc_srtp_init(RtcSrtp *srtp, NetTLS *tls_ctx,
 void rtc_srtp_reset(RtcSrtp *srtp)
 {
     if (!srtp) return;
+    if (srtp->tls_ctx) {
+        NetTLS *prev = tls_enter(srtp->tls_ctx);
+        if (srtp->tx.cipher_key_id != 0) (void)psa_destroy_key(srtp->tx.cipher_key_id);
+        if (srtp->tx.auth_key_id != 0) (void)psa_destroy_key(srtp->tx.auth_key_id);
+        if (srtp->rx.cipher_key_id != 0) (void)psa_destroy_key(srtp->rx.cipher_key_id);
+        if (srtp->rx.auth_key_id != 0) (void)psa_destroy_key(srtp->rx.auth_key_id);
+        tls_leave(prev);
+    }
     mbedtls_platform_zeroize(&srtp->tx, sizeof(srtp->tx));
     mbedtls_platform_zeroize(&srtp->rx, sizeof(srtp->rx));
     srtp->tls_ctx = NULL;
@@ -112,58 +145,37 @@ static void build_srtp_iv(const uint8_t salt[14], uint32_t ssrc, uint64_t pkt_in
     iv[13] ^= (uint8_t)(pkt_index);
 }
 
-static bool srtp_aes_ctr_inplace(NetTLS *tls_ctx, const uint8_t key[16], const uint8_t iv[16],
+static bool srtp_aes_ctr_inplace(NetTLS *tls_ctx, psa_key_id_t key_id, const uint8_t iv[16],
                                  uint8_t *data, size_t len)
 {
     if (len == 0u) return true;
     NetTLS *prev = tls_enter(tls_ctx);
-    psa_key_attributes_t attr = PSA_KEY_ATTRIBUTES_INIT;
-    psa_set_key_type(&attr, PSA_KEY_TYPE_AES);
-    psa_set_key_bits(&attr, 128u);
-    psa_set_key_usage_flags(&attr, PSA_KEY_USAGE_ENCRYPT);
-    psa_set_key_algorithm(&attr, PSA_ALG_CTR);
-
-    psa_key_id_t key_id = 0;
-    psa_status_t st = psa_import_key(&attr, key, 16u, &key_id);
-    if (st == PSA_SUCCESS) {
-        psa_cipher_operation_t op = PSA_CIPHER_OPERATION_INIT;
-        size_t p1 = 0u, p2 = 0u;
-        st = psa_cipher_encrypt_setup(&op, key_id, PSA_ALG_CTR);
-        if (st == PSA_SUCCESS) st = psa_cipher_set_iv(&op, iv, 16u);
-        if (st == PSA_SUCCESS) st = psa_cipher_update(&op, data, len, data, len, &p1);
-        if (st == PSA_SUCCESS) st = psa_cipher_finish(&op, data + p1, len - p1, &p2);
-        (void)psa_cipher_abort(&op);
-        (void)psa_destroy_key(key_id);
-    }
+    psa_cipher_operation_t op = PSA_CIPHER_OPERATION_INIT;
+    size_t p1 = 0u, p2 = 0u;
+    psa_status_t st = psa_cipher_encrypt_setup(&op, key_id, PSA_ALG_CTR);
+    if (st == PSA_SUCCESS) st = psa_cipher_set_iv(&op, iv, 16u);
+    if (st == PSA_SUCCESS) st = psa_cipher_update(&op, data, len, data, len, &p1);
+    if (st == PSA_SUCCESS) st = psa_cipher_finish(&op, data + p1, len - p1, &p2);
+    (void)psa_cipher_abort(&op);
     tls_leave(prev);
     return st == PSA_SUCCESS;
 }
 
-static bool srtp_auth_tag80(NetTLS *tls_ctx, const uint8_t auth_key[20],
+static bool srtp_auth_tag80(NetTLS *tls_ctx, psa_key_id_t key_id,
                             const uint8_t *pkt, size_t auth_len, uint32_t roc, uint8_t out_tag[10])
 {
     uint8_t roc_be[4];
     rtc_be32_write(roc_be, roc);
 
     NetTLS *prev = tls_enter(tls_ctx);
-    psa_key_attributes_t attr = PSA_KEY_ATTRIBUTES_INIT;
-    psa_set_key_type(&attr, PSA_KEY_TYPE_HMAC);
-    psa_set_key_usage_flags(&attr, PSA_KEY_USAGE_SIGN_MESSAGE);
-    psa_set_key_algorithm(&attr, PSA_ALG_HMAC(PSA_ALG_SHA_1));
-
-    psa_key_id_t key_id = 0;
-    psa_status_t st = psa_import_key(&attr, auth_key, 20u, &key_id);
     uint8_t full_mac[20];
     size_t mac_len = 0u;
-    if (st == PSA_SUCCESS) {
-        psa_mac_operation_t op = PSA_MAC_OPERATION_INIT;
-        st = psa_mac_sign_setup(&op, key_id, PSA_ALG_HMAC(PSA_ALG_SHA_1));
-        if (st == PSA_SUCCESS) st = psa_mac_update(&op, pkt, auth_len);
-        if (st == PSA_SUCCESS) st = psa_mac_update(&op, roc_be, 4u);
-        if (st == PSA_SUCCESS) st = psa_mac_sign_finish(&op, full_mac, sizeof(full_mac), &mac_len);
-        (void)psa_mac_abort(&op);
-        (void)psa_destroy_key(key_id);
-    }
+    psa_mac_operation_t op = PSA_MAC_OPERATION_INIT;
+    psa_status_t st = psa_mac_sign_setup(&op, key_id, PSA_ALG_HMAC(PSA_ALG_SHA_1));
+    if (st == PSA_SUCCESS) st = psa_mac_update(&op, pkt, auth_len);
+    if (st == PSA_SUCCESS) st = psa_mac_update(&op, roc_be, 4u);
+    if (st == PSA_SUCCESS) st = psa_mac_sign_finish(&op, full_mac, sizeof(full_mac), &mac_len);
+    (void)psa_mac_abort(&op);
     tls_leave(prev);
     if (st != PSA_SUCCESS || mac_len < 10u) return false;
     memcpy(out_tag, full_mac, 10u);
@@ -218,11 +230,11 @@ AsterStatus rtc_srtp_protect(RtcSrtp *srtp, uint8_t *pkt, size_t rtp_len,
 
     uint8_t iv[16];
     build_srtp_iv(srtp->tx.salt, ssrc, idx, iv);
-    if (!srtp_aes_ctr_inplace(srtp->tls_ctx, srtp->tx.cipher_key, iv,
+    if (!srtp_aes_ctr_inplace(srtp->tls_ctx, srtp->tx.cipher_key_id, iv,
                               pkt + hlen, rtp_len - hlen)) {
         return ASTER_IO;
     }
-    if (!srtp_auth_tag80(srtp->tls_ctx, srtp->tx.auth_key, pkt, rtp_len, roc, pkt + rtp_len)) {
+    if (!srtp_auth_tag80(srtp->tls_ctx, srtp->tx.auth_key_id, pkt, rtp_len, roc, pkt + rtp_len)) {
         return ASTER_IO;
     }
     update_roc(&srtp->tx, seq, roc);
@@ -244,7 +256,7 @@ AsterStatus rtc_srtp_unprotect(RtcSrtp *srtp, uint8_t *pkt, size_t srtp_len,
     uint32_t roc = estimate_roc(&srtp->rx, seq);
 
     uint8_t expected_tag[10];
-    if (!srtp_auth_tag80(srtp->tls_ctx, srtp->rx.auth_key, pkt, rtp_len, roc, expected_tag)) {
+    if (!srtp_auth_tag80(srtp->tls_ctx, srtp->rx.auth_key_id, pkt, rtp_len, roc, expected_tag)) {
         return ASTER_IO;
     }
     uint8_t diff = 0u;
@@ -254,7 +266,7 @@ AsterStatus rtc_srtp_unprotect(RtcSrtp *srtp, uint8_t *pkt, size_t srtp_len,
     uint64_t idx = ((uint64_t)roc << 16) | (uint64_t)seq;
     uint8_t iv[16];
     build_srtp_iv(srtp->rx.salt, ssrc, idx, iv);
-    if (!srtp_aes_ctr_inplace(srtp->tls_ctx, srtp->rx.cipher_key, iv,
+    if (!srtp_aes_ctr_inplace(srtp->tls_ctx, srtp->rx.cipher_key_id, iv,
                               pkt + hlen, rtp_len - hlen)) {
         return ASTER_IO;
     }

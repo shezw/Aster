@@ -43,6 +43,10 @@ struct RtcAudioBridge {
 #endif
     uint64_t encoded_frames;
     uint64_t decoded_frames;
+    uint64_t lost_packets;
+    uint64_t plc_frames;
+    uint16_t expected_rx_seq;
+    bool     has_rx_seq;
     uint64_t last_rx_ns;
 };
 
@@ -281,28 +285,10 @@ size_t rtc_audio_poll_encode(RtcAudioBridge *ab, uint8_t *out_payload, size_t ca
 #endif
 }
 
-AsterStatus rtc_audio_decode_and_play(RtcAudioBridge *ab, uint8_t payload_type,
-                                      const uint8_t *payload, size_t len)
+static void play_decoded_pcm(RtcAudioBridge *ab, const int16_t *pcm, size_t frames)
 {
-    (void)payload_type;
-    if (!ab || !payload || len == 0u) return ASTER_INVALID;
-
-    int16_t pcm[AUDIO_OPUS_MAX_FRAME];
-    size_t frames = 0u;
-
-#if defined(ASTER_RTC_OPUS_ENABLE) && ASTER_RTC_OPUS_ENABLE
-    int dec_n = opus_decode(ab->dec, payload, (opus_int32)len, pcm, AUDIO_OPUS_MAX_FRAME, 0);
-    if (dec_n <= 0) return ASTER_CORRUPT;
-    frames = (size_t)dec_n;
-#else
-    frames = len / sizeof(int16_t);
-    if (frames > AUDIO_OPUS_MAX_FRAME) frames = AUDIO_OPUS_MAX_FRAME;
-    memcpy(pcm, payload, frames * sizeof(int16_t));
-#endif
-
+    if (!ab || !pcm || frames == 0u) return;
     ab->decoded_frames += (uint64_t)frames;
-    ab->last_rx_ns = aster_now_ns(ab->owner);
-
     if (ab->audio_out && ab->out_track && ab->audio_out->write_frames) {
         int16_t out_pcm[AUDIO_OPUS_MAX_FRAME * 3];
         size_t out_n = resample_mono_s16(pcm, frames, ab->codec_rate_hz,
@@ -316,10 +302,76 @@ AsterStatus rtc_audio_decode_and_play(RtcAudioBridge *ab, uint8_t payload_type,
                                                      ab->codec_rate_hz, 1u,
                                                      pcm, (uint32_t)frames);
     }
+}
+
+AsterStatus rtc_audio_decode_and_play(RtcAudioBridge *ab, uint8_t payload_type,
+                                      uint16_t rtp_seq,
+                                      const uint8_t *payload, size_t len)
+{
+    (void)payload_type;
+    if (!ab || !payload || len == 0u) return ASTER_INVALID;
+
+    int16_t pcm[AUDIO_OPUS_MAX_FRAME];
+    size_t frames = 0u;
+    size_t frame_samples = (size_t)((ab->codec_rate_hz * RTC_AUDIO_FRAME_MS) / 1000u);
+    if (frame_samples == 0u || frame_samples > AUDIO_OPUS_MAX_FRAME) frame_samples = 320u;
+
+    /* Detect RTP sequence gaps and recover via Opus In-Band FEC / PLC (RFC 6716) */
+    if (ab->has_rx_seq) {
+        int16_t diff = (int16_t)(rtp_seq - ab->expected_rx_seq);
+        if (diff < 0 && diff > -64) {
+            /* Late duplicate / out-of-order old packet; drop cleanly. */
+            return ASTER_OK;
+        }
+        if (diff > 0 && diff <= 32) {
+            ab->lost_packets += (uint64_t)diff;
+#if defined(ASTER_RTC_OPUS_ENABLE) && ASTER_RTC_OPUS_ENABLE
+            int conceal = diff > 4 ? 4 : (int)diff;
+            for (int c = 0; c < conceal; ++c) {
+                int n = 0;
+                if (c == conceal - 1 && diff == 1) {
+                    /* Attempt Opus In-Band FEC recovery from current packet first */
+                    n = opus_decode(ab->dec, payload, (opus_int32)len, pcm, (int)frame_samples, 1);
+                } else {
+                    n = opus_decode(ab->dec, NULL, 0, pcm, (int)frame_samples, 0);
+                }
+                if (n > 0) {
+                    ab->plc_frames += (uint64_t)n;
+                    play_decoded_pcm(ab, pcm, (size_t)n);
+                }
+            }
+#endif
+        }
+    }
+    ab->expected_rx_seq = (uint16_t)(rtp_seq + 1u);
+    ab->has_rx_seq = true;
+
+#if defined(ASTER_RTC_OPUS_ENABLE) && ASTER_RTC_OPUS_ENABLE
+    int dec_n = opus_decode(ab->dec, payload, (opus_int32)len, pcm, AUDIO_OPUS_MAX_FRAME, 0);
+    if (dec_n <= 0) return ASTER_CORRUPT;
+    frames = (size_t)dec_n;
+#else
+    frames = len / sizeof(int16_t);
+    if (frames > AUDIO_OPUS_MAX_FRAME) frames = AUDIO_OPUS_MAX_FRAME;
+    memcpy(pcm, payload, frames * sizeof(int16_t));
+#endif
+
+    ab->last_rx_ns = aster_now_ns(ab->owner);
+    play_decoded_pcm(ab, pcm, frames);
     return ASTER_OK;
 }
 
 uint64_t rtc_audio_decoded_frames(const RtcAudioBridge *ab)
 {
     return ab ? ab->decoded_frames : 0u;
+}
+
+uint64_t rtc_audio_lost_packets(const RtcAudioBridge *ab)
+{
+    return ab ? ab->lost_packets : 0u;
+}
+
+uint64_t rtc_audio_plc_frames(const RtcAudioBridge *ab)
+{
+    return ab ? ab->plc_frames : 0u;
 }

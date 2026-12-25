@@ -68,8 +68,8 @@ typedef struct {
 } RtcCandidate;
 
 typedef struct {
-    char     ufrag[32];
-    char     pwd[48];
+    char     ufrag[64];
+    char     pwd[128];
     char     fingerprint[RTC_FINGERPRINT_STR_LEN]; /* uppercase hex with colons */
     uint8_t  fingerprint_bin[32];
     bool     has_fingerprint;
@@ -212,17 +212,19 @@ int         rtc_dtls_write_app(RtcDtls *dtls, const uint8_t *buf, size_t len);
  * ========================================================================= */
 
 typedef struct {
-    bool     ready;
-    uint8_t  cipher_key[16];
-    uint8_t  auth_key[20];
-    uint8_t  salt[14];
-    uint8_t  srtcp_cipher_key[16];
-    uint8_t  srtcp_auth_key[20];
-    uint8_t  srtcp_salt[14];
-    uint32_t roc;
-    uint16_t s_l;
-    bool     has_s_l;
-    uint32_t srtcp_index;
+    bool         ready;
+    uint8_t      cipher_key[16];
+    uint8_t      auth_key[20];
+    uint8_t      salt[14];
+    uint8_t      srtcp_cipher_key[16];
+    uint8_t      srtcp_auth_key[20];
+    uint8_t      srtcp_salt[14];
+    psa_key_id_t cipher_key_id;
+    psa_key_id_t auth_key_id;
+    uint32_t     roc;
+    uint16_t     s_l;
+    bool         has_s_l;
+    uint32_t     srtcp_index;
 } RtcSrtpDir;
 
 typedef struct {
@@ -415,13 +417,16 @@ void            rtc_audio_stop_playback(RtcAudioBridge *ab);
 /* Returns >0 encoded payload bytes ready to send as RTP (20ms frame), or 0 if not enough PCM yet. */
 size_t          rtc_audio_poll_encode(RtcAudioBridge *ab, uint8_t *out_payload, size_t cap,
                                       uint32_t *out_ts_delta);
-/* Decode incoming RTP Opus/PCM payload and feed AudioOut / LiveStream. */
+/* Decode incoming RTP Opus/PCM payload (with RTP seq gap FEC/PLC) and feed AudioOut / LiveStream. */
 AsterStatus     rtc_audio_decode_and_play(RtcAudioBridge *ab, uint8_t payload_type,
+                                          uint16_t rtp_seq,
                                           const uint8_t *payload, size_t len);
 /* Allow tests or JS synthetic audio injection when no hardware AudioIn is registered. */
 AsterStatus     rtc_audio_push_test_pcm(RtcAudioBridge *ab, const int16_t *pcm,
                                         uint32_t frames, uint32_t sample_rate_hz);
 uint64_t        rtc_audio_decoded_frames(const RtcAudioBridge *ab);
+uint64_t        rtc_audio_lost_packets(const RtcAudioBridge *ab);
+uint64_t        rtc_audio_plc_frames(const RtcAudioBridge *ab);
 
 /* =========================================================================
  * Built-in Engine Entry Point (rtc_engine.c -> rtc.c fallback)

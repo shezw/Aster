@@ -2069,6 +2069,37 @@ static AsterStatus emb_media_call(void *ctx, AsterEmbHandle *handle, const char 
 
 #if ASTER_AUDIO_SOLUTION != ASTER_MEDIA_TIER_NONE
 /* --- 2. "media.audioOut" custom domain --- */
+static size_t media_b64_decode(const char *src, size_t src_len, uint8_t *dst, size_t dst_cap)
+{
+    static const int8_t lut[128] = {
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,
+        -1,-1,-1,-1,-1,-1,-1,-1,-1,-1,-1,62,-1,62,-1,63,
+        52,53,54,55,56,57,58,59,60,61,-1,-1,-1,-1,-1,-1,
+        -1, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9,10,11,12,13,14,
+        15,16,17,18,19,20,21,22,23,24,25,-1,-1,-1,-1,63,
+        -1,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,
+        41,42,43,44,45,46,47,48,49,50,51,-1,-1,-1,-1,-1
+    };
+    size_t out = 0u;
+    uint32_t acc = 0u;
+    int bits = 0;
+    for (size_t i = 0; i < src_len; ++i) {
+        unsigned char c = (unsigned char)src[i];
+        if (c == '=' || c == '\r' || c == '\n' || c == ' ') continue;
+        if (c >= 128u) continue;
+        int8_t v = lut[c];
+        if (v < 0) continue;
+        acc = (acc << 6) | (uint32_t)v;
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            if (out < dst_cap) dst[out++] = (uint8_t)((acc >> bits) & 0xFFu);
+        }
+    }
+    return out;
+}
+
 static AsterStatus emb_audio_out_call(void *ctx, AsterEmbHandle *handle, const char *method,
                                       const AsterEmbValue *args, AsterEmbValue *out_res,
                                       AsterEmbError *err)
@@ -2126,6 +2157,55 @@ static AsterStatus emb_audio_out_call(void *ctx, AsterEmbHandle *handle, const c
         mc->emb_out_channels = (uint8_t)ch;
         *out_res = aster_emb_val_bool(true);
         return ASTER_OK;
+    }
+    if (strcmp(method, "writeB64") == 0) {
+        if (!mc->emb_out_track || !mc->audio_out.write_frames) {
+            aster_emb_error_set(err, ASTER_EMB_ERR_INVALID_ARG, 0, "audioOut track not open");
+            return ASTER_INVALID;
+        }
+        const char *b64 = NULL;
+        size_t b64_len = 0u;
+        if (!aster_emb_obj_get_str(args, "b64", &b64, &b64_len) || !b64) {
+            aster_emb_error_set(err, ASTER_EMB_ERR_INVALID_ARG, 0, "b64 string required");
+            return ASTER_INVALID;
+        }
+        size_t max_bytes = (b64_len / 4u + 1u) * 3u;
+        uint8_t *tmp = (uint8_t *)aster_allocate(mc->owner, max_bytes > 0u ? max_bytes : 4u);
+        if (!tmp) return ASTER_NOMEM;
+        size_t pcm_len = media_b64_decode(b64, b64_len, tmp, max_bytes);
+        size_t frame_bytes = (size_t)mc->emb_out_channels * sizeof(int16_t);
+        uint32_t frames = frame_bytes ? (uint32_t)(pcm_len / frame_bytes) : 0u;
+        uint32_t written = 0u;
+        /* Fast peak-abs level calculation in C for zero-cost JS waveform meter */
+        double peak = 0.0;
+        if (frames > 0u) {
+            const int16_t *samples = (const int16_t *)tmp;
+            uint32_t step = frames > 64u ? (frames / 64u) : 1u;
+            int32_t max_abs = 0;
+            for (uint32_t i = 0; i < frames; i += step) {
+                int32_t v = samples[i * mc->emb_out_channels];
+                if (v < 0) v = -v;
+                if (v > max_abs) max_abs = v;
+            }
+            peak = (double)max_abs / 32768.0;
+            AsterStatus st = mc->audio_out.write_frames(mc->audio_out.context, mc->emb_out_track,
+                                                        tmp, frames, &written);
+            aster_free(mc->owner, tmp);
+            if (st != ASTER_OK) {
+                aster_emb_error_set(err, aster_emb_error_from_status(st), 0, "audioOut writeB64 failed");
+                return st;
+            }
+        } else {
+            aster_free(mc->owner, tmp);
+        }
+        AsterEmbField fields[] = {
+            { "written", aster_emb_val_u64(written) },
+            { "bytes",   aster_emb_val_u64((uint64_t)pcm_len) },
+            { "peak",    aster_emb_val_f64(peak) }
+        };
+        AsterEmbValue obj = { .type = ASTER_EMB_VAL_OBJECT,
+                              .as.obj = { .fields = fields, .count = 3u } };
+        return aster_emb_value_clone(mc->owner, &obj, out_res);
     }
     if (strcmp(method, "write") == 0) {
         if (!mc->emb_out_track || !mc->audio_out.write_frames) {

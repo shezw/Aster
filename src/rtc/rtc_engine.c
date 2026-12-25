@@ -427,7 +427,7 @@ static void send_ice_checks(RtcBuiltinPeer *p, uint64_t now_ns)
     const AsterUdpTransport *udp = aster_udp_get(p->eng->owner);
     if (!udp || !udp->sendto) return;
 
-    char uname[96];
+    char uname[128];
     snprintf(uname, sizeof(uname), "%s:%s", p->remote_sdp.ufrag, p->local_ufrag);
 
     for (size_t i = 0; i < p->remote_sdp.candidate_count; ++i) {
@@ -484,9 +484,9 @@ static void peer_pump_udp(RtcBuiltinPeer *p, uint64_t now_ns)
         send_ice_checks(p, now_ns);
     }
 
-    /* 3. Drain incoming UDP datagrams */
+    /* 3. Drain incoming UDP datagrams (up to 64 per tick so bursts never overflow lwIP mailbox) */
     uint8_t buf[RTC_MAX_DATAGRAM];
-    for (unsigned budget = 0; budget < 32u; ++budget) {
+    for (unsigned budget = 0; budget < 64u; ++budget) {
         size_t n = 0u;
         AsterUdpAddr from;
         memset(&from, 0, sizeof(from));
@@ -555,13 +555,14 @@ static void peer_pump_udp(RtcBuiltinPeer *p, uint64_t now_ns)
             size_t rtp_len = 0u;
             if (rtc_srtp_unprotect(&p->srtp, buf, n, &rtp_len) == ASTER_OK && rtp_len > 12u) {
                 uint8_t pt = buf[1] & 0x7Fu;
+                uint16_t rtp_seq = rtc_be16_read(buf + 2u);
                 uint8_t cc = buf[0] & 0x0Fu;
                 size_t hlen = 12u + (size_t)cc * 4u;
                 if ((buf[0] & 0x10u) && hlen + 4u <= rtp_len) {
                     hlen += 4u + (size_t)rtc_be16_read(buf + hlen + 2u) * 4u;
                 }
                 if (hlen < rtp_len && p->audio) {
-                    (void)rtc_audio_decode_and_play(p->audio, pt, buf + hlen, rtp_len - hlen);
+                    (void)rtc_audio_decode_and_play(p->audio, pt, rtp_seq, buf + hlen, rtp_len - hlen);
                 }
             }
         }
@@ -1030,13 +1031,15 @@ static AsterStatus builtin_get_stats(void *ctx, AsterRtcPeer *peer, uint64_t req
     char json[512];
     double ts = (double)(aster_now_ns(p->eng->owner) / UINT64_C(1000000));
     uint64_t decoded = rtc_audio_decoded_frames(p->audio);
+    uint64_t lost = rtc_audio_lost_packets(p->audio);
+    uint64_t plc = rtc_audio_plc_frames(p->audio);
     int n = snprintf(json, sizeof(json),
                      "[{\"id\":\"transport-0\",\"type\":\"transport\",\"timestamp\":%.1f,"
                      "\"packetsSent\":%llu,\"packetsReceived\":%llu,"
                      "\"bytesSent\":%llu,\"bytesReceived\":%llu,"
                      "\"dtlsState\":\"%s\",\"iceState\":\"%s\"},"
                      "{\"id\":\"inbound-audio-0\",\"type\":\"inbound-rtp\",\"kind\":\"audio\","
-                     "\"timestamp\":%.1f,\"decodedFrames\":%llu}]",
+                     "\"timestamp\":%.1f,\"decodedFrames\":%llu,\"packetsLost\":%llu,\"plcFrames\":%llu}]",
                      ts,
                      (unsigned long long)p->packets_sent,
                      (unsigned long long)p->packets_recv,
@@ -1045,7 +1048,9 @@ static AsterStatus builtin_get_stats(void *ctx, AsterRtcPeer *peer, uint64_t req
                      p->dtls.handshake_done ? "connected" : "connecting",
                      p->ice_connected ? "connected" : "checking",
                      ts,
-                     (unsigned long long)decoded);
+                     (unsigned long long)decoded,
+                     (unsigned long long)lost,
+                     (unsigned long long)plc);
     AsterRtcEvent ev;
     memset(&ev, 0, sizeof(ev));
     ev.kind = ASTER_RTC_EVT_ASYNC_RESULT;
