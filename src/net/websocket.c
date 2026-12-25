@@ -152,7 +152,15 @@ void ws_tick(NetSystem *s)
     for(WSConnection *w=s->websockets;w && !s->owner->closed;w=w->next){
         if(w->terminal || w->forgotten)continue;
         if(w->state!=ASTER_WS_OPEN && aster_now_ns(s->owner)>=w->deadline){ws_terminal(w,w->failed?w->status:ASTER_TIMEOUT);continue;}
-        net_enter(s);AsterStatus st=advance(w);net_leave(s);
+        net_enter(s);
+        AsterStatus st=ASTER_OK;
+        /* Drain multiple buffered TLS/TCP chunks per tick (up to 16) so large realtime
+         * audio frames (e.g. 20 KB PCM deltas) don't stall across 10ms MCU timer ticks. */
+        for(unsigned iter=0;iter<16 && !s->owner->closed && !w->terminal && !w->forgotten;++iter){
+            st=advance(w);
+            if(st!=ASTER_OK || w->event_pending || w->phase!=WS_FRAMES)break;
+        }
+        net_leave(s);
         if(!s->owner->closed && st!=ASTER_OK && st!=ASTER_BUSY)ws_fail(w,st);
     }
 }
