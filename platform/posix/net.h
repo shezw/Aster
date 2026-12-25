@@ -18,6 +18,7 @@ typedef struct {const char *dns_server;uint16_t dns_port;uint64_t dns_timeout_ns
     AsterPosixDnsProfile dns_profile;
 } AsterPosixNetOptions;
 AsterStatus aster_posix_network_install(Aster *,const AsterNetLimits *,const AsterPosixNetOptions *);
+AsterStatus aster_posix_udp_install(Aster *);
 /* Bytes currently charged to the instance for reusable positive DNS answers,
  * including allocation headers. Excludes the macOS system resolver cache. */
 size_t aster_posix_dns_cache_bytes(const Aster *);

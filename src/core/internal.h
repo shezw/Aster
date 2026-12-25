@@ -4,6 +4,7 @@
 #define ASTER_INTERNAL_H
 #include "aster/aster.h"
 #include "aster/input.h"
+#include "aster/net.h"
 #include <stdalign.h>
 #include <string.h>
 #if NET_ENABLE && HTTP_ENABLE
@@ -125,6 +126,8 @@ struct Aster {
 #endif
     void *network;
     void (*network_close)(void *network);
+    bool has_udp;
+    AsterUdpTransport udp;
     void *documents;
     struct DomLiveRange *live_ranges;
     struct DomNodeIterator *node_iterators;

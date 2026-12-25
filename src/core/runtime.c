@@ -504,6 +504,11 @@ void aster_close(Aster *a)
     if (a->script_close) a->script_close(a->script);
     if (a->storage_close) a->storage_close(a);
     if (a->network_close) a->network_close(a->network);
+    if (a->has_udp) {
+        if (a->udp.destroy) a->udp.destroy(a->udp.context);
+        memset(&a->udp, 0, sizeof(a->udp));
+        a->has_udp = false;
+    }
 #if ASTER_RTC_ENABLE
     if (a->rtc_close) a->rtc_close(a->rtc);
 #endif
@@ -517,6 +522,29 @@ void aster_close(Aster *a)
     aster_resources_shutdown(a);
     aster_app_shutdown(a);
     if (a->pbt_close) a->pbt_close(a);
+}
+
+AsterStatus aster_udp_configure(Aster *owner, const AsterUdpTransport *transport)
+{
+    if (!owner) return ASTER_INVALID;
+    if (owner->closed) return ASTER_CLOSED;
+    if (owner->has_udp) {
+        if (owner->udp.destroy) owner->udp.destroy(owner->udp.context);
+        memset(&owner->udp, 0, sizeof(owner->udp));
+        owner->has_udp = false;
+    }
+    if (!transport) return ASTER_OK;
+    if (!transport->open || !transport->recvfrom || !transport->sendto || !transport->close) {
+        return ASTER_INVALID;
+    }
+    owner->udp = *transport;
+    owner->has_udp = true;
+    return ASTER_OK;
+}
+
+const AsterUdpTransport *aster_udp_get(const Aster *owner)
+{
+    return (owner && owner->has_udp) ? &owner->udp : NULL;
 }
 
 AsterStatus aster_destroy(Aster *a)

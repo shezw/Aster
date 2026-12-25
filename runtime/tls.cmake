@@ -8,6 +8,14 @@ execute_process(COMMAND "${Python3_EXECUTABLE}" "${aster_root}/tools/prepare_mbe
   "${aster_mbedtls_source}" "${aster_tls_generated}" COMMAND_ERROR_IS_FATAL ANY)
 # Fixed vendor configuration is private to this optional TLS build.
 function(aster_add_mbedtls)
+  set(_saved_vars MBEDTLS_TARGET_PREFIX TF_PSA_CRYPTO_TARGET_PREFIX MBEDTLS_CONFIG_FILE TF_PSA_CRYPTO_CONFIG_FILE)
+  foreach(_v IN LISTS _saved_vars)
+    if(DEFINED CACHE{${_v}})
+      set(_had_${_v} TRUE)
+      set(_val_${_v} "$CACHE{${_v}}")
+      get_property(_type_${_v} CACHE ${_v} PROPERTY TYPE)
+    endif()
+  endforeach()
   set(MBEDTLS_TARGET_PREFIX aster_tls_ CACHE STRING "" FORCE)
   set(TF_PSA_CRYPTO_TARGET_PREFIX aster_tls_ CACHE STRING "" FORCE)
   set(ENABLE_PROGRAMS OFF CACHE BOOL "" FORCE)
@@ -21,11 +29,18 @@ function(aster_add_mbedtls)
   set(MBEDTLS_CONFIG_FILE "${aster_root}/src/net/tls_config.h" CACHE FILEPATH "" FORCE)
   set(TF_PSA_CRYPTO_CONFIG_FILE "${aster_root}/src/net/tls_crypto_config.h" CACHE FILEPATH "" FORCE)
   add_subdirectory("${aster_mbedtls_source}" "${CMAKE_CURRENT_BINARY_DIR}/mbedtls" EXCLUDE_FROM_ALL)
+  foreach(_v IN LISTS _saved_vars)
+    if(_had_${_v})
+      set(${_v} "${_val_${_v}}" CACHE ${_type_${_v}} "" FORCE)
+    else()
+      unset(${_v} CACHE)
+    endif()
+  endforeach()
 endfunction()
 aster_add_mbedtls()
-foreach(_aster_tls_target aster_tls_tfpsacrypto aster_tls_builtin aster_tls_mbedx509 aster_tls_mbedtls)
+foreach(_aster_tls_target aster_tls_tfpsacrypto aster_tls_builtin aster_tls_extras aster_tls_platform aster_tls_everest aster_tls_p256m aster_tls_mbedx509 aster_tls_mbedtls)
   if(TARGET ${_aster_tls_target})
-    target_compile_definitions(${_aster_tls_target} PRIVATE MCU_OPTIMIZE=$<BOOL:${MCU_OPTIMIZE}>)
+    target_compile_definitions(${_aster_tls_target} PRIVATE MCU_OPTIMIZE=$<BOOL:${MCU_OPTIMIZE}> ASTER_RTC_ENABLE=$<BOOL:${ASTER_RTC_ENABLE}>)
   endif()
 endforeach()
 function(aster_tls_replace target old new)
@@ -49,6 +64,22 @@ target_sources(aster PRIVATE "${aster_root}/src/net/tls.c" "${aster_root}/src/ne
 target_sources(aster PRIVATE "${aster_root}/src/net/tls_digest.c")
 target_include_directories(aster PRIVATE "${aster_mbedtls_source}/tf-psa-crypto/drivers/builtin/include")
 target_link_libraries(aster PRIVATE aster_tls_mbedtls)
+if(ESP_PLATFORM)
+  # Isolate Aster's private MbedTLS 4.1.2 symbols from ESP-IDF's built-in MbedTLS 3.x (used by esp_wifi).
+  add_dependencies(aster aster_tls_mbedtls aster_tls_mbedx509 aster_tls_tfpsacrypto)
+  set(_aster_tls_ns_map "${CMAKE_CURRENT_BINARY_DIR}/aster_tls_redefine.map")
+  set(_aster_tls_ns_stamp "${CMAKE_CURRENT_BINARY_DIR}/aster_tls_redefine.stamp")
+  add_custom_command(TARGET aster POST_BUILD
+    COMMAND "${Python3_EXECUTABLE}" "${aster_root}/tools/namespace_tls.py"
+      "${CMAKE_NM}" "${CMAKE_OBJCOPY}" "${CMAKE_RANLIB}" "aster_tls4_"
+      "${_aster_tls_ns_map}" "${_aster_tls_ns_stamp}"
+      "$<TARGET_FILE:aster>"
+      "$<TARGET_FILE:aster_tls_mbedtls>"
+      "$<TARGET_FILE:aster_tls_mbedx509>"
+      "$<TARGET_FILE:aster_tls_tfpsacrypto>"
+    COMMENT "Isolating Aster MbedTLS 4.1.2 symbols and rebuilding archive indices" VERBATIM)
+endif()
+if(NOT ESP_PLATFORM AND NOT CMAKE_CROSSCOMPILING)
 if(HTTP_ENABLE)
 add_executable(aster_tls_test "${aster_root}/tests/tls_test.c")
 target_link_libraries(aster_tls_test PRIVATE aster_posix_net)
@@ -64,3 +95,4 @@ target_compile_options(aster_tls_anchor_test PRIVATE -Wall -Wextra -Wpedantic -W
 add_test(NAME aster_tls_trust_anchor COMMAND "${Python3_EXECUTABLE}" "${aster_root}/tests/tls_anchor.py" "$<TARGET_FILE:aster_tls_anchor_test>")
 add_test(NAME aster_tls_dependency_audit COMMAND "${Python3_EXECUTABLE}" "${aster_root}/tests/audit_tls.py"
   "$<TARGET_FILE:aster>" "$<TARGET_FILE:aster_tls_mbedtls>" "$<TARGET_FILE:aster_tls_mbedx509>" "$<TARGET_FILE:aster_tls_tfpsacrypto>")
+endif()

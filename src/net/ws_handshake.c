@@ -37,6 +37,19 @@ AsterStatus ws_build(WSConnection *w,const AsterWebSocketConfig *c)
         }
         if(!append(w,&w->protocols,"",1) || !text(w,"Sec-WebSocket-Protocol: ") || !text(w,w->protocols.data) || !text(w,"\r\n"))return w->status;
     }
+    if(c->header_count){
+        if(!c->headers || c->header_count>32)return ASTER_INVALID;
+        for(size_t i=0;i<c->header_count;++i){
+            const char *hn=c->headers[i].name,*hv=c->headers[i].value;
+            if(!hn || !*hn || !hv)return ASTER_INVALID;
+            for(const unsigned char *p=(const unsigned char *)hn;*p;++p)if(*p<=32||*p>=127||*p==':')return ASTER_INVALID;
+            for(const unsigned char *p=(const unsigned char *)hv;*p;++p)if(*p=='\r'||*p=='\n'||*p==0)return ASTER_INVALID;
+            size_t nlen=strlen(hn);
+            if(equal(hn,nlen,"host")||equal(hn,nlen,"upgrade")||equal(hn,nlen,"connection")||
+               equal(hn,nlen,"sec-websocket-key")||equal(hn,nlen,"sec-websocket-version"))continue;
+            if(!text(w,hn)||!text(w,": ")||!text(w,hv)||!text(w,"\r\n"))return w->status;
+        }
+    }
     if(!text(w,"\r\n"))return w->status;return ASTER_OK;
 }
 static int field(llhttp_t *p,const char *s,size_t n){WSConnection *w=p->data;return append(w,&w->field,s,n)?0:-1;}

@@ -31,7 +31,7 @@ else()
   target_sources(aster PRIVATE "${aster_root}/src/net/ws_disabled.c")
 endif()
 target_link_libraries(aster PRIVATE aster_llhttp)
-if(HTTP_ENABLE)
+if(HTTP_ENABLE AND NOT ESP_PLATFORM AND NOT CMAKE_CROSSCOMPILING)
 set(cookie_vectors "${CMAKE_CURRENT_BINARY_DIR}/cookie_vectors.inc")
 add_custom_command(OUTPUT "${cookie_vectors}" COMMAND "${Python3_EXECUTABLE}" "${aster_root}/tools/prepare_cookie_vectors.py"
   "${aster_root}/tests/cookie-vectors.json" "${cookie_vectors}" DEPENDS "${aster_root}/tools/prepare_cookie_vectors.py"
@@ -57,6 +57,7 @@ target_compile_options(aster_http_persistence_test PRIVATE -Wall -Wextra -Wpedan
 add_test(NAME aster_http_persistence COMMAND aster_http_persistence_test)
 endif()
 
+if(NOT ESP_PLATFORM AND NOT CMAKE_CROSSCOMPILING)
 add_library(aster_posix_net STATIC "${aster_root}/platform/posix/net.c" "${aster_root}/platform/posix/dns.c" "${aster_root}/platform/posix/dns_cache.c")
 string(TOUPPER "${ASTER_DNS_PROFILE}" _aster_dns_prof)
 if(_aster_dns_prof STREQUAL "GLOBAL")
@@ -120,12 +121,14 @@ add_test(NAME aster_posix_connect_proxy COMMAND "${Python3_EXECUTABLE}"
 endif()
 add_test(NAME aster_network_dependency_audit COMMAND "${Python3_EXECUTABLE}"
   "${aster_root}/tests/audit_network.py" "$<TARGET_FILE:aster>" "$<TARGET_FILE:aster_llhttp>" "$<TARGET_FILE:aster_posix_net>")
+endif()
 
 if(TLS_ENABLE)
   include("${CMAKE_CURRENT_LIST_DIR}/tls.cmake")
 else()
   target_sources(aster PRIVATE "${aster_root}/src/net/tls_disabled.c")
 endif()
+if(NOT ESP_PLATFORM AND NOT CMAKE_CROSSCOMPILING)
 if(WEBSOCKET_ENABLE)
   add_executable(aster_websocket_test "${aster_root}/tests/websocket_test.c")
   target_link_libraries(aster_websocket_test PRIVATE aster_posix)
@@ -149,4 +152,5 @@ if(HTTP_ENABLE)
   target_include_directories(aster_http_headers_test PRIVATE "${aster_root}/src/core" "${aster_root}/src/net" "${aster_llhttp_source}/include")
   target_compile_options(aster_http_headers_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
   add_test(NAME aster_http_headers COMMAND aster_http_headers_test)
+endif()
 endif()

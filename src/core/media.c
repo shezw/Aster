@@ -81,11 +81,17 @@ typedef struct {
     Aster *owner;
 
     /* 7 Independent Registered Media Modules */
-    bool               has_audio_out;
-    AsterMediaAudioOut audio_out;
+    bool                  has_audio_out;
+    AsterMediaAudioOut    audio_out;
+    AsterMediaAudioTrack *emb_out_track;
+    uint32_t              emb_out_rate;
+    uint8_t               emb_out_channels;
 
-    bool               has_audio_in;
-    AsterMediaAudioIn  audio_in;
+    bool                  has_audio_in;
+    AsterMediaAudioIn     audio_in;
+    AsterMediaAudioTrack *emb_in_track;
+    AsterRing            *emb_in_ring;
+    uint8_t               emb_in_channels;
 
     bool               has_video_out;
     AsterMediaVideoOut video_out;
@@ -414,6 +420,11 @@ void aster_media_unregister_audio_out(Aster *owner)
 {
     MediaCore *mc = owner ? (MediaCore *)owner->media : NULL;
     if (!mc || !mc->has_audio_out) return;
+    if (mc->emb_out_track) {
+        if (mc->audio_out.stop) (void)mc->audio_out.stop(mc->audio_out.context, mc->emb_out_track);
+        if (mc->audio_out.close_track) mc->audio_out.close_track(mc->audio_out.context, mc->emb_out_track);
+        mc->emb_out_track = NULL;
+    }
 #if EMB_ENABLE
     emb_unbind_name(owner, &mc->emb_audio_out_bound, "media.audioOut");
 #endif
@@ -463,6 +474,15 @@ void aster_media_unregister_audio_in(Aster *owner)
 {
     MediaCore *mc = owner ? (MediaCore *)owner->media : NULL;
     if (!mc || !mc->has_audio_in) return;
+    if (mc->emb_in_track) {
+        if (mc->audio_in.stop) (void)mc->audio_in.stop(mc->audio_in.context, mc->emb_in_track);
+        if (mc->audio_in.close_track) mc->audio_in.close_track(mc->audio_in.context, mc->emb_in_track);
+        mc->emb_in_track = NULL;
+    }
+    if (mc->emb_in_ring) {
+        aster_ring_destroy(mc->emb_in_ring);
+        mc->emb_in_ring = NULL;
+    }
 #if EMB_ENABLE
     emb_unbind_name(owner, &mc->emb_audio_in_bound, "media.audioIn");
 #endif
@@ -2053,7 +2073,7 @@ static AsterStatus emb_audio_out_call(void *ctx, AsterEmbHandle *handle, const c
                                       const AsterEmbValue *args, AsterEmbValue *out_res,
                                       AsterEmbError *err)
 {
-    (void)handle; (void)args;
+    (void)handle;
     MediaCore *mc = (MediaCore *)ctx;
     if (!mc || !mc->has_audio_out) {
         aster_emb_error_set(err, ASTER_EMB_ERR_UNSUPPORTED, 0, "audioOut not registered");
@@ -2073,6 +2093,83 @@ static AsterStatus emb_audio_out_call(void *ctx, AsterEmbHandle *handle, const c
                               .as.obj = { .fields = fields, .count = sizeof(fields) / sizeof(fields[0]) } };
         return aster_emb_value_clone(mc->owner, &obj, out_res);
     }
+    if (strcmp(method, "open") == 0) {
+        if (!mc->audio_out.open_track || !mc->audio_out.write_frames) {
+            aster_emb_error_set(err, ASTER_EMB_ERR_UNSUPPORTED, 0, "audioOut streaming unsupported");
+            return ASTER_UNSUPPORTED;
+        }
+        if (mc->emb_out_track) {
+            if (mc->audio_out.stop) (void)mc->audio_out.stop(mc->audio_out.context, mc->emb_out_track);
+            if (mc->audio_out.close_track) mc->audio_out.close_track(mc->audio_out.context, mc->emb_out_track);
+            mc->emb_out_track = NULL;
+        }
+        uint64_t rate = mc->audio_out.preferred_rate_hz ? mc->audio_out.preferred_rate_hz : 24000u;
+        uint64_t ch = 1u;
+        (void)aster_emb_obj_get_u64(args, "sampleRate", &rate);
+        (void)aster_emb_obj_get_u64(args, "channels", &ch);
+        if (rate < 8000u || rate > 96000u) rate = 24000u;
+        if (ch < 1u || ch > 2u) ch = 1u;
+
+        AsterMediaAudioTrackConfig cfg;
+        memset(&cfg, 0, sizeof(cfg));
+        cfg.sample_rate_hz = (uint32_t)rate;
+        cfg.channels = (uint8_t)ch;
+        cfg.format = ASTER_AUDIO_FMT_PCM_S16LE;
+        cfg.period_frames = (uint32_t)((rate * 20u) / 1000u);
+        AsterStatus st = mc->audio_out.open_track(mc->audio_out.context, &cfg, NULL, NULL, &mc->emb_out_track);
+        if (st != ASTER_OK) {
+            aster_emb_error_set(err, aster_emb_error_from_status(st), 0, "audioOut open failed");
+            return st;
+        }
+        if (mc->audio_out.start) (void)mc->audio_out.start(mc->audio_out.context, mc->emb_out_track);
+        mc->emb_out_rate = (uint32_t)rate;
+        mc->emb_out_channels = (uint8_t)ch;
+        *out_res = aster_emb_val_bool(true);
+        return ASTER_OK;
+    }
+    if (strcmp(method, "write") == 0) {
+        if (!mc->emb_out_track || !mc->audio_out.write_frames) {
+            aster_emb_error_set(err, ASTER_EMB_ERR_INVALID_ARG, 0, "audioOut track not open");
+            return ASTER_INVALID;
+        }
+        const uint8_t *pcm = NULL;
+        size_t pcm_len = 0u;
+        if (!aster_emb_obj_get_bytes(args, "pcm", &pcm, &pcm_len) || !pcm) {
+            aster_emb_error_set(err, ASTER_EMB_ERR_INVALID_ARG, 0, "pcm bytes required");
+            return ASTER_INVALID;
+        }
+        size_t frame_bytes = (size_t)mc->emb_out_channels * sizeof(int16_t);
+        uint32_t frames = frame_bytes ? (uint32_t)(pcm_len / frame_bytes) : 0u;
+        uint32_t written = 0u;
+        if (frames > 0u) {
+            AsterStatus st = mc->audio_out.write_frames(mc->audio_out.context, mc->emb_out_track,
+                                                        pcm, frames, &written);
+            if (st != ASTER_OK) {
+                aster_emb_error_set(err, aster_emb_error_from_status(st), 0, "audioOut write failed");
+                return st;
+            }
+        }
+        *out_res = aster_emb_val_u64(written);
+        return ASTER_OK;
+    }
+    if (strcmp(method, "flush") == 0) {
+        if (mc->emb_out_track) {
+            /* Instant barge-in flush: stop & restart stream track to drop queued audio */
+            if (mc->audio_out.stop) (void)mc->audio_out.stop(mc->audio_out.context, mc->emb_out_track);
+            if (mc->audio_out.start) (void)mc->audio_out.start(mc->audio_out.context, mc->emb_out_track);
+        }
+        *out_res = aster_emb_val_bool(true);
+        return ASTER_OK;
+    }
+    if (strcmp(method, "close") == 0) {
+        if (mc->emb_out_track) {
+            if (mc->audio_out.stop) (void)mc->audio_out.stop(mc->audio_out.context, mc->emb_out_track);
+            if (mc->audio_out.close_track) mc->audio_out.close_track(mc->audio_out.context, mc->emb_out_track);
+            mc->emb_out_track = NULL;
+        }
+        *out_res = aster_emb_val_bool(true);
+        return ASTER_OK;
+    }
     aster_emb_error_set(err, ASTER_EMB_ERR_UNSUPPORTED, 0, "unknown media.audioOut method");
     return ASTER_UNSUPPORTED;
 }
@@ -2082,7 +2179,7 @@ static AsterStatus emb_audio_in_call(void *ctx, AsterEmbHandle *handle, const ch
                                      const AsterEmbValue *args, AsterEmbValue *out_res,
                                      AsterEmbError *err)
 {
-    (void)handle; (void)args;
+    (void)handle;
     MediaCore *mc = (MediaCore *)ctx;
     if (!mc || !mc->has_audio_in) {
         aster_emb_error_set(err, ASTER_EMB_ERR_UNSUPPORTED, 0, "audioIn not registered");
@@ -2099,6 +2196,90 @@ static AsterStatus emb_audio_in_call(void *ctx, AsterEmbHandle *handle, const ch
         AsterEmbValue obj = { .type = ASTER_EMB_VAL_OBJECT,
                               .as.obj = { .fields = fields, .count = sizeof(fields) / sizeof(fields[0]) } };
         return aster_emb_value_clone(mc->owner, &obj, out_res);
+    }
+    if (strcmp(method, "start") == 0) {
+        if (!mc->audio_in.open_track) {
+            aster_emb_error_set(err, ASTER_EMB_ERR_UNSUPPORTED, 0, "audioIn capture unsupported");
+            return ASTER_UNSUPPORTED;
+        }
+        if (mc->emb_in_track) {
+            if (mc->audio_in.stop) (void)mc->audio_in.stop(mc->audio_in.context, mc->emb_in_track);
+            if (mc->audio_in.close_track) mc->audio_in.close_track(mc->audio_in.context, mc->emb_in_track);
+            mc->emb_in_track = NULL;
+        }
+        uint64_t rate = mc->audio_in.preferred_rate_hz ? mc->audio_in.preferred_rate_hz : 16000u;
+        uint64_t ch = 1u;
+        (void)aster_emb_obj_get_u64(args, "sampleRate", &rate);
+        (void)aster_emb_obj_get_u64(args, "channels", &ch);
+        if (rate < 8000u || rate > 48000u) rate = 16000u;
+        if (ch < 1u || ch > 2u) ch = 1u;
+
+        if (mc->emb_in_ring) {
+            aster_ring_destroy(mc->emb_in_ring);
+            mc->emb_in_ring = NULL;
+        }
+        AsterRingConfig rcfg;
+        aster_ring_config_init(&rcfg);
+        rcfg.frame_bytes = (uint32_t)(ch * sizeof(int16_t));
+        rcfg.capacity_frames = 8192u;
+        rcfg.overflow_policy = ASTER_RING_OVERWRITE;
+        rcfg.sample_format = ASTER_RING_FMT_I16_LE;
+        AsterStatus rst = aster_ring_create(mc->owner, &rcfg, &mc->emb_in_ring);
+        if (rst != ASTER_OK) return rst;
+        mc->emb_in_channels = (uint8_t)ch;
+
+        AsterMediaAudioTrackConfig cfg;
+        memset(&cfg, 0, sizeof(cfg));
+        cfg.sample_rate_hz = (uint32_t)rate;
+        cfg.channels = (uint8_t)ch;
+        cfg.format = ASTER_AUDIO_FMT_PCM_S16LE;
+        cfg.period_frames = (uint32_t)((rate * 20u) / 1000u);
+        AsterStatus st = mc->audio_in.open_track(mc->audio_in.context, &cfg, mc->emb_in_ring, &mc->emb_in_track);
+        if (st != ASTER_OK) {
+            aster_emb_error_set(err, aster_emb_error_from_status(st), 0, "audioIn open failed");
+            return st;
+        }
+        if (mc->audio_in.start) {
+            st = mc->audio_in.start(mc->audio_in.context, mc->emb_in_track);
+            if (st != ASTER_OK) {
+                if (mc->audio_in.close_track) mc->audio_in.close_track(mc->audio_in.context, mc->emb_in_track);
+                mc->emb_in_track = NULL;
+                aster_emb_error_set(err, aster_emb_error_from_status(st), 0, "audioIn start failed");
+                return st;
+            }
+        }
+        *out_res = aster_emb_val_bool(true);
+        return ASTER_OK;
+    }
+    if (strcmp(method, "read") == 0) {
+        if (!mc->emb_in_ring) {
+            AsterEmbValue empty = aster_emb_val_bytes(NULL, 0u);
+            return aster_emb_value_clone(mc->owner, &empty, out_res);
+        }
+        uint64_t max_bytes = 3200u;
+        (void)aster_emb_obj_get_u64(args, "maxBytes", &max_bytes);
+        if (max_bytes > 8192u) max_bytes = 8192u;
+        uint32_t fb = (uint32_t)((mc->emb_in_channels ? mc->emb_in_channels : 1u) * sizeof(int16_t));
+        uint32_t max_frames = (uint32_t)(max_bytes / fb);
+        uint32_t avail = aster_ring_available(mc->emb_in_ring);
+        if (avail > max_frames) avail = max_frames;
+        size_t bytes = (size_t)avail * (size_t)fb;
+        uint8_t *buf = bytes ? (uint8_t *)aster_allocate(mc->owner, bytes) : NULL;
+        if (bytes && !buf) return ASTER_NOMEM;
+        uint32_t got_frames = avail ? aster_ring_read(mc->emb_in_ring, buf, avail, NULL) : 0u;
+        AsterEmbValue bv = aster_emb_val_bytes(buf, (size_t)got_frames * (size_t)fb);
+        AsterStatus st = aster_emb_value_clone(mc->owner, &bv, out_res);
+        if (buf) aster_free(mc->owner, buf);
+        return st;
+    }
+    if (strcmp(method, "stop") == 0) {
+        if (mc->emb_in_track) {
+            if (mc->audio_in.stop) (void)mc->audio_in.stop(mc->audio_in.context, mc->emb_in_track);
+            if (mc->audio_in.close_track) mc->audio_in.close_track(mc->audio_in.context, mc->emb_in_track);
+            mc->emb_in_track = NULL;
+        }
+        *out_res = aster_emb_val_bool(true);
+        return ASTER_OK;
     }
     aster_emb_error_set(err, ASTER_EMB_ERR_UNSUPPORTED, 0, "unknown media.audioIn method");
     return ASTER_UNSUPPORTED;

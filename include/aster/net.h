@@ -70,6 +70,31 @@ AsterStatus aster_http_set_idle_timeout(Aster *,uint64_t duration_ns);
 AsterNetStats aster_network_stats(const Aster *);
 /* Subset of file_cache_hits confirmed by a network 304. */
 uint64_t aster_network_validated_cache_hits(const Aster *);
+typedef struct {
+    uint8_t  ip[16];     /* IPv4 in ip[0..3] when family==4; IPv6 in ip[0..15] when family==6. */
+    uint8_t  family;     /* 4 = IPv4, 6 = IPv6 */
+    uint8_t  reserved;
+    uint16_t port;       /* Host byte order */
+} AsterUdpAddr;
+
+/* Portable non-blocking UDP socket abstraction (for built-in WebRTC ICE/DTLS/SRTP/SCTP).
+ * No POSIX/lwIP type crosses this boundary. */
+typedef struct {
+    void *context;
+    AsterStatus (*open)(void *ctx, Aster *owner, uint16_t local_port,
+                        void **out_sock, AsterUdpAddr *out_local_addr);
+    AsterStatus (*recvfrom)(void *ctx, void *sock, void *buf, size_t cap,
+                            size_t *out_len, AsterUdpAddr *out_from);
+    AsterStatus (*sendto)(void *ctx, void *sock, const void *buf, size_t len,
+                          const AsterUdpAddr *to);
+    AsterStatus (*resolve)(void *ctx, const char *host, uint16_t port, AsterUdpAddr *out_addr);
+    void (*close)(void *ctx, void *sock);
+    void (*destroy)(void *ctx);
+} AsterUdpTransport;
+
+AsterStatus aster_udp_configure(Aster *owner, const AsterUdpTransport *transport);
+const AsterUdpTransport *aster_udp_get(const Aster *owner);
+
 bool aster_http_compiled(void);
 bool aster_websocket_compiled(void);
 bool aster_tls_compiled(void);

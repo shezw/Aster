@@ -14,6 +14,7 @@ typedef struct {
     const char *const *protocols;size_t protocol_count;
     size_t message_limit,send_limit,queued_messages; /* Zero selects network body limits / 16 messages. */
     uint64_t timeout_ns,close_timeout_ns; /* Zero selects network timeout / 5 seconds. */
+    const AsterHttpHeader *headers;size_t header_count; /* Optional custom handshake headers (e.g. Authorization). */
 } AsterWebSocketConfig;
 typedef struct {
     uint64_t id;AsterWebSocketEventType type;AsterStatus status;AsterTlsError tls_error;

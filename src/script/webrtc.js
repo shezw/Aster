@@ -273,7 +273,7 @@
         get currentRemoteDescription() { return this._signalingState === 'stable' ? this._remoteDesc : null; }
         get pendingRemoteDescription() { return this._signalingState !== 'stable' ? this._remoteDesc : null; }
         get canTrickleIceCandidates() { return this._canTrickleIceCandidates; }
-        get sctp() { return null; }
+        get sctp() { return this._connectionState === 'connected' ? { maxMessageSize: 262144 } : null; }
 
         getConfiguration() { return Object.assign({}, this._config); }
         setConfiguration(cfg) {
@@ -503,6 +503,9 @@
             }
             case 3: { /* ASTER_RTC_EVT_ICE_GATHERING_STATE */
                 this._iceGatheringState = GATHER_STATES[ev.state] || 'new';
+                if (ev.str1 && this._localDesc) {
+                    this._localDesc = new RTCSessionDescription({ type: this._localDesc.type, sdp: ev.str1 });
+                }
                 dispatchSimple(this, 'icegatheringstatechange');
                 break;
             }

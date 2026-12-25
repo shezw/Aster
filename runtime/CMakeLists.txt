@@ -116,7 +116,8 @@ target_compile_options(aster PRIVATE -Wall -Wextra -Wpedantic -Werror)
 
 add_library(aster_posix STATIC
   "${aster_root}/platform/posix/posix.c"
-  "${aster_root}/platform/posix/input_source.c")
+  "${aster_root}/platform/posix/input_source.c"
+  "${aster_root}/platform/posix/udp.c")
 target_include_directories(aster_posix PUBLIC "${aster_root}/platform/posix")
 target_link_libraries(aster_posix PUBLIC aster)
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
@@ -158,6 +159,11 @@ if((NET_ENABLE AND HTTP_ENABLE AND ASTER_HTTP_BROTLI) OR (WOFF2_ENABLE AND NOT A
 endif()
 if(NET_ENABLE)
   include("${CMAKE_CURRENT_SOURCE_DIR}/net.cmake")
+endif()
+if(ASTER_RTC_ENABLE AND NET_ENABLE AND TLS_ENABLE)
+  include("${CMAKE_CURRENT_SOURCE_DIR}/rtc.cmake")
+else()
+  target_compile_definitions(aster PUBLIC ASTER_RTC_BUILTIN_ENABLE=0)
 endif()
 include("${CMAKE_CURRENT_SOURCE_DIR}/media_options.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/emb_options.cmake")

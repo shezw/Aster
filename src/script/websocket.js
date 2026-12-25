@@ -29,11 +29,18 @@
             if(text.includes('#'))throw new Exception('WebSocket URL cannot contain a fragment','SyntaxError');
             try{text=N.resolve(text).replace(/^http:/,'ws:').replace(/^https:/,'wss:');if(!/^wss?:/.test(text))throw new Error();}
             catch{throw new Exception('Invalid WebSocket URL','SyntaxError');}
+            let headers=[];
+            if(protocols!==null&&typeof protocols==='object'&&typeof protocols[Symbol.iterator]!=='function'&&'headers' in protocols){
+                if(protocols.headers&&typeof protocols.headers==='object'){
+                    for(const [k,v] of Object.entries(protocols.headers))headers.push([N.string(k),N.string(v)]);
+                }
+                protocols=protocols.protocols!==undefined?protocols.protocols:[];
+            }
             protocols=protocols!==null&&(typeof protocols==='object'||typeof protocols==='function')?[...protocols].map(N.string):[N.string(protocols)];
             if(protocols.some(p=>!N.token.test(p))||new Set(protocols).size!==protocols.length)throw new Exception('Invalid WebSocket protocols','SyntaxError');
             const s={url:text,origin:/^[^:]+:\/\/[^/]+/.exec(text)[0],protocol:'',binaryType:'blob',handle:null,ready:0,discarded:0};this.#state=s;
             helpers.observeListeners(this,retain);
-            try{s.handle=native.socket(0,text,protocols,event=>receive(this,event));}
+            try{s.handle=native.socket(0,text,protocols,event=>receive(this,event),headers);}
             catch(error){if(error.asterStatus===8)throw new Exception('Network access denied','SecurityError');
                 if(error.asterStatus===3)throw error;
                 setTimeout(()=>{s.ready=3;receive(this,{type:2});receive(this,{type:3,clean:false,code:1006,data:''});},0);}

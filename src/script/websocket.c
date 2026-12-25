@@ -68,16 +68,33 @@ JSValue script_socket_access(JSContext *ctx,JSValueConst self,int argc,JSValueCo
         if(st<0 || count>16){JS_FreeCString(ctx,url);return st<0?JS_EXCEPTION:throw_status(ctx,ASTER_LIMIT);}
         for(uint32_t i=0;i<count;++i){JSValue p=JS_GetPropertyUint32(ctx,argv[2],i);protocols[i]=JS_IsException(p)?NULL:JS_ToCStringLen(ctx,&length,p);JS_FreeValue(ctx,p);
             if(!protocols[i] || memchr(protocols[i],0,length)){status=ASTER_INVALID;break;}}
+        AsterHttpHeader hdrs[32]={0};uint32_t hcount=0;
+        if(status==ASTER_OK && argc>=5 && JS_IsArray(ctx,argv[4])){
+            JSValue hlen=JS_GetPropertyStr(ctx,argv[4],"length");
+            if(JS_ToUint32(ctx,&hcount,hlen)<0)status=ASTER_INVALID;
+            JS_FreeValue(ctx,hlen);
+            if(hcount>32)status=ASTER_LIMIT;
+            for(uint32_t i=0;status==ASTER_OK && i<hcount;++i){
+                JSValue pair=JS_GetPropertyUint32(ctx,argv[4],i);
+                JSValue k=JS_GetPropertyUint32(ctx,pair,0),v=JS_GetPropertyUint32(ctx,pair,1);
+                size_t kl=0,vl=0;
+                hdrs[i].name=JS_ToCStringLen(ctx,&kl,k);hdrs[i].value=JS_ToCStringLen(ctx,&vl,v);
+                JS_FreeValue(ctx,k);JS_FreeValue(ctx,v);JS_FreeValue(ctx,pair);
+                if(!hdrs[i].name || !hdrs[i].value || memchr(hdrs[i].name,0,kl) || memchr(hdrs[i].value,0,vl))status=ASTER_INVALID;
+            }
+        }
         ScriptSocket *h=status==ASTER_OK?aster_allocate(s->owner,sizeof(*h)):NULL;
         JSValue object=h?JS_NewObjectClass(ctx,n->socket_class):JS_EXCEPTION;
         if(status==ASTER_OK && (!h || JS_IsException(object)))status=ASTER_NOMEM;
         if(status==ASTER_OK){
             *h=(ScriptSocket){.network=n,.weak=object,.callback=JS_DupValue(ctx,argv[3]),.hold=JS_UNDEFINED};
-            AsterWebSocketConfig config={.url=url,.protocols=protocols,.protocol_count=count};
+            AsterWebSocketConfig config={.url=url,.protocols=protocols,.protocol_count=count,
+                .headers=hcount?hdrs:NULL,.header_count=hcount};
             status=aster_websocket_connect(s->owner,&config,event,h,&h->id);
             if(status!=ASTER_OK)JS_FreeValue(ctx,h->callback);
         }
         JS_FreeCString(ctx,url);for(uint32_t i=0;i<count;++i)JS_FreeCString(ctx,protocols[i]);
+        for(uint32_t i=0;i<hcount;++i){if(hdrs[i].name)JS_FreeCString(ctx,hdrs[i].name);if(hdrs[i].value)JS_FreeCString(ctx,hdrs[i].value);}
         if(status!=ASTER_OK){aster_free(s->owner,h);JS_FreeValue(ctx,object);return JS_HasException(ctx)?JS_EXCEPTION:throw_status(ctx,status);}
         h->next=n->sockets;n->sockets=h;JS_SetOpaque(object,h);return object;
     }

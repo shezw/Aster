@@ -6,10 +6,15 @@
 #include "rtc_internal.h"
 #include "internal.h"
 #include "aster/media.h"
+#include "aster/net.h"
 #if EMB_ENABLE
 #include "aster/emb.h"
 #endif
 #include <string.h>
+
+#if defined(ASTER_RTC_BUILTIN_ENABLE) && ASTER_RTC_BUILTIN_ENABLE
+AsterStatus aster_rtc_builtin_get_engine(Aster *owner, AsterRtcEngine *out_engine);
+#endif
 
 enum {
     RTC_EVENT_QUEUE_MAX = 256,
@@ -35,6 +40,7 @@ typedef struct {
 typedef struct {
     Aster         *owner;
     bool           has_engine;
+    bool           engine_is_builtin;
     AsterRtcEngine engine;
 
     AsterLock       lock;
@@ -313,6 +319,7 @@ AsterStatus aster_rtc_register_engine(Aster *owner, const AsterRtcEngine *engine
         }
     }
     rc->has_engine = true;
+    rc->engine_is_builtin = false;
 #if EMB_ENABLE
     emb_bind_rtc(rc);
 #endif
@@ -332,13 +339,40 @@ void aster_rtc_unregister_engine(Aster *owner)
     if (rc->engine.shutdown) rc->engine.shutdown(rc->engine.context);
     memset(&rc->engine, 0, sizeof(rc->engine));
     rc->has_engine = false;
+    rc->engine_is_builtin = false;
     maybe_free_idle_rtc(rc);
 }
 
 const AsterRtcEngine *aster_rtc_get_engine(Aster *owner)
 {
-    RtcCore *rc = owner ? (RtcCore *)owner->rtc : NULL;
-    return (rc && rc->has_engine) ? &rc->engine : NULL;
+    if (!owner || owner->closed) return NULL;
+    RtcCore *rc = (RtcCore *)owner->rtc;
+    if (rc && rc->has_engine) return &rc->engine;
+
+#if defined(ASTER_RTC_BUILTIN_ENABLE) && ASTER_RTC_BUILTIN_ENABLE
+    /* Priority 2: auto-instantiate portable built-in C11 WebRTC engine when
+     * no external platform/vendor engine was registered and UDP is available. */
+    if (aster_udp_get(owner) != NULL) {
+        rc = ensure_rtc(owner);
+        if (!rc) return NULL;
+        AsterRtcEngine builtin;
+        if (aster_rtc_builtin_get_engine(owner, &builtin) == ASTER_OK) {
+            rc->engine = builtin;
+            AsterRtcEventSink sink = { .context = rc, .emit = rtc_sink_emit };
+            if (!rc->engine.init || rc->engine.init(rc->engine.context, sink) == ASTER_OK) {
+                rc->has_engine = true;
+                rc->engine_is_builtin = true;
+#if EMB_ENABLE
+                emb_bind_rtc(rc);
+#endif
+                return &rc->engine;
+            }
+            if (rc->engine.shutdown) rc->engine.shutdown(rc->engine.context);
+            memset(&rc->engine, 0, sizeof(rc->engine));
+        }
+    }
+#endif
+    return NULL;
 }
 
 uint64_t aster_rtc_next_id(Aster *owner)

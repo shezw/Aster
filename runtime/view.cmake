@@ -1898,6 +1898,22 @@ if((ASTER_BACKEND_CAIRO OR ASTER_BACKEND_THORVG) AND NOT CMAKE_CROSSCOMPILING AN
     target_compile_options(aster_webrtc_sdk_e2e_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
     add_dependencies(aster_webrtc_sdk_e2e_test aster_text_fixtures)
     add_test(NAME aster_webrtc_sdk_e2e COMMAND aster_webrtc_sdk_e2e_test "${aster_text_fixtures}/app")
+    if(NET_ENABLE AND TLS_ENABLE)
+      add_executable(aster_rtc_builtin_udp_e2e_test "${aster_root}/tests/rtc_builtin_udp_e2e_test.c")
+      target_link_libraries(aster_rtc_builtin_udp_e2e_test PRIVATE aster_view aster_script aster_posix m)
+      target_compile_options(aster_rtc_builtin_udp_e2e_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+      add_dependencies(aster_rtc_builtin_udp_e2e_test aster_text_fixtures)
+      add_test(NAME aster_rtc_builtin_udp_e2e COMMAND aster_rtc_builtin_udp_e2e_test "${aster_text_fixtures}/app")
+      if(HTTP_ENABLE AND WEBSOCKET_ENABLE)
+        add_executable(aster_realtime_protocols_e2e_test "${aster_root}/tests/realtime_protocols_e2e_test.c")
+        target_link_libraries(aster_realtime_protocols_e2e_test PRIVATE aster_view aster_script aster_posix_net m)
+        target_compile_options(aster_realtime_protocols_e2e_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
+        add_dependencies(aster_realtime_protocols_e2e_test aster_text_fixtures)
+        add_test(NAME aster_realtime_protocols_e2e COMMAND "${Python3_EXECUTABLE}"
+          "${aster_root}/tests/realtime_protocols_e2e.py"
+          "$<TARGET_FILE:aster_realtime_protocols_e2e_test>" "${aster_text_fixtures}/app")
+      endif()
+    endif()
   endif()
 endif()
 
