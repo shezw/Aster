@@ -8,10 +8,11 @@
  *     RTCSessionDescription, RTCIceCandidate, RTCDataChannel, RTCRtpSender,
  *     RTCRtpReceiver, RTCRtpTransceiver, RTCStatsReport) and binds tracks to
  *     MediaStream / <video> / <audio>.
- *   - Aster Core contains ZERO ICE/STUN/TURN/DTLS/SRTP/SCTP/codec stacks.
- *   - Host / Platform / Satellite registers an AsterRtcEngine provider (e.g.
+ *   - Compiled only when ASTER_RTC_ENABLE=1. When NET_ENABLE=ON && TLS_ENABLE=ON,
+ *     Aster can also compile its optional portable built-in C11 WebRTC engine
+ *     (ASTER_RTC_BUILTIN_ENABLE=1: ICE/STUN/DTLS-SRTP/SCTP/Opus) over AsterUdpTransport;
+ *     otherwise hosts register an external AsterRtcEngine provider (e.g.
  *     libdatachannel, libwebrtc, GStreamer webrtcbin, esp-webrtc, or vendor SDK).
- *   - Compiled only when ASTER_RTC_ENABLE=1.
  */
 #ifndef ASTER_RTC_H
 #define ASTER_RTC_H
