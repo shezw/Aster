@@ -257,9 +257,11 @@ size_t rtc_audio_poll_encode(RtcAudioBridge *ab, uint8_t *out_payload, size_t ca
         memset(resampled + got_res, 0, (enc_frames - got_res) * sizeof(int16_t));
     }
 #if defined(MCU_OPTIMIZE) && MCU_OPTIMIZE
-    /* Half-duplex echo gate on MCU without hardware AEC: send digital silence while
-     * remote AI voice is actively playing so speaker echo never self-triggers server VAD. */
-    if (ab->audio_in && ab->last_rx_ns != 0u &&
+    /* Half-duplex echo gate ONLY on MCUs without local AEC; when the AudioIn
+     * provider advertises ASTER_AUDIO_IN_CAP_AEC, keep mic continuously open for
+     * true full-duplex voice barge-in! */
+    if (ab->audio_in && (ab->audio_in->caps & ASTER_AUDIO_IN_CAP_AEC) == 0u &&
+        ab->last_rx_ns != 0u &&
         aster_now_ns(ab->owner) - ab->last_rx_ns < UINT64_C(500000000)) {
         memset(resampled, 0, enc_frames * sizeof(int16_t));
     }

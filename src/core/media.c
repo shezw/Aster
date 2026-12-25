@@ -2237,6 +2237,9 @@ static AsterStatus emb_audio_out_call(void *ctx, AsterEmbHandle *handle, const c
             /* Instant barge-in flush: stop & restart stream track to drop queued audio */
             if (mc->audio_out.stop) (void)mc->audio_out.stop(mc->audio_out.context, mc->emb_out_track);
             if (mc->audio_out.start) (void)mc->audio_out.start(mc->audio_out.context, mc->emb_out_track);
+        } else if (mc->audio_out.stop) {
+            /* Flush active provider playback buffer (e.g. WebRTC barge-in) without closing track */
+            (void)mc->audio_out.stop(mc->audio_out.context, NULL);
         }
         *out_res = aster_emb_val_bool(true);
         return ASTER_OK;
