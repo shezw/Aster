@@ -466,7 +466,7 @@ void rtc_sctp_input(RtcSctp *s, const uint8_t *pkt, size_t len)
 
         switch (ctype) {
         case SCTP_CHUNK_INIT:
-            if (body_len >= 16u) {
+            if (s->state != RTC_SCTP_ESTABLISHED && body_len >= 16u) {
                 s->remote_vtag = rtc_be32_read(body + 0);
                 s->peer_cum_tsn = rtc_be32_read(body + 12) - 1u;
                 s->has_peer_tsn = true;
@@ -475,7 +475,8 @@ void rtc_sctp_input(RtcSctp *s, const uint8_t *pkt, size_t len)
             break;
 
         case SCTP_CHUNK_INIT_ACK:
-            if (body_len >= 16u) {
+            /* RFC 4960 §5.2.3: discard INIT-ACK unless in COOKIE-WAIT (prevents simultaneous-INIT vtag clobber) */
+            if (s->state == RTC_SCTP_COOKIE_WAIT && body_len >= 16u) {
                 s->remote_vtag = rtc_be32_read(body + 0);
                 s->peer_cum_tsn = rtc_be32_read(body + 12) - 1u;
                 s->has_peer_tsn = true;

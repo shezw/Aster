@@ -808,6 +808,10 @@ static void builtin_peer_close(void *ctx, AsterRtcPeer *peer)
         udp->close(udp->context, p->udp_sock);
         p->udp_sock = NULL;
     }
+    /* Release active peer slot immediately on close() so repeated calls never hit RTC_MAX_PEERS before JS GC */
+    for (size_t i = 0; i < RTC_MAX_PEERS; ++i) {
+        if (eng->peers[i] == p) { eng->peers[i] = NULL; break; }
+    }
 }
 
 static void builtin_peer_destroy(void *ctx, AsterRtcPeer *peer)
