@@ -2304,7 +2304,7 @@ static AsterStatus emb_audio_in_call(void *ctx, AsterEmbHandle *handle, const ch
         AsterRingConfig rcfg;
         aster_ring_config_init(&rcfg);
         rcfg.frame_bytes = (uint32_t)(ch * sizeof(int16_t));
-        rcfg.capacity_frames = 8192u;
+        rcfg.capacity_frames = 4096u;
         rcfg.overflow_policy = ASTER_RING_OVERWRITE;
         rcfg.sample_format = ASTER_RING_FMT_I16_LE;
         AsterStatus rst = aster_ring_create(mc->owner, &rcfg, &mc->emb_in_ring);
@@ -2353,6 +2353,105 @@ static AsterStatus emb_audio_in_call(void *ctx, AsterEmbHandle *handle, const ch
         AsterEmbValue bv = aster_emb_val_bytes(buf, (size_t)got_frames * (size_t)fb);
         AsterStatus st = aster_emb_value_clone(mc->owner, &bv, out_res);
         if (buf) aster_free(mc->owner, buf);
+        return st;
+    }
+    if (strcmp(method, "readB64") == 0) {
+        static const char B64_ENC[65] =
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+        uint64_t max_bytes = 4800u;
+        uint64_t target_rate = 16000u;
+        (void)aster_emb_obj_get_u64(args, "maxBytes", &max_bytes);
+        (void)aster_emb_obj_get_u64(args, "targetRate", &target_rate);
+        if (max_bytes > 8192u) max_bytes = 8192u;
+
+        uint32_t fb = (uint32_t)((mc->emb_in_channels ? mc->emb_in_channels : 1u) * sizeof(int16_t));
+        uint32_t max_frames = (uint32_t)(max_bytes / fb);
+        uint32_t avail = mc->emb_in_ring ? aster_ring_available(mc->emb_in_ring) : 0u;
+        if (avail > max_frames) avail = max_frames;
+        if (avail == 0u) {
+            AsterEmbField ef[] = {
+                { "b64",   aster_emb_val_str("") },
+                { "bytes", aster_emb_val_u64(0u) },
+                { "peak",  aster_emb_val_f64(0.0) }
+            };
+            AsterEmbValue eo = { .type = ASTER_EMB_VAL_OBJECT,
+                                 .as.obj = { .fields = ef, .count = 3u } };
+            return aster_emb_value_clone(mc->owner, &eo, out_res);
+        }
+
+        size_t raw_bytes = (size_t)avail * (size_t)fb;
+        int16_t *raw = (int16_t *)aster_allocate(mc->owner, raw_bytes);
+        if (!raw) return ASTER_NOMEM;
+        uint32_t got_frames = aster_ring_read(mc->emb_in_ring, raw, avail, NULL);
+
+        int32_t max_abs = 0;
+        for (uint32_t i = 0; i < got_frames; i += 4u) {
+            int32_t v = raw[i];
+            if (v < 0) v = -v;
+            if (v > max_abs) max_abs = v;
+        }
+
+        const uint8_t *enc_src = (const uint8_t *)raw;
+        size_t enc_bytes = (size_t)got_frames * (size_t)fb;
+        int16_t *up = NULL;
+        if (target_rate == 24000u && mc->emb_in_channels == 1u && got_frames >= 2u) {
+            /* Fast native C 16kHz -> 24kHz (2:3) linear upsampler for OpenAI Realtime WS */
+            uint32_t pairs = got_frames / 2u;
+            uint32_t up_frames = pairs * 3u;
+            up = (int16_t *)aster_allocate(mc->owner, (size_t)up_frames * sizeof(int16_t));
+            if (!up) { aster_free(mc->owner, raw); return ASTER_NOMEM; }
+            uint32_t oi = 0u;
+            for (uint32_t i = 0; i + 1u < got_frames; i += 2u) {
+                int32_t s0 = raw[i];
+                int32_t s1 = raw[i + 1u];
+                int32_t s2 = (i + 2u < got_frames) ? raw[i + 2u] : s1;
+                up[oi++] = (int16_t)s0;
+                up[oi++] = (int16_t)((s0 + s1 * 2) / 3);
+                up[oi++] = (int16_t)((s1 * 2 + s2) / 3);
+            }
+            enc_src = (const uint8_t *)up;
+            enc_bytes = (size_t)oi * sizeof(int16_t);
+        }
+
+        size_t b64_len = ((enc_bytes + 2u) / 3u) * 4u;
+        char *b64 = (char *)aster_allocate(mc->owner, b64_len + 1u);
+        if (!b64) {
+            if (up) aster_free(mc->owner, up);
+            aster_free(mc->owner, raw);
+            return ASTER_NOMEM;
+        }
+        size_t si = 0u, di = 0u;
+        while (si + 3u <= enc_bytes) {
+            uint32_t v = ((uint32_t)enc_src[si] << 16) |
+                         ((uint32_t)enc_src[si + 1u] << 8) |
+                         (uint32_t)enc_src[si + 2u];
+            b64[di++] = B64_ENC[(v >> 18) & 63u];
+            b64[di++] = B64_ENC[(v >> 12) & 63u];
+            b64[di++] = B64_ENC[(v >> 6) & 63u];
+            b64[di++] = B64_ENC[v & 63u];
+            si += 3u;
+        }
+        if (si < enc_bytes) {
+            uint32_t v = (uint32_t)enc_src[si] << 16;
+            if (si + 1u < enc_bytes) v |= (uint32_t)enc_src[si + 1u] << 8;
+            b64[di++] = B64_ENC[(v >> 18) & 63u];
+            b64[di++] = B64_ENC[(v >> 12) & 63u];
+            b64[di++] = (si + 1u < enc_bytes) ? B64_ENC[(v >> 6) & 63u] : '=';
+            b64[di++] = '=';
+        }
+        b64[di] = '\0';
+
+        AsterEmbField fields[] = {
+            { "b64",   aster_emb_val_str(b64) },
+            { "bytes", aster_emb_val_u64((uint64_t)enc_bytes) },
+            { "peak",  aster_emb_val_f64((double)max_abs / 32768.0) }
+        };
+        AsterEmbValue obj = { .type = ASTER_EMB_VAL_OBJECT,
+                              .as.obj = { .fields = fields, .count = 3u } };
+        AsterStatus st = aster_emb_value_clone(mc->owner, &obj, out_res);
+        aster_free(mc->owner, b64);
+        if (up) aster_free(mc->owner, up);
+        aster_free(mc->owner, raw);
         return st;
     }
     if (strcmp(method, "stop") == 0) {
