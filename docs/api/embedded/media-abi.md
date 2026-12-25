@@ -42,6 +42,11 @@ Compiled in `MID` and `FULL` tiers (`USE_AUDIO_SOLUTION=MID|FULL`) for MCU (~2.5
 - **Polyphonic SFX + Streaming Channels**: Mixes up to `ASTER_AUDIO_MIXER_MAX_VOICES` (16) clips (`PCM S16LE` and 4-bit `IMA-ADPCM` for 4:1 Flash savings, Q15 gain, optional linear resampling) plus up to `ASTER_AUDIO_MIXER_MAX_STREAMS` (4) streaming PCM channels fed via lock-free `AsterRing` (e.g., BGM / TTS).
 - **Thread-Safe Control API**: `aster_audio_mixer_create/destroy`, `set_master_gain`, `play_clip` / `stop_voice` / `set_voice_gain` / `stop_all_voices`, `attach_stream` / `detach_stream` / `set_stream_gain` / `set_stream_paused`.
 
+## 5. External Live Stream Registry & Realtime Audio HAL
+
+- **External Live Streams (`AsterMediaLiveStreamDesc`)**: Native producers (vendor RTC C SDKs, RTMP/RTSP/WHEP receivers, local camera push previews, or WebRTC engines) can publish named streams with `aster_media_live_stream_register()` / `unregister()`, push frames via `aster_media_live_stream_push_video_argb()` or `aster_media_live_stream_notify_frame()` (for hole-punch underlay), push PCM via `aster_media_live_stream_push_audio_pcm()`, and bind them to `<video>`/`<audio>` via `MediaStream` or `aster-stream://<stream_id>`. Available even when `ASTER_RTC_ENABLE=OFF`.
+- **Full-Duplex AEC & Realtime Base64 PCM Helpers**: `AsterMediaAudioIn` providers with hardware or DSP acoustic echo cancellation can advertise `ASTER_AUDIO_IN_CAP_AEC` so full-duplex capture remains active during playback. Hosts and JS realtime voice apps can use global `audioOut.flush()` as well as native C `media.audioOut.writeB64()` and `media.audioIn.readB64()` (including 16 kHz → 24 kHz upsampling and peak metering) to avoid per-chunk JS conversion overhead.
+
 ## Related Documentation
 
 - [CMake Build Profiles (`USE_AUDIO_SOLUTION` / `USE_VIDEO_SOLUTION`)](cmake-profiles.md)

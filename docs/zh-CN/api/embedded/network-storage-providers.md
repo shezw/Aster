@@ -40,7 +40,9 @@ aster_tls_configure(aster, &tls);
 
 - **HTTP 磁盘缓存**：在 `aster_create()` 前设置 `AsterConfig.network_cache_directory`，通过 `aster_network_stats()` 与 `aster_network_validated_cache_hits()` 查看命中情况。
 - **POSIX 参考传输层（`platform/posix/net.h`）**：支持带故障切换的内建 DNS Profile（`AsterPosixDnsProfile`：`ASTER_POSIX_DNS_DEFAULT`/`SYSTEM`/`GLOBAL`/`APAC`，编译默认值 `-DASTER_DNS_PROFILE=SYSTEM|GLOBAL|APAC`）、HTTP CONNECT 代理（`connect_proxy` 与 `proxy_bypass_loopback`），并在交互式桌面宿主模式下自动加载系统 CA 根证书并继承 `HTTPS_PROXY`/`HTTP_PROXY`（默认绕过回环）。
-- **编译期检测**：`aster_network_compiled()`、`aster_http_compiled()`、`aster_websocket_compiled()`、`aster_tls_compiled()`。
+- **编译期检测**：`aster_network_compiled()`、`aster_http_compiled()`、`aster_websocket_compiled()`、`aster_tls_compiled()`、`aster_rtc_compiled()`。
+- **非阻塞 UDP 与 WebSocket 自定义握手头（`net.h`、`websocket.h`）**：通过 `aster_udp_configure()` 注册 `AsterUdpTransport`（POSIX 参考实现位于 `platform/posix/udp.c`）支撑内置 WebRTC 的 ICE/DTLS/SRTP/SCTP 传输。`AsterWebSocketConfig` 支持可选自定义握手请求头（`headers`、`header_count`，例如 `Authorization`），且接收泵每 tick 最多排空 16 块缓冲帧以适配低延迟实时语音。
+- **模块化 WebRTC Provider（`rtc.h`）**：开启 `ASTER_RTC_ENABLE=ON` 时，宿主既可使用随 `NET_ENABLE=ON && TLS_ENABLE=ON` 自动编入的内置可移植 C11 WebRTC 引擎（配合 `ASTER_RTC_OPUS_ENABLE=ON` 的 `libopus 1.5.2`），也可通过 `aster_rtc_register_engine()` 注册外部 `AsterRtcEngine`。
 
 ## 2. 持久化 Web Storage（`storage.h`）
 

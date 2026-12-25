@@ -22,6 +22,7 @@
 | **M8 · 动态帧率分级（DFPS）与统一帧节拍器** | 9 档离散帧率（`0, 1, 5, 10, 30, 60, 90, 120, MAX`，默认 `60`，编译上限 `ASTER_MAX_FPS` 默认 `120`），统一锁定 CSS 动效、平滑滚动、UI 动效、`ResizeObserver` 与 JS `rAF`；`ASTER_FIXED_JS_FRAMES` 固定锁、`AsterFpsObserver`、`AsterFrameMetrics`、`globalThis.aster.fps`、环境变量（`ASTER_FPS`）与 CLI（`--fps` / `--fixed-js-fps` / `--deny-script-fps`） | 双后端 `aster_dfps_{cairo,thorvg}` 覆盖档位钳位、变更回调、rAF 跟随/锁定、`0 FPS` 停帧保活（输入与定时器持续响应）、视图动效门控、遥测指标与环境变量解析全通过 |
 | **M9 · 厂商无关 `ASTER_GPU` 硬件后端（Wave 1+2）与离树表面即时回收** | 纯 C11 `include/aster/gpu.h` RHI（`ASTER_GPU_METAL`/`GLES`/`GL`/`VULKAN`/`CUSTOM`）、6 类统一着色器（`SOLID_SDF`/`PATH`/`TEXTURE` + `2048×1024` R8 字形图集/`BLUR`/`BLEND`/`YUV_VIDEO`）、7 模块 Vulkan 1.1+ SPIR-V 1.0 生成器、解析式圆角阴影、复杂嵌套裁剪、2.5D 透视、零 Pixman Canvas 2D 合成与零回读 `CAMetalLayer`/表面直呈；离树 DOM/合成层表面即时驱逐与 QuickJS `orphan_pressure`/私有字段事件回收 | `aster_gpu_backend` 覆盖 Mock RHI 契约、实机 GPU 测试 A–M（SDF、纹理、双通道毛玻璃模糊与 `DEST_OUT` 打洞、CSS `mix-blend-mode`、2.5D 透视、复杂裁剪、解析阴影、CSS 滤镜、12 帧环形缓冲压测、R8 字形图集、YUV420P/NV12 视频、Canvas 2D 合成）与 Vulkan 7 模块 SPIR-V 结构校验（已在 Metal、OpenGL 3.3 Core 与 ARMHF 实测通过） |
 | **M10（v0.2.0）· 预算分层、协作式回合调度、表单与桌面/GPU 稳定性** | `aster.h` ABI v0.2.0（`AsterConfig` 经典滚动条字段、`ASTER_STANDARD_MEMORY_LIMIT`、`AsterBudgetTier`/`aster_budget_tier`、`AsterBuildInfo`/`aster_build_info`、可选 `aster_pump_turn` + `AsterTurnBudget`/`AsterTurnReport`）；`ASTER_DESKTOP_ENABLE` 与 `MCU_OPTIMIZE` 互斥及反向裁剪（`ASTER_PBT_JIT_ENABLE`、`ASTER_HTTP_BROTLI`、默认 `OFF` 的 `ASTER_DESKTOP_JSC_EVAL`）；ES2025 JSON 模块、`blob:` URL、`crypto.randomUUID()` 与受限 `crypto.subtle.digest()`、`requestIdleCallback`、`contenteditable`、`appearance: none` 复选/单选框、数字/滑块/焦点/光标完善、CSS Color 4 数学与 `filter` 动画、根视口/容器 `ScrollWindowLayer`、局部微重绘、SVG 裁剪 DAG 回收、Metal 生命周期与遮罩背景模糊加固、Meditation Inspector `Runtime.quit` 响应修复 | 覆盖 `aster_pump_turn`、`aster_budget_profile`、`aster_profile_pruning_audit`、滚动条、表单控件、SVG 裁剪回收与 GPU/Meditation 稳定性的定向单测、回归与裁剪审计；更广泛的公网站点兼容仍在持续推进 |
+| **M11（v0.3.0）· WebRTC 1.0、内置可移植引擎、外部实时流与实时音频 HAL** | 可裁剪 WebRTC 1.0 JS 控制平面与 `include/aster/rtc.h`（`AsterRtcEngine`、`ASTER_RTC_ENABLE`）；内置可移植 C11 WebRTC 协议栈（`src/rtc/*`：ICE、STUN、Mbed TLS 4.1.2 DTLS 1.2 + Extended Master Secret、PSA 密钥缓存 DTLS-SRTP、支持 RFC 4960 §5.2.3 同时 INIT 的 SCTP/DCEP、`libopus 1.5.2` 定点/浮点 FEC+PLC 音频、128 ms 低延迟采集环）；`AsterMediaLiveStreamDesc`（`aster-stream://`）外部实时流桥接；`AsterUdpTransport`（`net.h`、`platform/posix/udp.c`）；`AsterWebSocketConfig.headers` + 16 块/tick 排空；`ASTER_AUDIO_IN_CAP_AEC` 全双工、全局 `audioOut.flush()`、原生 C `media.audio{In,Out}.{read,write}B64`；`tools/namespace_tls.py` ESP-IDF Mbed TLS 4.1.2 符号隔离 | 宿主 CTest（`aster_rtc_*`、`aster_realtime_protocols_e2e`、`aster_media_e2e`、`aster_websocket_*`、`aster_profile_pruning_audit`）与 ESP32-S3 实板全双工本地 AEC + 云端 WebRTC / WebSocket 实时语音端到端实测通过 |
 
 ---
 
@@ -109,11 +110,19 @@
 - **验证范围**：
   - 已在 v0.2.0 代码树内通过定向单元测试、布局/表单、SVG、GPU、预算画像与 Profile 裁剪审计套件；公网全站兼容仍属持续演进，不宣称全站点或全量测试已无缺口。
 
+#### M11（v0.3.0）· WebRTC 1.0、内置可移植引擎、外部实时流与实时音频 HAL
+- **实现规格**：
+  - **可裁剪 WebRTC 1.0 控制平面与内置 C11 引擎（`include/aster/rtc.h`、`runtime/rtc.cmake`、`src/rtc/*`）**：由 `ASTER_RTC_ENABLE` 控制编译（`CUSTOM`/`MCU_MINIMAL`/`EMBEDDED_LITE` 默认 `OFF`，`EMBEDDED_UI`/`DESKTOP_FULL` 默认 `ON`），在 `AsterRtcEngine` 之上暴露 `RTCPeerConnection`、`RTCDataChannel`、`RTCRtpSender`、`RTCRtpReceiver`、`RTCRtpTransceiver`、`RTCSessionDescription`、`RTCIceCandidate` 与 `RTCStatsReport`。同时满足 `NET_ENABLE=ON && TLS_ENABLE=ON` 时自动编译内置可移植 C11 WebRTC 引擎（`ASTER_RTC_BUILTIN_ENABLE=1`）：ICE + STUN、Mbed TLS 4.1.2 DTLS 1.2（含 Extended Master Secret）、带 PSA 密钥缓存的 DTLS-SRTP、RFC 4960/8832 SCTP/DCEP 数据通道（含 §5.2.3 同时 INIT 处理与 `close()` 释放 peer 槽位）、随 `ASTER_RTC_OPUS_ENABLE=ON` 拉取的 BSD-3-Clause `libopus 1.5.2`（支持带内 FEC/PLC，在 `MCU_OPTIMIZE`/`ESP_PLATFORM`/交叉编译下自动切换定点模式）以及 128 ms 低延迟采集环。
+  - **外部实时流注册表与低延迟音频 HAL（`include/aster/media.h`）**：新增 `AsterMediaLiveStreamDesc`（`aster-stream://<stream_id>`），支持原生 C SDK、本地摄像头预览或外部流接收器在不开启 WebRTC 时也能直接驱动 `<video>`/`<audio>`；新增 `ASTER_AUDIO_IN_CAP_AEC` 全双工能力标志、全局 `audioOut.flush()`，以及原生 C `media.audioOut.writeB64()` / `media.audioIn.readB64()`（内置 16 kHz → 24 kHz 上采样、Base64 查找表与峰值电平表）。
+  - **非阻塞 UDP、实时 WebSocket 与 ESP-IDF TLS 符号隔离（`include/aster/net.h`、`include/aster/websocket.h`、`tools/namespace_tls.py`）**：新增 `AsterUdpTransport`（`aster_udp_configure()` / `aster_udp_get()`）及 POSIX UDP 参考实现（`platform/posix/udp.c`）、WebSocket 自定义握手请求头（`AsterWebSocketConfig.headers`）、每 tick 最多排空 16 块缓冲帧，以及 `ESP_PLATFORM` 下自动添加 `aster_tls4_` 符号前缀以隔离 Aster 私有 Mbed TLS 4.1.2 与 ESP-IDF 内置 Mbed TLS 3.x。
+- **验证范围**：
+  - 已通过宿主 CTest（核心、WebRTC 控制平面、内置 UDP/DTLS/SRTP/SCTP/Opus 环回、实时协议端到端、媒体、WebSocket 与 Profile 裁剪审计）以及 ESP32-S3 实板端到端验证（全双工本地 AEC + 云端 WebRTC 与 WebSocket 实时语音协议）。
+
 ---
 
 ## 后续演进路线
 
-### Short-term（`v0.3.0` · 质量收口与双嵌入场景闭环）
+### Short-term（`v0.3.x` · 质量收口与双嵌入场景闭环）
 
 - **内核质量清债与双后端稳态**：逐项清零 v0.2.0 测试矩阵已知失败（文档生命周期、字体、Canvas pattern、受限内存压测、布局兼容）；为 `ENABLE_IFRAME` 与桌面 QuickJS 懒编译补齐 ASan/UBSan 及 OOM 长稳压测；继续保留 **Cairo + ThorVG** 双 CPU 后端并持续跟踪 ThorVG 峰值内存。
 - **主机应用内嵌与轻量无头浏览器闭环**：完成 4 套桌面配置真实实测并接入离线发布门禁（`tests/modern_web/round3_release_gate.py`），持续收口重型 SPA 协作式回合调度；将 `Meditation` + `accessibility.h` 语义树快照 + `Remote Inspector`（`Inspector.aiSnapshot`）沉淀为面向桌面内嵌、AI Agent 与轻量无头渲染的标准宿主范式（含多实例隔离与 OOM/超时自恢复）。

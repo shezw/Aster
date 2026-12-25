@@ -4,9 +4,9 @@
 
 [English](README.md) | 简体中文
 
-**[v0.2.0 升级说明](docs/zh-CN/releases/0.2.0.md)**
+**[v0.3.0 发布与升级说明](docs/zh-CN/releases/0.3.0.md)**
 
-`AsterConfig` 的 C 结构体布局有变化。请一起重新编译运行时、传入该结构体的宿主和插件。先调用 `aster_config_init()`，再覆盖配置项。原有的 `aster_pump()` 调用方式和默认浮动滚动条均可沿用。
+新增可裁剪 WebRTC 1.0 控制平面（`include/aster/rtc.h`）、可选内置可移植 C11 WebRTC 引擎（ICE/STUN/DTLS-SRTP/SCTP/Opus）、外部实时流桥接（`AsterMediaLiveStream`）、非阻塞 UDP 传输、WebSocket 自定义握手头以及原生 C 实时音频 HAL 加速接口。使用 `AsterWebSocketConfig` 前请先清零并与运行时一同重编。历史版本：[v0.2.0](docs/zh-CN/releases/0.2.0.md)。
 
 ---
 
@@ -19,7 +19,7 @@ Aster 不是把桌面浏览器做减法，而是从零面向嵌入式 HMI、工�
 | 维度 | Aster 提供的能力 |
 | --- | --- |
 | **二进制加速体系** | `.astp` 流式免解压应用包、`.astbc` 预编译 QuickJS ROM 字节码（JS 冷加载提速 **7.6×**）、**Kernel SLOT ABI v1**（`.astb`）静态 DOM 蓝图与批量提交指令、**`.astf`** 静态位图字体，以及 **PBT**（`CSSB` / `JSB` / `PBTB` + 多架构 `NATV` 生成器），实现零解析冷启动与原生级交互刷新。 |
-| **嵌入式优先内核** | 纯 C11 核心、零 POSIX/SDL/RTOS 硬依赖（`AsterPlatform` + `AsterSyncOps`）、单所属线程调度与可选协作式回合预算（`aster_pump_turn()`）、**动态帧率 DFPS** 统一节拍（`0..120/MAX`）、分级实例内存预算（`<= 8 MiB` 受限 / `<= 16 MiB` 标准 / `> 16 MiB` 桌面）与 `aster_budget_tier()` / `aster_build_info()`、预置 `ASTER_PROFILE`（`ASTER_DESKTOP_ENABLE` 与 `MCU_OPTIMIZE` 反向裁剪）与 `find_package(Aster)`、**`aster.emb` + 零 RMW `AsterRing`**、**模块化 7 模块媒体 ABI v1** + 零分配 `AsterAudioMixer`、空间/旋钮焦点与宿主 IME、无屏 **Meditation**，以及可裁剪 **Remote Inspector 与双窗口自托管本地 DevTools**。 |
+| **嵌入式优先内核** | 纯 C11 核心、零 POSIX/SDL/RTOS 硬依赖（`AsterPlatform` + `AsterSyncOps`）、单所属线程调度与可选协作式回合预算（`aster_pump_turn()`）、**动态帧率 DFPS** 统一节拍（`0..120/MAX`）、分级实例内存预算（`<= 8 MiB` 受限 / `<= 16 MiB` 标准 / `> 16 MiB` 桌面）与 `aster_budget_tier()` / `aster_build_info()`、预置 `ASTER_PROFILE`（`ASTER_DESKTOP_ENABLE` 与 `MCU_OPTIMIZE` 反向裁剪）与 `find_package(Aster)`、**`aster.emb` + 零 RMW `AsterRing`**、**模块化 7 模块媒体 ABI v1 + 外部实时流 + 零分配 `AsterAudioMixer`**、**可裁剪 WebRTC 1.0 与内置可移植 C11 引擎（ICE/STUN/DTLS-SRTP/SCTP/Opus）**、空间/旋钮焦点与宿主 IME、无屏 **Meditation**，以及可裁剪 **Remote Inspector 与双窗口自托管本地 DevTools**。 |
 | **确定性渲染管线** | 内核级 Layer Compositor（`SolidColorLayer` / `ContentLayer` / `DirectTextureLayer` / 根视口与容器 `ScrollWindowLayer`）、局部微重绘、**`--aster-*` 策略强制对齐体系**、可选经典滚动条、**Porcelain 釉白 / Tenmoku 天目 Native UI**（取色器/日历/iOS 3D 滚轮时间选择器、自适应抽屉、`<audio>`/`<video>` 控件、`appearance: none` 自绘控件）、**Cairo/Pixman** 与 **ThorVG** CPU 后端、厂商无关 **GPU 后端（`ASTER_GPU` — Metal / OpenGL ES 3.0 / OpenGL 3.3 / Vulkan 1.1+）**，以及 **2D 硬件加速 C ABI**（`acc2d.h`）。 |
 | **现代 Web 覆盖** | 自研 HTML5/CSS/布局引擎 + QuickJS：ES2025 JSON 模块、`blob:` URL、`crypto.randomUUID()` 与受限 `crypto.subtle.digest()`、`requestIdleCallback`、CSS Grid、Flexbox、Table（`table-layout: fixed`）、`position: sticky`、`@layer`、`@container`、滤镜与 `filter` 动画、阴影、WAAPI（`commitStyles`）、Shadow DOM、Custom Elements、`contenteditable`、各类 Observer、Canvas 2D、内联/外部 SVG、Fetch/Streams/WebSocket/TLS/Brotli、Storage/IndexedDB、ICU BiDi + HarfBuzz + `Intl`、PNG/JPEG/WebP。 |
 

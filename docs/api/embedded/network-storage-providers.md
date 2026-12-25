@@ -40,7 +40,9 @@ aster_tls_configure(aster, &tls);
 
 - **HTTP disk caching**: Set `AsterConfig.network_cache_directory` before `aster_create()`. Inspect hit rates via `aster_network_stats()` and `aster_network_validated_cache_hits()`.
 - **POSIX Reference Transport (`platform/posix/net.h`)**: Supports built-in wire DNS profiles with failover via `AsterPosixDnsProfile` (`ASTER_POSIX_DNS_DEFAULT`, `SYSTEM`, `GLOBAL`, `APAC`; compile default `-DASTER_DNS_PROFILE=SYSTEM|GLOBAL|APAC`), HTTP CONNECT proxy (`connect_proxy` + `proxy_bypass_loopback`), and automatic system CA bundle + `HTTPS_PROXY`/`HTTP_PROXY` loading in interactive desktop host mode.
-- **Feature checks**: `aster_network_compiled()`, `aster_http_compiled()`, `aster_websocket_compiled()`, `aster_tls_compiled()`.
+- **Feature checks**: `aster_network_compiled()`, `aster_http_compiled()`, `aster_websocket_compiled()`, `aster_tls_compiled()`, `aster_rtc_compiled()`.
+- **Nonblocking UDP & Custom WebSocket Headers (`net.h`, `websocket.h`)**: Register an `AsterUdpTransport` via `aster_udp_configure()` (reference POSIX implementation in `platform/posix/udp.c`) for built-in WebRTC ICE/DTLS/SRTP/SCTP traffic. `AsterWebSocketConfig` supports optional custom handshake headers (`headers`, `header_count`, e.g. `Authorization`), and the WebSocket pump drains up to 16 buffered chunks per tick for low-latency realtime audio.
+- **Modular WebRTC Provider (`rtc.h`)**: When `ASTER_RTC_ENABLE=ON`, hosts can either rely on the optional built-in portable C11 WebRTC engine (compiled automatically when `NET_ENABLE=ON && TLS_ENABLE=ON`, with `libopus 1.5.2` when `ASTER_RTC_OPUS_ENABLE=ON`) or register an external `AsterRtcEngine` via `aster_rtc_register_engine()`.
 
 ## 2. Durable Web Storage (`storage.h`)
 

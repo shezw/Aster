@@ -42,6 +42,11 @@ Aster 内核负责 Web 控制平面（`<audio>`、`<video>`、原生播放控件
 - **复音音效 + 流式通道**：同时混合最多 `ASTER_AUDIO_MIXER_MAX_VOICES`（16）路复音音效（支持 `PCM S16LE` 与 4:1 省 Flash 的 4-bit `IMA-ADPCM`、Q15 增益与可选线性重采样）及最多 `ASTER_AUDIO_MIXER_MAX_STREAMS`（4）路经无锁 `AsterRing` 喂入的流式 PCM 通道（如 BGM / TTS）。
 - **线程安全控制接口**：`aster_audio_mixer_create/destroy`、`set_master_gain`、`play_clip`/`stop_voice`/`set_voice_gain`/`stop_all_voices`、`attach_stream`/`detach_stream`/`set_stream_gain`/`set_stream_paused`。
 
+## 5. 外部实时流注册表与低延迟音频 HAL
+
+- **外部实时流（`AsterMediaLiveStreamDesc`）**：原生生产者（芯片/云厂商嵌入式 RTC C SDK、RTMP/RTSP/WHEP 拉流端、本地摄像头推流预览或 WebRTC 引擎）可通过 `aster_media_live_stream_register()` / `unregister()` 发布命名流，通过 `aster_media_live_stream_push_video_argb()`、`aster_media_live_stream_notify_frame()`（打洞底层）与 `aster_media_live_stream_push_audio_pcm()` 推送音视频，并在页面侧通过 `MediaStream` 或 `aster-stream://<stream_id>` 绑定到 `<video>` / `<audio>`。即使 `ASTER_RTC_ENABLE=OFF` 也完整可用。
+- **全双工 AEC 与原生 C Base64 PCM 加速**：具备硬件或 DSP 回声消除的 `AsterMediaAudioIn` Provider 可声明 `ASTER_AUDIO_IN_CAP_AEC`，使内置 WebRTC 在播音期间保持全双工采集。实时语音应用可直接调用全局 `audioOut.flush()` 与原生 C `media.audioOut.writeB64()` / `media.audioIn.readB64()`（含 16 kHz → 24 kHz 上采样与峰值电平表），避免 JS 逐块转换卡顿。
+
 ## 相关文档
 
 - [CMake 裁剪配置（`USE_AUDIO_SOLUTION` / `USE_VIDEO_SOLUTION`）](cmake-profiles.md)

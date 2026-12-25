@@ -9,10 +9,10 @@ Select a pre-validated feature bundle via `-DASTER_PROFILE=<name>` (`runtime/pro
 | Profile | Target Tier | Graphics / Media / Services Summary |
 | --- | --- | --- |
 | `CUSTOM` *(default)* | Backward-compatible | Preserves canonical per-option defaults (`ASTER_DESKTOP_ENABLE=ON` on native macOS/Linux when `MCU_OPTIMIZE=OFF`). |
-| `MCU_MINIMAL` | Minimal MCU | Headless, ThorVG, `MCU_OPTIMIZE=ON`, `ASTER_DESKTOP_ENABLE=OFF`, `ASTER_PBT_JIT_ENABLE=OFF`, `EMB_ENABLE=ON`; disables Cairo, GPU, SVG, XML, Net, HTTP Brotli, SQLite, POSIX storage, System Intl, backdrop-filter, WOFF2, WebP, Media (`NONE`). |
-| `EMBEDDED_LITE` | Lightweight Embedded UI | Same minimal base as `MCU_MINIMAL` (`ASTER_DESKTOP_ENABLE=OFF`, `ASTER_PBT_JIT_ENABLE=OFF`, `ASTER_HTTP_BROTLI=OFF`), with `USE_AUDIO_SOLUTION=TINY` & `USE_VIDEO_SOLUTION=TINY` (`GPU=OFF`). |
-| `EMBEDDED_UI` | Embedded Linux HMI | Headless, `ASTER_DESKTOP_ENABLE=OFF`, Cairo + GPU (`ASTER_BACKEND_GPU=ON`), `ASTER_PBT_JIT_ENABLE=ON`, SVG, XML, backdrop-filter, WOFF2, WebP, HTTP/WS/TLS + `ASTER_HTTP_BROTLI=ON`, EMB, SQLite storage, `USE_{AUDIO,VIDEO}_SOLUTION=MID`. |
-| `DESKTOP_FULL` | Full Desktop Dev Host | SDL2, `ASTER_DESKTOP_ENABLE=ON`, Cairo + ThorVG + GPU (`ASTER_BACKEND_GPU=ON`), `ASTER_PBT_JIT_ENABLE=ON`, SVG/XML, `ENABLE_IFRAME=ON`, Net/TLS + `ASTER_HTTP_BROTLI=ON`, Storage + IndexedDB, `USE_{AUDIO,VIDEO}_SOLUTION=FULL`. |
+| `MCU_MINIMAL` | Minimal MCU | Headless, ThorVG, `MCU_OPTIMIZE=ON`, `ASTER_DESKTOP_ENABLE=OFF`, `ASTER_PBT_JIT_ENABLE=OFF`, `EMB_ENABLE=ON`; disables Cairo, GPU, SVG, XML, Net, HTTP Brotli, WebRTC (`ASTER_RTC_ENABLE=OFF`), SQLite, POSIX storage, System Intl, backdrop-filter, WOFF2, WebP, Media (`NONE`). |
+| `EMBEDDED_LITE` | Lightweight Embedded UI | Same minimal base as `MCU_MINIMAL` (`ASTER_DESKTOP_ENABLE=OFF`, `ASTER_PBT_JIT_ENABLE=OFF`, `ASTER_HTTP_BROTLI=OFF`, `ASTER_RTC_ENABLE=OFF`), with `USE_AUDIO_SOLUTION=TINY` & `USE_VIDEO_SOLUTION=TINY` (`GPU=OFF`). |
+| `EMBEDDED_UI` | Embedded Linux HMI | Headless, `ASTER_DESKTOP_ENABLE=OFF`, Cairo + GPU (`ASTER_BACKEND_GPU=ON`), `ASTER_PBT_JIT_ENABLE=ON`, SVG, XML, backdrop-filter, WOFF2, WebP, HTTP/WS/TLS + `ASTER_HTTP_BROTLI=ON`, `ASTER_RTC_ENABLE=ON`, EMB, SQLite storage, `USE_{AUDIO,VIDEO}_SOLUTION=MID`. |
+| `DESKTOP_FULL` | Full Desktop Dev Host | SDL2, `ASTER_DESKTOP_ENABLE=ON`, Cairo + ThorVG + GPU (`ASTER_BACKEND_GPU=ON`), `ASTER_PBT_JIT_ENABLE=ON`, SVG/XML, `ENABLE_IFRAME=ON`, Net/TLS + `ASTER_HTTP_BROTLI=ON`, `ASTER_RTC_ENABLE=ON`, Storage + IndexedDB, `USE_{AUDIO,VIDEO}_SOLUTION=FULL`. |
 
 > **Mutual Exclusion Rule:** `ASTER_DESKTOP_ENABLE=ON` and `MCU_OPTIMIZE=ON` are mutually exclusive. Configuring both triggers a CMake `FATAL_ERROR`.
 
@@ -36,6 +36,8 @@ Select a pre-validated feature bundle via `-DASTER_PROFILE=<name>` (`runtime/pro
 | `NET_ENABLE` | `OFF` | Master switch for network services (`HTTP_ENABLE=ON`, `ASTER_HTTP_BROTLI` auto `ON` when `MCU_OPTIMIZE=OFF`, `WEBSOCKET_ENABLE=OFF`, `TLS_ENABLE=OFF`, `ASTER_DNS_PROFILE=SYSTEM\|GLOBAL\|APAC`). Non-MCU TLS builds scale PSA key slots to 256 for concurrent TLS connections. |
 | `ASTER_HTTP_BROTLI` | Auto (`ON` when `NET_ENABLE=ON` & `HTTP_ENABLE=ON` & `MCU_OPTIMIZE=OFF`) | Compile HTTP `Content-Encoding: br` decompression via shared `aster_brotli` static library (shared with WOFF2 when both are enabled). |
 | `EMB_ENABLE` | `ON` | Master switch for the standardized Embedded Bridge (`aster.emb` + `AsterRing`; `EMB_MOCK_ENABLE=ON` builds desktop mock providers). |
+| `ASTER_RTC_ENABLE` | `OFF` (`ON` in `EMBEDDED_UI` / `DESKTOP_FULL`) | Compile the WebRTC 1.0 JS control plane (`RTCPeerConnection`, `RTCDataChannel`, `RTCRtp*`) and C11 `AsterRtcEngine` ABI (`include/aster/rtc.h`). When combined with `NET_ENABLE=ON` and `TLS_ENABLE=ON`, also compiles the portable built-in C11 WebRTC engine (`ASTER_RTC_BUILTIN_ENABLE=1`). |
+| `ASTER_RTC_OPUS_ENABLE` | `ON` (when built-in WebRTC active) | Bundle portable BSD-3-Clause `libopus 1.5.2` for the built-in WebRTC engine (automatically switches to fixed-point / no-intrinsics / pseudostack under `MCU_OPTIMIZE`, `ESP_PLATFORM`, or cross-compiling). |
 | `USE_AUDIO_SOLUTION` / `USE_VIDEO_SOLUTION` | `TINY` / `TINY` | Media ABI solution tier (`NONE`, `TINY`, `MID`, `FULL`); `AsterAudioMixer` compiles in `MID`/`FULL`. |
 | `ASTER_INSPECTOR_ENABLE` | `OFF` | Compile lightweight Remote Inspector protocol, built-in Web DevTools, and 64-frame structured profiler (`OFF` = zero compiled code/symbols). |
 | `ASTER_MAX_FPS` / `ASTER_FIXED_JS_FRAMES` | `120` / `0` | DFPS compile-time max FPS (`1..1000`) and optional compile-time hard lock for JS `requestAnimationFrame` (`0` = follow dynamic FPS). |

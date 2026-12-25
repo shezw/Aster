@@ -9,10 +9,10 @@
 | Profile | 适用层级 | 图形 / 媒体 / 服务组合摘要 |
 | --- | --- | --- |
 | `CUSTOM` *（默认）* | 向后兼容 | 保持各独立选项的经典默认值（本机 macOS/Linux 且 `MCU_OPTIMIZE=OFF` 时默认 `ASTER_DESKTOP_ENABLE=ON`）。 |
-| `MCU_MINIMAL` | 极简 MCU | 无窗口、ThorVG、`MCU_OPTIMIZE=ON`、`ASTER_DESKTOP_ENABLE=OFF`、`ASTER_PBT_JIT_ENABLE=OFF`、`EMB_ENABLE=ON`；关闭 Cairo、GPU、SVG、XML、网络、HTTP Brotli、SQLite、POSIX 存储、系统 Intl、`backdrop-filter`、WOFF2、WebP 与媒体（`NONE`）。 |
-| `EMBEDDED_LITE` | 轻量嵌入式 UI | 与 `MCU_MINIMAL` 同基线（`ASTER_DESKTOP_ENABLE=OFF`、`ASTER_PBT_JIT_ENABLE=OFF`、`ASTER_HTTP_BROTLI=OFF`），开启 `USE_AUDIO_SOLUTION=TINY` 与 `USE_VIDEO_SOLUTION=TINY`（`GPU=OFF`）。 |
-| `EMBEDDED_UI` | 嵌入式 Linux HMI | 无窗口、`ASTER_DESKTOP_ENABLE=OFF`、Cairo + GPU（`ASTER_BACKEND_GPU=ON`）、`ASTER_PBT_JIT_ENABLE=ON`、SVG、XML、`backdrop-filter`、WOFF2、WebP、HTTP/WS/TLS + `ASTER_HTTP_BROTLI=ON`、EMB、SQLite 存储、`USE_{AUDIO,VIDEO}_SOLUTION=MID`。 |
-| `DESKTOP_FULL` | 全功能桌面宿主 | SDL2、`ASTER_DESKTOP_ENABLE=ON`、Cairo + ThorVG + GPU（`ASTER_BACKEND_GPU=ON`）、`ASTER_PBT_JIT_ENABLE=ON`、SVG/XML、`ENABLE_IFRAME=ON`、网络/TLS + `ASTER_HTTP_BROTLI=ON`、Storage + IndexedDB、`USE_{AUDIO,VIDEO}_SOLUTION=FULL`。 |
+| `MCU_MINIMAL` | 极简 MCU | 无窗口、ThorVG、`MCU_OPTIMIZE=ON`、`ASTER_DESKTOP_ENABLE=OFF`、`ASTER_PBT_JIT_ENABLE=OFF`、`EMB_ENABLE=ON`；关闭 Cairo、GPU、SVG、XML、网络、HTTP Brotli、WebRTC（`ASTER_RTC_ENABLE=OFF`）、SQLite、POSIX 存储、系统 Intl、`backdrop-filter`、WOFF2、WebP 与媒体（`NONE`）。 |
+| `EMBEDDED_LITE` | 轻量嵌入式 UI | 与 `MCU_MINIMAL` 同基线（`ASTER_DESKTOP_ENABLE=OFF`、`ASTER_PBT_JIT_ENABLE=OFF`、`ASTER_HTTP_BROTLI=OFF`、`ASTER_RTC_ENABLE=OFF`），开启 `USE_AUDIO_SOLUTION=TINY` 与 `USE_VIDEO_SOLUTION=TINY`（`GPU=OFF`）。 |
+| `EMBEDDED_UI` | 嵌入式 Linux HMI | 无窗口、`ASTER_DESKTOP_ENABLE=OFF`、Cairo + GPU（`ASTER_BACKEND_GPU=ON`）、`ASTER_PBT_JIT_ENABLE=ON`、SVG、XML、`backdrop-filter`、WOFF2、WebP、HTTP/WS/TLS + `ASTER_HTTP_BROTLI=ON`、`ASTER_RTC_ENABLE=ON`、EMB、SQLite 存储、`USE_{AUDIO,VIDEO}_SOLUTION=MID`。 |
+| `DESKTOP_FULL` | 全功能桌面宿主 | SDL2、`ASTER_DESKTOP_ENABLE=ON`、Cairo + ThorVG + GPU（`ASTER_BACKEND_GPU=ON`）、`ASTER_PBT_JIT_ENABLE=ON`、SVG/XML、`ENABLE_IFRAME=ON`、网络/TLS + `ASTER_HTTP_BROTLI=ON`、`ASTER_RTC_ENABLE=ON`、Storage + IndexedDB、`USE_{AUDIO,VIDEO}_SOLUTION=FULL`。 |
 
 > **互斥约束：** `ASTER_DESKTOP_ENABLE=ON` 与 `MCU_OPTIMIZE=ON` 互斥；同时开启时 CMake 会直接报 `FATAL_ERROR` 终止配置。
 
@@ -36,6 +36,8 @@
 | `NET_ENABLE` | `OFF` | 网络服务总开关（子项：`HTTP_ENABLE=ON`、`ASTER_HTTP_BROTLI` 在非 `MCU_OPTIMIZE` 下自动 `ON`、`WEBSOCKET_ENABLE=OFF`、`TLS_ENABLE=OFF`、`ASTER_DNS_PROFILE=SYSTEM\|GLOBAL\|APAC`）。非 MCU 的 TLS 构建将 PSA 密钥槽扩至 256，以支撑更高并发 TLS 连接。 |
 | `ASTER_HTTP_BROTLI` | 自动（`NET_ENABLE=ON` 且 `HTTP_ENABLE=ON` 且 `MCU_OPTIMIZE=OFF` 时为 `ON`） | 通过共享的 `aster_brotli` 静态库启用 HTTP `Content-Encoding: br` 解压（与 WOFF2 共用，无重复编译）。 |
 | `EMB_ENABLE` | `ON` | 标准化嵌入式能力桥接（`aster.emb` + `AsterRing`）总开关（`EMB_MOCK_ENABLE=ON` 构建桌面模拟 Provider 库）。 |
+| `ASTER_RTC_ENABLE` | `OFF`（`EMBEDDED_UI` / `DESKTOP_FULL` 默认 `ON`） | 编译 WebRTC 1.0 JS 控制平面（`RTCPeerConnection`、`RTCDataChannel`、`RTCRtp*`）及 C11 `AsterRtcEngine` 契约（`include/aster/rtc.h`）。与 `NET_ENABLE=ON` 且 `TLS_ENABLE=ON` 同时开启时自动编译内置可移植 C11 WebRTC 引擎（`ASTER_RTC_BUILTIN_ENABLE=1`）。 |
+| `ASTER_RTC_OPUS_ENABLE` | `ON`（内置 WebRTC 启用时） | 拉取并编译 BSD-3-Clause `libopus 1.5.2` 供内置 WebRTC 引擎使用（在 `MCU_OPTIMIZE`、`ESP_PLATFORM` 或交叉编译下自动切换定点/无 SIMD/伪栈模式）。 |
 | `USE_AUDIO_SOLUTION` / `USE_VIDEO_SOLUTION` | `TINY` / `TINY` | 媒体 ABI 编译档位（`NONE`、`TINY`、`MID`、`FULL`）；`AsterAudioMixer` 在 `MID`/`FULL` 编入。 |
 | `ASTER_INSPECTOR_ENABLE` | `OFF` | 编译轻量 Remote Inspector 协议、内置 Web DevTools 与 64 帧结构化剖析器（`OFF` 态零编译零符号）。 |
 | `ASTER_MAX_FPS` / `ASTER_FIXED_JS_FRAMES` | `120` / `0` | DFPS 编译上限（`1..1000`）与可选 JS `requestAnimationFrame` 编译期硬锁定（`0` = 跟随动态帧率）。 |
