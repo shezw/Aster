@@ -4,7 +4,7 @@ English | [简体中文](../../zh-CN/api/graphics/scene-backends.md)
 
 Header: `include/aster/graphics.h` · CMake target: `aster_graphics`
 
-Aster exposes one retained C11 2D scene graph backed by **Cairo/Pixman** (`ASTER_CAIRO`), **ThorVG** (`ASTER_THORVG`), or the vendor-neutral **GPU Backend** (`ASTER_GPU` — Metal / OpenGL ES 3.0 / OpenGL 3.3 / Vulkan 1.1+). CPU backends render into caller-owned premultiplied `0xAARRGGBB` pixel targets (`AsterDrawTarget`), while `ASTER_GPU` supports both zero-readback native surface presentation and CPU readback.
+Aster exposes one retained C11 2D scene graph backed by **Roman** (`ASTER_ROMAN`), **Cairo/Pixman** (`ASTER_CAIRO`), **ThorVG** (`ASTER_THORVG`), or the vendor-neutral **GPU Backend** (`ASTER_GPU` — Metal / OpenGL ES 3.0 / OpenGL 3.3 / Vulkan 1.1+). CPU backends render into caller-owned premultiplied `0xAARRGGBB` pixel targets (`AsterDrawTarget`), while `ASTER_GPU` supports both zero-readback native surface presentation and CPU readback.
 
 ## Choosing Between Cairo, ThorVG, and GPU
 
@@ -16,6 +16,18 @@ Aster exposes one retained C11 2D scene graph backed by **Cairo/Pixman** (`ASTER
 | **Switching** | Selected at `aster_graphics_create()` / `aster_view_create()` (no hot switching per scene). | Same. | Same (or `--backend gpu` in `aster_view_demo`). |
 
 See [Vendor-Neutral GPU Backend ABI (`gpu.h`)](gpu-backend.md) for GPU-specific APIs, or use `Playground/Cairo/` and `Playground/ThorVG/` to benchmark CPU backends head-to-head.
+
+## Roman software rendering
+
+[Roman](https://github.com/shezw/roman) is an optional CX backend for strided premultiplied ARGB32 targets, rounded clips and tiled compositing. It is disabled by default.
+
+| Task | Configuration or API |
+| --- | --- |
+| Build | Set `ASTER_BACKEND_ROMAN=ON` and point `ASTER_ROMAN_ROOT` to the directory containing `Roman.cmake`. Set `ROMAN_CXC` to the host compiler and `ROMAN_RUNTIME` to the directory containing `cx_runtime.h`. |
+| Standalone | Disable `ASTER_BACKEND_CAIRO`, `ASTER_BACKEND_THORVG`, `ASTER_BACKEND_GPU` and `ASTER_BUILD_PLAYGROUNDS` to avoid linking Cairo or Pixman. Mixed builds may retain these dependencies. |
+| Query and select | Check `aster_backend_compiled(ASTER_ROMAN)` or `aster_build_info().features & ASTER_FEATURE_ROMAN`. Select `ASTER_ROMAN` when creating a scene or view, or use `--backend roman` in the demo. |
+| Memory | Ordinary isolated layers use 128 × 64 pixel tiles. Perspective needs a local source image and backdrop filters need a snapshot. Partial redraw with backdrop effects can require a full temporary frame. |
+| Limits | Little-endian AArch64 supports NEON. Check return values for `ASTER_UNSUPPORTED` on complex nested clips and nonuniform strokes. |
 
 ## Retained Scene Primitives (`graphics.h`)
 

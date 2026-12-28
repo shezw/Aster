@@ -27,7 +27,8 @@
 | `ASTER_BUILD_GRAPHICS` | `ON` | 构建文字、图像、图形与视图模块（`aster_graphics`、`aster_view`）。 |
 | `ASTER_BUILD_PLAYGROUNDS` | `ON` | 构建独立的 Cairo、ThorVG 与 PBT 实验台（`Playground/`）。 |
 | `ASTER_HEADLESS_ONLY` | `OFF` | 剥离 SDL2 与桌面窗口链接，保留纯软件绘制与 Meditation。 |
-| `ASTER_BACKEND_CAIRO` / `ASTER_BACKEND_THORVG` | `ON` / `ON` | 单选或双开 CPU 图形后端。 |
+| `ASTER_BACKEND_CAIRO` / `ASTER_BACKEND_THORVG` | `ON` / `ON` | 启用对应的 CPU 图形后端。 |
+| `ASTER_BACKEND_ROMAN` | `OFF` | 从 `ASTER_ROMAN_ROOT` 构建 [Roman 软件后端](../graphics/scene-backends.md)。 |
 | `ASTER_BACKEND_GPU` | 自动（宿主/Linux `ON`，`MCU_OPTIMIZE` 下 `OFF`） | 开启厂商无关 `ASTER_GPU` 后端（`ASTER_GPU_METAL`/`GL`/`GLES`/`VULKAN`）；开启 `ASTER_BUILD_GRAPHICS=ON` 时 Cairo/ThorVG/GPU 须至少启用其一。 |
 | `ASTER_PBT_JIT_ENABLE` | 自动（默认 `ON`，`MCU_OPTIMIZE` 下 `OFF`） | 编译片上多架构 PBT 原生代码生成器（`arm64`/`arm32`/`x86_64`/`riscv64`/`riscv32`）。 |
 | `ENABLE_SHARED_ASTER` | `OFF` | 以共享库形式构建 `libaster.so` 与 `libqjs.so`（启用 PIC）。 |

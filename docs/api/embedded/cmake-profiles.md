@@ -27,7 +27,8 @@ Select a pre-validated feature bundle via `-DASTER_PROFILE=<name>` (`runtime/pro
 | `ASTER_BUILD_GRAPHICS` | `ON` | Build text, image, graphics & view modules (`aster_graphics`, `aster_view`). |
 | `ASTER_BUILD_PLAYGROUNDS` | `ON` | Build independent Cairo, ThorVG, and PBT experimental benches (`Playground/`). |
 | `ASTER_HEADLESS_ONLY` | `OFF` | Omit SDL2 and desktop window linkage; keep software rendering & Meditation. |
-| `ASTER_BACKEND_CAIRO` / `ASTER_BACKEND_THORVG` | `ON` / `ON` | Select one or both CPU graphics backends. |
+| `ASTER_BACKEND_CAIRO` / `ASTER_BACKEND_THORVG` | `ON` / `ON` | Enable the corresponding CPU backends. |
+| `ASTER_BACKEND_ROMAN` | `OFF` | Build the [Roman software backend](../graphics/scene-backends.md) from `ASTER_ROMAN_ROOT`. |
 | `ASTER_BACKEND_GPU` | Auto (`ON` on host/Linux, `OFF` under `MCU_OPTIMIZE`) | Enable vendor-neutral `ASTER_GPU` backend (`ASTER_GPU_METAL`, `ASTER_GPU_GL`, `ASTER_GPU_GLES`, `ASTER_GPU_VULKAN`). At least one of Cairo/ThorVG/GPU must be `ON` when `ASTER_BUILD_GRAPHICS=ON`. |
 | `ASTER_PBT_JIT_ENABLE` | Auto (`ON`, `OFF` under `MCU_OPTIMIZE`) | Compile on-device multi-arch PBT native code emitters (`arm64`/`arm32`/`x86_64`/`riscv64`/`riscv32`). |
 | `ENABLE_SHARED_ASTER` | `OFF` | Build `libaster.so` and `libqjs.so` as shared libraries (PIC enabled). |
