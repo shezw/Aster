@@ -1155,11 +1155,14 @@ static AsterStatus paint_group_content(AsterView *v,uint32_t index,AsterDrawNode
     }
     if(status==ASTER_OK && index && index!=v->filter_root && node->style->sparse){
         const CssComputedValue *bm=css_sparse_value(node->style,CSS_MIX_BLEND_MODE);
-        if(bm && bm->kind==CSS_COMPUTED_KEYWORD && bm->keyword>0 && bm->keyword<=ASTER_BLEND_PLUS_LIGHTER){
+        if(bm && bm->kind==CSS_COMPUTED_KEYWORD && bm->keyword>0 && bm->keyword<ASTER_BLEND_LUMINOSITY &&
+           (bm->keyword<=ASTER_BLEND_PLUS_LIGHTER || v->graphics->backend==ASTER_ROMAN || v->graphics->backend==ASTER_CAIRO)){
+            /* DEST_OUT is an internal operator, never a CSS keyword. */
+            unsigned mode=bm->keyword+(bm->keyword>ASTER_BLEND_PLUS_LIGHTER);
             AsterDrawNode *bg=NULL;
             status=aster_draw_group(v->graphics,&bg);
             if(status==ASTER_OK)status=aster_draw_append(group,bg);
-            if(status==ASTER_OK)status=aster_draw_blend_mode(bg,(AsterBlendMode)bm->keyword);
+            if(status==ASTER_OK)status=aster_draw_blend_mode(bg,(AsterBlendMode)mode);
             if(status==ASTER_OK)group=bg;
         }
     }

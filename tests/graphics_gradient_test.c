@@ -14,7 +14,7 @@ static void render(AsterGraphics *g){OK(aster_graphics_render(g,(AsterColor){255
 int main(int argc,char **argv)
 {
     CHECK(argc==2);TestMemory memory={0};Aster *a=test_instance(&memory);size_t baseline=aster_memory_stats(a).live_bytes;
-    AsterBackend backend=!strcmp(argv[1],"thorvg")?ASTER_THORVG:ASTER_CAIRO;AsterGraphics *g;OK(aster_graphics_create(a,backend,&g));
+    AsterBackend backend=!strcmp(argv[1],"roman")?ASTER_ROMAN:!strcmp(argv[1],"thorvg")?ASTER_THORVG:ASTER_CAIRO;AsterGraphics *g;OK(aster_graphics_create(a,backend,&g));
     uint32_t *pixels=malloc(64*64*4),*expected=malloc(64*64*4);CHECK(pixels && expected);
     OK(aster_graphics_target(g,(AsterDrawTarget){pixels,64,64,64}));AsterPath *path;AsterDrawNode *draw;
     OK(aster_path_create(g,&path));OK(aster_path_round_rect(path,0,0,64,64,0));

@@ -142,12 +142,15 @@ AsterStatus view_backdrop(AsterView *v,uint32_t i,AsterDrawNode *scope,AsterDraw
     AsterStatus status=view_filter_ops(v,i,list,scale,&ops,&storage);
     if (status!=ASTER_OK) return status;
 
-#if ASTER_BACKEND_CAIRO || ASTER_BACKEND_GPU
-    /* Render-time region compositing path on Cairo and ASTER_GPU (Metal/GL/Vulkan):
+#if ASTER_BACKEND_CAIRO || ASTER_BACKEND_GPU || ASTER_BACKEND_ROMAN_COMPILED
+    /* Render-time region compositing path on Roman, Cairo and ASTER_GPU (Metal/GL/Vulkan):
      * avoids prepare-time behind-scene re-rendering and synchronous GPU->CPU readbacks
      * by sampling directly from the active compositing surface when the backdrop node is drawn. */
     bool render_time_backdrop = false;
     if (destination->graphics) {
+#if ASTER_BACKEND_ROMAN_COMPILED
+        if (destination->graphics->backend == ASTER_ROMAN) render_time_backdrop = true;
+#endif
 #if ASTER_BACKEND_CAIRO
         if (destination->graphics->ops == &aster_cairo_backend) render_time_backdrop = true;
 #endif

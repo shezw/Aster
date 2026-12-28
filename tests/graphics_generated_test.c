@@ -64,7 +64,13 @@ static void faults(AsterBackend backend)
         AsterStatus status=aster_graphics_render(g->scene,(AsterColor){0,0,255,255});bool injected=failure && m.calls>=m.fail_at;m.fail_at=0;
         if(status!=(injected?ASTER_NOMEM:ASTER_OK))fprintf(stderr,"generated backend=%d failure=%zu status=%d injected=%d\n",backend,failure,status,injected);
         CHECK(status==(injected?ASTER_NOMEM:ASTER_OK));
-        if(!failure){positions=m.calls-calls;CHECK(positions>20 && positions<2500);verify(pixels);}
+        if(!failure){
+            /* Roman reserves path storage, one span and the nested group tile.
+             * Inject a failure at every actual allocation, including all three. */
+            positions=m.calls-calls;
+            CHECK(positions>=(backend==ASTER_ROMAN?3u:21u) && positions<2500);
+            verify(pixels);
+        }
         recover(g,pixels);
         aster_graphics_destroy(g->scene);aster_graphics_destroy(g->source);aster_free(a,g);CHECK(m.bytes==base);
         OK(aster_destroy(a));CHECK(!m.bytes && !m.blocks);
@@ -164,4 +170,4 @@ static void tile_resize(AsterBackend backend)
     printf("generated backend=%d cache resize/rotation/failure ownership PASS\n",backend);
 }
 int main(int argc,char **argv)
-{CHECK(argc==2);AsterBackend b=!strcmp(argv[1],"thorvg")?ASTER_THORVG:ASTER_CAIRO;semantics(b);depth(b);faults(b);tile_faults(b);tile_resize(b);return 0;}
+{CHECK(argc==2);AsterBackend b=!strcmp(argv[1],"roman")?ASTER_ROMAN:!strcmp(argv[1],"thorvg")?ASTER_THORVG:ASTER_CAIRO;semantics(b);depth(b);faults(b);tile_faults(b);tile_resize(b);return 0;}

@@ -4,12 +4,12 @@
 #include "canvas_paint_test.c"
 #undef main
 #include "../src/canvas/pattern.h"
-AsterStatus aster_pixman_pattern(Aster *,const CanvasPattern *,CanvasMatrix,uint8_t,bool,AsterDrawTarget,uint32_t,uint32_t);
+AsterStatus aster_pixels_pattern(Aster *,const CanvasPattern *,CanvasMatrix,uint8_t,bool,AsterDrawTarget,uint32_t,uint32_t);
 static uint32_t sample_native(const CanvasPattern *p,CanvasMatrix m,double x,double y,bool smooth)
 {
     uint32_t dst=0xffffffff;
     m.e+=x-.5;m.f+=y-.5;
-    OK(aster_pixman_pattern(p->owner,p,m,255,smooth,(AsterDrawTarget){&dst,1,1,1},0,0));
+    OK(aster_pixels_pattern(p->owner,p,m,255,smooth,(AsterDrawTarget){&dst,1,1,1},0,0));
     return dst;
 }
 static AsterBitmap *tile_bitmap(Aster *a)
@@ -73,4 +73,4 @@ static void pixels(AsterBackend backend)
 #ifdef ASTER_CANVAS_PATTERN_PROBE
 #define main aster_canvas_pattern_original_main
 #endif
-int main(int argc,char **argv){CHECK(argc==2);pixels(!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG);return 0;}
+int main(int argc,char **argv){CHECK(argc==2);pixels(!strcmp(argv[1],"roman")?ASTER_ROMAN:!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG);return 0;}

@@ -8,7 +8,7 @@ static double now_ms(void)
 {struct timespec t;CHECK(!clock_gettime(CLOCK_MONOTONIC,&t));return t.tv_sec*1000.+t.tv_nsec/1e6;}
 int main(int argc,char **argv)
 {
-    CHECK(argc==2);AsterBackend backend=!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG;
+    CHECK(argc==2);AsterBackend backend=!strcmp(argv[1],"roman")?ASTER_ROMAN:!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG;
     TestMemory memory={0};Aster *a=test_instance(&memory);uint32_t pp[256];AsterGraphics *g=page(a,backend,pp);
     AsterBitmap *image=tile_bitmap(a);CanvasPattern *pattern;OK(canvas_pattern_create(a,image,2,2,3,&pattern));aster_bitmap_release(image);
     CanvasPaint *p;OK(canvas_paint_create(a,800,480,&p));

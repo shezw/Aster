@@ -7,9 +7,15 @@
 #include <float.h>
 extern const CanvasRendererOps aster_canvas_renderer;
 
+#if ASTER_BACKEND_ROMAN
+extern const AsterGraphicsBackend aster_roman_backend;
+#endif
 bool aster_backend_compiled(AsterBackend b)
 {
     switch (b) {
+#if ASTER_BACKEND_ROMAN
+    case ASTER_ROMAN: return true;
+#endif
 #if ASTER_BACKEND_CAIRO
     case ASTER_CAIRO: return true;
 #endif
@@ -25,6 +31,9 @@ bool aster_backend_compiled(AsterBackend b)
 static const AsterGraphicsBackend *backend_ops(AsterBackend b)
 {
     switch (b) {
+#if ASTER_BACKEND_ROMAN
+    case ASTER_ROMAN: return &aster_roman_backend;
+#endif
 #if ASTER_BACKEND_CAIRO
     case ASTER_CAIRO: return &aster_cairo_backend;
 #endif
@@ -502,7 +511,7 @@ AsterStatus aster_draw_backdrop(AsterGraphics *g,AsterRect bounds,AsterPath *cli
     size_t sz=sizeof(AsterBackdropPayload)+(op_count>1?(op_count-1)*sizeof(AsterFilterOp):0);
     AsterBackdropPayload *bp=aster_allocate(g->owner,sz);
     if(!bp)return ASTER_NOMEM;
-    bp->bounds=bounds;bp->filter_scale=filter_scale;bp->halo_px=halo_px;bp->op_count=op_count;
+    bp->use_parent_surface=false;bp->bounds=bounds;bp->filter_scale=filter_scale;bp->halo_px=halo_px;bp->op_count=op_count;
     memcpy(bp->ops,ops,op_count*sizeof(AsterFilterOp));
     AsterStatus status=new_node(g,ASTER_NODE_BACKDROP,out);
     if(status!=ASTER_OK){aster_free(g->owner,bp);return status;}
@@ -557,7 +566,9 @@ AsterStatus aster_draw_video(AsterGraphics *g,AsterGpuVideoSurface *video,
 }
 AsterStatus aster_draw_blend_mode(AsterDrawNode *n,AsterBlendMode mode)
 {
-    if(!n || (unsigned)mode>ASTER_BLEND_DEST_OUT)return ASTER_INVALID;
+    if(!n || (unsigned)mode>ASTER_BLEND_LUMINOSITY)return ASTER_INVALID;
+    if(mode>ASTER_BLEND_DEST_OUT && n->graphics->backend!=ASTER_ROMAN &&
+       n->graphics->backend!=ASTER_CAIRO)return ASTER_UNSUPPORTED;
     if(n->blend_mode!=(uint8_t)mode){n->blend_mode=(uint8_t)mode;++n->revision;}
     return ASTER_OK;
 }

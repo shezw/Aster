@@ -132,7 +132,7 @@ static void memory_probe(AsterBackend backend,bool group)
 int main(int argc,char **argv)
 {
     CHECK(argc==2 || (argc==3 && !strcmp(argv[2],"--memory")));
-    AsterBackend backend=!strcmp(argv[1],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
+    AsterBackend backend=!strcmp(argv[1],"roman")?ASTER_ROMAN:!strcmp(argv[1],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
     if(argc==3){memory_probe(backend,false);memory_probe(backend,true);return 0;}
     TestMemory memory={0};Aster *a=test_instance(&memory);uint32_t *pixels=malloc(128*128*4);CHECK(pixels);
     behavior(a,backend,pixels);failures(a,&memory,backend,pixels,true);failures(a,&memory,backend,pixels,false);

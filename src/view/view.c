@@ -23,7 +23,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 void aster_view_config_init(AsterViewConfig *config)
-{ if (config) *config=(AsterViewConfig){.backend=ASTER_CAIRO,.width=800,.height=480,.glyph_cache_bytes=64*1024,.compositor_cache_bytes=ASTER_VIEW_CACHE_AUTO}; }
+{
+    if (!config) return;
+    *config=(AsterViewConfig){.backend=ASTER_CAIRO,.width=800,.height=480,
+        .glyph_cache_bytes=64*1024,.compositor_cache_bytes=ASTER_VIEW_CACHE_AUTO};
+#if ASTER_BACKEND_ROMAN_COMPILED && !ASTER_BACKEND_CAIRO && !ASTER_BACKEND_THORVG
+    config->backend=ASTER_ROMAN;
+#endif
+}
 static const unsigned cache_sides[]={128,256,512,1024,1536,2048,3072,4096};
 AsterStatus aster_view_config_cache_tier(AsterViewConfig *c,const char *tier)
 {

@@ -285,7 +285,8 @@ typedef enum {
     ASTER_FEATURE_CMD_CONSOLE    = 1u << 18,
     ASTER_FEATURE_PBT_JIT        = 1u << 19,
     ASTER_FEATURE_HEADLESS_ONLY  = 1u << 20,
-    ASTER_FEATURE_IFRAME         = 1u << 21
+    ASTER_FEATURE_IFRAME         = 1u << 21,
+    ASTER_FEATURE_ROMAN          = 1u << 22
 } AsterBuildFeatureFlags;
 
 typedef struct {

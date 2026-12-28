@@ -11,7 +11,7 @@ static void frame(AsterGraphics *g,uint32_t *pixels,unsigned x,unsigned y,unsign
 int main(int argc,char **argv)
 {
     CHECK(argc==2);TestMemory memory={0};Aster *a=test_instance(&memory);size_t base=aster_memory_stats(a).live_bytes;
-    AsterBackend backend=!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG;AsterGraphics *g;OK(aster_graphics_create(a,backend,&g));
+    AsterBackend backend=!strcmp(argv[1],"roman")?ASTER_ROMAN:!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG;AsterGraphics *g;OK(aster_graphics_create(a,backend,&g));
     uint32_t *pixels=malloc(128*128*4);CHECK(pixels);OK(aster_graphics_target(g,(AsterDrawTarget){pixels,128,128,128}));
     AsterDrawNode *outer,*inner,*draw;AsterPath *shape,*clip;
     OK(aster_draw_group(g,&outer));OK(aster_draw_append(aster_graphics_root(g),outer));

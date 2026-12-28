@@ -243,7 +243,7 @@ static void create_and_close(AsterBackend backend)
 }
 int main(int argc,char **argv)
 {
-    CHECK(argc==2);AsterBackend backend=!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG;
+    CHECK(argc==2);AsterBackend backend=!strcmp(argv[1],"roman")?ASTER_ROMAN:!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG;
     basic(backend);batches(backend);alias_and_pixels(backend);geometry_and_memory(backend);
     for(unsigned phase=0;phase<7;++phase)faults(backend,phase);
     create_and_close(backend);return 0;

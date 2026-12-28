@@ -310,12 +310,12 @@ static AsterStatus composite(void *opaque,const CanvasCompositeTile *tile)
     aster_vendor_leave(previous);
     return g->scope.failed?ASTER_NOMEM:result;
 }
-AsterStatus aster_pixman_pattern(Aster *,const CanvasPattern *,CanvasMatrix,uint8_t,bool,AsterDrawTarget,uint32_t,uint32_t);
+AsterStatus aster_pixels_pattern(Aster *,const CanvasPattern *,CanvasMatrix,uint8_t,bool,AsterDrawTarget,uint32_t,uint32_t);
 
-static AsterStatus shade_pixman(void *opaque,const CanvasPattern *p,CanvasMatrix m,uint8_t alpha,bool smooth,
+static AsterStatus shade_pixels(void *opaque,const CanvasPattern *p,CanvasMatrix m,uint8_t alpha,bool smooth,
                                 AsterDrawTarget target,uint32_t x,uint32_t y)
 {
-    return aster_pixman_pattern(((CanvasRenderer *)opaque)->graphics->owner,p,m,alpha,smooth,target,x,y);
+    return aster_pixels_pattern(((CanvasRenderer *)opaque)->graphics->owner,p,m,alpha,smooth,target,x,y);
 }
 #if ASTER_BACKEND_CAIRO
 static AsterStatus shade_pattern(void *opaque,const CanvasPattern *p,CanvasMatrix m,uint8_t alpha,bool smooth,
@@ -330,18 +330,18 @@ static CanvasPatternShader pattern_shader(void *opaque,const CanvasPattern *patt
     if(((CanvasRenderer *)opaque)->graphics->backend==ASTER_CAIRO){
         /* Finite oblique edges require area coverage of a transformed strip.
          * Cairo also quantizes bilinear fractions to seven bits in Pixman. */
-        if(pattern->repeat!=(CANVAS_REPEAT_X|CANVAS_REPEAT_Y) && (m.b!=0 || m.c!=0) && (m.a!=0 || m.d!=0))return shade_pixman;
+        if(pattern->repeat!=(CANVAS_REPEAT_X|CANVAS_REPEAT_Y) && (m.b!=0 || m.c!=0) && (m.a!=0 || m.d!=0))return shade_pixels;
         AsterImageSize size=aster_bitmap_size(pattern->bitmap);
-        if(size.width!=pattern->width || size.height!=pattern->height)return shade_pixman;
+        if(size.width!=pattern->width || size.height!=pattern->height)return shade_pixels;
         if(smooth){
             double phase[]={64*m.a,64*m.c,64*m.e,64*m.b,64*m.d,64*m.f};
-            for(unsigned i=0;i<6;i++)if(!isfinite(phase[i]) || phase[i]!=floor(phase[i]))return shade_pixman;
+            for(unsigned i=0;i<6;i++)if(!isfinite(phase[i]) || phase[i]!=floor(phase[i]))return shade_pixels;
         }
         return shade_pattern;
     }
 #else
     (void)opaque;(void)pattern;(void)m;(void)smooth;
 #endif
-    return shade_pixman;
+    return shade_pixels;
 }
 const CanvasRendererOps aster_canvas_renderer={create,destroy,reset,path,image,render,vector,render_region,bounds,composite,pattern_shader,fill_rects};

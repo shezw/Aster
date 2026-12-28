@@ -154,4 +154,4 @@ static void bounded(AsterBackend backend)
     CHECK(peak[1][1]+peak[0][0]<=peak[1][0]+peak[0][1]+4096);
 }
 int main(int argc,char **argv)
-{CHECK(argc==2);AsterBackend backend=!strcmp(argv[1],"thorvg")?ASTER_THORVG:ASTER_CAIRO;semantics(backend);bounded(backend);faults(backend);return 0;}
+{CHECK(argc==2);AsterBackend backend=!strcmp(argv[1],"roman")?ASTER_ROMAN:!strcmp(argv[1],"thorvg")?ASTER_THORVG:ASTER_CAIRO;semantics(backend);bounded(backend);faults(backend);return 0;}

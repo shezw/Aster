@@ -646,7 +646,8 @@ int main(int argc,char **argv)
     bool turn_budget_set=false,no_turn_budget=false,latency_report=false;
     int system_fonts_opt=-1; /* -1=auto (desktop interactive), 0=off, 1=on */
     AsterFormFactor form_factor=ASTER_FORM_DESKTOP;
-    AsterBackend backend=aster_backend_compiled(ASTER_CAIRO)?ASTER_CAIRO:ASTER_THORVG;
+    AsterBackend backend=aster_backend_compiled(ASTER_CAIRO)?ASTER_CAIRO:
+        aster_backend_compiled(ASTER_THORVG)?ASTER_THORVG:aster_backend_compiled(ASTER_ROMAN)?ASTER_ROMAN:ASTER_GPU;
 #if ENABLE_CMD_CONSOLE
     bool console_requested=false;
 #else
@@ -795,7 +796,7 @@ int main(int argc,char **argv)
         }
         else if (!strcmp(argv[i],"--backend") && i+1<argc) {
             const char *name=argv[++i];
-            if (!strcmp(name,"cairo")) backend=ASTER_CAIRO; else if (!strcmp(name,"thorvg")) backend=ASTER_THORVG; else if (!strcmp(name,"gpu")) backend=ASTER_GPU; else return 2;
+            if (!strcmp(name,"roman")) backend=ASTER_ROMAN; else if (!strcmp(name,"cairo")) backend=ASTER_CAIRO; else if (!strcmp(name,"thorvg")) backend=ASTER_THORVG; else if (!strcmp(name,"gpu")) backend=ASTER_GPU; else return 2;
         } else return 2;
     }
     if(trace_region.width && !frame_trace)return 2;
@@ -818,7 +819,7 @@ int main(int argc,char **argv)
 #if ASTER_INSPECTOR_ENABLE
         "[--devtools] [--no-devtools] [--inspector tcp://host:port|unix://path|stdio] [--inspector-pause] "
 #endif
-        "[--meditation] [--entry path|URL] --backend cairo|thorvg|gpu [--viewport WxH] [--frames N | --run-ms N] [--replay-checkpoints directory] [--replay-click-targets selector ...] "
+        "[--meditation] [--entry path|URL] --backend cairo|thorvg|roman|gpu [--viewport WxH] [--frames N | --run-ms N] [--replay-checkpoints directory] [--replay-click-targets selector ...] "
 #ifdef ASTER_DESKTOP_STORAGE
         "[--storage-profile file | --private-storage] "
 #endif

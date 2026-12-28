@@ -219,7 +219,7 @@ static void offscreen_edges_scale_and_mask(Aster *a,AsterBackend backend,uint32_
 }
 int main(int argc,char **argv)
 {
-    CHECK(argc==3);AsterBackend backend=!strcmp(argv[1],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
+    CHECK(argc==3);AsterBackend backend=!strcmp(argv[1],"roman")?ASTER_ROMAN:!strcmp(argv[1],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
     TestMemory memory={0};Aster *a=test_instance(&memory);uint32_t *pixels=malloc(WIDTH*HEIGHT*4);CHECK(pixels);
     behavior(a,backend,pixels,argv[2]);offscreen_edges_scale_and_mask(a,backend,pixels);
     for(unsigned phase=0;phase<3;++phase)failures(a,&memory,backend,pixels,phase);free(pixels);

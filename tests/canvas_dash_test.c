@@ -79,7 +79,7 @@ static void retained(Aster *a,TestMemory *m,AsterGraphics *g)
 int main(int argc,char **argv)
 {
     CHECK(argc==2);geometry();TestMemory m={0};Aster *a=test_instance(&m);size_t base=aster_memory_stats(a).live_bytes;
-    AsterGraphics *g;OK(aster_graphics_create(a,!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG,&g));
+    AsterGraphics *g;OK(aster_graphics_create(a,!strcmp(argv[1],"roman")?ASTER_ROMAN:!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG,&g));
     state(a,&m);retained(a,&m,g);aster_graphics_destroy(g);CHECK(aster_memory_stats(a).live_bytes==base);
     aster_close(a);CanvasDash *closed=NULL;double interval=2;CHECK(canvas_dash_create(a,&interval,1,&closed)==ASTER_CLOSED&&!closed);
     OK(aster_destroy(a));CHECK(!m.bytes&&!m.blocks);

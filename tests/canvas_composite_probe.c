@@ -28,4 +28,4 @@ static void run(AsterBackend backend,const char *name,unsigned kind)
     canvas_paint_destroy(p);aster_graphics_destroy(graphics);CHECK(aster_memory_stats(a).live_bytes==base);OK(aster_destroy(a));CHECK(!memory.bytes&&!memory.blocks);
 }
 int main(int argc,char **argv)
-{CHECK(argc==2);AsterBackend b=!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG;for(unsigned k=0;k<4;++k)run(b,argv[1],k);return 0;}
+{CHECK(argc==2);AsterBackend b=!strcmp(argv[1],"roman")?ASTER_ROMAN:!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG;for(unsigned k=0;k<4;++k)run(b,argv[1],k);return 0;}

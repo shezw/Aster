@@ -206,7 +206,7 @@ static void affine_image(AsterBackend backend)
 int main(int argc,char **argv)
 {
     CHECK(argc == 4);
-    AsterBackend b=!strcmp(argv[1],"cairo") ? ASTER_CAIRO : ASTER_THORVG;
+    AsterBackend b=!strcmp(argv[1],"roman") ? ASTER_ROMAN : !strcmp(argv[1],"cairo") ? ASTER_CAIRO : ASTER_THORVG;
     CHECK(aster_backend_compiled(b));
     fractional_image(b);
     affine_image(b);

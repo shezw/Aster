@@ -70,7 +70,7 @@ static bool periodic_row(pixman_fixed_t row[3],double a,double b,double offset,d
     }
     return true;
 }
-AsterStatus aster_pixman_pattern(Aster *owner,const CanvasPattern *p,CanvasMatrix m,uint8_t alpha,bool smooth,
+AsterStatus aster_pixels_pattern(Aster *owner,const CanvasPattern *p,CanvasMatrix m,uint8_t alpha,bool smooth,
                                  AsterDrawTarget target,uint32_t x,uint32_t y)
 {
     AsterPixelScope scope;
