@@ -462,7 +462,10 @@ static AsterStatus update_paragraph(AsterView *v,uint32_t index,bool *stable)
         box->intrinsics_valid=false;
         AsterStatus status=view_intrinsics(v,index,0);
         if (status!=ASTER_OK) return status;
-        if ((min_width!=box->min_content || max_width!=box->max_content) && !fixed_inline_size(v,box,min_width)) return ASTER_OK;
+        if ((min_width!=box->min_content || max_width!=box->max_content) && !fixed_inline_size(v,box,min_width)) {
+            if(v->owner->update_probe)++v->owner->update_probe->intrinsic_changes;
+            return ASTER_OK;
+        }
     }
     ViewParagraph *replacement=NULL;
     AsterStatus status=view_shape_inline_content(v,index,&replacement);
@@ -492,6 +495,7 @@ static AsterStatus update_paragraph(AsterView *v,uint32_t index,bool *stable)
         ++v->local_paragraphs;
         *stable=true;
     }
+    if(!*stable && v->owner->update_probe)++v->owner->update_probe->fragment_changes;
     view_paragraph_free(v,replacement);
     return ASTER_OK;
 }
@@ -583,11 +587,8 @@ static AsterStatus reflow_boundary_box(AsterView *v,uint32_t i,bool *done)
     *done=true;
     return ASTER_OK;
 }
-static AsterStatus reflow_context(AsterView *v,uint32_t i,bool *done)
+static AsterStatus refresh_geometry(AsterView *v)
 {
-    AsterStatus status=reflow_boundary_box(v,i,done);
-    if(status!=ASTER_OK || !*done)return status;
-    *done=false;
     /* Fragment indices are shared by hit testing and scroll metrics. Refresh
      * them from retained geometry without reshaping unrelated paragraphs. */
     v->fragment_count=0;
@@ -595,9 +596,101 @@ static AsterStatus reflow_context(AsterView *v,uint32_t i,bool *done)
         ViewNode *box=&v->nodes[j];box->fragment_first=box->fragment_last=UINT32_MAX;
         box->has_bounds=false;box->geometry_content=0;
     }
-    status=view_geometry(v);
+    return view_geometry(v);
+}
+static AsterStatus reflow_context(AsterView *v,uint32_t i,bool *done)
+{
+    AsterStatus status=reflow_boundary_box(v,i,done);
+    if(status!=ASTER_OK || !*done)return status;
+    *done=false;
+    status=refresh_geometry(v);
     if(status==ASTER_OK){view_damage_node(v,v->nodes[i].node);++v->context_reflows;*done=true;}
     return status;
+}
+/* A single-line flex row stretched across a definite-width column keeps its
+ * allocation when a label changes advance. Reuse the actual flex constraints
+ * and reject the result if anything observable by the column changes. */
+static bool single_line_row(const AsterView *v,uint32_t i)
+{
+    for(uint32_t j=i;j<v->nodes[i].subtree_end;++j){
+        const ViewNode *n=&v->nodes[j];
+        if(n->kind==VIEW_TEXT)continue;
+        if(n->kind!=VIEW_BLOCK || !n->laid_out || n->pseudo || n->scroll || n->transform ||
+           view_out_of_flow(n))return false;
+        if(j==i)continue;
+        const ViewParagraph *p=n->paragraphs;
+        if(n->parent!=i || !p || p->next || p->vertical || p->ellipsis || !p->layout ||
+           aster_text_metrics(p->layout).lines!=1)return false;
+    }
+    return true;
+}
+static uint32_t text_flex_row(const AsterView *v,uint32_t paragraph)
+{
+    uint32_t i=v->nodes[paragraph].parent;
+    if(!i || i>=v->count || v->control_change_count || v->has_sticky || v->has_windows ||
+       v->overscan_ready || v->filters || v->backdrop_painted || v->styles->has_containers ||
+       in_classic_auto_scroller(v,paragraph))return 0;
+    const ViewNode *row=&v->nodes[i];
+    if(!view_is_flex(row) || !row->parent || !row->lc_valid || !row->coords_global ||
+       !row->box.height_definite || row->positioning_parent!=row->parent ||
+       !css_computed_keyword(row->style,CSS_FLEX_DIRECTION,"row") ||
+       !css_computed_keyword(row->style,CSS_FLEX_WRAP,"nowrap") ||
+       !css_computed_keyword(row->style,CSS_WIDTH,"auto") ||
+       row->style->values[CSS_HEIGHT].kind!=CSS_COMPUTED_NUMBER ||
+       row->lc_ov_w!=row->box.content_width || row->lc_ov_h!=row->box.content_height)return 0;
+    const ViewNode *column=&v->nodes[row->parent];
+    if(!view_is_flex(column) || !column->parent || !column->intrinsics_valid ||
+       !css_computed_keyword(column->style,CSS_FLEX_DIRECTION,"column") ||
+       !css_computed_keyword(column->style,CSS_FLEX_WRAP,"nowrap") ||
+       !css_computed_keyword(column->style,CSS_HEIGHT,"auto") ||
+       column->style->values[CSS_WIDTH].kind!=CSS_COMPUTED_NUMBER ||
+       !css_computed_keyword(column->style,CSS_FLEX_BASIS,"auto") ||
+       column->box.content_width!=row->box.content_width ||
+       column->min_content>column->box.content_width || column->scroll ||
+       !view_is_flex(&v->nodes[column->parent]) ||
+       !css_computed_keyword(v->nodes[column->parent].style,CSS_FLEX_DIRECTION,"row"))return 0;
+    double width=css_computed_keyword(column->style,CSS_BOX_SIZING,"border-box")?
+        view_box_border_width(&column->box):column->box.content_width;
+    if(width!=column->style->values[CSS_WIDTH].data.number)return 0;
+    return single_line_row(v,i)?i:0;
+}
+static AsterStatus reflow_text_rows(AsterView *v,const uint32_t *rows,unsigned count,bool *done)
+{
+    for(unsigned k=0;k<count;++k){
+        uint32_t i=rows[k];
+        ViewNode *row=&v->nodes[i],*column=&v->nodes[row->parent];
+        ViewBox before=row->box;
+        double x=row->x,y=row->y,lx=row->local_x,ly=row->local_y;
+        double first=row->first_baseline,last=row->baseline;
+        bool baseline=row->has_baseline;
+        ViewOverride ov={.width=row->lc_ov_w,.height=row->lc_ov_h,.height_definite=true,
+                         .formatting_context=true,.shrink_width=true};
+        if(row->lc_ov_flags!=view_override_flags(&ov))return ASTER_OK;
+        double width=row->lc_width,height=row->lc_height;
+        view_damage_node(v,row->node);
+        for(uint32_t j=i;j<row->subtree_end;++j)v->nodes[j].intrinsics_valid=false;
+        column->intrinsics_valid=column->lc_valid=column->lc_inner_valid=false;
+        view_layout_clear(v,i);
+        AsterStatus status=view_intrinsics(v,row->parent,0);
+        if(status!=ASTER_OK)return status;
+        if(column->min_content>column->box.content_width)return ASTER_OK;
+        status=view_layout_box(v,i,width,height,&ov,0);
+        if(status!=ASTER_OK)return status;
+        if(!single_line_row(v,i) || row->box.content_width!=before.content_width || row->box.content_height!=before.content_height ||
+           view_box_border_width(&row->box)!=view_box_border_width(&before) ||
+           view_box_border_height(&row->box)!=view_box_border_height(&before) ||
+           row->has_baseline!=baseline || (baseline && (row->baseline!=last || row->first_baseline!=first)))
+            return ASTER_OK;
+        row->x=x;row->y=y;row->local_x=lx;row->local_y=ly;row->coords_global=true;
+        view_coordinates(v,i,row->subtree_end,true);
+    }
+    AsterStatus status=refresh_geometry(v);
+    if(status!=ASTER_OK)return status;
+    for(unsigned k=0;k<count;++k)view_damage_node(v,v->nodes[rows[k]].node);
+    if(v->owner->update_probe)v->owner->update_probe->local_flex_rows+=count;
+    v->context_reflows+=count;
+    *done=true;
+    return ASTER_OK;
 }
 /* Local subtree reflow for CSS width/height transitions and animations whose
  * containing formatting context keeps the same exterior size and intrinsics. */
@@ -798,6 +891,8 @@ AsterStatus view_update_content(AsterView *v,uint64_t now,bool *handled)
      * Drop those uses before replacing any paragraph or retrying after OOM. */
     if(v->changed_first && v->paint_dirty)view_paint_clear(v);
     bool relayout=false;
+    uint32_t text_rows[8];
+    unsigned row_count=0;
     for (uint32_t slot=v->changed_first;slot && slot!=UINT32_MAX;slot=v->nodes[slot-1].changed_next) {
         ViewNode *box=&v->nodes[slot-1],*leaf=&v->nodes[box->first];
         AsterNode *text=box->node->first;
@@ -812,7 +907,7 @@ AsterStatus view_update_content(AsterView *v,uint64_t now,bool *handled)
     }
     for (uint32_t slot=v->changed_first;slot && slot!=UINT32_MAX;slot=v->nodes[slot-1].changed_next) {
         uint32_t root=v->nodes[v->nodes[slot-1].first].positioning_parent;
-        if (root>=v->count || !root) { relayout=true; break; }
+        if (root>=v->count || !root) { relayout=true; row_count=0; break; }
         ViewNode *box=&v->nodes[root];
         if (box->paragraph_updated) continue;
         bool stable=false;
@@ -821,7 +916,18 @@ AsterStatus view_update_content(AsterView *v,uint64_t now,bool *handled)
         AsterStatus status=update_paragraph(v,root,&stable);
         if(probe)probe->layout_ns+=aster_now_ns(v->owner)-start;
         if (status!=ASTER_OK) return status;
-        if (!stable) { relayout=true; break; }
+        if(!stable){
+            if(probe)++probe->unstable_paragraphs;
+            relayout=true;
+            uint32_t row=text_flex_row(v,root);
+            if(!row){row_count=0;break;}
+            unsigned k=0;
+            while(k<row_count && text_rows[k]!=row)++k;
+            if(k==row_count){
+                if(row_count==sizeof(text_rows)/sizeof(*text_rows)){row_count=0;break;}
+                text_rows[row_count++]=row;
+            }
+        }
         box->paragraph_updated=true;
     }
     for (uint32_t slot=v->changed_first;slot && slot!=UINT32_MAX;slot=v->nodes[slot-1].changed_next) {
@@ -850,7 +956,7 @@ AsterStatus view_update_content(AsterView *v,uint64_t now,bool *handled)
     }
     if (relayout) {
         bool isolated_local=false;
-        if(!v->paint_dirty && !v->overscan_ready && !v->picker && !v->filters && !v->backdrop_painted &&
+        if(!row_count && !v->paint_dirty && !v->overscan_ready && !v->picker && !v->filters && !v->backdrop_painted &&
            !v->ui && !v->has_sticky && !v->has_windows && !v->document_highlight && !v->range_change &&
            !v->attribute_change){
             uint32_t iso_bounds[8]; unsigned iso_count=0;
@@ -923,13 +1029,15 @@ AsterStatus view_update_content(AsterView *v,uint64_t now,bool *handled)
         }
         if(!isolated_local){
             view_paint_clear(v);v->paint_dirty=true;
-            uint32_t boundary=reflow_boundary(v);
+            uint32_t boundary=row_count?0:reflow_boundary(v);
             bool done=false;
             struct AsterUpdateProbe *probe=v->owner->update_probe;
             uint64_t start=probe?aster_now_ns(v->owner):0;
-            AsterStatus status=boundary?reflow_context(v,boundary,&done):ASTER_OK;
+            AsterStatus status=row_count?reflow_text_rows(v,text_rows,row_count,&done):
+                boundary?reflow_context(v,boundary,&done):ASTER_OK;
             if(probe)probe->layout_ns+=aster_now_ns(v->owner)-start;
             if(status==ASTER_OK && !done){
+                if(probe)++probe->content_full_layouts;
                 view_damage_reason(v,"flow");
                 v->fragment_count=0;
                 for(size_t i=0;i<v->count;++i)v->nodes[i].intrinsics_valid=false;
@@ -1040,15 +1148,10 @@ static void remap_changed_and_motion(AsterView *v,uint32_t pos,int32_t delta)
 static AsterStatus abs_splice_nodes(AsterView *v,uint32_t pos,int32_t delta,uint32_t insert_parent)
 {
     size_t old_count=v->count;
+    if(delta>0 && (size_t)delta>SIZE_MAX-old_count)return ASTER_LIMIT;
     size_t new_count=(size_t)((int64_t)old_count+delta);
-    if(delta>0 && new_count>v->capacity){
-        size_t next=v->capacity?v->capacity*2:32;
-        while(next<new_count)next*=2;
-        if(next>UINT32_MAX || next>SIZE_MAX/sizeof(*v->nodes))return ASTER_LIMIT;
-        ViewNode *nodes=aster_reallocate(v->owner,v->nodes,next*sizeof(*nodes));
-        if(!nodes)return ASTER_NOMEM;
-        v->nodes=nodes;v->capacity=next;
-    }
+    AsterStatus reserve=view_reserve_nodes(v,new_count);
+    if(reserve!=ASTER_OK)return reserve;
     if(delta>0){
         if(pos<old_count)memmove(&v->nodes[pos+(uint32_t)delta],&v->nodes[pos],(old_count-pos)*sizeof(*v->nodes));
         memset(&v->nodes[pos],0,(size_t)delta*sizeof(*v->nodes));

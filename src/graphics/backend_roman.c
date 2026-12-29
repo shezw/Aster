@@ -132,32 +132,72 @@ static bool contains(const RomanShape *shape,RomanWindow w)
 
 static void masked(RomanTarget d,State s,const Paint *p,RomanWindow w)
 {
-    enum { WIDTH=64 };
+    enum { WIDTH=128 };
     uint32_t pixels[WIDTH], alpha[WIDTH];
-    for(int y=w.top;y<w.bottom;y++)for(int x=w.left;x<w.right;x+=WIDTH){
-        int count=(int)w.right-x;
-        if(count>WIDTH)count=WIDTH;
-        RomanWindow tile={x,y,x+count,y+1};
-        const Mask *edge=s.mask;
-        while(edge && !edge->path && contains(&edge->shape,tile))edge=edge->next;
-        if(!edge){
+    RomanWindow sb=p->shape.bounds;
+    bool direct_img=p->source.pixels && !p->path && !p->line && !p->gradient_box &&
+                    sb.left==(int)sb.left && sb.top==(int)sb.top &&
+                    sb.right-sb.left==p->source.width && sb.bottom-sb.top==p->source.height &&
+                    s.clip.left<=w.left && s.clip.right>=w.right &&
+                    s.clip.top<=w.top && s.clip.bottom>=w.bottom;
+    int ix=(int)sb.left, iy=(int)sb.top;
+    for(int y=w.top;y<w.bottom;y++){
+        RomanWindow full_row={w.left,y,w.right,y+1};
+        const Mask *row_edge=s.mask;
+        while(row_edge && !row_edge->path && contains(&row_edge->shape,full_row))row_edge=row_edge->next;
+        if(!row_edge){
             State band=s;
-            band.clip=intersect(s.clip,tile);
+            band.clip=intersect(s.clip,full_row);
             draw(d,band,p,s.ox,s.oy);
             continue;
         }
-        RomanTarget line={pixels,count,1,WIDTH}, coverage={alpha,count,1,WIDTH};
-        roman_clear_rect(line,0,0,count,1,0);
-        draw(line,s,p,x,y);
-        for(const Mask *m=edge;m;m=m->next){
-            RomanShape a=local(m->shape,x,y);
-            roman_clear_rect(coverage,0,0,count,1,0);
-            if(m->path)roman_draw_path(coverage,(RomanWindow){0,0,count,1},m->path,x,y,
-                (RomanBrush){.color=0xffffffffu},m->even_odd,0,false);
-            else roman_fill_box(coverage,(RomanWindow){0,0,count,1},&a,NULL,0xffffffffu);
-            roman_mask_row(pixels,alpha,count);
+        for(int x=w.left;x<w.right;x+=WIDTH){
+            int count=(int)w.right-x;
+            if(count>WIDTH)count=WIDTH;
+            RomanWindow tile={x,y,x+count,y+1};
+            const Mask *edge=row_edge;
+            while(edge && !edge->path && contains(&edge->shape,tile))edge=edge->next;
+            if(!edge){
+                State band=s;
+                band.clip=intersect(s.clip,tile);
+                draw(d,band,p,s.ox,s.oy);
+                continue;
+            }
+            RomanTarget coverage={alpha,count,1,WIDTH};
+            if(direct_img && !edge->next && x>=ix && x+count<=ix+p->source.width &&
+               y>=iy && y<iy+p->source.height){
+                RomanShape a=local(edge->shape,x,y);
+                roman_clear_rect(coverage,0,0,count,1,0);
+                if(edge->path)roman_draw_path(coverage,(RomanWindow){0,0,count,1},edge->path,x,y,
+                    (RomanBrush){.color=0xffffffffu},edge->even_odd,0,false);
+                else roman_fill_box(coverage,(RomanWindow){0,0,count,1},&a,NULL,0xffffffffu);
+                roman_layer_row(d.pixels+(size_t)(y-s.oy)*d.stride+(x-s.ox),
+                                p->source.pixels+(size_t)(y-iy)*p->source.stride+(x-ix),
+                                alpha,count,s.alpha,ROMAN_OVER);
+                continue;
+            }
+            RomanTarget line={pixels,count,1,WIDTH};
+            roman_clear_rect(line,0,0,count,1,0);
+            draw(line,s,p,x,y);
+            if(!edge->next){
+                RomanShape a=local(edge->shape,x,y);
+                roman_clear_rect(coverage,0,0,count,1,0);
+                if(edge->path)roman_draw_path(coverage,(RomanWindow){0,0,count,1},edge->path,x,y,
+                    (RomanBrush){.color=0xffffffffu},edge->even_odd,0,false);
+                else roman_fill_box(coverage,(RomanWindow){0,0,count,1},&a,NULL,0xffffffffu);
+                roman_layer_row(d.pixels+(size_t)(y-s.oy)*d.stride+(x-s.ox),pixels,alpha,count,255,ROMAN_OVER);
+                continue;
+            }
+            for(const Mask *m=edge;m;m=m->next){
+                RomanShape a=local(m->shape,x,y);
+                roman_clear_rect(coverage,0,0,count,1,0);
+                if(m->path)roman_draw_path(coverage,(RomanWindow){0,0,count,1},m->path,x,y,
+                    (RomanBrush){.color=0xffffffffu},m->even_odd,0,false);
+                else roman_fill_box(coverage,(RomanWindow){0,0,count,1},&a,NULL,0xffffffffu);
+                roman_mask_row(pixels,alpha,count);
+            }
+            roman_blend_row(d.pixels+(size_t)(y-s.oy)*d.stride+(x-s.ox),pixels,count,255);
         }
-        roman_blend_row(d.pixels+(size_t)(y-s.oy)*d.stride+(x-s.ox),pixels,count,255);
     }
 }
 
@@ -798,6 +838,43 @@ static AsterStatus node(RomanTarget d,const AsterDrawNode *n,State s,bool paint,
     if(group && !n->first)return ASTER_OK;
     frame->masked=group && n->first->mask_source;
     frame->projected=n->persp!=NULL;
+    if(group && !frame->projected && !frame->masked && n->blend_mode!=ASTER_BLEND_NORMAL &&
+       !s.mask && n->first==n->last && n->first->kind==ASTER_NODE_IMAGE &&
+       !n->first->clip && !n->first->clip_region && !n->first->persp &&
+       n->first->blend_mode==ASTER_BLEND_NORMAL && n->first->opacity==255){
+        const AsterDrawNode *c=n->first;
+        const AsterImage *im=c->image;
+        State cs=transform(s,c->transform);
+        RomanTarget src=im?(RomanTarget){im->pixels,im->width,im->height,im->width}:(RomanTarget){0};
+        if(upright(cs) && cs.sx==1 && cs.sy==1 &&
+           fabsf(cs.x)<=1048576 && fabsf(cs.y)<=1048576 &&
+           cs.x==(int)cs.x && cs.y==(int)cs.y &&
+           s.clip.left==(int)s.clip.left && s.clip.top==(int)s.clip.top &&
+           s.clip.right==(int)s.clip.right && s.clip.bottom==(int)s.clip.bottom &&
+           roman_target_valid(src) && im->pixels!=d.pixels){
+            if(paint){
+                int ix=(int)cs.x, iy=(int)cs.y;
+                int l=ix>(int)s.clip.left?ix:(int)s.clip.left;
+                int t=iy>(int)s.clip.top?iy:(int)s.clip.top;
+                int r=ix+src.width<(int)s.clip.right?ix+src.width:(int)s.clip.right;
+                int b=iy+src.height<(int)s.clip.bottom?iy+src.height:(int)s.clip.bottom;
+                if(l<r && t<b){
+                    const uint32_t ops[]={ROMAN_OVER,ROMAN_MULTIPLY,ROMAN_SCREEN,ROMAN_OVERLAY,
+                                          ROMAN_DARKEN,ROMAN_LIGHTEN,ROMAN_ADD,ROMAN_DST_OUT,
+                                          ROMAN_COLOR_DODGE,ROMAN_COLOR_BURN,ROMAN_HARD_LIGHT,
+                                          ROMAN_SOFT_LIGHT,ROMAN_DIFFERENCE,ROMAN_EXCLUSION,
+                                          ROMAN_HUE,ROMAN_SATURATION,ROMAN_COLOR,
+                                          ROMAN_LUMINOSITY};
+                    uint32_t op=ops[n->blend_mode];
+                    for(int j=t;j<b;j++)
+                        roman_layer_row(d.pixels+(size_t)(j-s.oy)*d.stride+(l-s.ox),
+                                        src.pixels+(size_t)(j-iy)*src.stride+(l-ix),
+                                        NULL,r-l,s.alpha,op);
+                }
+            }
+            return ASTER_OK;
+        }
+    }
     frame->isolated=frame->projected || frame->masked || n->blend_mode!=ASTER_BLEND_NORMAL ||
         (s.alpha!=255 && (group?n->first!=n->last:
          n->kind==ASTER_NODE_PATH && n->style.fill.kind && n->style.stroke.kind));

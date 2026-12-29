@@ -367,11 +367,48 @@ static void test_deferred_strip_card_svg_scroll(const char *app, AsterBackend ba
     fprintf(stderr, "[PASS] test_deferred_strip_card_svg_scroll\n");
 }
 
+static void test_overlay_growth(const char *app, AsterBackend backend)
+{
+    Harness h;
+    harness_init(&h, app, backend, 8 * 1024 * 1024,
+        "<!doctype html><style>body{margin:0}#host{position:absolute;left:0;top:0;width:320px;height:160px}"
+        ".ov{position:absolute;left:8px;top:8px;width:24px;height:24px;background:red;z-index:2}"
+        ".ov:before{content:'x'} .skip{display:none}</style>"
+        "<main id=host></main><div id=after>after</div>");
+    eval_js(h.js, "var host=document.getElementById('host');"
+        "host.innerHTML='<div></div>'.repeat(1000)+'<div class=skip>hidden</div>';"
+        "function addOverlay(){let x=document.createElement('div');x.className='ov';"
+        "x.innerHTML='<div></div>'.repeat(30);host.insertBefore(x,host.firstChild)}");
+    harness_render(&h, true);
+    size_t initial=h.view->count;
+    CHECK(initial<1024 && h.view->capacity==1024);
+    uint32_t *original=copy_pixels(h.pixels);
+    struct AsterUpdateProbe probe={0};
+    h.owner->update_probe=&probe;
+    for(unsigned i=0;i<12;++i){
+        eval_js(h.js,"addOverlay()");
+        harness_render(&h,false);
+    }
+    CHECK(h.view->count>1280 && h.view->capacity==1536);
+    CHECK(h.view->tree_builds==1 && probe.node_growths==1);
+    CHECK(probe.node_copy_bytes==1024*sizeof(ViewNode));
+    CHECK(memcmp(original,h.pixels,PIXELS*sizeof(*original)));
+    for(unsigned i=0;i<12;++i){
+        eval_js(h.js,"host.firstChild.remove()");
+        harness_render(&h,false);
+    }
+    h.owner->update_probe=NULL;
+    CHECK(h.view->count==initial && h.view->tree_builds==1);
+    CHECK(!memcmp(original,h.pixels,PIXELS*sizeof(*original)));
+    free(original);
+    harness_destroy(&h);
+}
 int main(int argc, char **argv)
 {
     const char *app = argc > 1 ? argv[1] : ".";
     AsterBackend backend = (argc > 2 && !strcmp(argv[2], "thorvg")) ? ASTER_THORVG : ASTER_CAIRO;
     test_modal_overlay_persistent(app, backend);
+    test_overlay_growth(app, backend);
     test_local_boundary_swap_persistent(app, backend);
     test_structural_selector_soundness(app, backend);
     test_deferred_strip_card_svg_scroll(app, backend);

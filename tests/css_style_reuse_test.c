@@ -433,8 +433,80 @@ static void astc_roundtrip(void)
     CHECK(css_sheet_cache_create(a,bad,sizeof(bad),&bad_cache)==ASTER_INVALID && !bad_cache);
     OK(aster_destroy(a));CHECK(!memory.bytes && !memory.blocks);
 }
+static void many_self_scopes(void)
+{
+    TestMemory memory={0};
+    Aster *a=test_instance(&memory);
+    AsterDocument *doc;
+    OK(aster_document_create(a,&doc));
+    AsterHTMLParser *parser;
+    OK(aster_html_parser_create(doc,NULL,NULL,&parser));
+    const char html[]="<!doctype html><style>.on{background-color:red}.parent b{width:7px}"
+        ".ink{color:blue}</style><section id=g>";
+    OK(aster_html_parser_feed(parser,html,sizeof(html)-1,false));
+    const char item[]="<b class=off></b>";
+    for(unsigned i=0;i<256;++i)OK(aster_html_parser_feed(parser,item,sizeof(item)-1,false));
+    OK(aster_html_parser_feed(parser,"</section>",10,true));
+    OK(aster_html_parser_destroy(parser));
+    CssComputeEnvironment env={.width=800,.height=480};
+    CssDocumentStyle *s;OK(css_document_style_create(doc,&env,&s));
+    OK(css_document_style_flush(s));
+    AsterNode *group=find(doc->root,NULL,"g"),*nodes[256];
+    CHECK(group);
+    AsterNode *child=group->first;
+    for(unsigned i=0;i<256;++i){CHECK(child);nodes[i]=child;child=child->next;}
+    /* Leave room for the class value but not the optional pointer vector. */
+    for(unsigned i=0;i<64;++i)OK(aster_node_set_attribute(nodes[i],"class","on",2));
+    size_t limit=a->memory.limit_bytes;
+    uint64_t failures=a->memory.allocation_failures;
+    a->memory.limit_bytes=a->memory.reserved_bytes+a->memory.live_bytes+128;
+    OK(aster_node_set_attribute(nodes[64],"class","on",2));
+    a->memory.limit_bytes=limit;
+    CHECK(a->memory.allocation_failures>failures && s->attribute_scope_count<=64);
+    compare(s);
+    for(unsigned i=0;i<65;++i)OK(aster_node_set_attribute(nodes[i],"class","off",3));
+    OK(css_document_style_flush(s));
+    /* Failure while growing an already promoted batch must also cover the
+     * targets that no longer fit in the fixed array. */
+    unsigned capacity=s->self_capacity;
+    CHECK(capacity>64 && capacity<256);
+    for(unsigned i=0;i<capacity;++i)OK(aster_node_set_attribute(nodes[i],"class","on",2));
+    failures=a->memory.allocation_failures;
+    a->memory.limit_bytes=a->memory.reserved_bytes+a->memory.live_bytes+128;
+    OK(aster_node_set_attribute(nodes[capacity],"class","on",2));
+    a->memory.limit_bytes=limit;
+    CHECK(a->memory.allocation_failures>failures && s->attribute_scope_overflow);
+    compare(s);
+    for(unsigned i=0;i<=capacity;++i)OK(aster_node_set_attribute(nodes[i],"class","off",3));
+    OK(css_document_style_flush(s));
+    const unsigned sizes[]={1,32,64,65,96,128,129,255,256};
+    for(unsigned k=0;k<sizeof(sizes)/sizeof(*sizes);++k){
+        unsigned n=sizes[k];
+        struct AsterUpdateProbe probe={0};
+        a->update_probe=&probe;
+        for(unsigned i=n;i;--i)OK(aster_node_set_attribute(nodes[i-1],"class","on",2));
+        OK(aster_node_set_attribute(nodes[n/2],"class","off",3));
+        OK(aster_node_set_attribute(nodes[n/2],"class","on",2));
+        CHECK(s->attribute_scope_count==n && !s->attribute_scope_overflow);
+        OK(css_document_style_flush(s));a->update_probe=NULL;
+        CHECK(probe.style_nodes==n && !probe.scope_merges);
+        if(n==65 || n==129 || n==256)compare(s);
+        for(unsigned i=0;i<n;++i)OK(aster_node_set_attribute(nodes[i],"class","off",3));
+        OK(css_document_style_flush(s));
+    }
+    /* A mixed batch must retain every earlier target, including descendants
+     * reached again by inheritance. A removed target must never be accessed. */
+    for(unsigned i=0;i<129;++i)OK(aster_node_set_attribute(nodes[i],"class","on",2));
+    OK(aster_node_set_attribute(group,"class","ink",3));compare(s);
+    for(unsigned i=0;i<129;++i)OK(aster_node_set_attribute(nodes[i],"class","off",3));
+    OK(aster_node_set_attribute(group,"class","parent",6));compare(s);
+    for(unsigned i=0;i<129;++i)OK(aster_node_set_attribute(nodes[i],"class","on",2));
+    OK(aster_node_remove(nodes[3]));compare(s);
+    OK(aster_document_destroy(doc));OK(aster_destroy(a));CHECK(!memory.blocks && !memory.bytes);
+}
 int main(void)
 {
+    many_self_scopes();
     astc_roundtrip();
     scoped_presentation_hints();
     input_state_dependencies();

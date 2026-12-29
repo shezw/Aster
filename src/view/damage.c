@@ -532,7 +532,16 @@ void view_damage_style(void *opaque,AsterNode *node,unsigned pseudo,unsigned sco
             v->dirty_boundary_overflow=true;
         }
     }
-    if(!view_hidden_by_opacity(v,index))view_damage_box(v,index);
+    if(!view_hidden_by_opacity(v,index)){
+        const ViewNode *box=&v->nodes[index];
+        /* An opaque color swap cannot affect overflowing descendant ink.
+         * Keep the usual subtree walk for effects and non-box backgrounds. */
+        if(scope==DOM_DAMAGE_OPAQUE_BACKGROUND && !pseudo && box->kind==VIEW_BLOCK &&
+           view_is_flex(box) && box->has_bounds && !box->control && !box->transform &&
+           !v->filters && !v->backdrop_painted && !view_svg(box)){
+            if(!v->damage_all && v->retained_target.pixels)view_damage_visible_bounds(v,index,box->bounds);
+        }else view_damage_box(v,index);
+    }
     if(scope==DOM_DAMAGE_BACKGROUND && view_effects_intersect_damage(v))v->paint_dirty=true;
     if((scope==DOM_DAMAGE_TRANSFORM || scope==DOM_DAMAGE_MOTION_SIZE || scope==DOM_DAMAGE_GEOMETRY) && !v->damage_all)v->nodes[index].moved_damage=true;
 }

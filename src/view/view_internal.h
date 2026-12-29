@@ -290,7 +290,7 @@ struct AsterView {
     bool transparent_background;
     ViewParagraph *selection_hit; /* Owns the one reusable document caret map. */
     unsigned frame_phase;
-    bool window_resize_checked;
+    bool window_resize_checked,building_tree;
     uint32_t reported_width,reported_height,reported_visual_width,reported_visual_height;
     CssMotionMask pending_motion;
 #if SVG_ENABLE
@@ -474,6 +474,7 @@ bool view_scroll_area(const AsterView *,uint32_t,AsterRect *);
 AsterStatus view_paint_bind_scroll(AsterView *,AsterDrawNode *,uint32_t);
 AsterRect view_client_rect(const AsterView *,uint32_t,AsterRect);
 AsterStatus view_tree_build(AsterView *);
+AsterStatus view_reserve_nodes(AsterView *,size_t required);
 AsterStatus view_tree_build_children(AsterView *,uint32_t parent);
 AsterStatus view_layout(AsterView *);
 /* Unculled submission is retained as the internal pixel/reference path. */
@@ -558,6 +559,12 @@ typedef struct {
     double width,height; /* Content sizes; NAN keeps the normal sizing rules. */
     bool formatting_context,shrink_width,height_definite,measure_height,intrinsic_width;
 } ViewOverride;
+static inline uint8_t view_override_flags(const ViewOverride *ov)
+{
+    if(!ov)return 0;
+    return (uint8_t)(1u | (ov->formatting_context?2u:0u) | (ov->height_definite?4u:0u) |
+                     (ov->shrink_width?8u:0u) | (ov->measure_height?16u:0u) | (ov->intrinsic_width?32u:0u));
+}
 void view_image_changed(void *,AsterNode *);
 AsterStatus view_image_intrinsics(AsterView *,ViewNode *);
 AsterStatus view_image_layout(AsterView *,ViewNode *,double,double,const ViewOverride *,bool normal_block);

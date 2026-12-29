@@ -156,10 +156,11 @@ static void transformed_button(Aster *a,AsterView *v,AsterScript *s,AsterDrawTar
 }
 static void press_cancel_and_switch(Aster *a,AsterView *v,AsterScript *s,AsterDrawTarget frame,AsterDrawTarget ref)
 {
-    /* Default UA buttons, submit controls, touch controls with outset shadows,
+    /* Celadon UA buttons, submit controls, touch controls with outset shadows,
      * cancel (direct + touch pan), multi-touch, rapid switching, dynamic class
      * fail-safe, and shadow-repaint OOM recovery. */
-    eval(s,"document.body.innerHTML='<style>"
+    eval(s,"document.documentElement.setAttribute('data-aster-theme','celadon');"
+        "document.body.innerHTML='<style>"
         "#ua{position:absolute;left:8px;top:8px;width:64px;height:28px}"
         "#sub{position:absolute;left:80px;top:8px;width:64px;height:28px}"
         "#card{position:absolute;left:8px;top:48px;width:64px;height:28px;border:1px solid #334;background:transparent}"
@@ -225,7 +226,8 @@ static void press_cancel_and_switch(Aster *a,AsterView *v,AsterScript *s,AsterDr
     aster_view_presented(v);compare(v,frame,ref);
 
     /* Touch-pan cancel must clear :active BEFORE firing pointercancel */
-    eval(s,"document.body.innerHTML='<style>"
+    eval(s,"document.documentElement.removeAttribute('data-aster-theme');"
+        "document.body.innerHTML='<style>"
         "#sc{position:absolute;left:4px;top:4px;width:140px;height:60px;overflow:auto}"
         "#pb{width:100px;height:32px;margin:8px;background:#ffffff;border:1px solid #333}#pb:active{background:#ef4444}"
         "#tl{height:220px}</style><div id=sc><button id=pb>Drag</button><div id=tl></div></div>';"
@@ -429,10 +431,65 @@ static void detached_classes(AsterView *v,AsterScript *s,AsterDrawTarget frame)
            "off.className='';off.style.width='43px';if(off.offsetWidth!==43)throw Error('attached class');"
            "wrap.remove();edits.disconnect();");
 }
+static void reserve_nodes(Aster *a,TestMemory *memory)
+{
+    AsterView view={.owner=a};
+    OK(view_reserve_nodes(&view,1024));
+    ViewNode *old=view.nodes;
+    CHECK(view.capacity==1024);
+    memory->fail_at=memory->calls+1;
+    CHECK(view_reserve_nodes(&view,1025)==ASTER_NOMEM);
+    memory->fail_at=0;
+    CHECK(view.capacity==1024 && view.nodes==old);
+    OK(view_reserve_nodes(&view,1025));CHECK(view.capacity==1536);
+    CHECK(view_reserve_nodes(&view,SIZE_MAX)==ASTER_LIMIT && view.capacity==1536);
+    aster_free(a,view.nodes);
+}
+static void flex_text_rows(AsterView *v,AsterScript *s,AsterDrawTarget frame,AsterDrawTarget ref)
+{
+    eval(s,"document.body.innerHTML='<style>"
+        ".deck{display:flex;flex-wrap:wrap;width:220px}"
+        ".card{display:flex;flex-direction:column;width:100px;background:#353737}"
+        ".card.active{background:#038}.card.changed{background:#a36;color:#fff}"
+        ".label{display:flex;align-items:center;justify-content:space-between;height:24px}"
+        "</style><div class=deck></div>';"
+        "var counters=[],deck=document.querySelector('.deck');"
+        "for(let i=0;i<10;i++){let c=document.createElement('div');c.className='card';"
+        "c.innerHTML='<div class=label><div>Test</div><div>9</div></div>';"
+        "deck.appendChild(c);counters.push(c.firstChild.lastChild)}");
+    incremental(v,s,frame,ref,"deck.firstChild.className='card active'",true);
+    incremental(v,s,frame,ref,"deck.firstChild.className='card changed'",true);
+    const char *edits[]={
+        "counters[0].textContent='10';counters[2].textContent='8';counters[1].textContent='99'",
+        "counters[0].textContent='9';counters[1].textContent='100'",
+        "counters[1].textContent='99';counters[2].textContent='WWW'",
+        "counters[1].textContent='one two three four five six'",
+        "counters[1].textContent='אב 9'",
+        "counters.forEach(c=>c.textContent='1000')"
+    };
+    for(unsigned i=0;i<sizeof(edits)/sizeof(*edits);++i){
+        establish(v,frame);
+        struct AsterUpdateProbe probe={0};
+        v->owner->update_probe=&probe;
+        eval(s,edits[i]);
+        AsterPixelRect damage;
+        OK(aster_view_render_changes(v,frame,false,&damage));
+        v->owner->update_probe=NULL;
+        CHECK(damage.width && damage.height);
+        if(i<3)CHECK(probe.local_flex_rows==2 && !probe.content_full_layouts);
+        if(i==3 || i==5)CHECK(!probe.local_flex_rows);
+        aster_view_presented(v);
+        OK(aster_view_render(v,ref));
+        CHECK(!memcmp(frame.pixels,ref.pixels,(size_t)frame.width*frame.height*4));
+        compare(v,frame,ref);
+    }
+}
 int main(int argc,char **argv)
 {
-    CHECK(argc==3);
+    bool rows_only=argc==4 && !strcmp(argv[3],"flex-rows");
+    CHECK(argc==3 || rows_only);
     TestMemory memory={0}; Aster *a=test_instance(&memory);
+    reserve_nodes(a,&memory);
     a->config.platform.now_ns=now;
     OK(aster_mount(a,argv[1]));
     AsterDocument *d; OK(aster_document_create(a,&d));
@@ -452,6 +509,12 @@ int main(int argc,char **argv)
     size_t bytes=(size_t)config.width*config.height*4;
     AsterDrawTarget frame={calloc(1,bytes),config.width,config.height,config.width},ref=frame;
     ref.pixels=calloc(1,bytes);CHECK(ref.pixels && frame.pixels);
+    if(rows_only){
+        flex_text_rows(v,s,frame,ref);
+        aster_close(a);OK(aster_destroy(a));CHECK(!memory.bytes && !memory.blocks);
+        free(frame.pixels);free(ref.pixels);
+        puts("PASS flex text rows and full-render reference");return 0;
+    }
     eval(s,"const m=document.getElementById('meter'), other=document.getElementById('others');"
         "function assert(x){if(!x)throw Error('update semantics')}");
     const unsigned rows[]={10,25,50};

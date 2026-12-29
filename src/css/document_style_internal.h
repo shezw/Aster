@@ -107,7 +107,10 @@ struct CssDocumentStyle {
     struct CssWebEffect *web_effects;
     CssMotionEvent *motion_events,*motion_tail,*motion_batch;
     AsterNode *attribute_scopes[64]; /* Weak, only valid for the recorded consecutive DOM revisions. */
-    uint8_t attribute_scope_count;
+    /* Above the inline limit only pure SELF edits may use the ordered buffer.
+     * Ownership remains here. Its weak references expire at the next flush. */
+    AsterNode **self_scopes;
+    uint32_t attribute_scope_count,self_capacity;
     bool attribute_scope_overflow,attribute_scope_style_only,attribute_scope_exact,attribute_scope_has_tree,scoped_flush;
     uint64_t attribute_revision;
     AsterNode *state_roots[8]; /* Cleared before a general flush or node destruction. */

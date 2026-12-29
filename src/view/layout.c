@@ -248,12 +248,6 @@ AsterStatus view_layout_box(AsterView *v,uint32_t index,double width,double heig
 {
     return layout_box(v,index,width,height,override,depth,NULL,0,0);
 }
-static inline uint8_t encode_ov_flags(const ViewOverride *ov)
-{
-    if(!ov)return 0;
-    return (uint8_t)(1u | (ov->formatting_context?2u:0u) | (ov->height_definite?4u:0u) |
-                     (ov->shrink_width?8u:0u) | (ov->measure_height?16u:0u) | (ov->intrinsic_width?32u:0u));
-}
 static inline bool same_constraint_dbl(double a,double b) { return (isnan(a)&&isnan(b)) || a==b; }
 static inline bool pct_or_expr_len(const CssComputed *s,CssProperty p)
 {
@@ -918,7 +912,7 @@ static AsterStatus layout_box(AsterView *v,uint32_t index,double width,double he
     if (depth>256) return ASTER_LIMIT;
     ViewNode *node=&v->nodes[index];
     bool float_free=(!inherited || inherited->count==0);
-    uint8_t ov_f=encode_ov_flags(override);
+    uint8_t ov_f=view_override_flags(override);
     double ov_w=override?override->width:NAN, ov_h=override?override->height:NAN;
     if (node->lc_valid && float_free && node->lc_ov_flags==ov_f &&
         same_constraint_dbl(node->lc_width,width) && same_constraint_dbl(node->lc_height,height) &&

@@ -84,13 +84,39 @@ void view_tree_clear(AsterView *v)
     view_damage_full(v);
     view_tree_clear_preserve_damage(v);
 }
+AsterStatus view_reserve_nodes(AsterView *v,size_t required)
+{
+    size_t cap=v->capacity;
+    if(required<=cap)return ASTER_OK;
+    size_t limit=SIZE_MAX/sizeof(*v->nodes);
+    if(limit>UINT32_MAX)limit=UINT32_MAX;
+    if(required>limit)return ASTER_LIMIT;
+    size_t next=cap==0?32:cap>limit-cap?limit:cap*2;
+    if(cap>=1024){
+        /* During construction DOM count is a hint, not a bound: anonymous
+         * boxes, pseudo-elements and display:none all change the ratio.
+         * Live insertion must retain geometric growth even for one new node. */
+        size_t hint=v->building_tree?aster_document_node_count(v->document):cap+cap/2;
+        if(hint>cap && hint<next && hint<=SIZE_MAX-63){
+            hint=(hint+63)&~(size_t)63;
+            if(hint<next)next=hint;
+        }
+    }
+    if(next<required)next=required;
+    ViewNode *nodes=aster_reallocate(v->owner,v->nodes,next*sizeof(*nodes));
+    if(!nodes)return ASTER_NOMEM;
+    if(v->owner->update_probe){
+        ++v->owner->update_probe->node_growths;
+        v->owner->update_probe->node_copy_bytes+=cap*sizeof(*nodes);
+    }
+    v->nodes=nodes;v->capacity=next;
+    return ASTER_OK;
+}
 static AsterStatus append(AsterView *v,AsterNode *node,const CssComputed *style,ViewNodeKind kind,uint32_t parent,uint32_t *out)
 {
-    if (v->count==v->capacity) {
-        size_t next=v->capacity ? v->capacity*2 : 32;
-        if (next< v->capacity || next>UINT32_MAX || next>SIZE_MAX/sizeof(*v->nodes)) return ASTER_LIMIT;
-        ViewNode *nodes=aster_reallocate(v->owner,v->nodes,next*sizeof(*nodes)); if (!nodes) return ASTER_NOMEM;
-        v->nodes=nodes; v->capacity=next;
+    if(v->count==v->capacity){
+        AsterStatus reserve=view_reserve_nodes(v,v->count+1);
+        if(reserve!=ASTER_OK)return reserve;
     }
     AsterStatus status=aster_node_retain(node); if (status!=ASTER_OK) return status;
     uint32_t index=(uint32_t)v->count++;
@@ -367,7 +393,9 @@ AsterStatus view_tree_build_node(AsterView *v,AsterNode *node,uint32_t parent,ui
 AsterStatus view_tree_build(AsterView *v)
 {
     ++v->tree_builds;
+    v->building_tree=true;
     uint32_t root; AsterStatus status=append(v,v->document->root,NULL,VIEW_BLOCK,UINT32_MAX,&root);
+    if(status!=ASTER_OK){v->building_tree=false;return status;}
     uint32_t anonymous=UINT32_MAX;
     if(status==ASTER_OK)status=descendants(v,v->document->root,root,0,&anonymous);
     DomDialog *oldest=v->document->top_modal;
@@ -388,5 +416,6 @@ AsterStatus view_tree_build(AsterView *v)
         status=append_modal(v,v->document->fullscreen);
         v->nodes[root].subtree_end=(uint32_t)v->count;
     }
+    v->building_tree=false;
     v->built_nodes+=v->count;return status;
 }

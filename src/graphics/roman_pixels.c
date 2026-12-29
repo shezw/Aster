@@ -3,7 +3,9 @@
 #include "native_pixels.h"
 #include "../canvas/pattern.h"
 #include "roman.h"
+#include <limits.h>
 #include <math.h>
+#include <string.h>
 
 static uint32_t straight(AsterColor c)
 {
@@ -28,6 +30,13 @@ AsterStatus aster_pixel_scope_close(AsterPixelScope *ctx,AsterStatus status)
     return ctx->scope.failed?ASTER_NOMEM:status;
 }
 
+static void copy_pixels(uint32_t *dst,const uint32_t *src,size_t count)
+{
+    if(dst==src || !count)return;
+    if(dst+count<=src || src+count<=dst)memcpy(dst,src,count*4);
+    else memmove(dst,src,count*4);
+}
+
 AsterStatus aster_pixels_composite(AsterGraphics *g,const CanvasCompositeTile *tile)
 {
     (void)g;
@@ -40,10 +49,29 @@ AsterStatus aster_pixels_composite(AsterGraphics *g,const CanvasCompositeTile *t
     };
     if((unsigned)tile->op>=sizeof(ops)/sizeof(*ops))return ASTER_INVALID;
     AsterRect r=tile->clip;
-    for(uint32_t y=0;y<tile->dst.height;++y){
+    uint32_t op=ops[tile->op];
+    uint32_t w=tile->dst.width, h=tile->dst.height;
+    if(!tile->mask && !tile->opaque &&
+       r.x<=0 && r.y<=0 && r.x+r.width>=w && r.y+r.height>=h){
+        if(tile->dst.stride_pixels==w && tile->src.stride_pixels==w &&
+           w>0 && h<=(uint32_t)(INT32_MAX/w)){
+            int32_t total=(int32_t)(w*h);
+            if(op==ROMAN_SRC)copy_pixels(tile->dst.pixels,tile->src.pixels,(size_t)total);
+            else if(op!=ROMAN_DST)roman_layer_row(tile->dst.pixels,tile->src.pixels,NULL,total,255,op);
+            return ASTER_OK;
+        }
+        for(uint32_t y=0;y<h;++y){
+            uint32_t *dp=tile->dst.pixels+(size_t)y*tile->dst.stride_pixels;
+            uint32_t *sp=tile->src.pixels+(size_t)y*tile->src.stride_pixels;
+            if(op==ROMAN_SRC)copy_pixels(dp,sp,w);
+            else if(op!=ROMAN_DST)roman_layer_row(dp,sp,NULL,(int32_t)w,255,op);
+        }
+        return ASTER_OK;
+    }
+    for(uint32_t y=0;y<h;++y){
         size_t i=(size_t)y*tile->src.stride_pixels;
         roman_composite_row(tile->dst.pixels+(size_t)y*tile->dst.stride_pixels,tile->src.pixels+i,
-            tile->mask?(uint32_t *)tile->mask+i:NULL,tile->dst.width,ops[tile->op],
+            tile->mask?(uint32_t *)tile->mask+i:NULL,w,op,
             r.x,r.x+r.width,r.y-y,r.y+r.height-y,tile->opaque);
     }
     return ASTER_OK;

@@ -48,6 +48,10 @@ typedef struct AsterDeferred {
 struct AsterUpdateProbe {
     uint64_t style_ns,layout_ns,style_nodes,input_ns,binding_ns,reads,dirty_reads;
     const char *read_reason;
+    unsigned scope_merges,style_resolved,unstable_paragraphs,content_full_layouts;
+    unsigned intrinsic_changes,fragment_changes,local_flex_rows;
+    unsigned node_growths;
+    size_t node_copy_bytes;
 };
 typedef struct AsterLock {
     void *handle;

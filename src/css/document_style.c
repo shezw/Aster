@@ -264,12 +264,66 @@ static AsterNode *light_lca(AsterNode *a,AsterNode *b,unsigned *out_depth)
     *out_depth=a?da:0;
     return a;
 }
+enum { INLINE_SCOPES=sizeof(((CssDocumentStyle *)0)->attribute_scopes)/sizeof(AsterNode *) };
+static uint32_t self_order(const AsterNode *n)
+{
+    const NodeStyle *data=n->style_data;
+    return data->order_index;
+}
+/* Most patch lists arrive in document order. Otherwise use binary insertion,
+ * so recording a repeated edit never grows the buffer. */
+static unsigned self_position(AsterNode *const *nodes,unsigned count,uint32_t key)
+{
+    if(!count || self_order(nodes[count-1])<key)return count;
+    unsigned lo=0,hi=count;
+    while(lo<hi){
+        unsigned mid=lo+(hi-lo)/2;
+        if(self_order(nodes[mid])<key)lo=mid+1;else hi=mid;
+    }
+    return lo;
+}
+static bool insert_self(CssDocumentStyle *d,AsterNode *node,unsigned *count)
+{
+    const NodeStyle *data=node->style_data;
+    if(!data || !data->order_index || data->generation!=d->generation)return false;
+    unsigned n=*count,pos=self_position(d->self_scopes,n,data->order_index);
+    if(pos<n && self_order(d->self_scopes[pos])==data->order_index)
+        return d->self_scopes[pos]==node;
+    if(n==d->self_capacity){
+        size_t cap=n?n+n/2u:96;
+        if(cap<=n || cap>UINT32_MAX || cap>SIZE_MAX/sizeof(*d->self_scopes))return false;
+        AsterNode **nodes=aster_reallocate(d->owner,d->self_scopes,cap*sizeof(*nodes));
+        if(!nodes)return false;
+        d->self_scopes=nodes;d->self_capacity=(uint32_t)cap;
+    }
+    if(pos<n)memmove(d->self_scopes+pos+1,d->self_scopes+pos,(n-pos)*sizeof(*d->self_scopes));
+    d->self_scopes[pos]=node;
+    *count=n+1;
+    return true;
+}
+static bool expand_self_scopes(CssDocumentStyle *d,AsterNode *node)
+{
+    unsigned count=0;
+    for(unsigned i=0;i<INLINE_SCOPES;++i)
+        if(d->attribute_scope_flags[i]!=CSS_INV_SELF)return false;
+    for(unsigned i=0;i<INLINE_SCOPES;++i)
+        if(!insert_self(d,d->attribute_scopes[i],&count))return false;
+    if(!insert_self(d,node,&count))return false;
+    d->attribute_scope_count=count;
+    return true;
+}
 static void record_attribute_scope_inv(CssDocumentStyle *d,AsterNode *scope,uint8_t flags,uint64_t desc_features)
 {
     if(!scope){d->attribute_scope_overflow=true;d->attribute_scope_count=0;d->attribute_scope_exact=false;return;}
     AsterNode *root=scope;
     while(root && root->parent)root=root->parent;
     if(root!=d->document->root){d->attribute_scope_overflow=true;d->attribute_scope_count=0;d->attribute_scope_exact=false;return;}
+    if(d->attribute_scope_count>INLINE_SCOPES){
+        if(flags==CSS_INV_SELF && !d->attribute_scope_has_tree && !d->attribute_scope_has_state &&
+           insert_self(d,scope,&d->attribute_scope_count))return;
+        /* A mixed batch or failed growth must also cover all earlier edits. */
+        d->attribute_scope_overflow=true;d->attribute_scope_count=0;return;
+    }
     bool full_sub=(flags & (CSS_INV_SELF|CSS_INV_DESCENDANTS|CSS_INV_DESC_ANY))==(CSS_INV_SELF|CSS_INV_DESCENDANTS|CSS_INV_DESC_ANY);
     for(unsigned i=0;i<d->attribute_scope_count;++i){
         if(d->attribute_scopes[i]==scope){
@@ -306,6 +360,8 @@ static void record_attribute_scope_inv(CssDocumentStyle *d,AsterNode *scope,uint
         }
     }
     if(d->attribute_scope_count==sizeof(d->attribute_scopes)/sizeof(*d->attribute_scopes)){
+        if(flags==CSS_INV_SELF && !d->attribute_scope_has_tree && !d->attribute_scope_has_state &&
+           expand_self_scopes(d,scope))return;
         AsterNode *all[sizeof(d->attribute_scopes)/sizeof(*d->attribute_scopes)+1];
         uint8_t all_f[sizeof(d->attribute_scopes)/sizeof(*d->attribute_scopes)+1];
         uint64_t all_d[sizeof(d->attribute_scopes)/sizeof(*d->attribute_scopes)+1];
@@ -326,6 +382,7 @@ static void record_attribute_scope_inv(CssDocumentStyle *d,AsterNode *scope,uint
             }
         }
         if(!best_lca){d->attribute_scope_overflow=true;d->attribute_scope_count=0;return;}
+        if(d->owner->update_probe)++d->owner->update_probe->scope_merges;
         d->attribute_scope_count=0;
         for(unsigned k=0;k<total;++k){
             if(k==best_i || k==best_j)continue;
@@ -682,8 +739,9 @@ static void free_node(void *opaque,AsterNode *node)
 {
     CssDocumentStyle *d=opaque;
     release_scope(d,node);
+    AsterNode **pending=d->attribute_scope_count>INLINE_SCOPES?d->self_scopes:d->attribute_scopes;
     for(unsigned i=0;i<d->attribute_scope_count;++i)
-        if(d->attribute_scopes[i]==node){d->attribute_scope_overflow=true;d->attribute_scope_count=0;d->attribute_scope_has_state=false;break;}
+        if(pending[i]==node){d->attribute_scope_overflow=true;d->attribute_scope_count=0;d->attribute_scope_has_state=false;break;}
     NodeStyle *data=node->style_data; if (!data) return;
     /* The source-order list is rebuilt before the next flush; never leave a
      * freed stylesheet record reachable through that previous list. Ordinary
@@ -734,6 +792,8 @@ static AsterStatus adopt_style(void *opaque,AsterDocument *target,AsterNode *nod
     if (!commit) { CssDocumentStyle *to; return css_document_style_acquire(target,&to); }
     if (node->style_attr_dirty) sync_style_attr(from,node);
     release_scope(from,node);
+    clear_attribute_scopes(from);
+    from->dirty=true;
     NodeStyle *data=node->style_data; if (!data) return ASTER_OK;
     from->sheet_scope.first=from->sheet_scope.last=NULL; from->dirty=true;from->source_revision=0;
     /* The declaration block is node state, including pending shorthand
@@ -749,6 +809,9 @@ void css_document_style_destroy(CssDocumentStyle *d)
 {
     if (!d || d->busy || d->motion_dispatching) return;
     d->destroying=true;
+    clear_attribute_scopes(d);
+    aster_free(d->owner,d->self_scopes);
+    d->self_scopes=NULL;d->self_capacity=0;
     while(d->web_effects)css_web_effect_cancel(d->web_effects);
     css_adopt_clear(d,&d->sheet_scope);
     css_fonts_destroy(&d->font_registry,d->owner);
@@ -1945,6 +2008,7 @@ static bool paint_difference(CssDocumentStyle *d,NodeStyle *node,const CssComput
     if(!old){d->paint_fast_only=false;return true;}
     bool notify=d->document->view_style_damage!=NULL;
     bool hidden_anc=style_hidden_by_opacity(node->style_parent);
+    bool background_only=true;
     bool changed=false,fast_ok=!node->pseudo && (node->node->view_slot!=0 || node->node->ns==ASTER_NS_SVG),bg_grad=false,bg_dynamic=false,box_shadow=false,geom_only=false;
     unsigned scope=DOM_DAMAGE_PAINT;
     if(old->values!=next->values)
@@ -1955,6 +2019,7 @@ static bool paint_difference(CssDocumentStyle *d,NodeStyle *node,const CssComput
             if(css_transform_equal(old->values[i].data.transform,next->values[i].data.transform,&equal)==ASTER_OK && equal)continue;
         }
         changed=true;
+        if(i!=CSS_BACKGROUND_COLOR)background_only=false;
         if(i==CSS_TRANSFORM || i==CSS_TRANSLATE || i==CSS_ROTATE || i==CSS_SCALE){
             if(css_computed_keyword(old,(CssProperty)i,"none")!=css_computed_keyword(next,(CssProperty)i,"none")){
                 bool prealloc=(!css_computed_keyword(old,CSS_Z_INDEX,"auto") && !css_computed_keyword(next,CSS_Z_INDEX,"auto") &&
@@ -1989,6 +2054,7 @@ static bool paint_difference(CssDocumentStyle *d,NodeStyle *node,const CssComput
                 (!dom_is(node->node,"input") || (dom_input_type(node->node)!=DOM_INPUT_CHECKBOX && dom_input_type(node->node)!=DOM_INPUT_RADIO)) &&
                 (node->background_states || node->bg_color_states || (old->animation_inherited&8u) || (old->animation_active&8u));
             bool has_outset=shadow_list_has_outset(old) || shadow_list_has_outset(next);
+            if(has_outset || oc[3]<1.f || nc[3]<1.f)background_only=false;
             bool opacity_edge=(oc[3]>=1.f)!=(nc[3]>=1.f);
             bool shadow_ok=!has_outset || !opacity_edge;
             if(!shadow_ok && !node->pseudo && !dom_name_in(node->node,"html body") && (node->shadow_states&0x80u)){
@@ -2093,6 +2159,7 @@ static bool paint_difference(CssDocumentStyle *d,NodeStyle *node,const CssComput
             else if(scope==DOM_DAMAGE_TRANSFORM)
                 d->document->view_style_damage(d->document->view,node->node,node->pseudo,DOM_DAMAGE_PAINT_REBUILD);
         }else{
+            if(background_only && scope==DOM_DAMAGE_PAINT)scope=DOM_DAMAGE_OPAQUE_BACKGROUND;
             if(geom_only)d->paint_fast_only=false;
             if(bg_grad && !hidden_anc)d->document->view_style_damage(d->document->view,node->node,node->pseudo,DOM_DAMAGE_BG_GRADIENT);
             if(box_shadow && !hidden_anc)d->document->view_style_damage(d->document->view,node->node,node->pseudo,DOM_DAMAGE_BOX_SHADOW);
@@ -3026,10 +3093,11 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
     if (d->busy) return ASTER_BUSY;
     AsterStatus deferred=css_document_motion_take_error(d); if(deferred!=ASTER_OK)return deferred;
     if (!css_document_style_needs_update(d)) return ASTER_OK;
-    AsterNode *scopes[64]={0};
-    uint8_t scope_flags[64]={0};
-    uint64_t scope_desc[64]={0};
-    uint8_t scope_count=0;
+    AsterNode *inline_scopes[INLINE_SCOPES];
+    AsterNode **scopes=inline_scopes;
+    uint8_t scope_flags[INLINE_SCOPES];
+    uint64_t scope_desc[INLINE_SCOPES];
+    unsigned scope_count=0;
     bool style_only_scopes=false,exact_scopes=false,has_tree_scopes=false,tree_scoped_active=false;
     bool had_state_scopes=d->attribute_scope_has_state;
     bool orig_dirty=d->dirty;
@@ -3046,7 +3114,9 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
         if(!d->attribute_scope_overflow){
             scope_count=d->attribute_scope_count;
             tree_scoped_active=has_tree_scopes;
-            if(scope_count){
+            if(scope_count>INLINE_SCOPES){
+                scopes=d->self_scopes;
+            }else if(scope_count){
                 memcpy(scopes,d->attribute_scopes,scope_count*sizeof(*scopes));
                 memcpy(scope_flags,d->attribute_scope_flags,scope_count*sizeof(*scope_flags));
                 memcpy(scope_desc,d->attribute_scope_desc,scope_count*sizeof(*scope_desc));
@@ -3134,8 +3204,9 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
         }
     }
     if(scoped_only){
-        if(scope_count>1){
-            unsigned depths[64];
+        bool ordered_self=scopes!=inline_scopes;
+        if(!ordered_self && scope_count>1){
+            unsigned depths[INLINE_SCOPES];
             for(unsigned i=0;i<scope_count;++i)depths[i]=light_depth(scopes[i]);
             for(unsigned i=1;i<scope_count;++i){
                 AsterNode *kn=scopes[i];uint8_t kf=scope_flags[i];uint64_t kdesc=scope_desc[i];unsigned kd=depths[i],j=i;
@@ -3147,7 +3218,7 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
         }
         d->scoped_flush=true;
         ScopeMatcher sm_scoped;
-        scope_matcher_init(&sm_scoped,scopes,scope_flags,scope_desc,(uint8_t)scope_count);
+        if(!ordered_self)scope_matcher_init(&sm_scoped,scopes,scope_flags,scope_desc,(uint8_t)scope_count);
         env.root_style=root_style->computed;
         env.root_font_size=root_style->computed->values[CSS_FONT_SIZE].data.number;
         env.root_line_height=root_style->computed->used_line_height;
@@ -3159,8 +3230,8 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
         unsigned sp_vis=0,sp_fast=0,sp_res=0,sp_reu=0;
         for(unsigned s=0;s<scope_count && status==ASTER_OK && !fallback_full;++s){
             AsterNode *scope=scopes[s];
-            uint8_t sf=scope_flags[s];
-            uint64_t sd_mask=scope_desc[s];
+            uint8_t sf=ordered_self?CSS_INV_SELF:scope_flags[s];
+            uint64_t sd_mask=ordered_self?0:scope_desc[s];
             bool self_only_scope=!(sf & CSS_INV_DESCENDANTS);
             for(AsterNode *n=scope;n && status==ASTER_OK && !fallback_full;n=style_next(n,scope)){
                 if(n->type!=ASTER_NODE_ELEMENT)continue;
@@ -3214,7 +3285,13 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
                 bool cached=eligible && css_reuse_probe(d,data,parent,&scan);
                 if(!cached && eligible && css_reuse_probe_vis_pe(d,data,parent,&scan))vis_pe_fast=true;
                 if(!cached && !vis_pe_fast && eligible && css_reuse_probe_vars(d,data,parent,&scan))vars_fast=true;
-                bool desc_unaffected=(n!=scope) && !scope_matcher_hit(&sm_scoped,n,NULL);
+                bool desc_unaffected=false;
+                if(n!=scope){
+                    if(ordered_self){
+                        unsigned pos=self_position(scopes,scope_count,data->order_index);
+                        desc_unaffected=pos==scope_count || scopes[pos]!=n;
+                    }else desc_unaffected=!scope_matcher_hit(&sm_scoped,n,NULL);
+                }
                 bool unaffected=(style_only_scopes && n!=scope && (cached || vis_pe_fast || vars_fast || (!eligible && static_inputs_unchanged(d,data,parent,previous_serial)))) ||
                                 (desc_unaffected && (cached || vis_pe_fast || vars_fast));
                 reused=unaffected;
@@ -3241,6 +3318,7 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
                     }
                 }else{
                     ++sp_res;
+                    if(probe)++probe->style_resolved;
                     status=resolve_element(d,data,parent,&env,previous,0,false,&actual_pass,eligible?&scan:NULL);
                 }
                 if(status==ASTER_OK){
@@ -3313,6 +3391,9 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
         d->paint_fast_only=false;
     }
     uint64_t previous=d->generation; ++d->generation; ++d->class_generation;
+    /* An order index is valid for a single generation. A general cascade
+     * rebuilds that order and cannot use the expanded SELF filter. */
+    if(scopes!=inline_scopes){scope_count=0;tree_scoped_active=false;}
     bool scope_active=scope_count>0 || tree_scoped_active;
     unsigned full_res=0,full_reu=0,full_unaff=0;
     ScopeMatcher sm={0};
@@ -3406,6 +3487,7 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
                 }
             }else{
                 ++full_res;
+                if(probe)++probe->style_resolved;
                 if(eligible && !pass && !data->computed)
                     status=sibling_style(d,data,parent,&env,previous,&peer_cache,&peer_slot,&actual_pass,&shared,&skip_pseudos);
                 if(status==ASTER_OK && !shared){
