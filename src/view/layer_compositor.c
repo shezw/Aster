@@ -35,6 +35,7 @@ typedef struct ViewLayerSurface {
     int32_t scroll_px_x, scroll_px_y;
     double pixel_ratio;
     uint64_t content_hash;
+    uint64_t raw_subtree_hash;
     uint64_t last_used_frame;
     size_t bytes;
     bool opaque;
@@ -58,6 +59,7 @@ typedef struct {
     bool skip_occluded;
     bool is_base;
     uint64_t content_hash;
+    uint64_t raw_subtree_hash;
     ViewLayerSurface *surface;
     AsterImage *direct_image;
     int32_t direct_ox, direct_oy;
@@ -1148,6 +1150,7 @@ static AsterStatus rasterize_layer_surface(AsterView *v, ViewCompLayer *layer,
 
     if (status == ASTER_OK) {
         s->content_hash = layer->content_hash;
+        s->raw_subtree_hash = layer->raw_subtree_hash;
         s->valid = true;
         ++c->stats.group_captures;
     }
@@ -2425,7 +2428,7 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
                     ViewLayerSurface *existing_pg = find_surface(st, n->node);
                     uint64_t pg_hash = existing_pg && existing_pg->valid
                         ? compute_subtree_fingerprint(v, i, true) : 0u;
-                    if (existing_pg && existing_pg->valid && pg_hash && existing_pg->content_hash == pg_hash) {
+                    if (existing_pg && existing_pg->valid && pg_hash && existing_pg->raw_subtree_hash == pg_hash) {
                         /* Exact cached hit: keep promoted. */
                     } else if (existing_pg) {
                         free_surface(c, existing_pg);
@@ -2743,8 +2746,9 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
 
         uint32_t sw = (uint32_t)(bx1 - bx0), sh = (uint32_t)(by1 - by0);
         int32_t sox = (int32_t)bx0, soy = (int32_t)by0;
-        uint64_t shash = compute_subtree_fingerprint(v, idx, true);
-        if (!shash) return ASTER_OK;
+        uint64_t raw_shash = compute_subtree_fingerprint(v, idx, true);
+        if (!raw_shash) return ASTER_OK;
+        uint64_t shash = raw_shash;
         int32_t phase_x = (int32_t)lround(((n->x + base_tx) * ratio - (double)sox) * 256.0);
         int32_t phase_y = (int32_t)lround(((n->y + base_ty) * ratio - (double)soy) * 256.0);
         shash = fnv_mix(shash, &phase_x, sizeof(phase_x));
@@ -2769,6 +2773,7 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
             .opacity = plane_op,
             .opaque = false,
             .content_hash = shash,
+            .raw_subtree_hash = raw_shash,
         };
     }
 
@@ -2820,7 +2825,9 @@ AsterStatus view_layer_comp_render(AsterView *v, AsterPixelRect region, bool *ha
             if ((uint64_t)req.width * req.height < screen_area / 2u ||
                 tiny_solid_only ||
                 (tel.solid_layers == 0 && !any_anim && tel.policy_forced_layers == 0 && max_ov_area < screen_area / 10u)) {
-                if (existing_base) free_surface(c, existing_base);
+                /* Retain existing_base (keyed by content_hash) to avoid odd/even
+                 * free+realloc+re-raster thrashing on oscillating base hashes;
+                 * stale BaseLayers are reclaimed when overlays close or under pressure. */
                 st->last_frame_single_base = false;
                 return ASTER_OK;
             }
