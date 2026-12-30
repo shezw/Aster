@@ -17,12 +17,12 @@ Aster 的全部运行时第三方依赖均在 [runtime/dependencies.json](../../
 | --- | --- | --- | --- | --- |
 | **miniz** | `3.0.2` | `.astp` ZIP 中央目录、`STORE`/`DEFLATE` 流式读取与 CRC；关闭写归档/stdio/zlib 兼容接口。 | 必选（`aster`） | [licenses/miniz/LICENSE](../../licenses/miniz/LICENSE) (MIT) |
 | **QuickJS** | `2026-06-04`（`shezw/quickjs@d80b4aa4`） | 核心 JS 引擎（ES2022+、正则、模块、Promise、BigInt），基于上游 `bellard/quickjs@3d5e064`；关闭 `quickjs-libc`/OS/std/Atomics，补齐 OOM 与模块钩子；桌面构建（`ASTER_DESKTOP_ENABLE=ON && !MCU_OPTIMIZE`）启用 `CONFIG_LAZY_COMPILE=1` 并在运行期通过 `JS_SetLazyCompile()` 仅对桌面预算档开启惰性预解析（MCU/非桌面/ROM 预编译器为 `CONFIG_LAZY_COMPILE=0` 零开销裁剪）。 | `ASTER_BUILD_DOCUMENT` | [licenses/quickjs/LICENSE](../../licenses/quickjs/LICENSE) (MIT) |
-| **Cairo** | `1.18.6` (`018b3424`) | Image surface 与 CPU 路径绘制；关闭 X11/PDF/SVG/字体后端与 mutex。 | `ASTER_BACKEND_CAIRO` | [licenses/cairo/LICENSE](../../licenses/cairo/LICENSE) (LGPL-2.1 / MPL-1.1) |
-| **Pixman** | `0.46.4` | Cairo 像素合成与采样；显式所有权与 TLS 清理。 | `ASTER_BACKEND_CAIRO` | [licenses/pixman/LICENSE](../../licenses/pixman/LICENSE) (MIT) |
-| **ThorVG** | `1.1.2` (`b004a778`) | CPU C API 与 raw image loader；关闭线程、GPU、SVG/Lottie/字体/动画解析；实例域分配器。 | `ASTER_BACKEND_THORVG` | [licenses/thorvg/LICENSE](../../licenses/thorvg/LICENSE) (MIT) |
-| **FreeType** | `2.15.0` | 基于 Aster 流回调的 A8 字形光栅化（TrueType/CFF/SFNT），支持 CFF 子程序按需流式读取。 | `ASTER_BUILD_GRAPHICS` | [licenses/freetype/LICENSE](../../licenses/freetype/LICENSE) (FTL / GPLv2) |
-| **Brotli** | `1.2.1` | 仅解码器（`common` + `dec`，共享 `aster_brotli` 库），用于 WOFF2 字体与 HTTP `br` 解压；不含编码器与 CLI。 | `WOFF2_ENABLE` / `ASTER_HTTP_BROTLI` | [licenses/brotli/LICENSE](../../licenses/brotli/LICENSE) (MIT) |
-| **HarfBuzz** | `15.1.0` | 完整 OpenType 复杂脚本整形（拉丁、CJK、阿拉伯、天城文、希伯来、东南亚与可变字体）；裁去非整形接口。 | `ASTER_BUILD_GRAPHICS` | [licenses/harfbuzz/LICENSE](../../licenses/harfbuzz/LICENSE) (MIT) |
+| **Roman** | `3855e99f`（`shezw/roman`） | 默认纯 C11 2D 软件矢量光栅化、像素合成、渐变/图案采样与圆角阴影覆盖率（`roman_shadow.c`）；零外部依赖，支持 ARM NEON / x86 SSE2 行核。 | `ASTER_BACKEND_ROMAN`（默认 `ON`）/ `ASTER_BUILD_GRAPHICS` | [licenses/roman/LICENSE](../../licenses/roman/LICENSE) (BSD-3-Clause) |
+| **XFont** | `7a53d145`（`shezw/XFont`） | 默认纯 C11 流式 SFNT/TTC/CFF/WOFF1/WOFF2 解析、Unicode 18.0.0 属性与 NFC、OpenType `GDEF`/`GSUB`/`GPOS` 整形（`MCU_OPTIMIZE=ON` 下启用 `XFONT_LITE` 名义字形裁剪），以及基于 Roman 的字形/COLRv0/CBDT 光栅化（走 Aster 预算分配器 `XFONT_NO_STDLIB_ALLOC=1`）；彻底替代 FreeType 与 HarfBuzz。 | `ASTER_BUILD_GRAPHICS` | [licenses/xfont/LICENSE](../../licenses/xfont/LICENSE) (BSD-3-Clause) |
+| **Cairo** *（可选对照）* | `1.18.6` (`018b3424`) | 历史对照用 Image surface 与 CPU 路径绘制；关闭 X11/PDF/SVG/字体后端与 mutex。 | `ASTER_BACKEND_CAIRO`（默认 `OFF`） | [licenses/cairo/LICENSE](../../licenses/cairo/LICENSE) (LGPL-2.1 / MPL-1.1) |
+| **Pixman** *（可选对照）* | `0.46.4` | Cairo/ThorVG 对照后端的像素合成与采样；显式所有权与 TLS 清理。 | `ASTER_BACKEND_CAIRO` / `ASTER_BACKEND_THORVG`（默认 `OFF`） | [licenses/pixman/LICENSE](../../licenses/pixman/LICENSE) (MIT) |
+| **ThorVG** *（可选对照）* | `1.1.2` (`b004a778`) | 历史对照用 CPU C API 与 raw image loader；关闭线程、GPU、SVG/Lottie/字体/动画解析；实例域分配器。 | `ASTER_BACKEND_THORVG`（默认 `OFF`） | [licenses/thorvg/LICENSE](../../licenses/thorvg/LICENSE) (MIT) |
+| **Brotli** | `1.2.1` | 仅解码器（`common` + `dec`，共享 `aster_brotli` 库），用于 XFont WOFF2 字体与 HTTP `br` 解压；不含编码器与 CLI。 | `WOFF2_ENABLE` / `ASTER_HTTP_BROTLI` | [licenses/brotli/LICENSE](../../licenses/brotli/LICENSE) (MIT) |
 | **ICU（BiDi 切片）** | `79.1` | 仅 6 个 common 源文件与内置 Unicode 属性表实现 BiDi 与镜像，不链接完整 `icudt`。 | `ASTER_BUILD_GRAPHICS` | [licenses/icu/LICENSE](../../licenses/icu/LICENSE) (Unicode-3.0) |
 | **libunibreak** | `8.0` | Unicode 17 断行、分词与字素边界。 | `ASTER_BUILD_GRAPHICS` | [licenses/libunibreak/LICENSE](../../licenses/libunibreak/LICENSE) (Zlib) |
 | **libpng** | `1.6.58` | 走实例分配器的流式 PNG 解码。 | `ASTER_BUILD_GRAPHICS` | [licenses/libpng/LICENSE](../../licenses/libpng/LICENSE) (libpng-2.0) |
@@ -39,5 +39,5 @@ Aster 的全部运行时第三方依赖均在 [runtime/dependencies.json](../../
 ## 系统外部库与再分发说明
 
 - **桌面开发宿主**：仅在 `ASTER_HEADLESS_ONLY=OFF` 时链接系统 SDL2 ≥ 2.0.22。
-- **复用系统共享库**：嵌入式 Linux 平台可通过 `-DASTER_USE_EXTERNAL_LIBS=ON`（或按库开关如 `-DASTER_USE_EXTERNAL_CAIRO=ON`）链接预装共享库，详见 [CMake 裁剪配置](api/embedded/cmake-profiles.md)。
-- **二进制再分发提示**：Aster 原创源码采用 BSD-3-Clause；分发编译产物或固件时，须按实际启用的依赖履行对应上游许可义务（例如 Cairo 的 LGPL-2.1/MPL-1.1、FreeType 的 FTL、Mbed TLS 的 Apache-2.0 与 ICU 的 Unicode 许可）。
+- **复用系统共享库**：嵌入式 Linux 平台可通过 `-DASTER_USE_EXTERNAL_LIBS=ON`（或按库开关如 `-DASTER_USE_EXTERNAL_PNG=ON`、`-DASTER_USE_EXTERNAL_JPEG=ON`、`-DASTER_USE_EXTERNAL_CAIRO=ON`）链接预装共享库，详见 [CMake 裁剪配置](api/embedded/cmake-profiles.md)。
+- **二进制再分发提示**：Aster 原创源码、Roman 与 XFont 均采用 BSD-3-Clause；分发编译产物或固件时，须按实际启用的依赖履行对应上游许可义务（例如 Mbed TLS 的 Apache-2.0、ICU 的 Unicode 许可，以及显式开启对照后端时 Cairo 的 LGPL-2.1/MPL-1.1）。

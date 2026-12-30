@@ -6,28 +6,28 @@
 
 Aster 对外提供统一的 C11 2D 保留场景图，底层可选 **Roman**（`ASTER_ROMAN`）、**Cairo/Pixman**（`ASTER_CAIRO`）、**ThorVG**（`ASTER_THORVG`）或厂商无关 **GPU 后端**（`ASTER_GPU` — Metal / OpenGL ES 3.0 / OpenGL 3.3 / Vulkan 1.1+）。CPU 后端绘制到宿主提供的预乘 `0xAARRGGBB` 像素缓冲（`AsterDrawTarget`），而 `ASTER_GPU` 同时支持零回读原生表面直呈与 CPU 回读。
 
-## Cairo、ThorVG 与 GPU 选型参考
+## Roman、GPU 与历史对照后端选型参考
 
-| 维度 | `ASTER_CAIRO`（Cairo + Pixman） | `ASTER_THORVG`（ThorVG CPU） | `ASTER_GPU`（Metal / GLES / GL / Vulkan） |
+| 维度 | `ASTER_ROMAN` *（默认软件后端）* | `ASTER_GPU`（Metal / GLES / GL / Vulkan） | `ASTER_CAIRO` / `ASTER_THORVG` *（可选对照）* |
 | --- | --- | --- | --- |
-| **优势** | Pixman SIMD 像素合成成熟、裁剪/遮罩一致性高、矩形填充快，已接入 `acc2d.h` 卸载。 | 体积紧凑、跨帧保留矢量几何复用效率高，已接入 `acc2d.h` 卸载，MIT 许可证。 | 硬件加速解析圆角/阴影、双通道高斯模糊/`backdrop-filter`、CSS `mix-blend-mode`、2.5D 透视、`2048×1024` R8 字形图集、YUV/NV12 视频、零 Pixman Canvas 2D 与零回读上屏。 |
-| **编译开关** | `-DASTER_BACKEND_CAIRO=ON` | `-DASTER_BACKEND_THORVG=ON` | `-DASTER_BACKEND_GPU=ON`（及 `ASTER_GPU_{METAL,GL,GLES,VULKAN}`） |
-| **运行时查询** | `aster_backend_compiled(ASTER_CAIRO)` | `aster_backend_compiled(ASTER_THORVG)` | `aster_backend_compiled(ASTER_GPU)` + `aster_gpu_backend_compiled(kind)` |
-| **切换方式** | 在 `aster_graphics_create()` / `aster_view_create()` 时选定（不支持单场景热切换）。 | 同左。 | 同左（桌面宿主传 `--backend gpu`）。 |
+| **优势** | 纯 C11、BSD-3-Clause、零外部依赖、实例完全隔离（无全局 vendor 锁）、128×64 分块合成、NEON/SSE2 行核加速与解析/覆盖率圆角阴影。 | 硬件加速解析圆角/阴影、双通道高斯模糊/`backdrop-filter`、CSS `mix-blend-mode`、2.5D 透视、`2048×1024` R8 字形图集、YUV/NV12 视频、零 Pixman Canvas 2D 与零回读上屏。 | 默认关闭（`OFF`），保留源码树适配仅用于历史像素与性能回归对照。 |
+| **编译开关** | `-DASTER_BACKEND_ROMAN=ON` *（全 Profile 默认）* | `-DASTER_BACKEND_GPU=ON`（及 `ASTER_GPU_{METAL,GL,GLES,VULKAN}`） | `-DASTER_BACKEND_CAIRO=ON` / `-DASTER_BACKEND_THORVG=ON` |
+| **运行时查询** | `aster_backend_compiled(ASTER_ROMAN)` | `aster_backend_compiled(ASTER_GPU)` + `aster_gpu_backend_compiled(kind)` | `aster_backend_compiled(ASTER_CAIRO)` / `aster_backend_compiled(ASTER_THORVG)` |
+| **切换方式** | `AsterViewConfig` 默认自动选中，或在 `aster_graphics_create()` / `--backend roman` 指定。 | 在 `aster_graphics_create()` / `--backend gpu` 指定。 | 在 `aster_graphics_create()` / `--backend cairo\|thorvg` 指定。 |
 
-GPU 专属接口详见 [厂商无关 GPU 后端 ABI（`gpu.h`）](gpu-backend.md)；CPU 双后端可在 `Playground/Cairo/` 与 `Playground/ThorVG/` 同场景对比实测。
+GPU 专属接口详见 [厂商无关 GPU 后端 ABI（`gpu.h`）](gpu-backend.md)；如需运行 `Playground/Cairo/` 与 `Playground/ThorVG/` 历史对照基准，可显式开启 `-DASTER_BACKEND_CAIRO=ON -DASTER_BACKEND_THORVG=ON`。
 
-## Roman 软件绘制
+## Roman 软件绘制（`ASTER_ROMAN`）
 
-[Roman](https://github.com/shezw/roman) 是可选的 CX 软件后端，适合带行距的预乘 ARGB32 画布、圆角裁剪与分块合成。默认关闭。
+[Roman](https://github.com/shezw/roman) 是 Aster 默认的纯 C11 2D 软件渲染引擎，面向带行距预乘 ARGB32 画布提供圆角几何、路径光栅化、渐变/图案采样与分块合成。
 
 | 任务 | 配置或接口 |
 | --- | --- |
-| 编译 | 设 `ASTER_BACKEND_ROMAN=ON`，`ASTER_ROMAN_ROOT` 指向含 `Roman.cmake` 的源码根目录。指定宿主编译器 `ROMAN_CXC` 和包含 `cx_runtime.h` 的 `ROMAN_RUNTIME` 目录。 |
-| 单后端 | 关闭 `ASTER_BACKEND_CAIRO`、`ASTER_BACKEND_THORVG`、`ASTER_BACKEND_GPU` 和 `ASTER_BUILD_PLAYGROUNDS`。该配置无需链接 Cairo 或 Pixman。混合构建可保留这些依赖。 |
-| 查询与选择 | 用 `aster_backend_compiled(ASTER_ROMAN)` 或 `aster_build_info().features & ASTER_FEATURE_ROMAN` 查询。创建场景或视图时选择 `ASTER_ROMAN`，演示程序使用 `--backend roman`。 |
-| 开销 | 普通隔离层使用 128 × 64 像素块。透视需要局部源图，背景滤镜需要取样快照。含背景滤镜的局部重绘可能另用整帧临时缓冲。 |
-| 约束 | 小端 AArch64 可使用 NEON。部分嵌套裁剪和非等比描边会返回 `ASTER_UNSUPPORTED`，调用方应检查结果。 |
+| 编译 | 全套 5 档 `ASTER_PROFILE` 默认均设 `ASTER_BACKEND_ROMAN=ON`；由 `runtime/dependencies.json` 自动拉取源码，也可通过 `-DASTER_ROMAN_ROOT=/path/to/roman` 指定含 `Roman.cmake` 的本地目录。 |
+| 零遗留依赖 | 默认构建关闭 `ASTER_BACKEND_CAIRO` 与 `ASTER_BACKEND_THORVG`，不下载也不链接 Cairo、Pixman、ThorVG、FreeType 或 HarfBuzz。 |
+| 查询与选择 | 用 `aster_backend_compiled(ASTER_ROMAN)` 或 `aster_build_info().features & ASTER_FEATURE_ROMAN` 查询；编入时 `aster_view_config_init()` 默认选中 `ASTER_ROMAN`，也可传给 `aster_graphics_create()` 或命令行 `--backend roman`。 |
+| 内存与并发隔离 | 零全局互斥锁——多个独立 `Aster *` 实例可在不同线程并发渲染；普通隔离混合层使用 `128 × 64` 像素分块，透视与背景滤镜均在实例预算内申请受限快照。 |
+| SIMD 与约束 | 内置小端 AArch64 NEON 与 x86 SSE2 行核及可移植标量 C11 回退；非等比描边或不支持的复杂嵌套裁剪返回 `ASTER_UNSUPPORTED`。 |
 
 ## 保留场景原语速查（`graphics.h`）
 
@@ -48,7 +48,7 @@ GPU 专属接口详见 [厂商无关 GPU 后端 ABI（`gpu.h`）](gpu-backend.md
 
 ```c
 AsterGraphics *gfx = NULL;
-aster_graphics_create(aster, ASTER_CAIRO, &gfx);
+aster_graphics_create(aster, ASTER_ROMAN, &gfx);
 aster_graphics_target(gfx, (AsterDrawTarget){ pixels, 800, 480, 800 });
 
 AsterPath *card = NULL;

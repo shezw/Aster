@@ -20,8 +20,8 @@ Rather than shrinking a desktop browser, Aster is built from the ground up for e
 | --- | --- |
 | **Binary Acceleration** | Streaming `.astp` app packages, precompiled `.astbc` QuickJS ROM bytecode (**7.6×** faster JS cold load), **Kernel SLOT ABI v1** (`.astb`) static DOM blueprints + batch opcodes, **`.astf`** static bitmap fonts, and **PBT** (`CSSB` / `JSB` / `PBTB` + multi-arch `NATV` emitters) for zero-parse cold start and native-grade updates. |
 | **Embedded-First Core** | Pure C11 core with zero POSIX/SDL/RTOS assumptions (`AsterPlatform` + `AsterSyncOps`), single-owner-thread scheduling with opt-in cooperative turn budgets (`aster_pump_turn()`), **Dynamic FPS (DFPS)** unified pacer (`0..120/MAX`), hard per-instance memory tiers (`<= 8 MiB` constrained / `<= 16 MiB` standard / `> 16 MiB` desktop) with `aster_budget_tier()` & `aster_build_info()`, preset `ASTER_PROFILE` (`ASTER_DESKTOP_ENABLE` vs `MCU_OPTIMIZE` reverse pruning) + `find_package(Aster)`, **`aster.emb` + zero-RMW `AsterRing`**, **Modular 7-module Media ABI v1 + External Live Streams + zero-malloc `AsterAudioMixer`**, **prunable WebRTC 1.0 & portable built-in C11 engine (ICE/STUN/DTLS-SRTP/SCTP/Opus)**, spatial/rotary focus & host IME, headless **Meditation**, and compile-gated **Remote Inspector & native dual-window DevTools**. |
-| **Predictable Rendering** | Core Layer Compositor (`SolidColorLayer`, `ContentLayer`, `DirectTextureLayer`, root & container `ScrollWindowLayer`), local partial repaints, **`--aster-*` Policy-Enforced Alignment**, opt-in classic scrollbars, **Porcelain & Celadon Native UI** (color/calendar/iOS 3D time wheel pickers, adaptive sheets, `<audio>`/`<video>` controls, custom `appearance: none` controls), **Cairo/Pixman** & **ThorVG** CPU backends, a vendor-neutral **GPU Backend (`ASTER_GPU` — Metal / OpenGL ES 3.0 / OpenGL 3.3 / Vulkan 1.1+)**, and a **2D Hardware Acceleration ABI** (`acc2d.h`). |
-| **Modern Web Coverage** | Self-written HTML5/CSS/Layout engines + QuickJS: ES2025 JSON modules, `blob:` URLs, `crypto.randomUUID()` & `crypto.subtle.digest()`, `requestIdleCallback`, CSS Grid, Flexbox, Table (`table-layout: fixed`), `position: sticky`, `@layer`, `@container`, Filters & `filter` animations, Shadows, WAAPI (`commitStyles`), Shadow DOM, Custom Elements, `contenteditable`, Observers, Canvas 2D, Inline/External SVG, Fetch/Streams/WebSocket/TLS/Brotli, Storage/IndexedDB, ICU BiDi + HarfBuzz + `Intl`, PNG/JPEG/WebP. |
+| **Predictable Rendering** | Core Layer Compositor (`SolidColorLayer`, `ContentLayer`, `DirectTextureLayer`, root & container `ScrollWindowLayer`), local partial repaints, **`--aster-*` Policy-Enforced Alignment**, opt-in classic scrollbars, **Porcelain & Celadon Native UI** (color/calendar/iOS 3D time wheel pickers, adaptive sheets, `<audio>`/`<video>` controls, custom `appearance: none` controls), pure-C11 **Roman** default 2D software backend (with opt-in **Cairo/Pixman** & **ThorVG** comparison baselines), a vendor-neutral **GPU Backend (`ASTER_GPU` — Metal / OpenGL ES 3.0 / OpenGL 3.3 / Vulkan 1.1+)**, and a **2D Hardware Acceleration ABI** (`acc2d.h`). |
+| **Modern Web Coverage** | Self-written HTML5/CSS/Layout engines + QuickJS (transitioning on the long-term roadmap to pure-C11 **XJS**): ES2025 JSON modules, `blob:` URLs, `crypto.randomUUID()` & `crypto.subtle.digest()`, `requestIdleCallback`, CSS Grid, Flexbox, Table (`table-layout: fixed`), `position: sticky`, `@layer`, `@container`, Filters & `filter` animations, Shadows, WAAPI (`commitStyles`), Shadow DOM, Custom Elements, `contenteditable`, Observers, Canvas 2D, Inline/External SVG, Fetch/Streams/WebSocket/TLS/Brotli, Storage/IndexedDB, pure-C11 **XFont** (SFNT/CFF/WOFF1/WOFF2 + OpenType shaping) + ICU BiDi + `Intl`, PNG/JPEG/WebP. |
 
 ## Measured Footprint & Startup
 
@@ -57,9 +57,9 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DASTER_BUILD_PLAYGROUNDS=OFF
 cmake --build build -j 6
 ctest --test-dir build --output-on-failure
 
-# Run an interactive Web app on Cairo, ThorVG, or GPU (Metal / OpenGL / GLES / Vulkan)
-./build/runtime/aster_view_demo --app build/runtime/range-fixtures/app --backend cairo
-./build/runtime/aster_view_demo --app build/runtime/range-fixtures/app.astp --backend thorvg
+# Run an interactive Web app on the default pure-C11 Roman backend or GPU (Metal / OpenGL / GLES / Vulkan)
+./build/runtime/aster_view_demo --app build/runtime/range-fixtures/app --backend roman
+./build/runtime/aster_view_demo --app build/runtime/range-fixtures/app.astp --backend roman
 ./build/runtime/aster_view_demo --app build/runtime/range-fixtures/app --backend gpu
 ```
 

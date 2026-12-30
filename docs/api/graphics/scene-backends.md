@@ -6,28 +6,28 @@ Header: `include/aster/graphics.h` · CMake target: `aster_graphics`
 
 Aster exposes one retained C11 2D scene graph backed by **Roman** (`ASTER_ROMAN`), **Cairo/Pixman** (`ASTER_CAIRO`), **ThorVG** (`ASTER_THORVG`), or the vendor-neutral **GPU Backend** (`ASTER_GPU` — Metal / OpenGL ES 3.0 / OpenGL 3.3 / Vulkan 1.1+). CPU backends render into caller-owned premultiplied `0xAARRGGBB` pixel targets (`AsterDrawTarget`), while `ASTER_GPU` supports both zero-readback native surface presentation and CPU readback.
 
-## Choosing Between Cairo, ThorVG, and GPU
+## Choosing Between Roman, GPU, and Legacy CPU Baselines
 
-| Dimension | `ASTER_CAIRO` (Cairo + Pixman) | `ASTER_THORVG` (ThorVG CPU) | `ASTER_GPU` (Metal / GLES / GL / Vulkan) |
+| Dimension | `ASTER_ROMAN` *(Default CPU)* | `ASTER_GPU` (Metal / GLES / GL / Vulkan) | `ASTER_CAIRO` / `ASTER_THORVG` *(Opt-in Legacy)* |
 | --- | --- | --- | --- |
-| **Strengths** | Mature Pixman SIMD pixel compositing, strong clip/mask fidelity, fast rect fills, wired to `acc2d.h`. | Compact C++ core, strong retained vector scene reuse across frames, wired to `acc2d.h`, MIT license. | Hardware-accelerated SDF rects/shadows, separable Gaussian blur/`backdrop-filter`, CSS `mix-blend-mode`, 2.5D perspective, `2048×1024` R8 glyph atlas, YUV/NV12 video, zero-Pixman Canvas 2D, zero-readback present. |
-| **Build Toggle** | `-DASTER_BACKEND_CAIRO=ON` | `-DASTER_BACKEND_THORVG=ON` | `-DASTER_BACKEND_GPU=ON` (+ `ASTER_GPU_{METAL,GL,GLES,VULKAN}`) |
-| **Runtime Check** | `aster_backend_compiled(ASTER_CAIRO)` | `aster_backend_compiled(ASTER_THORVG)` | `aster_backend_compiled(ASTER_GPU)` + `aster_gpu_backend_compiled(kind)` |
-| **Switching** | Selected at `aster_graphics_create()` / `aster_view_create()` (no hot switching per scene). | Same. | Same (or `--backend gpu` in `aster_view_demo`). |
+| **Strengths** | Pure C11, BSD-3-Clause, zero external dependencies, per-instance isolation (no global vendor lock), 128×64 tiled compositing, NEON/SSE2 row kernels, analytical/coverage rounded shadows. | Hardware-accelerated SDF rects/shadows, separable Gaussian blur/`backdrop-filter`, CSS `mix-blend-mode`, 2.5D perspective, `2048×1024` R8 glyph atlas, YUV/NV12 video, zero-Pixman Canvas 2D, zero-readback present. | Retained in-tree (`OFF` by default) for historical pixel and performance regression comparisons. |
+| **Build Toggle** | `-DASTER_BACKEND_ROMAN=ON` *(default across all profiles)* | `-DASTER_BACKEND_GPU=ON` (+ `ASTER_GPU_{METAL,GL,GLES,VULKAN}`) | `-DASTER_BACKEND_CAIRO=ON` / `-DASTER_BACKEND_THORVG=ON` |
+| **Runtime Check** | `aster_backend_compiled(ASTER_ROMAN)` | `aster_backend_compiled(ASTER_GPU)` + `aster_gpu_backend_compiled(kind)` | `aster_backend_compiled(ASTER_CAIRO)` / `aster_backend_compiled(ASTER_THORVG)` |
+| **Switching** | Selected by default in `AsterViewConfig`, or explicitly at `aster_graphics_create()` / `--backend roman`. | Selected at `aster_graphics_create()` / `--backend gpu`. | Selected at `aster_graphics_create()` / `--backend cairo\|thorvg`. |
 
-See [Vendor-Neutral GPU Backend ABI (`gpu.h`)](gpu-backend.md) for GPU-specific APIs, or use `Playground/Cairo/` and `Playground/ThorVG/` to benchmark CPU backends head-to-head.
+See [Vendor-Neutral GPU Backend ABI (`gpu.h`)](gpu-backend.md) for GPU-specific APIs, or enable `-DASTER_BACKEND_CAIRO=ON -DASTER_BACKEND_THORVG=ON` to run `Playground/Cairo/` and `Playground/ThorVG/` comparison benches.
 
-## Roman software rendering
+## Roman Software Rendering (`ASTER_ROMAN`)
 
-[Roman](https://github.com/shezw/roman) is an optional CX backend for strided premultiplied ARGB32 targets, rounded clips and tiled compositing. It is disabled by default.
+[Roman](https://github.com/shezw/roman) is Aster's default pure-C11 2D software rendering engine for strided premultiplied ARGB32 targets, analytical rounded boxes, path rasterization, gradients/patterns, and tiled compositing.
 
 | Task | Configuration or API |
 | --- | --- |
-| Build | Set `ASTER_BACKEND_ROMAN=ON` and point `ASTER_ROMAN_ROOT` to the directory containing `Roman.cmake`. Set `ROMAN_CXC` to the host compiler and `ROMAN_RUNTIME` to the directory containing `cx_runtime.h`. |
-| Standalone | Disable `ASTER_BACKEND_CAIRO`, `ASTER_BACKEND_THORVG`, `ASTER_BACKEND_GPU` and `ASTER_BUILD_PLAYGROUNDS` to avoid linking Cairo or Pixman. Mixed builds may retain these dependencies. |
-| Query and select | Check `aster_backend_compiled(ASTER_ROMAN)` or `aster_build_info().features & ASTER_FEATURE_ROMAN`. Select `ASTER_ROMAN` when creating a scene or view, or use `--backend roman` in the demo. |
-| Memory | Ordinary isolated layers use 128 × 64 pixel tiles. Perspective needs a local source image and backdrop filters need a snapshot. Partial redraw with backdrop effects can require a full temporary frame. |
-| Limits | Little-endian AArch64 supports NEON. Check return values for `ASTER_UNSUPPORTED` on complex nested clips and nonuniform strokes. |
+| Build | Enabled by default (`ASTER_BACKEND_ROMAN=ON`) across all 5 `ASTER_PROFILE` presets. Automatically fetched via `runtime/dependencies.json`, or overridden locally via `-DASTER_ROMAN_ROOT=/path/to/roman` (containing `Roman.cmake`). |
+| Zero-Legacy Footprint | Default builds disable `ASTER_BACKEND_CAIRO` and `ASTER_BACKEND_THORVG`, linking zero Cairo, Pixman, ThorVG, FreeType, or HarfBuzz code. |
+| Query and select | Check `aster_backend_compiled(ASTER_ROMAN)` or `aster_build_info().features & ASTER_FEATURE_ROMAN`. `aster_view_config_init()` selects `ASTER_ROMAN` by default when compiled; pass `ASTER_ROMAN` to `aster_graphics_create()` or `--backend roman` in CLI hosts. |
+| Memory & Isolation | Zero process-global mutexes—independent `Aster *` instances render concurrently on separate threads. Isolated blend layers use `128 × 64` pixel tiles; perspective and backdrop filters allocate bounded snapshots inside the instance budget. |
+| SIMD & Limits | Includes ARMv8 NEON and x86 SSE2 fast row kernels with portable scalar C11 fallback. Check return values for `ASTER_UNSUPPORTED` on unsupported non-uniform stroke/clip combinations. |
 
 ## Retained Scene Primitives (`graphics.h`)
 
@@ -48,7 +48,7 @@ See [Vendor-Neutral GPU Backend ABI (`gpu.h`)](gpu-backend.md) for GPU-specific 
 
 ```c
 AsterGraphics *gfx = NULL;
-aster_graphics_create(aster, ASTER_CAIRO, &gfx);
+aster_graphics_create(aster, ASTER_ROMAN, &gfx);
 aster_graphics_target(gfx, (AsterDrawTarget){ pixels, 800, 480, 800 });
 
 AsterPath *card = NULL;

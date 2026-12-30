@@ -8,11 +8,11 @@
 
 | Profile | 适用层级 | 图形 / 媒体 / 服务组合摘要 |
 | --- | --- | --- |
-| `CUSTOM` *（默认）* | 向后兼容 | 保持各独立选项的经典默认值（本机 macOS/Linux 且 `MCU_OPTIMIZE=OFF` 时默认 `ASTER_DESKTOP_ENABLE=ON`）。 |
-| `MCU_MINIMAL` | 极简 MCU | 无窗口、ThorVG、`MCU_OPTIMIZE=ON`、`ASTER_DESKTOP_ENABLE=OFF`、`ASTER_PBT_JIT_ENABLE=OFF`、`EMB_ENABLE=ON`；关闭 Cairo、GPU、SVG、XML、网络、HTTP Brotli、WebRTC（`ASTER_RTC_ENABLE=OFF`）、SQLite、POSIX 存储、系统 Intl、`backdrop-filter`、WOFF2、WebP 与媒体（`NONE`）。 |
-| `EMBEDDED_LITE` | 轻量嵌入式 UI | 与 `MCU_MINIMAL` 同基线（`ASTER_DESKTOP_ENABLE=OFF`、`ASTER_PBT_JIT_ENABLE=OFF`、`ASTER_HTTP_BROTLI=OFF`、`ASTER_RTC_ENABLE=OFF`），开启 `USE_AUDIO_SOLUTION=TINY` 与 `USE_VIDEO_SOLUTION=TINY`（`GPU=OFF`）。 |
-| `EMBEDDED_UI` | 嵌入式 Linux HMI | 无窗口、`ASTER_DESKTOP_ENABLE=OFF`、Cairo + GPU（`ASTER_BACKEND_GPU=ON`）、`ASTER_PBT_JIT_ENABLE=ON`、SVG、XML、`backdrop-filter`、WOFF2、WebP、HTTP/WS/TLS + `ASTER_HTTP_BROTLI=ON`、`ASTER_RTC_ENABLE=ON`、EMB、SQLite 存储、`USE_{AUDIO,VIDEO}_SOLUTION=MID`。 |
-| `DESKTOP_FULL` | 全功能桌面宿主 | SDL2、`ASTER_DESKTOP_ENABLE=ON`、Cairo + ThorVG + GPU（`ASTER_BACKEND_GPU=ON`）、`ASTER_PBT_JIT_ENABLE=ON`、SVG/XML、`ENABLE_IFRAME=ON`、网络/TLS + `ASTER_HTTP_BROTLI=ON`、`ASTER_RTC_ENABLE=ON`、Storage + IndexedDB、`USE_{AUDIO,VIDEO}_SOLUTION=FULL`。 |
+| `CUSTOM` *（默认）* | 向后兼容 | 保持各独立选项的默认配置（默认 `ASTER_BACKEND_ROMAN=ON`、`ASTER_BACKEND_CAIRO=OFF`、`ASTER_BACKEND_THORVG=OFF`，本机 macOS/Linux 且 `MCU_OPTIMIZE=OFF` 时默认 `ASTER_DESKTOP_ENABLE=ON`）。 |
+| `MCU_MINIMAL` | 极简 MCU | 无窗口、纯 C11 **Roman** + **XFont Lite**（`MCU_OPTIMIZE=ON`）、`ASTER_DESKTOP_ENABLE=OFF`、`ASTER_PBT_JIT_ENABLE=OFF`、`EMB_ENABLE=ON`；关闭 Cairo、ThorVG、GPU、SVG、XML、网络、HTTP Brotli、WebRTC（`ASTER_RTC_ENABLE=OFF`）、SQLite、POSIX 存储、系统 Intl、`backdrop-filter`、WOFF2、WebP 与媒体（`NONE`）。 |
+| `EMBEDDED_LITE` | 轻量嵌入式 UI | 与 `MCU_MINIMAL` 同 Roman + XFont Lite 基线（`ASTER_DESKTOP_ENABLE=OFF`、`ASTER_PBT_JIT_ENABLE=OFF`、`ASTER_HTTP_BROTLI=OFF`、`ASTER_RTC_ENABLE=OFF`），开启 `USE_AUDIO_SOLUTION=TINY` 与 `USE_VIDEO_SOLUTION=TINY`（`GPU=OFF`）。 |
+| `EMBEDDED_UI` | 嵌入式 Linux HMI | 无窗口、`ASTER_DESKTOP_ENABLE=OFF`、Roman + GPU（`ASTER_BACKEND_GPU=ON`）、XFont OpenType、`ASTER_PBT_JIT_ENABLE=ON`、SVG、XML、`backdrop-filter`、WOFF2、WebP、HTTP/WS/TLS + `ASTER_HTTP_BROTLI=ON`、`ASTER_RTC_ENABLE=ON`、EMB、SQLite 存储、`USE_{AUDIO,VIDEO}_SOLUTION=MID`。 |
+| `DESKTOP_FULL` | 全功能桌面宿主 | SDL2、`ASTER_DESKTOP_ENABLE=ON`、Roman + GPU（`ASTER_BACKEND_GPU=ON`）、XFont OpenType、`ASTER_PBT_JIT_ENABLE=ON`、SVG/XML、`ENABLE_IFRAME=ON`、网络/TLS + `ASTER_HTTP_BROTLI=ON`、`ASTER_RTC_ENABLE=ON`、Storage + IndexedDB、`USE_{AUDIO,VIDEO}_SOLUTION=FULL`。 |
 
 > **互斥约束：** `ASTER_DESKTOP_ENABLE=ON` 与 `MCU_OPTIMIZE=ON` 互斥；同时开启时 CMake 会直接报 `FATAL_ERROR` 终止配置。
 
@@ -21,15 +21,16 @@
 | CMake 选项 | 默认值 | 作用 |
 | --- | :-: | --- |
 | `ASTER_DESKTOP_ENABLE` | 自动（本机 macOS/Linux 且 `MCU_OPTIMIZE=OFF` 时为 `ON`） | 开启桌面层能力与容量档位。在 `MCU_OPTIMIZE=ON` 或交叉编译（`CMAKE_CROSSCOMPILING`）时默认 `OFF`，与 `MCU_OPTIMIZE=ON` 互斥。 |
-| `MCU_OPTIMIZE` | `OFF` | 面向受限设备的性能与体积反向裁剪模式：切至全程 FreeType 排版（移除 HarfBuzz），并将重型默认项反向关闭（`ASTER_DESKTOP_ENABLE`、`ASTER_BACKEND_GPU`、`WOFF2_ENABLE`、`ASTER_HTTP_BROTLI`、`WEBP_ENABLE`、`ASTER_PBT_JIT_ENABLE`、`ASTER_SYSTEM_INTL`、`ASTER_POSIX_STORAGE` 均默认 `OFF`）。 |
+| `MCU_OPTIMIZE` | `OFF` | 面向受限设备的性能与体积反向裁剪模式：文字排版切至 `XFONT_LITE` 名义字形映射（裁剪 OpenType `GDEF`/`GSUB`/`GPOS` 整形表），并将重型默认项反向关闭（`ASTER_DESKTOP_ENABLE`、`ASTER_BACKEND_GPU`、`WOFF2_ENABLE`、`ASTER_HTTP_BROTLI`、`WEBP_ENABLE`、`ASTER_PBT_JIT_ENABLE`、`ASTER_SYSTEM_INTL`、`ASTER_POSIX_STORAGE` 均默认 `OFF`）。 |
 | `ASTER_BUILD_ALPHA` | `ON` | 构建正式运行时静态/共享库与桌面宿主（`runtime/`）。 |
 | `ASTER_BUILD_DOCUMENT` | `ON` | 构建 HTML/DOM/CSS/QuickJS（`aster_html`、`aster_css`、`aster_script`）。 |
 | `ASTER_BUILD_GRAPHICS` | `ON` | 构建文字、图像、图形与视图模块（`aster_graphics`、`aster_view`）。 |
-| `ASTER_BUILD_PLAYGROUNDS` | `ON` | 构建独立的 Cairo、ThorVG 与 PBT 实验台（`Playground/`）。 |
+| `ASTER_BUILD_PLAYGROUNDS` | `ON` | 构建独立的 PBT（及显式开启时的 Cairo / ThorVG）实验台（`Playground/`）。 |
 | `ASTER_HEADLESS_ONLY` | `OFF` | 剥离 SDL2 与桌面窗口链接，保留纯软件绘制与 Meditation。 |
-| `ASTER_BACKEND_CAIRO` / `ASTER_BACKEND_THORVG` | `ON` / `ON` | 启用对应的 CPU 图形后端。 |
-| `ASTER_BACKEND_ROMAN` | `OFF` | 从 `ASTER_ROMAN_ROOT` 构建 [Roman 软件后端](../graphics/scene-backends.md)。 |
-| `ASTER_BACKEND_GPU` | 自动（宿主/Linux `ON`，`MCU_OPTIMIZE` 下 `OFF`） | 开启厂商无关 `ASTER_GPU` 后端（`ASTER_GPU_METAL`/`GL`/`GLES`/`VULKAN`）；开启 `ASTER_BUILD_GRAPHICS=ON` 时 Cairo/ThorVG/GPU 须至少启用其一。 |
+| `ASTER_BACKEND_ROMAN` | `ON` | 启用默认纯 C11 [Roman 软件后端](../graphics/scene-backends.md)（按 `dependencies.json` 自动拉取，也可通过 `ASTER_ROMAN_ROOT` 指向本地目录）。 |
+| `ASTER_XFONT_ROOT` | `""` *（自动拉取）* | 可选本地 XFont 源码根目录覆盖（含 `XFont.cmake`，未指定时按 `dependencies.json` 自动获取）。 |
+| `ASTER_BACKEND_CAIRO` / `ASTER_BACKEND_THORVG` | `OFF` / `OFF` | 可选开启的历史对照 CPU 图形后端（`OFF` 态不下载、不编译、不链接）。 |
+| `ASTER_BACKEND_GPU` | 自动（宿主/Linux `ON`，`MCU_OPTIMIZE` 下 `OFF`） | 开启厂商无关 `ASTER_GPU` 后端（`ASTER_GPU_METAL`/`GL`/`GLES`/`VULKAN`）；开启 `ASTER_BUILD_GRAPHICS=ON` 时 Roman/Cairo/ThorVG/GPU 须至少启用其一。 |
 | `ASTER_PBT_JIT_ENABLE` | 自动（默认 `ON`，`MCU_OPTIMIZE` 下 `OFF`） | 编译片上多架构 PBT 原生代码生成器（`arm64`/`arm32`/`x86_64`/`riscv64`/`riscv32`）。 |
 | `ENABLE_SHARED_ASTER` | `OFF` | 以共享库形式构建 `libaster.so` 与 `libqjs.so`（启用 PIC）。 |
 | `ENABLE_CMD_CONSOLE` | `OFF` | 在桌面宿主中启用交互式 `--console` 终端与 `aster.capture()`。 |
@@ -49,7 +50,7 @@
 | `WOFF2_ENABLE` / `WEBP_ENABLE` | 自动（`MCU_OPTIMIZE` 下 `OFF`） | 控制 Brotli WOFF2 字体与静态 WebP 解码。 |
 | `ASTER_INDEXED_DB` / `ASTER_SYSTEM_INTL` / `ASTER_POSIX_STORAGE` | 自动（`INTL`/`POSIX_STORAGE` 在 `MCU_OPTIMIZE` 下 `OFF`） | 控制 IndexedDB、系统 ICU `Intl` 集成与 POSIX 文件系统存储 Provider。 |
 | `ASTER_DESKTOP_JSC_EVAL` | `OFF` | 可选 macOS 专用 `JavaScriptCore` 桌面引擎评估入口（`aster_desktop_jsc_eval`）。在 `MCU_OPTIMIZE=ON` 或交叉编译时永不编入；QuickJS 仍是运行时默认脚本引擎。 |
-| `ASTER_USE_EXTERNAL_LIBS` | `OFF` | 链接系统/预编共享库（支持按库覆盖 `ASTER_USE_EXTERNAL_{CAIRO,PIXMAN,FREETYPE,PNG,ZLIB,JPEG,EXPAT}`）。 |
+| `ASTER_USE_EXTERNAL_LIBS` | `OFF` | 链接系统/预编共享库（支持按库覆盖 `ASTER_USE_EXTERNAL_{CAIRO,PIXMAN,PNG,ZLIB,JPEG,EXPAT}`）。 |
 | `ASTER_SANITIZE` | `OFF` | 为运行时及私有图形库开启 ASan + UBSan 检测。 |
 
 ## `aster.emb` 按域编译裁剪
@@ -76,7 +77,7 @@ target_link_libraries(board_app PRIVATE board_uart aster_script aster_posix)
 ```sh
 cmake -S . -B build-hmi -DCMAKE_BUILD_TYPE=Release \
   -DASTER_BUILD_PLAYGROUNDS=OFF -DASTER_HEADLESS_ONLY=ON \
-  -DASTER_BACKEND_CAIRO=ON -DASTER_BACKEND_THORVG=OFF \
+  -DASTER_BACKEND_ROMAN=ON -DASTER_BACKEND_GPU=OFF \
   -DENABLE_CMD_CONSOLE=ON -DEMB_MOCK_ENABLE=OFF
 ```
 

@@ -8,11 +8,11 @@ Select a pre-validated feature bundle via `-DASTER_PROFILE=<name>` (`runtime/pro
 
 | Profile | Target Tier | Graphics / Media / Services Summary |
 | --- | --- | --- |
-| `CUSTOM` *(default)* | Backward-compatible | Preserves canonical per-option defaults (`ASTER_DESKTOP_ENABLE=ON` on native macOS/Linux when `MCU_OPTIMIZE=OFF`). |
-| `MCU_MINIMAL` | Minimal MCU | Headless, ThorVG, `MCU_OPTIMIZE=ON`, `ASTER_DESKTOP_ENABLE=OFF`, `ASTER_PBT_JIT_ENABLE=OFF`, `EMB_ENABLE=ON`; disables Cairo, GPU, SVG, XML, Net, HTTP Brotli, WebRTC (`ASTER_RTC_ENABLE=OFF`), SQLite, POSIX storage, System Intl, backdrop-filter, WOFF2, WebP, Media (`NONE`). |
-| `EMBEDDED_LITE` | Lightweight Embedded UI | Same minimal base as `MCU_MINIMAL` (`ASTER_DESKTOP_ENABLE=OFF`, `ASTER_PBT_JIT_ENABLE=OFF`, `ASTER_HTTP_BROTLI=OFF`, `ASTER_RTC_ENABLE=OFF`), with `USE_AUDIO_SOLUTION=TINY` & `USE_VIDEO_SOLUTION=TINY` (`GPU=OFF`). |
-| `EMBEDDED_UI` | Embedded Linux HMI | Headless, `ASTER_DESKTOP_ENABLE=OFF`, Cairo + GPU (`ASTER_BACKEND_GPU=ON`), `ASTER_PBT_JIT_ENABLE=ON`, SVG, XML, backdrop-filter, WOFF2, WebP, HTTP/WS/TLS + `ASTER_HTTP_BROTLI=ON`, `ASTER_RTC_ENABLE=ON`, EMB, SQLite storage, `USE_{AUDIO,VIDEO}_SOLUTION=MID`. |
-| `DESKTOP_FULL` | Full Desktop Dev Host | SDL2, `ASTER_DESKTOP_ENABLE=ON`, Cairo + ThorVG + GPU (`ASTER_BACKEND_GPU=ON`), `ASTER_PBT_JIT_ENABLE=ON`, SVG/XML, `ENABLE_IFRAME=ON`, Net/TLS + `ASTER_HTTP_BROTLI=ON`, `ASTER_RTC_ENABLE=ON`, Storage + IndexedDB, `USE_{AUDIO,VIDEO}_SOLUTION=FULL`. |
+| `CUSTOM` *(default)* | Backward-compatible | Preserves canonical per-option defaults (`ASTER_BACKEND_ROMAN=ON`, `ASTER_BACKEND_CAIRO=OFF`, `ASTER_BACKEND_THORVG=OFF`, and `ASTER_DESKTOP_ENABLE=ON` on native macOS/Linux when `MCU_OPTIMIZE=OFF`). |
+| `MCU_MINIMAL` | Minimal MCU | Headless, pure-C11 **Roman** + **XFont Lite** (`MCU_OPTIMIZE=ON`), `ASTER_DESKTOP_ENABLE=OFF`, `ASTER_PBT_JIT_ENABLE=OFF`, `EMB_ENABLE=ON`; disables Cairo, ThorVG, GPU, SVG, XML, Net, HTTP Brotli, WebRTC (`ASTER_RTC_ENABLE=OFF`), SQLite, POSIX storage, System Intl, backdrop-filter, WOFF2, WebP, Media (`NONE`). |
+| `EMBEDDED_LITE` | Lightweight Embedded UI | Same minimal Roman + XFont Lite base as `MCU_MINIMAL` (`ASTER_DESKTOP_ENABLE=OFF`, `ASTER_PBT_JIT_ENABLE=OFF`, `ASTER_HTTP_BROTLI=OFF`, `ASTER_RTC_ENABLE=OFF`), with `USE_AUDIO_SOLUTION=TINY` & `USE_VIDEO_SOLUTION=TINY` (`GPU=OFF`). |
+| `EMBEDDED_UI` | Embedded Linux HMI | Headless, `ASTER_DESKTOP_ENABLE=OFF`, Roman + GPU (`ASTER_BACKEND_GPU=ON`), XFont OpenType, `ASTER_PBT_JIT_ENABLE=ON`, SVG, XML, backdrop-filter, WOFF2, WebP, HTTP/WS/TLS + `ASTER_HTTP_BROTLI=ON`, `ASTER_RTC_ENABLE=ON`, EMB, SQLite storage, `USE_{AUDIO,VIDEO}_SOLUTION=MID`. |
+| `DESKTOP_FULL` | Full Desktop Dev Host | SDL2, `ASTER_DESKTOP_ENABLE=ON`, Roman + GPU (`ASTER_BACKEND_GPU=ON`), XFont OpenType, `ASTER_PBT_JIT_ENABLE=ON`, SVG/XML, `ENABLE_IFRAME=ON`, Net/TLS + `ASTER_HTTP_BROTLI=ON`, `ASTER_RTC_ENABLE=ON`, Storage + IndexedDB, `USE_{AUDIO,VIDEO}_SOLUTION=FULL`. |
 
 > **Mutual Exclusion Rule:** `ASTER_DESKTOP_ENABLE=ON` and `MCU_OPTIMIZE=ON` are mutually exclusive. Configuring both triggers a CMake `FATAL_ERROR`.
 
@@ -21,15 +21,16 @@ Select a pre-validated feature bundle via `-DASTER_PROFILE=<name>` (`runtime/pro
 | Option | Default | Effect |
 | --- | :-: | --- |
 | `ASTER_DESKTOP_ENABLE` | Auto (`ON` on native macOS/Linux when `MCU_OPTIMIZE=OFF`) | Enables desktop-layer capabilities and sizing. Defaults `OFF` when `MCU_OPTIMIZE=ON` or cross-compiling (`CMAKE_CROSSCOMPILING`). Mutually exclusive with `MCU_OPTIMIZE=ON`. |
-| `MCU_OPTIMIZE` | `OFF` | Explicit performance/size tradeoff mode for constrained targets: switches text layout to FreeType-only (drops HarfBuzz) and reverse-prunes desktop/heavy defaults (`ASTER_DESKTOP_ENABLE`, `ASTER_BACKEND_GPU`, `WOFF2_ENABLE`, `ASTER_HTTP_BROTLI`, `WEBP_ENABLE`, `ASTER_PBT_JIT_ENABLE`, `ASTER_SYSTEM_INTL`, `ASTER_POSIX_STORAGE` all default `OFF`). |
+| `MCU_OPTIMIZE` | `OFF` | Explicit performance/size tradeoff mode for constrained targets: switches XFont text layout to `XFONT_LITE` nominal glyph mapping (pruning OpenType `GDEF`/`GSUB`/`GPOS` shaping tables) and reverse-prunes desktop/heavy defaults (`ASTER_DESKTOP_ENABLE`, `ASTER_BACKEND_GPU`, `WOFF2_ENABLE`, `ASTER_HTTP_BROTLI`, `WEBP_ENABLE`, `ASTER_PBT_JIT_ENABLE`, `ASTER_SYSTEM_INTL`, `ASTER_POSIX_STORAGE` all default `OFF`). |
 | `ASTER_BUILD_ALPHA` | `ON` | Build runtime libraries & desktop hosts (`runtime/`). |
 | `ASTER_BUILD_DOCUMENT` | `ON` | Build HTML/DOM/CSS/QuickJS (`aster_html`, `aster_css`, `aster_script`). |
 | `ASTER_BUILD_GRAPHICS` | `ON` | Build text, image, graphics & view modules (`aster_graphics`, `aster_view`). |
-| `ASTER_BUILD_PLAYGROUNDS` | `ON` | Build independent Cairo, ThorVG, and PBT experimental benches (`Playground/`). |
+| `ASTER_BUILD_PLAYGROUNDS` | `ON` | Build independent PBT (and opt-in Cairo/ThorVG) experimental benches (`Playground/`). |
 | `ASTER_HEADLESS_ONLY` | `OFF` | Omit SDL2 and desktop window linkage; keep software rendering & Meditation. |
-| `ASTER_BACKEND_CAIRO` / `ASTER_BACKEND_THORVG` | `ON` / `ON` | Enable the corresponding CPU backends. |
-| `ASTER_BACKEND_ROMAN` | `OFF` | Build the [Roman software backend](../graphics/scene-backends.md) from `ASTER_ROMAN_ROOT`. |
-| `ASTER_BACKEND_GPU` | Auto (`ON` on host/Linux, `OFF` under `MCU_OPTIMIZE`) | Enable vendor-neutral `ASTER_GPU` backend (`ASTER_GPU_METAL`, `ASTER_GPU_GL`, `ASTER_GPU_GLES`, `ASTER_GPU_VULKAN`). At least one of Cairo/ThorVG/GPU must be `ON` when `ASTER_BUILD_GRAPHICS=ON`. |
+| `ASTER_BACKEND_ROMAN` | `ON` | Enable the default pure-C11 [Roman software backend](../graphics/scene-backends.md) (auto-fetched via `dependencies.json` or overridden with `ASTER_ROMAN_ROOT`). |
+| `ASTER_XFONT_ROOT` | `""` *(auto-fetched)* | Optional local override path to a checkout containing `XFont.cmake` (otherwise auto-fetched via `dependencies.json`). |
+| `ASTER_BACKEND_CAIRO` / `ASTER_BACKEND_THORVG` | `OFF` / `OFF` | Opt-in legacy CPU comparison backends (never downloaded or linked when `OFF`). |
+| `ASTER_BACKEND_GPU` | Auto (`ON` on host/Linux, `OFF` under `MCU_OPTIMIZE`) | Enable vendor-neutral `ASTER_GPU` backend (`ASTER_GPU_METAL`, `ASTER_GPU_GL`, `ASTER_GPU_GLES`, `ASTER_GPU_VULKAN`). At least one of Roman/Cairo/ThorVG/GPU must be `ON` when `ASTER_BUILD_GRAPHICS=ON`. |
 | `ASTER_PBT_JIT_ENABLE` | Auto (`ON`, `OFF` under `MCU_OPTIMIZE`) | Compile on-device multi-arch PBT native code emitters (`arm64`/`arm32`/`x86_64`/`riscv64`/`riscv32`). |
 | `ENABLE_SHARED_ASTER` | `OFF` | Build `libaster.so` and `libqjs.so` as shared libraries (PIC enabled). |
 | `ENABLE_CMD_CONSOLE` | `OFF` | Build interactive `--console` JS REPL and `aster.capture()` in desktop host. |
@@ -49,7 +50,7 @@ Select a pre-validated feature bundle via `-DASTER_PROFILE=<name>` (`runtime/pro
 | `WOFF2_ENABLE` / `WEBP_ENABLE` | Auto (`OFF` under `MCU_OPTIMIZE`) | Toggle Brotli WOFF2 font decoding and static WebP decoding. |
 | `ASTER_INDEXED_DB` / `ASTER_SYSTEM_INTL` / `ASTER_POSIX_STORAGE` | Auto (`INTL`/`POSIX_STORAGE` `OFF` under `MCU_OPTIMIZE`) | Toggle IndexedDB support, system ICU `Intl` integration, and POSIX filesystem storage provider. |
 | `ASTER_DESKTOP_JSC_EVAL` | `OFF` | Optional macOS-only `JavaScriptCore` desktop engine evaluation harness (`aster_desktop_jsc_eval`). Never compiled under `MCU_OPTIMIZE=ON` or cross-compiling; QuickJS remains the runtime's default JS engine. |
-| `ASTER_USE_EXTERNAL_LIBS` | `OFF` | Link prebuilt/system shared libs (`ASTER_USE_EXTERNAL_{CAIRO,PIXMAN,FREETYPE,PNG,ZLIB,JPEG,EXPAT}`). |
+| `ASTER_USE_EXTERNAL_LIBS` | `OFF` | Link prebuilt/system shared libs (`ASTER_USE_EXTERNAL_{CAIRO,PIXMAN,PNG,ZLIB,JPEG,EXPAT}`). |
 | `ASTER_SANITIZE` | `OFF` | Instrument runtime and adapted graphics vendors with ASan + UBSan. |
 
 ## Granular `aster.emb` Domain Trimming
@@ -76,7 +77,7 @@ target_link_libraries(board_app PRIVATE board_uart aster_script aster_posix)
 ```sh
 cmake -S . -B build-hmi -DCMAKE_BUILD_TYPE=Release \
   -DASTER_BUILD_PLAYGROUNDS=OFF -DASTER_HEADLESS_ONLY=ON \
-  -DASTER_BACKEND_CAIRO=ON -DASTER_BACKEND_THORVG=OFF \
+  -DASTER_BACKEND_ROMAN=ON -DASTER_BACKEND_GPU=OFF \
   -DENABLE_CMD_CONSOLE=ON -DEMB_MOCK_ENABLE=OFF
 ```
 
