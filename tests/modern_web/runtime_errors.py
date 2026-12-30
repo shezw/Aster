@@ -57,7 +57,7 @@ def main():
     parser.add_argument('engine',choices=['aster','blink'])
     parser.add_argument('binary',type=Path)
     parser.add_argument('fonts',type=Path)
-    parser.add_argument('backend',choices=['cairo','thorvg'])
+    parser.add_argument('backend',choices=['roman','cairo','thorvg'])
     parser.add_argument('--image',type=Path,help='Save the presented frame as a PNG')
     args=parser.parse_args()
     with server() as origin, server() as peer, TemporaryDirectory() as tmp:

@@ -120,7 +120,7 @@ def check(binary, backend, origin, work):
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('binary',type=Path)
-    p.add_argument('backend',nargs='?',choices=['cairo','thorvg'])
+    p.add_argument('backend',nargs='?',choices=['roman','cairo','thorvg'])
     p.add_argument('--export',type=Path)
     args=p.parse_args()
     with ThreadingHTTPServer(('127.0.0.1',0),Handler) as server, TemporaryDirectory() as tmp:

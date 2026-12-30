@@ -35,7 +35,7 @@ def main(pages=PAGES, description=__doc__, handler_class=ScreenMarkupHandler, du
     parser=argparse.ArgumentParser(description=description)
     for name in ('binary','app','corpus'):
         parser.add_argument(name,type=Path)
-    parser.add_argument('--backend',choices=('cairo','thorvg'),default='cairo')
+    parser.add_argument('--backend',choices=('roman','cairo','thorvg'),default='cairo')
     args=parser.parse_args()
     handler=functools.partial(handler_class,directory=str(args.corpus))
     results={}

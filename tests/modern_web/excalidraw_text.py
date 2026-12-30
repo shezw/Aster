@@ -17,7 +17,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('binary', 'app', 'ca', 'output'):
         parser.add_argument(name, type=Path)
-    parser.add_argument('--backend', choices=('cairo', 'thorvg'), default='cairo')
+    parser.add_argument('--backend', choices=('roman','cairo','thorvg'), default='cairo')
     parser.add_argument('--settle-ms', type=int, default=6500)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)

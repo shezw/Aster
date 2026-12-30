@@ -82,19 +82,22 @@ static AsterStatus replay(Demo *d, const char *path)
 int main(int argc, char **argv)
 {
     const char *app=NULL,*record=NULL,*replay_path=NULL; unsigned frames=0;
-    AsterBackend backend=ASTER_CAIRO;
+    AsterBackend backend=aster_backend_compiled(ASTER_ROMAN)?ASTER_ROMAN:
+        aster_backend_compiled(ASTER_CAIRO)?ASTER_CAIRO:
+        aster_backend_compiled(ASTER_THORVG)?ASTER_THORVG:ASTER_GPU;
     for (int i=1;i<argc;++i) {
         if (!strcmp(argv[i],"--app") && i+1<argc) app=argv[++i];
         else if (!strcmp(argv[i],"--backend") && i+1<argc) {
             const char *name=argv[++i];
-            if (!strcmp(name,"cairo")) backend=ASTER_CAIRO;
+            if (!strcmp(name,"roman")) backend=ASTER_ROMAN;
+            else if (!strcmp(name,"cairo")) backend=ASTER_CAIRO;
             else if (!strcmp(name,"thorvg")) backend=ASTER_THORVG;
             else if (!strcmp(name,"gpu")) backend=ASTER_GPU;
             else return 2;
         } else if (!strcmp(argv[i],"--frames") && i+1<argc) frames=(unsigned)strtoul(argv[++i],NULL,10);
         else if (!strcmp(argv[i],"--record") && i+1<argc) record=argv[++i];
         else if (!strcmp(argv[i],"--replay") && i+1<argc) replay_path=argv[++i];
-        else { fprintf(stderr,"usage: aster_graphics_demo --app assets-directory|app.astp --backend cairo|thorvg [--frames N] [--record events.ainp] [--replay events.ainp]\n"); return 2; }
+        else { fprintf(stderr,"usage: aster_graphics_demo --app assets-directory|app.astp [--backend roman|cairo|thorvg|gpu] [--frames N] [--record events.ainp] [--replay events.ainp]\n"); return 2; }
     }
     if (!app) return 2;
     AsterConfig config; aster_config_init(&config); config.platform=aster_posix_platform();

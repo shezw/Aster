@@ -31,7 +31,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('binary','app','ca','output'):
         parser.add_argument(name,type=Path)
-    parser.add_argument('--backend',choices=('cairo','thorvg'),default='cairo')
+    parser.add_argument('--backend',choices=('roman','cairo','thorvg'),default='cairo')
     display = parser.add_mutually_exclusive_group()
     display.add_argument('--window', action='store_true', help='use the desktop window for explicit window testing')
     display.add_argument('--meditation', dest='window', action='store_false', help='use the offscreen buffer (default)')

@@ -17,7 +17,7 @@ def main():
     p = argparse.ArgumentParser()
     for name in ('binary', 'fonts', 'ca', 'output'):
         p.add_argument(name, type=Path)
-    p.add_argument('--backend', default='cairo', choices=('cairo', 'thorvg'))
+    p.add_argument('--backend', default='cairo', choices=('roman','cairo','thorvg'))
     p.add_argument('--panel-masks', action='store_true', help='inspect the disclosure arrow in each real frame')
     args = p.parse_args()
     out = args.output

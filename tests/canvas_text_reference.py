@@ -38,7 +38,7 @@ def distance_misses(source,target,w,dy):
         if not found:misses+=1
     return misses
 manifest=json.loads((root/'tests/assets/icon-fonts/manifest.json').read_text());rows=[];oracles=[]
-for backend in ('cairo','thorvg'):
+for backend in ('roman','cairo','thorvg'):
     actual=json.loads((a.results/('canvas-text-'+backend+'.json')).read_text());assert actual['errors']==[],actual['errors']
     assert len(actual['cases'])==41 and len(actual['metrics'])==31
     assert actual['observations'][0]['name']=='stroke after glyph condensation'

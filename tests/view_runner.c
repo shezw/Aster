@@ -38,7 +38,7 @@ int main(int argc,char **argv)
     const AsterViewFont fonts[]={{.path="NotoSans-Regular.ttf",.family="Test"},
         {.path="NotoNaskhArabic-Regular.ttf",.family="Arabic"},{.path="NotoSansCJKsc-Regular.otf",.family="CJK"}};
     AsterViewConfig config; aster_view_config_init(&config); config.fonts=fonts; config.font_count=3;
-    config.backend=!strcmp(argv[3],"thorvg") ? ASTER_THORVG : ASTER_CAIRO;
+    config.backend=(!strcmp(argv[3],"roman")?ASTER_ROMAN:(!strcmp(argv[3],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     AsterView *view; OK(aster_view_create(document,&config,&view)); OK(aster_view_update(view));
     size_t stable_calls=memory.calls; for (unsigned i=0;i<100;++i) OK(aster_view_update(view)); CHECK(stable_calls==memory.calls);
     printf("{\"rectangles\":{"); bool first=true; rectangles(view,aster_document_node(document),&first);

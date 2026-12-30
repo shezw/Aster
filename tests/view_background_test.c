@@ -436,7 +436,7 @@ int main(int argc,char **argv)
 {
     CHECK(argc==3||argc==4||argc==5);(void)test_instance;TestMemory m={0};AsterConfig config;aster_config_init(&config);config.platform=aster_posix_platform();
     config.platform.context=&m;config.platform.allocate=test_allocate;config.platform.deallocate=test_free;config.platform.now_ns=clock_ns;
-    Aster *a;OK(aster_create(&config,&a));OK(aster_mount(a,argv[1]));size_t base=m.bytes;AsterBackend backend=!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG;
+    Aster *a;OK(aster_create(&config,&a));OK(aster_mount(a,argv[1]));size_t base=m.bytes;AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));
     if(argc==5 && !strcmp(argv[3],"--gradient-detail")){gradient_detail(a,backend,argv[4]);OK(aster_destroy(a));CHECK(!m.bytes && !m.blocks);return 0;}
     if(argc==5){CHECK(!strcmp(argv[3],"--gradient-gallery"));gradient_gallery(a,backend,argv[4]);OK(aster_destroy(a));CHECK(!m.bytes && !m.blocks);return 0;}
     if(argc==4 && !strcmp(argv[3],"--player-brush-probe")){

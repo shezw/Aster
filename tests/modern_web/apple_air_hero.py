@@ -115,7 +115,7 @@ def main():
         parser.add_argument(arg,type=Path)
     parser.add_argument('--assets',type=Path,required=True,help='Original 1x hero PNGs with their site filenames')
     parser.add_argument('--entry',default='https://www.apple.com.cn/macbook-air/')
-    parser.add_argument('--backend',choices=('cairo','thorvg'),default='cairo')
+    parser.add_argument('--backend',choices=('roman','cairo','thorvg'),default='cairo')
     parser.add_argument('--ca',type=Path)
     parser.add_argument('--require-settled',action='store_true')
     parser.add_argument('--require-text-tracks',action='store_true',help='Verify the film module loaded and live native track lists exist on the real page')

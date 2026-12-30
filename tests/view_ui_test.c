@@ -109,7 +109,7 @@ int main(int argc,char **argv)
     AsterViewFont font={.path="NotoSans-Regular.ttf",.family="Test"};
     config.fonts=&font;config.font_count=1;config.width=WIDTH;config.height=HEIGHT;
     config.wait_dialog=wait_local;config.dialog_context=&host;
-    config.backend=!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG;
+    config.backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));
     AsterView *view=NULL;OK(aster_view_create(document,&config,&view));
     OK(aster_view_render(view,host.target));
     DomWidget dialog={.kind=UI_PROMPT,.synchronous=true};DomWidget notification={.kind=UI_TOAST};

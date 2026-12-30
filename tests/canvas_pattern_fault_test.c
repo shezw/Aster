@@ -4,7 +4,7 @@
 #include "canvas_web_fault_test.c"
 int main(int argc,char **argv)
 {
-    CHECK(argc==3);AsterBackend backend=!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG;
+    CHECK(argc==3);AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));
     for(unsigned phase=17;phase<=19;++phase)fault_phase(argv[1],backend,phase);
 #if SVG_ENABLE && XML_ENABLE
     fault_phase(argv[1],backend,20);

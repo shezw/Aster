@@ -163,7 +163,7 @@ static void https(const char *app,AsterBackend backend,const char *base,const ch
 }
 int main(int argc,char **argv)
 {
-    (void)test_instance;CHECK(argc==4 || argc==6);AsterBackend backend=!strcmp(argv[3],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
+    (void)test_instance;CHECK(argc==4 || argc==6);AsterBackend backend=(!strcmp(argv[3],"roman")?ASTER_ROMAN:(!strcmp(argv[3],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     if(argc==6){https(argv[1],backend,argv[2],argv[4],argv[5]);return 0;}
     Host host={0};Aster *a=create(&host,argv[1],true);
     behavior(a,&host,backend,argv[2]);demand(a,backend,argv[2]);failures(a,&host,backend,argv[2]);OK(aster_destroy(a));CHECK(!host.memory.bytes && !host.memory.blocks);

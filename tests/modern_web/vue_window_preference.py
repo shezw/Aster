@@ -96,7 +96,7 @@ def run(args,stage,events):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for key in ('binary','app','ca','output','storage_profile'):p.add_argument(key,type=Path)
-    p.add_argument('--backend',required=True,choices=('cairo','thorvg'))
+    p.add_argument('--backend',required=True,choices=('roman','cairo','thorvg'))
     args=p.parse_args()
     if args.storage_profile.exists():p.error('Use a fresh storage profile')
     args.output.mkdir(parents=True,exist_ok=True)

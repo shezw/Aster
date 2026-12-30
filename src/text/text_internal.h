@@ -1,4 +1,4 @@
-/* Aster | A S T E R | 2026-11-16
+/* Aster | A S T E R | 2026-12-30
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #ifndef ASTER_TEXT_INTERNAL_H
 #define ASTER_TEXT_INTERNAL_H
@@ -7,16 +7,11 @@
 #include "unicode.h"
 #include "internal.h"
 #include "vendor_memory.h"
-#include <ft2build.h>
-#include FT_FREETYPE_H
-#include FT_MODULE_H
-#if !MCU_OPTIMIZE
-#include "hb.h"
-#include "hb-ft.h"
-#endif
+#include "xfont.h"
+#include "xfont_sfnt.h"
+
 enum {
     ASTER_MAX_FONTS = 32,
-    ASTER_TEXT_FINALIZERS = 64,
     ASTER_GLYPH_BUCKETS = 256,
     ASTER_FONT_PAGE_SHIFT = 12,
     ASTER_FONT_PAGE_SIZE = 1u << ASTER_FONT_PAGE_SHIFT,
@@ -41,12 +36,9 @@ typedef struct {
     size_t range_count;
     uint32_t id;
     bool fallback;
-    FT_StreamRec stream;
-    FT_Face face;
-#if !MCU_OPTIMIZE
-    bool shaping_invalid;
-    hb_font_t *hb,*hb_base;
-#endif
+    XF_SfntStream stream;
+    XF_SfntFace *face;
+    XF_SfntFaceInfo info;
     AsterStatus io_status;
     int size;
     uint64_t ascii_known[2];
@@ -91,7 +83,7 @@ typedef struct {
     uint64_t hash;
     uint32_t font_id;
     int size;
-    hb_script_t script;
+    uint32_t script;
     uint8_t len, glyph_count, lang_len, valid;
     char lang[12];
     uint8_t chars[TEXT_SHAPE_CACHE_MAX_LEN];
@@ -102,22 +94,21 @@ typedef struct {
 struct AsterText {
     Aster *owner;
     AsterVendorScope scope;
-    struct FT_MemoryRec_ memory;
-    FT_Library library;
+    XF_SfntAlloc xf_alloc;
+    XF_SfntDecompress xf_decompress;
     AsterFont fonts[ASTER_MAX_FONTS];
     size_t font_count;
 #if MCU_OPTIMIZE
     TextNominalGlyph nominal[128];
 #else
-    hb_buffer_t *hb_buffer;
     TextShapeEntry shape_cache[TEXT_SHAPE_CACHE_SLOTS];
-    size_t finalizer_count;
-    void (*finalizers[ASTER_TEXT_FINALIZERS])(void);
 #endif
     TextCmapCache cmap_cache[256];
     AsterTextLayout *layouts;
     AsterGlyphCache *cache_first, *cache_last, *cache_buckets[ASTER_GLYPH_BUCKETS];
     size_t cache_limit, cache_bytes;
+    uint8_t *uncached_pixels;
+    size_t uncached_bytes;
     TextLayoutCache *layout_first,*layout_last,*layout_buckets[128];
     size_t layout_limit,layout_bytes;
     uint64_t layout_hits,layout_misses;
@@ -149,7 +140,7 @@ struct AsterTextLayout {
     size_t references;
 };
 void text_layout_build_span_ranges(AsterTextLayout *l);
-/* Slots never move: FreeType retains the address of the embedded stream. */
+/* Slots never move: XFont retains the address of the embedded stream context. */
 static inline AsterFont *aster_font(AsterText *t,uint32_t id)
 {
     AsterFont *f=&t->fonts[id&31u];
@@ -158,12 +149,11 @@ static inline AsterFont *aster_font(AsterText *t,uint32_t id)
 void aster_font_dispose(AsterText *,AsterFont *);
 #if MCU_OPTIMIZE
 AsterStatus text_nominal_glyph(AsterText *,AsterFont *,uint32_t,TextNominalGlyph *);
-#else
-AsterStatus aster_font_rebuild(AsterText *,AsterFont *);
 #endif
 bool aster_font_covers(AsterText *,AsterFont *,uint32_t codepoint);
 AsterStatus aster_font_size(AsterText *text, uint32_t font, int size);
 AsterStatus aster_text_error(AsterText *text, AsterStatus fallback);
+AsterStatus aster_xf_status(AsterText *text, XF_SfntStatus st);
 void text_glyph_cache_remove_font(AsterText *text, uint32_t font);
 void text_stream_cache_remove_font(AsterText *text, uint32_t font);
 void text_stream_cache_clear(AsterText *text);

@@ -15,7 +15,7 @@ from govuk_task import packet
 def main():
     p=argparse.ArgumentParser()
     for key in ('binary','fonts','output'):p.add_argument(key,type=Path)
-    p.add_argument('--backend',required=True,choices=('cairo','thorvg'))
+    p.add_argument('--backend',required=True,choices=('roman','cairo','thorvg'))
     p.add_argument('--window',action='store_true')
     opt=p.parse_args()
     opt.output.mkdir(exist_ok=True,parents=True)

@@ -40,7 +40,7 @@ def measure(args,work):
         assert 'exceptions=0 ' in log and 'video=meditation ' in log,log
         row,=[json.loads(line[11:]) for line in log.splitlines() if line.startswith('ACTIVATION ')]
     if args.out: args.out.write_text(json.dumps(row,indent=2)+'\n')
-    if args.backend in ('cairo','thorvg'):
+    if args.backend in ('roman','cairo','thorvg'):
         first=[False,False]; active=[True,True];spent=[False,True]
         expected=dict(initial=first,identity=True,brand=['TypeError']*3,synthetic=first,scriptClick=first,
                       disabled='InvalidStateError',afterDisabled=active,hidden='NotSupportedError',afterHidden=active,
@@ -53,6 +53,6 @@ def measure(args,work):
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('binary',type=Path);p.add_argument('fonts',type=Path)
-    p.add_argument('backend',choices=['cairo','thorvg','blink','webkit']);p.add_argument('--out',type=Path)
+    p.add_argument('backend',choices=['roman','cairo','thorvg','blink','webkit']);p.add_argument('--out',type=Path)
     args=p.parse_args();args.binary=args.binary.resolve();args.fonts=args.fonts.resolve()
     with TemporaryDirectory() as tmp:measure(args,Path(tmp))

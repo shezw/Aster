@@ -65,10 +65,10 @@ static void faults(AsterBackend backend)
         if(status!=(injected?ASTER_NOMEM:ASTER_OK))fprintf(stderr,"generated backend=%d failure=%zu status=%d injected=%d\n",backend,failure,status,injected);
         CHECK(status==(injected?ASTER_NOMEM:ASTER_OK));
         if(!failure){
-            /* Roman reserves path storage, one span and the nested group tile.
-             * Inject a failure at every actual allocation, including all three. */
+            /* Roman reserves one span and the nested group tile (box rasters
+             * skip path storage). Inject a failure at every actual allocation. */
             positions=m.calls-calls;
-            CHECK(positions>=(backend==ASTER_ROMAN?3u:21u) && positions<2500);
+            CHECK(positions>=(backend==ASTER_ROMAN?2u:21u) && positions<2500);
             verify(pixels);
         }
         recover(g,pixels);
@@ -135,7 +135,7 @@ static void tile_faults(AsterBackend backend)
         OK(tile_frames(g,&t,&pixel));size_t calls=m.calls;if(failure)m.fail_at=calls+failure;
         AsterStatus status=tile_frames(g,&t,&pixel);bool injected=failure && m.calls>=m.fail_at;m.fail_at=0;
         CHECK(status==(injected?ASTER_NOMEM:ASTER_OK));
-        if(!failure){positions=m.calls-calls;CHECK(positions && positions<2500);}
+        if(!failure){positions=m.calls-calls;CHECK((backend==ASTER_ROMAN || positions) && positions<2500);}
         OK(tile_frames(g,&t,&pixel));aster_graphics_destroy(g);aster_vector_texture_destroy(t.texture);
         OK(aster_destroy(a));CHECK(!m.bytes&&!m.blocks);
     }

@@ -19,7 +19,7 @@ def rectangles(w,h,split):
 for corpus,source,prefix,count in [('canvas','canvas_draw_image.js','canvas-draw-image',26),('loaded','canvas_loaded_images.js','canvas-loaded-images',15)]:
     folder=a.references/corpus
     assert (folder/'reference.html').read_text()=='<!doctype html><body><script>'+(Path(__file__).parent/source).read_text()+'</script>'
-    for backend in ('cairo','thorvg'):
+    for backend in ('roman','cairo','thorvg'):
         suffix='-app' if corpus=='loaded' else ''
         actual=json.loads((a.results/(prefix+'-'+backend+suffix+'.json')).read_text())
         assert not actual['errors'] and len(actual['cases'])==count

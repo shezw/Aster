@@ -72,7 +72,7 @@ console.log('ASTER_SCENE_RESULTS='+JSON.stringify(results));
 '''
     source=args.output/'native.js';source.write_text('const cases='+json.dumps(cases)+';'+native_script)
     failures=[];comparisons=[]
-    for backend in ('cairo','thorvg'):
+    for backend in ('roman','cairo','thorvg'):
         run=subprocess.run([str(args.native.resolve()),str(args.assets.resolve()),backend,str(source.resolve())],capture_output=True,text=True,timeout=60)
         (args.output/(backend+'-stderr.log')).write_text(run.stderr)
         (args.output/(backend+'-stdout.log')).write_text(run.stdout)

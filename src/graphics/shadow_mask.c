@@ -10,7 +10,7 @@ void aster_shadow_shape_normalize(AsterShadowShape *s)
     for(unsigned i=0;i<4;++i)if(sums[i]>0)scale=fmin(scale,(i<2?s->width:s->height)/sums[i]);
     for(unsigned i=0;i<4;++i)for(unsigned axis=0;axis<2;++axis)s->radius[i][axis]*=scale;
 }
-AsterStatus aster_ft_shadow_coverage(Aster *,uint8_t *,uint32_t,uint32_t,unsigned,const AsterShadowShape *);
+AsterStatus aster_roman_shadow_coverage(Aster *,uint8_t *,uint32_t,uint32_t,unsigned,const AsterShadowShape *);
 AsterStatus aster_shadow_mask_create(Aster *a,const AsterShadowShape *shape,double sigma,bool compact,AsterShadowMask *out)
 {
     if(!out)return ASTER_INVALID;*out=(AsterShadowMask){0};
@@ -28,7 +28,7 @@ AsterStatus aster_shadow_mask_create(Aster *a,const AsterShadowShape *shape,doub
     if(compact){if((uint64_t)left+right+1<w)w=left+right+1;if((uint64_t)top+bottom+1<h)h=top+bottom+1;}
     if((size_t)w>SIZE_MAX/h)return ASTER_LIMIT;size_t size=(size_t)w*h;
     uint8_t *pixels=aster_allocate(a,size);if(!pixels)return ASTER_NOMEM;memset(pixels,0,size);
-    s.width-=fw-w;s.height-=fh-h;status=aster_ft_shadow_coverage(a,pixels,w,h,pad,&s);
+    s.width-=fw-w;s.height-=fh-h;status=aster_roman_shadow_coverage(a,pixels,w,h,pad,&s);
     if(status!=ASTER_OK){aster_free(a,pixels);return status;}
     uint8_t *scratch=blur.passes?aster_allocate(a,size):NULL;
     if(blur.passes){if(!scratch)status=ASTER_NOMEM;else status=aster_backend_blur(a,&blur,pixels,scratch,w,h,1);}

@@ -58,7 +58,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('binary', type=lambda path: Path(path).resolve(strict=True))
     parser.add_argument('app', type=lambda path: Path(path).resolve(strict=True))
-    parser.add_argument('backend', choices=['cairo', 'thorvg'])
+    parser.add_argument('backend', choices=['roman','cairo','thorvg'])
     args = parser.parse_args()
     with TemporaryDirectory() as tmp, origin(DelayedSite) as server:
         root = Path(tmp)

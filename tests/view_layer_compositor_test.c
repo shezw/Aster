@@ -641,7 +641,7 @@ static void test_parallel_for_parity(const char *app, AsterBackend backend, uint
 int main(int argc, char **argv)
 {
     CHECK(argc == 3);
-    AsterBackend backend = !strcmp(argv[2], "thorvg") ? ASTER_THORVG : ASTER_CAIRO;
+    AsterBackend backend = (!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     uint32_t *ref_buf = calloc((size_t)PIXELS * 4u, sizeof(uint32_t));
     CHECK(ref_buf != NULL);
     test_modal_3layer_lifecycle(argv[1], backend, ref_buf);

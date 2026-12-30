@@ -7,7 +7,7 @@ from pathlib import Path
 import sys
 results, references, output = map(Path, sys.argv[1:])
 rows = []
-for backend in ('cairo', 'thorvg'):
+for backend in ('roman','cairo','thorvg'):
     actual = json.loads((results/f'canvas-text-controls-{backend}.json').read_text())
     assert actual['errors'] == [] and len(actual['metrics']) == 11
     for engine in ('webkit', 'blink'):

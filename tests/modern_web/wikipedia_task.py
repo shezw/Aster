@@ -19,7 +19,7 @@ def main():
     for name in ('binary', 'app', 'ca', 'output'):
         cli.add_argument(name, type=Path)
     cli.add_argument('--entry', default='https://en.wikipedia.org/wiki/World_Wide_Web')
-    cli.add_argument('--backend', choices=('cairo', 'thorvg'), default='cairo')
+    cli.add_argument('--backend', choices=('roman','cairo','thorvg'), default='cairo')
     cli.add_argument('--cache-dir')
     args = cli.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)

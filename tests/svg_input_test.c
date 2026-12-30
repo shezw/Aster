@@ -131,7 +131,7 @@ static void hit_failures(State *s,AsterBackend backend)
 int main(int argc,char **argv)
 {
     CHECK(argc==3);State s={0};s.owner=test_instance(&s.memory);OK(aster_mount(s.owner,argv[1]));
-    AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     interaction(&s,backend);coordinates(&s,backend);hit_lifecycle(&s,backend);hit_failures(&s,backend);create(&s,backend);
     CHECK(aster_view_hit_nodes(s.view,20,20,close_hit,&s)==ASTER_CLOSED);
     OK(aster_destroy(s.owner));CHECK(!s.memory.blocks && !s.memory.bytes);

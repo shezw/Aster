@@ -98,4 +98,4 @@ static void fractional(AsterBackend backend)
     puts("PASS fractional rectangle fill/clear exact area oracle, including tile seams");
 }
 int main(int argc,char **argv)
-{CHECK(argc==2);AsterBackend backend=!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG;images(backend);fractional(backend);for(unsigned phase=0;phase<5;++phase)failure(backend,phase);return 0;}
+{CHECK(argc==2);AsterBackend backend=(!strcmp(argv[1],"roman")?ASTER_ROMAN:(!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG));images(backend);fractional(backend);for(unsigned phase=0;phase<5;++phase)failure(backend,phase);return 0;}

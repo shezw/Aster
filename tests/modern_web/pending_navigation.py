@@ -136,7 +136,7 @@ if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('binary',type=Path)
     cli.add_argument('app',type=Path)
-    cli.add_argument('backend',choices=('cairo','thorvg'))
+    cli.add_argument('backend',choices=('roman','cairo','thorvg'))
     cli.add_argument('--out',type=Path)
     args=cli.parse_args()
     results={name:scene(args.binary.resolve(),args.app.resolve(),args.backend,name,args.out/name if args.out else None)

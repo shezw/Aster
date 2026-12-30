@@ -54,7 +54,7 @@ def main():
     p=argparse.ArgumentParser()
     for name in ('binary','fonts','corpus'):
         p.add_argument(name,type=Path)
-    p.add_argument('backend',choices=('cairo','thorvg'))
+    p.add_argument('backend',choices=('roman','cairo','thorvg'))
     args=p.parse_args()
     manifest=json.loads(Path(__file__).parents[1].joinpath('border-style-visual-corpus.json').read_text())
     with TemporaryDirectory() as tmp:

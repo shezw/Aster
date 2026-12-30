@@ -20,7 +20,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     for key in ('binary','fonts','ca','output'):
         p.add_argument(key,type=Path)
-    p.add_argument('--backend',choices=('cairo','thorvg'),default='cairo')
+    p.add_argument('--backend',choices=('roman','cairo','thorvg'),default='cairo')
     p.add_argument('--scroll',type=int,default=0,help='Wheel displacement after results appear')
     p.add_argument('--click-result',type=int,nargs=2,metavar=('X','Y'),help='Visible result link in CSS pixels')
     p.add_argument('--expect-url',help='Check the final URL after the requested input sequence')

@@ -42,7 +42,7 @@ record=a.output/'input.ainp';record.write_bytes(b''.join(events))
 env={**os.environ,'ASAN_OPTIONS':'symbolize=0','UBSAN_OPTIONS':'halt_on_error=1:print_stacktrace=0'}
 if sys.platform.startswith('linux'):env['SDL_FRAMEBUFFER_ACCELERATION']='0'
 rows=[]
-for backend in ('cairo','thorvg'):
+for backend in ('roman','cairo','thorvg'):
     for source in (app,package):
         tag=backend+'-'+source.name;dump=a.output/(tag+'.argb')
         command=[str(a.host),'--app',str(source),'--backend',backend,'--budget-mib','8','--frames','24','--replay',str(record),'--dump',str(dump)]

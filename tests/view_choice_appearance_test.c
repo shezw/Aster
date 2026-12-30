@@ -470,7 +470,7 @@ static void run_suite(State *s, AsterBackend backend, uint32_t *pixels)
     CHECK(stats.limit_bytes == (size_t)BUDGET_BYTES);
     CHECK(stats.peak_bytes <= (size_t)BUDGET_BYTES);
     printf("PASS: choice appearance (%s) peak=%zu / %u bytes\n",
-           backend == ASTER_THORVG ? "thorvg" : "cairo", stats.peak_bytes, (unsigned)BUDGET_BYTES);
+           backend == ASTER_ROMAN ? "roman" : (backend == ASTER_THORVG ? "thorvg" : "cairo"), stats.peak_bytes, (unsigned)BUDGET_BYTES);
     destroy(s);
 }
 
@@ -480,7 +480,7 @@ int main(int argc, char **argv)
     State s = {0};
     s.owner = test_instance(&s.memory);
     OK(aster_mount(s.owner, argv[1]));
-    AsterBackend backend = !strcmp(argv[2], "thorvg") ? ASTER_THORVG : ASTER_CAIRO;
+    AsterBackend backend = !strcmp(argv[2], "roman") ? ASTER_ROMAN : (!strcmp(argv[2], "thorvg") ? ASTER_THORVG : ASTER_CAIRO);
     uint32_t *pixels = calloc(WIDTH * HEIGHT, sizeof(*pixels));
     CHECK(pixels);
     size_t baseline = aster_memory_stats(s.owner).live_bytes;

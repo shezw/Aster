@@ -61,7 +61,7 @@ def indicator(image):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('engine', choices=('cairo', 'thorvg', 'blink', 'webkit'))
+    parser.add_argument('engine', choices=('roman','cairo','thorvg', 'blink', 'webkit'))
     parser.add_argument('binary', type=Path)
     parser.add_argument('fonts', type=Path)
     parser.add_argument('out', type=Path)

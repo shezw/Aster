@@ -37,7 +37,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     p=argparse.ArgumentParser()
     for name in ('binary','app','output'):p.add_argument(name,type=Path)
-    p.add_argument('--backend',choices=('cairo','thorvg'),required=True)
+    p.add_argument('--backend',choices=('roman','cairo','thorvg'),required=True)
     args=p.parse_args();args.output.mkdir(parents=True,exist_ok=True)
     with ThreadingHTTPServer(('127.0.0.1',0),Handler) as server,TemporaryDirectory() as tmp:
         server.requests=[];thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()

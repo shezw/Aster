@@ -116,7 +116,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ('binary','assets','output'):parser.add_argument(name,type=Path)
     parser.add_argument('--app',type=Path)
-    parser.add_argument('--backend',choices=('cairo','thorvg'),default='cairo')
+    parser.add_argument('--backend',choices=('roman','cairo','thorvg'),default='cairo')
     parser.add_argument('--engine',choices=('aster','blink','webkit'),default='aster')
     parser.add_argument('--without-intl-locale',action='store_true',help='Reference-only control for the missing menu icon')
     parser.add_argument('--menu-clicks',type=int,choices=(0,1,2),help='Measure the drawer after real button clicks')

@@ -21,7 +21,7 @@ int main(int argc,char **argv)
     OK(aster_mount(a,argv[1]));AsterDocument *d;OK(aster_document_create(a,&d));AsterScript *js;
     AsterScriptConfig jc={.context=&s,.log=log_message,.stack_limit=4*1024*1024};OK(aster_script_create(d,&jc,&js));
     const AsterViewFont fonts[]={{.path="NotoSans-Regular.ttf",.family="Test"},{.path="NotoNaskhArabic-Regular.ttf",.family="Arabic"},{.path="NotoSansCJKsc-Regular.otf",.family="CJK"}};
-    AsterViewConfig vc;aster_view_config_init(&vc);vc.backend=!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG;vc.fonts=fonts;vc.font_count=3;
+    AsterViewConfig vc;aster_view_config_init(&vc);vc.backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));vc.fonts=fonts;vc.font_count=3;
     AsterView *view;OK(aster_view_create(d,&vc,&view));OK(aster_document_load(d,NULL,NULL));
     uint32_t *pixels=calloc(800*480,4);CHECK(pixels);AsterDrawTarget target={pixels,800,480,800};OK(aster_view_render(view,target));
     /* Real input dispatch into the local app; geometry chooses the button,

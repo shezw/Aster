@@ -62,7 +62,7 @@ def run_cases(args):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('engine',choices=('cairo','thorvg','blink','webkit'))
+    parser.add_argument('engine',choices=('roman','cairo','thorvg','blink','webkit'))
     parser.add_argument('binary',type=Path);parser.add_argument('output',type=Path)
     for arg in ('fonts','regular','bold'):parser.add_argument('--'+arg,type=Path,required=True)
     parser.add_argument('--headless',action='store_true')

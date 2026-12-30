@@ -59,7 +59,7 @@ def origin():
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for arg in ('binary','fonts','output'):p.add_argument(arg,type=Path)
-    p.add_argument('--backend',choices=['cairo','thorvg'],default='cairo')
+    p.add_argument('--backend',choices=['roman','cairo','thorvg'],default='cairo')
     args=p.parse_args()
     args.output.mkdir(parents=True,exist_ok=True)
     with origin() as (page,url),origin() as (api,peer),TemporaryDirectory() as tmp:

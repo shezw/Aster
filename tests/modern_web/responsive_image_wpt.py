@@ -32,7 +32,7 @@ def main():
     parser.add_argument('--corpus',type=Path,required=True)
     parser.add_argument('--harness',type=Path,required=True)
     parser.add_argument('--binary',type=Path,required=True)
-    parser.add_argument('--engine',choices=('cairo','thorvg','webkit','chromium'),required=True)
+    parser.add_argument('--engine',choices=('roman','cairo','thorvg','webkit','chromium'),required=True)
     parser.add_argument('--app',type=Path,required=True)
     parser.add_argument('--output',type=Path,required=True)
     args=parser.parse_args()

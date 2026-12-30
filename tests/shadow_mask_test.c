@@ -41,8 +41,9 @@ static void compare(Aster *a,const AsterShadowShape *s,double sigma)
 }
 static void native_blur(Aster *a)
 {
-    if(!aster_backend_compiled(ASTER_CAIRO))return;
-    AsterGraphics *g=NULL;OK(aster_graphics_create(a,ASTER_CAIRO,&g));
+    AsterBackend b=aster_backend_compiled(ASTER_ROMAN)?ASTER_ROMAN:(aster_backend_compiled(ASTER_CAIRO)?ASTER_CAIRO:ASTER_THORVG);
+    if(!aster_backend_compiled(b))return;
+    AsterGraphics *g=NULL;OK(aster_graphics_create(a,b,&g));
     enum{H=17,MAX=20*H*4};
     uint8_t reference[MAX],actual[MAX],scratch[MAX];
     const double sigmas[]={.25,.5,1,2,3};

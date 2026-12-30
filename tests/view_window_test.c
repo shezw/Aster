@@ -102,7 +102,7 @@ static void run(Aster *a,AsterBackend backend,bool eager,bool transparent,uint32
 int main(int argc,char **argv)
 {
     CHECK(argc==3);TestMemory memory={0};Aster *a=test_instance(&memory);OK(aster_mount(a,argv[1]));
-    AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     size_t base=aster_memory_stats(a).live_bytes;
     uint32_t *frames=calloc(FRAMES*WIDTH*HEIGHT,sizeof(*frames));CHECK(frames);
     for(unsigned mode=0;mode<2;++mode){

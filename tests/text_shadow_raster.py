@@ -49,7 +49,7 @@ for engine in ('webkit','blink'):
     png=a.output/(engine+'.png')
     if png.exists():(a.output/(engine+'.argb')).write_bytes(pixels(png))
 refs=a.references.resolve() if a.references else a.output;rows=[]
-for backend in ('cairo','thorvg'):
+for backend in ('roman','cairo','thorvg'):
     dump=a.output/(backend+'.argb');r=run(backend,[a.host.resolve(),'--headless','--frames','2','--budget-mib','8','--app',app,'--backend',backend,'--dump',dump])
     assert 'status=ok exceptions=0' in r.stdout and closed_memory_matches(r.stdout),r.stdout
     actual=dump.read_bytes();assert len(actual)==800*480*4

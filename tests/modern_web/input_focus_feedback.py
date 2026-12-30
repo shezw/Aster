@@ -98,7 +98,7 @@ def verify_default_themes(binary, fonts, backend, work):
         ('light', (244, 245, 243), (253, 253, 252), (47, 105, 115), (30, 35, 33), (198, 61, 48)),
         ('dark', (20, 23, 22), (29, 34, 32), (110, 176, 188), (238, 241, 239), (224, 107, 94)),
     ]:
-        html = f"""<!doctype html><meta charset="utf-8"><style>
+        html = f"""<!doctype html><html data-aster-theme="celadon"><meta charset="utf-8"><style>
 html{{color-scheme:{scheme}}}
 *{{box-sizing:border-box}}
 body{{margin:0;background:rgb{page_bg};font:14px Noto Sans,sans-serif}}
@@ -152,7 +152,7 @@ if (target !== 'none') document.getElementById(target).focus();
 def verify_author_and_view_controls_parity(binary, fonts, backend, work):
     # 1. Exact view_control_test.c:27-28,125-129 focus ring parity (square border-radius:0)
     #    plus default Porcelain rounded (border-radius:6px) outline verification.
-    vc_square_html = """<!doctype html><meta charset="utf-8"><style>
+    vc_square_html = """<!doctype html><html data-aster-theme="celadon"><meta charset="utf-8"><style>
 body{margin:0;background-color:#fff}
 input,textarea{display:block;box-sizing:border-box;width:180px;height:32px;border:2px solid #333;border-radius:0;padding:3px;margin:0;font-size:16px;line-height:20px;font-family:Noto Sans;color:#000}
 textarea{height:70px}
@@ -177,7 +177,7 @@ textarea{height:70px}
             assert rgb_at(raw_vr, 320, x, y) == (255, 255, 255), (backend, 'overflow', x, y)
 
     # Author dark input without color-scheme:dark, author teal input, explicit caret-color, custom focus & outline:none.
-    author_html = """<!doctype html><meta charset="utf-8"><style>
+    author_html = """<!doctype html><html data-aster-theme="celadon"><meta charset="utf-8"><style>
 *{box-sizing:border-box}
 body{margin:0;background:#12161a;font:14px Noto Sans,sans-serif}
 input{position:absolute;left:16px;width:160px;height:32px;padding:4px 8px;border-radius:4px}
@@ -217,7 +217,7 @@ input{position:absolute;left:16px;width:160px;height:32px;padding:4px 8px;border
 
 
 def verify_edge_carets(binary, fonts, backend, work):
-    edge_html = """<!doctype html><meta charset="utf-8"><style>
+    edge_html = """<!doctype html><html data-aster-theme="celadon"><meta charset="utf-8"><style>
 *{box-sizing:border-box}
 body{margin:0;background:#fff}
 input{position:absolute;left:16px;top:16px;width:120px;height:32px;padding:4px;
@@ -267,7 +267,7 @@ input{position:absolute;left:16px;top:16px;width:120px;height:32px;padding:4px;
 
 
 def verify_interactive_lifecycle(binary, fonts, backend, work):
-    html = """<!doctype html><meta charset="utf-8"><style>
+    html = """<!doctype html><html data-aster-theme="celadon"><meta charset="utf-8"><style>
 *{box-sizing:border-box}
 body{margin:0;background:#f4f5f3;font:14px Noto Sans,sans-serif}
 #a{position:absolute;left:16px;top:16px;width:160px;height:34px;color:#111}
@@ -409,7 +409,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('binary', type=Path)
     parser.add_argument('fonts', type=Path)
-    parser.add_argument('backend', choices=('cairo', 'thorvg'))
+    parser.add_argument('backend', choices=('roman','cairo','thorvg'))
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     with TemporaryDirectory() as tmp:

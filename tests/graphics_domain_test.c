@@ -38,9 +38,18 @@ static void primary_and_siblings(AsterBackend backend)
         CHECK(!memcmp(reference,p,sizeof(p)) && !memcmp(reference,r,sizeof(r)));
         if(!i)stable=aster_memory_stats(a).live_bytes;else CHECK(aster_memory_stats(a).live_bytes==stable);
     }
-    /* The process-wide backend lock still separates independent Aster owners. */
+    /* Legacy vendor backends serialize independent Aster owners with a process-wide lock;
+     * pure-C11 Roman isolates all state per Aster instance with zero global lock. */
     Host h2={0};Aster *a2=instance(&h2);size_t base2=aster_memory_stats(a2).live_bytes;
-    CHECK(aster_graphics_create(a2,backend,&other)==ASTER_BUSY && !other);
+    if(backend==ASTER_ROMAN){
+        uint32_t p2[128*128];
+        OK(aster_graphics_create(a2,backend,&other));
+        target(other,p2);scene(other);OK(aster_graphics_render(other,background));
+        CHECK(!memcmp(reference,p2,sizeof(p2)));
+        aster_graphics_destroy(other);other=NULL;
+    }else{
+        CHECK(aster_graphics_create(a2,backend,&other)==ASTER_BUSY && !other);
+    }
     CHECK(aster_memory_stats(a2).live_bytes==base2);OK(aster_destroy(a2));CHECK(!h2.live && !h2.blocks);
     aster_graphics_destroy(one);aster_graphics_destroy(page);
     OK(aster_graphics_render(two,background));CHECK(!memcmp(reference,r,sizeof(r)));
@@ -131,7 +140,7 @@ static void close_cycles(AsterBackend backend)
 }
 int main(int argc,char **argv)
 {
-    CHECK(argc==2);AsterBackend backend=!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG;
+    CHECK(argc==2);AsterBackend backend=(!strcmp(argv[1],"roman")?ASTER_ROMAN:(!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG));
     primary_and_siblings(backend);create_failures(backend,false);create_failures(backend,true);
     persistent_pixels(backend);
     sibling_render_failures(backend,false,false);sibling_render_failures(backend,true,false);

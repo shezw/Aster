@@ -52,7 +52,7 @@ int main(int argc,char **argv)
     AsterDocument *d=NULL;OK(aster_document_create(a,&d));
     AsterScriptConfig sc={.stack_limit=2*1024*1024};AsterScript *s=NULL;OK(aster_script_create(d,&sc,&s));
     AsterViewConfig cfg;aster_view_config_init(&cfg);
-    cfg.width=120;cfg.height=160;cfg.backend=!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG;
+    cfg.width=120;cfg.height=160;cfg.backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));
     AsterViewFont font={.path="NotoSans-Regular.ttf",.family="Test"};cfg.fonts=&font;cfg.font_count=1;
     AsterView *v=NULL;OK(aster_view_create(d,&cfg,&v));
     const char page[]="<!doctype html><style>body{margin:0;background:white}img{display:block}</style>"

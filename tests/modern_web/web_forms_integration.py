@@ -11,7 +11,7 @@ from govuk_task import packet, text_packet
 from number_edit import Inputs, fixture
 
 
-FORM_HTML = """<!doctype html>
+FORM_HTML = """<!doctype html><html data-aster-theme="celadon">
 <meta charset="utf-8">
 <style>
 * { box-sizing: border-box; }
@@ -334,7 +334,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument('binary')
     p.add_argument('fonts', type=Path)
-    p.add_argument('backend', choices=('cairo', 'thorvg'))
+    p.add_argument('backend', choices=('roman','cairo','thorvg'))
     p.add_argument('--evidence-dir', type=Path, default=None)
     args = p.parse_args()
     with TemporaryDirectory() as td:

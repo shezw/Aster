@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory(prefix='aster-services-view-') as temporary:
             (app/'config.json').write_text(json.dumps({'endpoint':endpoint,'autoRun':True}))
             package=folder/('tls.astp' if secure else 'plain.astp')
             subprocess.run([sys.executable,str(root/'tools/pack.py'),str(app),str(package)],check=True,capture_output=True)
-            for backend in ('cairo','thorvg'):
+            for backend in ('roman','cairo','thorvg'):
                 cases=[(app,True),(package,True)]+([(app,False)] if secure else [])
                 for source,trusted in cases:
                     args=[str(binary),'--app',str(source),'--backend',backend,'--budget-mib','16',

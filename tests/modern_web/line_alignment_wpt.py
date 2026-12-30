@@ -54,7 +54,7 @@ def main():
     p.add_argument('binary', type=Path)
     p.add_argument('fonts', type=Path)
     p.add_argument('wpt_root', type=Path)
-    p.add_argument('backend', choices=('cairo', 'thorvg'))
+    p.add_argument('backend', choices=('roman','cairo','thorvg'))
     args = p.parse_args()
     result = {}
     handler = functools.partial(WptHandler, directory=str(args.wpt_root))

@@ -64,7 +64,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ('binary', 'app', 'ca', 'output'):
         parser.add_argument(arg, type=Path)
-    parser.add_argument('--backend', choices=['cairo', 'thorvg'], default='cairo')
+    parser.add_argument('--backend', choices=['roman','cairo','thorvg'], default='cairo')
     parser.add_argument('--window', action='store_true', help='Use an SDL window for desktop host acceptance')
     start = parser.add_mutually_exclusive_group()
     start.add_argument('--start-at',choices=('repository','issues'),default='repository')

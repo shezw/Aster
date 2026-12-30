@@ -432,7 +432,7 @@ static void custom_failures(State *s,AsterBackend backend,uint32_t *pixels)
 int main(int argc,char **argv)
 {
     CHECK(argc==3);State s={0};s.owner=test_instance(&s.memory);s.owner->config.platform.now_ns=clock_ns;
-    OK(aster_mount(s.owner,argv[1]));AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
+    OK(aster_mount(s.owner,argv[1]));AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     uint32_t *pixels=calloc(320*240,4);CHECK(pixels);size_t baseline=s.memory.bytes;
     create(&s,backend);size_keyframes(&s,pixels);dispose(&s);CHECK(s.memory.bytes==baseline);
     create(&s,backend);behavior(&s,pixels);dispose(&s);CHECK(s.memory.bytes==baseline);

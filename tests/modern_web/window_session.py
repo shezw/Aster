@@ -66,7 +66,7 @@ def main():
     for key in ('binary', 'app', 'ca', 'output'):
         parser.add_argument(key, type=Path)
     parser.add_argument('url')
-    parser.add_argument('--backend', choices=('cairo', 'thorvg'), default='cairo')
+    parser.add_argument('--backend', choices=('roman','cairo','thorvg'), default='cairo')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ, SDL_VIDEODRIVER='x11', SDL_FRAMEBUFFER_ACCELERATION='0')

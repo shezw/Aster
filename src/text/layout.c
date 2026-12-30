@@ -4,9 +4,6 @@
 #include "visibility.h"
 #include "layout_cache.h"
 #include "edges.h"
-#if !MCU_OPTIMIZE
-#include "hb-ot.h"
-#endif
 #include "bidi.h"
 #include "linebreak.h"
 #include "graphemebreak.h"
@@ -18,7 +15,7 @@ enum { TEXT_WORK_INLINE = 64 };
 typedef struct {
     uint32_t *cp, *bytes, *font, *run, *span, *cell;
 #if !MCU_OPTIMIZE
-    hb_script_t *script;
+    uint32_t *script;
 #endif
     TextBidiType *types;
     TextBidiLevel *levels;
@@ -35,7 +32,7 @@ typedef struct {
     uint32_t inline_cp[TEXT_WORK_INLINE], inline_bytes[TEXT_WORK_INLINE];
     uint32_t inline_font[TEXT_WORK_INLINE], inline_run[TEXT_WORK_INLINE], inline_span[TEXT_WORK_INLINE];
 #if !MCU_OPTIMIZE
-    hb_script_t inline_script[TEXT_WORK_INLINE];
+    uint32_t inline_script[TEXT_WORK_INLINE];
 #endif
     TextBidiType inline_types[TEXT_WORK_INLINE];
     TextBidiLevel inline_levels[TEXT_WORK_INLINE];
@@ -168,13 +165,16 @@ static void set_caret_cell(AsterTextLayout *l,uint32_t index,float left,float ri
 static AsterStatus caret_separator(AsterTextLayout *l,TextWork *w,size_t at,const TextStyle *style,bool rtl)
 {
     AsterFont *font=aster_font(l->text,style->fonts[0]);
-    if(!font || !font->face->units_per_EM || !l->metrics.lines)return ASTER_INVALID;
-    FT_Face face=font->face;
-    FT_UInt space=FT_Get_Char_Index(face,' ');
+    if(!font || !font->info.units_per_em || !l->metrics.lines)return ASTER_INVALID;
+    uint32_t space=0;
+    XF_SfntStatus xst=xf_sfnt_glyph_index(font->face,' ',0,&space);
+    if(xst!=XF_SFNT_OK)return aster_xf_status(l->text,xst);
     float width=style->source->size*.25f;
     if(space){
-        if(FT_Load_Glyph(face,space,FT_LOAD_NO_SCALE|FT_LOAD_NO_BITMAP))return aster_text_error(l->text,ASTER_CORRUPT);
-        width=face->glyph->metrics.horiAdvance*style->source->size/face->units_per_EM;
+        int32_t adv_fu=0;
+        xst=xf_sfnt_glyph_advance(font->face,space,&adv_fu);
+        if(xst!=XF_SFNT_OK)return aster_xf_status(l->text,xst);
+        width=(float)adv_fu*style->source->size/(float)font->info.units_per_em;
     }
     const AsterTextLine *line=&l->lines[l->metrics.lines-1];
     TextCaretCell *cell=&l->carets->cells[w->cell[at]];
@@ -192,40 +192,40 @@ static void caret_scalar(AsterTextLayout *l,TextWork *w,size_t at,float left,flo
 
 #if !MCU_OPTIMIZE
 static void caret_cluster(AsterTextLayout *l,TextWork *w,size_t begin,size_t end,float left,float right,bool rtl,
-                          hb_font_t *font,hb_codepoint_t glyph,float glyph_origin,float scale)
+                          XF_SfntFace *face,int eff_size,uint32_t glyph,float glyph_origin,float scale)
 {
     if(!l->carets||begin>=end)return;
     uint32_t first=w->cell[begin],last=w->cell[end-1];unsigned count=last-first+1;
-    unsigned actual=0,total=font&&count>1?hb_ot_layout_get_ligature_carets(font,HB_DIRECTION_LTR,glyph,0,&actual,NULL):0;
-    /* GDEF coordinates are physical x positions. Use them only when the font
-     * supplies exactly the required, ordered, in-advance boundaries. */
+    uint32_t actual=0,total=0;
+    if(face && count>1)(void)xf_sfnt_ligature_carets(face,glyph,eff_size,0,&actual,NULL,&total);
     bool defined=total==count-1 && count>1;float previous=left;
-    if(defined)for(unsigned i=0;i<total;++i){hb_position_t pos=0;actual=1;hb_ot_layout_get_ligature_carets(font,HB_DIRECTION_LTR,glyph,i,&actual,&pos);
+    if(defined)for(unsigned i=0;i<total;++i){int32_t pos=0;actual=1;(void)xf_sfnt_ligature_carets(face,glyph,eff_size,i,&actual,&pos,NULL);
         float x=glyph_origin+pos/64.0f*scale;if(actual!=1||!isfinite(x)||x<previous||x>right){defined=false;break;}previous=x;}
     for(uint32_t i=first;i<=last;++i){
         unsigned logical=i-first,physical=rtl?count-1-logical:logical;
         float a=left+(right-left)*physical/count,b=left+(right-left)*(physical+1)/count;
-        if(defined){hb_position_t pos=0;if(physical){actual=1;hb_ot_layout_get_ligature_carets(font,HB_DIRECTION_LTR,glyph,physical-1,&actual,&pos);a=glyph_origin+pos/64.0f*scale;}
-            if(physical+1<count){actual=1;hb_ot_layout_get_ligature_carets(font,HB_DIRECTION_LTR,glyph,physical,&actual,&pos);b=glyph_origin+pos/64.0f*scale;}}
+        if(defined){int32_t pos=0;if(physical){actual=1;(void)xf_sfnt_ligature_carets(face,glyph,eff_size,physical-1,&actual,&pos,NULL);a=glyph_origin+pos/64.0f*scale;}
+            if(physical+1<count){actual=1;(void)xf_sfnt_ligature_carets(face,glyph,eff_size,physical,&actual,&pos,NULL);b=glyph_origin+pos/64.0f*scale;}}
         set_caret_cell(l,i,a,b,rtl,(uint8_t)w->levels[begin]);
     }
 }
-static bool neutral_script(hb_script_t script)
-{ return script==HB_SCRIPT_COMMON || script==HB_SCRIPT_INHERITED || script==HB_SCRIPT_UNKNOWN; }
+static bool neutral_script(uint32_t script)
+{
+    return script==XF_TAG('Z','y','y','y') || script==XF_TAG('Z','i','n','h') || script==XF_TAG('D','F','L','T');
+}
 static void itemize_scripts(TextWork *w,size_t start,size_t end)
 {
     if (w->all_ascii_printable) {
-        for (size_t i=start;i<end;++i) w->script[i]=HB_SCRIPT_LATIN;
+        for (size_t i=start;i<end;++i) w->script[i]=XF_TAG('l','a','t','n');
         return;
     }
-    hb_unicode_funcs_t *unicode=hb_unicode_funcs_get_default();
-    for (size_t i=start;i<end;++i) w->script[i]=hb_unicode_script(unicode,w->cp[i]);
-    hb_script_t previous=HB_SCRIPT_UNKNOWN;
+    for (size_t i=start;i<end;++i) w->script[i]=xf_unicode_script_tag(w->cp[i]);
+    uint32_t previous=XF_TAG('D','F','L','T');
     for (size_t i=start;i<end;++i) {
         if (neutral_script(w->script[i])) w->script[i]=previous;
         else previous=w->script[i];
     }
-    previous=HB_SCRIPT_LATIN;
+    previous=XF_TAG('l','a','t','n');
     for (size_t i=end;i>start;) {
         --i;
         if (neutral_script(w->script[i])) w->script[i]=previous;
@@ -351,14 +351,17 @@ static AsterStatus nominal_run(AsterTextLayout *l,TextWork *w,const TextStyle *s
         AsterStatus status=nominal_at(t,font,w->cp[at],rtl,&glyph);
         if(status!=ASTER_OK)return status;
         float advance=glyph.advance_26_6/64.f*scale;
-        if(FT_HAS_KERNING(font->face) && glyph.glyph && visual+1<count) {
+        if(font->info.has_kerning && glyph.glyph && visual+1<count) {
             TextNominalGlyph next;
             status=nominal_at(t,font,w->cp[rtl?at-1:at+1],rtl,&next);
             if(status!=ASTER_OK)return status;
-            FT_Vector pair={0};
-            if(next.glyph && FT_Get_Kerning(font->face,glyph.glyph,next.glyph,FT_KERNING_UNFITTED,&pair))
-                return aster_text_error(t,ASTER_CORRUPT);
-            advance+=pair.x/64.f*scale;
+            int32_t pair_x=0;
+            int eff_size=style->size<64?64:style->size;
+            if(next.glyph){
+                XF_SfntStatus kst=xf_sfnt_kern_pair(font->face,glyph.glyph,next.glyph,eff_size,&pair_x);
+                if(kst!=XF_SFNT_OK)return aster_xf_status(t,kst);
+            }
+            advance+=pair_x/64.f*scale;
         }
         if(emit) {
             if(visual) {
@@ -366,7 +369,7 @@ static AsterStatus nominal_run(AsterTextLayout *l,TextWork *w,const TextStyle *s
                 if(status!=ASTER_OK)return status;
             }
             bool invisible=!glyph.size_key || (w->hidden && w->hidden[at]);
-            bool bold=style->source->synthetic_bold && !(font->face->style_flags & FT_STYLE_FLAG_BOLD);
+            bool bold=style->source->synthetic_bold && !(font->info.style_flags & XF_STYLE_BOLD);
             status=append_glyph(l,(AsterGlyph){font->id,glyph.glyph,w->bytes[at],*pen,baseline,
                 advance,w->span[at],(uint32_t)style->size,level,invisible,bold});
             if(status!=ASTER_OK)return status;
@@ -403,7 +406,8 @@ static AsterStatus shape_text_run(AsterTextLayout *l, TextWork *w, const TextSty
 #else
     AsterFont *af=aster_font(t,font);
     if (!af) return ASTER_INVALID;
-    bool bold=emit && style->source->synthetic_bold && !(af->face->style_flags & FT_STYLE_FLAG_BOLD);
+    bool bold=emit && style->source->synthetic_bold && !(af->info.style_flags & XF_STYLE_BOLD);
+    int eff_size=style->size<64 ? 64 : style->size;
     float scale=style->size<64 ? style->size/64.0f : 1.0f;
     size_t run_len=run.end-run.start;
     bool cacheable=!w->edges.count && !l->carets && !(w->levels[run.start]&1) &&
@@ -421,7 +425,7 @@ static AsterStatus shape_text_run(AsterTextLayout *l, TextWork *w, const TextSty
         uint64_t h=UINT64_C(14695981039346656037);
         h^=(uint64_t)font; h*=UINT64_C(1099511628211);
         h^=(uint64_t)(uint32_t)style->size; h*=UINT64_C(1099511628211);
-        h^=(uint64_t)(uint32_t)w->script[run.start]; h*=UINT64_C(1099511628211);
+        h^=(uint64_t)w->script[run.start]; h*=UINT64_C(1099511628211);
         for (size_t i=0;i<lang_len;++i){h^=(unsigned char)lang_str[i];h*=UINT64_C(1099511628211);}
         for (size_t i=0;i<run_len;++i){
             uint32_t cp=w->cp[run.start+i];
@@ -431,7 +435,7 @@ static AsterStatus shape_text_run(AsterTextLayout *l, TextWork *w, const TextSty
         }
         sc_hash=h;
     }
-    if (cacheable && !af->shaping_invalid) {
+    if (cacheable) {
         const TextShapeEntry *ce=&t->shape_cache[sc_hash & (TEXT_SHAPE_CACHE_SLOTS-1)];
         if (ce->valid && ce->hash==sc_hash && ce->font_id==font && ce->size==style->size &&
             ce->script==w->script[run.start] && ce->len==(uint8_t)run_len &&
@@ -458,62 +462,51 @@ static AsterStatus shape_text_run(AsterTextLayout *l, TextWork *w, const TextSty
     }
     s=aster_font_size(t,font,style->size);
     if (s!=ASTER_OK) return s;
-    if (!t->hb_buffer) t->hb_buffer=hb_buffer_create();
-    hb_buffer_t *buffer=t->hb_buffer;
-    if (!buffer || buffer==hb_buffer_get_empty() || t->scope.failed) {
-        if (t->hb_buffer) { hb_buffer_destroy(t->hb_buffer); t->hb_buffer=NULL; }
-        return aster_text_error(t,ASTER_NOMEM);
+    bool reverse=(w->levels[run.start]&1)!=0;
+    uint32_t sflags=(uint32_t)((run.start==line_start ? XF_BOT_FLAG : 0u) |
+                               (run.end==line_end ? XF_EOT_FLAG : 0u));
+    XF_ShapedGlyph *shaped=NULL;
+    size_t count=0;
+    XF_SfntStatus xst=xf_sfnt_shape32(af->face,eff_size,w->cp+line_start,line_end-line_start,
+                                      run.start-line_start,run.end-run.start,
+                                      reverse,w->script[run.start],lang_str,sflags,
+                                      NULL,0,&shaped,&count);
+    if (xst!=XF_SFNT_OK || t->scope.failed) {
+        xf_sfnt_free_shaped(af->face,shaped);
+        return aster_xf_status(t,xst);
     }
-    hb_buffer_clear_contents(buffer);
-    hb_buffer_set_direction(buffer,(w->levels[run.start]&1) ? HB_DIRECTION_RTL : HB_DIRECTION_LTR);
-    hb_buffer_set_script(buffer,w->script[run.start]);
-    hb_buffer_set_language(buffer,hb_language_from_string(lang_str,-1));
-    hb_buffer_set_cluster_level(buffer,HB_BUFFER_CLUSTER_LEVEL_MONOTONE_GRAPHEMES);
-    hb_buffer_set_flags(buffer,(hb_buffer_flags_t)((run.start==line_start ? HB_BUFFER_FLAG_BOT : 0) |
-                                                  (run.end==line_end ? HB_BUFFER_FLAG_EOT : 0)));
-    hb_buffer_add_utf32(buffer,w->cp+line_start,(int)(line_end-line_start),
-                       (unsigned)(run.start-line_start),(int)(run.end-run.start));
-    hb_shape(af->hb,buffer,NULL,0);
-    if (!hb_buffer_allocation_successful(buffer) || t->scope.failed) {
-        s=ASTER_NOMEM;
-        hb_buffer_destroy(t->hb_buffer); t->hb_buffer=NULL;
-        return aster_text_error(t,s);
-    }
-    unsigned count=0;
-    hb_glyph_info_t *info=hb_buffer_get_glyph_infos(buffer,&count);
-    hb_glyph_position_t *pos=hb_buffer_get_glyph_positions(buffer,NULL);
-    bool reverse=(w->levels[run.start]&1)!=0; size_t gap=reverse ? run.end-1 : run.start+1;
-    float cluster_pen=*pen;unsigned cluster_first=0;
+    size_t gap=reverse ? run.end-1 : run.start+1;
+    float cluster_pen=*pen;size_t cluster_first=0;
     bool can_store=cacheable && count<=TEXT_SHAPE_CACHE_MAX_LEN;
-    for (unsigned i=0;s==ASTER_OK && i<count;++i) {
-        size_t cluster=line_start+info[i].cluster;
+    for (size_t i=0;s==ASTER_OK && i<count;++i) {
+        size_t cluster=line_start+shaped[i].cluster;
         if (cluster>=line_end) { s=ASTER_CORRUPT; break; }
-        if (can_store && (pos[i].x_offset<INT16_MIN || pos[i].x_offset>INT16_MAX ||
-                          pos[i].y_offset<INT16_MIN || pos[i].y_offset>INT16_MAX))
+        if (can_store && (shaped[i].x_offset<INT16_MIN || shaped[i].x_offset>INT16_MAX ||
+                          shaped[i].y_offset<INT16_MIN || shaped[i].y_offset>INT16_MAX))
             can_store=false;
-        /* Zero-width boundaries retain shaping context. A boundary within a
-         * ligature is placed at that cluster's logical end, without splitting
-         * the glyph or introducing a wrapping opportunity. */
         while (emit && w->edges.count && s==ASTER_OK && (reverse ? gap>cluster : gap<=cluster)) {
             s=edge_gap(l,w,gap,reverse,pen,baseline,w->levels[run.start]);
             if (reverse) --gap; else ++gap;
         }
         if (s!=ASTER_OK) break;
-        if(!i||info[i-1].cluster!=info[i].cluster){cluster_pen=*pen;cluster_first=i;}
-        float advance=pos[i].x_advance/64.0f*scale;
+        if(!i||shaped[i-1].cluster!=shaped[i].cluster){cluster_pen=*pen;cluster_first=i;}
+        float advance=shaped[i].x_advance/64.0f*scale;
         if (emit) {
-            s=append_glyph(l,(AsterGlyph){font,info[i].codepoint,w->bytes[cluster],
-                *pen+pos[i].x_offset/64.0f*scale,baseline-pos[i].y_offset/64.0f*scale,advance,w->span[cluster],(uint32_t)style->size,w->levels[cluster],w->hidden && w->hidden[cluster],bold});
+            s=append_glyph(l,(AsterGlyph){font,shaped[i].glyph_id,w->bytes[cluster],
+                *pen+shaped[i].x_offset/64.0f*scale,baseline-shaped[i].y_offset/64.0f*scale,advance,
+                w->span[cluster],(uint32_t)style->size,w->levels[cluster],
+                w->hidden && w->hidden[cluster],bold});
         }
         if (!emit || measure) w->advances[cluster]+=advance;
         *pen+=advance;
-        if(emit && l->carets && (i+1==count||info[i+1].cluster!=info[i].cluster)){
-            size_t logical_end=reverse?(cluster_first?line_start+info[cluster_first-1].cluster:run.end):(i+1<count?line_start+info[i+1].cluster:run.end);
-            caret_cluster(l,w,cluster,logical_end,cluster_pen,*pen,reverse,i==cluster_first?af->hb:NULL,
-                info[cluster_first].codepoint,cluster_pen+pos[cluster_first].x_offset/64.0f*scale,scale);
+        if(emit && l->carets && (i+1==count||shaped[i+1].cluster!=shaped[i].cluster)){
+            size_t logical_end=reverse?(cluster_first?line_start+shaped[cluster_first-1].cluster:run.end):(i+1<count?line_start+shaped[i+1].cluster:run.end);
+            caret_cluster(l,w,cluster,logical_end,cluster_pen,*pen,reverse,
+                          i==cluster_first?af->face:NULL,eff_size,shaped[cluster_first].glyph_id,
+                          cluster_pen+shaped[cluster_first].x_offset/64.0f*scale,scale);
         }
     }
-    if (s==ASTER_OK && can_store && !af->shaping_invalid && !t->scope.failed && af->io_status==ASTER_OK) {
+    if (s==ASTER_OK && can_store && !t->scope.failed && af->io_status==ASTER_OK) {
         TextShapeEntry *ce=&t->shape_cache[sc_hash & (TEXT_SHAPE_CACHE_SLOTS-1)];
         ce->hash=sc_hash;
         ce->font_id=font;
@@ -524,12 +517,13 @@ static AsterStatus shape_text_run(AsterTextLayout *l, TextWork *w, const TextSty
         ce->lang_len=(uint8_t)lang_len;
         if (lang_len) memcpy(ce->lang,lang_str,lang_len);
         memcpy(ce->chars,sc_chars,run_len);
-        for (unsigned i=0;i<count;++i) {
-            ce->clusters[i]=(uint8_t)info[i].cluster;
-            ce->glyphs[i]=(TextShapedGlyph){info[i].codepoint,pos[i].x_advance,(int16_t)pos[i].x_offset,(int16_t)pos[i].y_offset};
+        for (size_t i=0;i<count;++i) {
+            ce->clusters[i]=(uint8_t)shaped[i].cluster;
+            ce->glyphs[i]=(TextShapedGlyph){shaped[i].glyph_id,shaped[i].x_advance,(int16_t)shaped[i].x_offset,(int16_t)shaped[i].y_offset};
         }
         ce->valid=1;
     }
+    xf_sfnt_free_shaped(af->face,shaped);
     while (emit && w->edges.count && s==ASTER_OK && (reverse ? gap>run.start : gap<run.end)) {
         s=edge_gap(l,w,gap,reverse,pen,baseline,w->levels[run.start]);
         if (reverse) --gap; else ++gap;
@@ -633,8 +627,7 @@ void text_inline_strut(AsterText *t,const AsterTextStyle *style,uint32_t font,fl
         const AstfHeader *h=af->astf.header;
         upem=(float)h->units_per_em; f_asc=(float)h->ascender; f_desc=(float)h->descender; f_ht=(float)h->height;
     } else {
-        FT_Face face=af->face;
-        upem=(float)face->units_per_EM; f_asc=(float)face->ascender; f_desc=(float)face->descender; f_ht=(float)face->height;
+        upem=(float)af->info.units_per_em; f_asc=(float)af->info.ascender; f_desc=(float)af->info.descender; f_ht=(float)af->info.height;
     }
     float scale=style->size/upem;
     float ascent=f_asc*scale,descent=-f_desc*scale;

@@ -44,10 +44,10 @@ endforeach()
 set(aster_shared_vendor_libs)
 foreach(_vendor_target
   aster_miniz
+  aster_brotli
   aster_icu_bidi
   aster_icu_bidi_properties
   aster_unibreak
-  aster_harfbuzz
   aster_thorvg_vendor
   aster_llhttp
   aster_png
@@ -159,9 +159,6 @@ if(TARGET aster_cairo_vendor)
 endif()
 if(TARGET aster_pixman_vendor)
   target_link_libraries(aster_shared PRIVATE aster_pixman_vendor)
-endif()
-if(TARGET freetype)
-  target_link_libraries(aster_shared PRIVATE freetype)
 endif()
 if(TARGET aster_png)
   target_link_libraries(aster_shared PRIVATE aster_png)

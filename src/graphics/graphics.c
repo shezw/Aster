@@ -687,9 +687,9 @@ void aster_draw_destroy_detached(AsterDrawNode *n)
 {
     if (!n || n == n->graphics->root) return;
     AsterGraphics *g = n->graphics;
-    if (g->backend != ASTER_CAIRO) g->ops->reset(g);
+    if (g->backend != ASTER_CAIRO && g->backend != ASTER_ROMAN) g->ops->reset(g);
     destroy_node(n);
-    if (g->backend != ASTER_CAIRO) g->topology_changed = true;
+    if (g->backend != ASTER_CAIRO && g->backend != ASTER_ROMAN) g->topology_changed = true;
 }
 static void destroy_subtree_resources(AsterDrawNode *n)
 {
@@ -711,7 +711,7 @@ void aster_draw_clear_children(AsterDrawNode *parent)
 {
     if (!parent || parent->kind != ASTER_NODE_GROUP || !parent->first) return;
     AsterGraphics *g = parent->graphics;
-    if (g->backend != ASTER_CAIRO) g->ops->reset(g);
+    if (g->backend != ASTER_CAIRO && g->backend != ASTER_ROMAN) g->ops->reset(g);
     while (parent->first) destroy_subtree_resources(parent->first);
     ++parent->revision;
     aster_draw_invalidate_bounds(parent);

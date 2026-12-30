@@ -10,7 +10,7 @@ from effects import run as effects
 
 def main():
     parser = argparse.ArgumentParser(description='Compare scrollbar geometry and clipped-axis navigation')
-    parser.add_argument('engine', choices=('cairo', 'thorvg', 'blink', 'webkit'))
+    parser.add_argument('engine', choices=('roman','cairo','thorvg', 'blink', 'webkit'))
     parser.add_argument('binary', type=Path)
     parser.add_argument('out', type=Path)
     for name in ('fonts', 'regular', 'bold'):

@@ -5,7 +5,7 @@
 int main(int argc, char **argv)
 {
     CHECK(argc==3);
-    AsterBackend backend=!strcmp(argv[2],"cairo") ? ASTER_CAIRO : ASTER_THORVG;
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));
     TestMemory memory={0}; Aster *a=test_instance(&memory); OK(aster_mount(a,argv[1]));
     size_t base=aster_memory_stats(a).live_bytes;
     AsterGraphics *g; OK(aster_graphics_create(a,backend,&g));

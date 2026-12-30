@@ -72,7 +72,7 @@ static void failures(State *s,AsterBackend backend,uint32_t *pixels)
 }
 int main(int argc,char **argv)
 {
-    CHECK(argc==3||argc==4);State s={0};s.owner=test_instance(&s.memory);OK(aster_mount(s.owner,argv[1]));AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;uint32_t *pixels=calloc(360*260,4);CHECK(pixels);
+    CHECK(argc==3||argc==4);State s={0};s.owner=test_instance(&s.memory);OK(aster_mount(s.owner,argv[1]));AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));uint32_t *pixels=calloc(360*260,4);CHECK(pixels);
     size_t baseline=aster_memory_stats(s.owner).live_bytes;for(unsigned i=0;i<100;++i){behavior(&s,backend,pixels);CHECK(aster_memory_stats(s.owner).live_bytes==baseline);}
     failures(&s,backend,pixels);create(&s,backend);OK(aster_script_destroy(s.script));s.script=NULL;
     click(&s,80,15,0);click(&s,80,114,0);AsterNode *n=NULL;for(AsterNode *p=s.document->nodes;p;p=p->all_next){AsterStringView id=aster_node_attribute(p,"id",NULL);if(id.length==1&&id.data[0]=='a')n=p;}CHECK(n&&dom_select_index(n)==2);render(&s,pixels);

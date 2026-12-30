@@ -34,7 +34,7 @@ int main(int argc, char **argv)
     TestMemory mem = {0};
     Aster *a = test_instance(&mem);
     OK(aster_mount(a, argv[1]));
-    AsterBackend backend = !strcmp(argv[2], "thorvg") ? ASTER_THORVG : ASTER_CAIRO;
+    AsterBackend backend = (!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
 
     AsterDocument *doc = NULL;
     OK(aster_document_create(a, &doc));

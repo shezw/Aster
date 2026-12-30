@@ -106,7 +106,7 @@ def run(args, server):
     url='http://127.0.0.1:'+str(server.server_port)+'/alias#discarded'
     output=args.output.resolve()
     output.mkdir(parents=True,exist_ok=True)
-    native=args.engine in ('cairo','thorvg')
+    native=args.engine in ('roman','cairo','thorvg')
     blink=args.engine=='blink'
     stream=bytearray(packet(1,442,24,0))
     boundaries,actions={},[]
@@ -178,7 +178,7 @@ def run(args, server):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('engine',choices=('cairo','thorvg','blink','webkit'))
+    p.add_argument('engine',choices=('roman','cairo','thorvg','blink','webkit'))
     for arg in ('binary','fonts','output'):p.add_argument(arg,type=Path)
     args=p.parse_args()
     with ThreadingHTTPServer(('127.0.0.1',0),Handler) as server:

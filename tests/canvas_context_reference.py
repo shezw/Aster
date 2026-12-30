@@ -24,7 +24,7 @@ expected=[('opaque initial',black,0),('outside opaque',outside,0),('alpha source
     ('opaque reset',black,0),('opaque resize',black,0),('opaque blank image source',black,0),
     ('opaque pattern snapshot',black,0),('transparent initial',transparent,0),('transparent onto opaque',red,0),('opaque self copy',red,0)]
 rows=[];oracles=[]
-for backend in ('cairo','thorvg'):
+for backend in ('roman','cairo','thorvg'):
     actual=json.loads((results/f'canvas-context-{backend}.json').read_text());assert actual['errors']==[],actual['errors']
     assert len(actual['cases'])==len(expected)
     for case,(name,pixels,tolerance) in zip(actual['cases'],expected):

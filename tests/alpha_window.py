@@ -7,7 +7,7 @@ from host_memory import closed_memory_matches
 from loopback_tls import certificate_pair
 import argparse,json,os,resource,shutil,struct,subprocess,sys,tempfile
 p=argparse.ArgumentParser();p.add_argument('host',type=Path);p.add_argument('app',type=Path);p.add_argument('output',type=Path)
-p.add_argument('--backend',choices=['cairo','thorvg'],required=True);p.add_argument('--package',action='store_true')
+p.add_argument('--backend',choices=['roman','cairo','thorvg'],required=True);p.add_argument('--package',action='store_true')
 p.add_argument('--budget-mib',choices=['8','16'],default='16')
 p.add_argument('--network',action='store_true',help='Keep a WSS connection open during live GET, POST and rendering')
 p.add_argument('--with-ui',action='store_true',help='Display a built-in progress bar while the complete dashboard remains live')
@@ -105,7 +105,7 @@ with ExitStack() as resources:
         else:
             pixels=output.read_bytes()
             colors=[struct.unpack_from('=I',pixels,(800*77+x)*4)[0]&0xffffff for x in (350,540)]
-            if colors!=[0x2f6973,0xe9ecea]:summary['failures'].append('progress overlay fill and track')
+            if colors!=[0x1469df,0xe6e6e6]:summary['failures'].append('progress overlay fill and track')
     if payloads:
         observed=payloads[-1];state=observed['state'];expected=dict(revision=1,saves=1,rows=50,nodes=888,theme='dark',name='GUI 北区你好',notes='GUI notes\n第二行',alerts=False,quiet=True,mode='eco',level='100',locale='ar')
         for k,v in expected.items():

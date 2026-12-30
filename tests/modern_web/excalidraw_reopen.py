@@ -34,7 +34,7 @@ def main():
         p.add_argument(name, type=Path)
     p.add_argument('--entry', default=URL, help='original site or HTTP origin replaying identical files')
     p.add_argument('--cache-dir', type=Path, required=True)
-    p.add_argument('--backend', default='cairo', choices=('cairo', 'thorvg'))
+    p.add_argument('--backend', default='cairo', choices=('roman','cairo','thorvg'))
     args = p.parse_args()
     out = args.output.resolve()
     out.mkdir(exist_ok=True, parents=True)

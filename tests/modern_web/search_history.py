@@ -64,7 +64,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('binary', type=Path)
     p.add_argument('app', type=Path)
-    p.add_argument('backend', choices=['cairo', 'thorvg'])
+    p.add_argument('backend', choices=['roman','cairo','thorvg'])
     p.add_argument('--frames', type=Path)
     args = p.parse_args()
     with TemporaryDirectory() as tmp, ThreadingHTTPServer(('127.0.0.1', 0), Site) as site:

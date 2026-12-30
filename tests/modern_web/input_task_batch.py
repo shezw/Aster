@@ -67,7 +67,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("binary")
     parser.add_argument("fonts", type=Path)
-    parser.add_argument("backend", choices=("cairo", "thorvg"))
+    parser.add_argument("backend", choices=("roman","cairo","thorvg"))
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--window", action="store_true", help="timed replay in an SDL window")
     mode.add_argument("--x11-input", action="store_true", help="send a real X11 input to SDL")

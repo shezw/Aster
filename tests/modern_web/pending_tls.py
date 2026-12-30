@@ -126,6 +126,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('binary')
     parser.add_argument('app')
-    parser.add_argument('backend', choices=('cairo','thorvg'))
+    parser.add_argument('backend', choices=('roman','cairo','thorvg'))
     parser.add_argument('--window', action='store_true')
     raise SystemExit(int(not run(parser.parse_args())))

@@ -54,7 +54,7 @@ static void object_fitting(Aster *a,AsterView *view,AsterNode *image,uint32_t *p
 int main(int argc,char **argv)
 {
     CHECK(argc==4);TestMemory memory={0};Aster *a=test_instance(&memory);OK(aster_mount(a,argv[1]));
-    AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     uint32_t *pixels=calloc(240*180,4);CHECK(pixels);size_t baseline=aster_memory_stats(a).live_bytes;
     for(unsigned cycle=0;cycle<100;++cycle){
         AsterDocument *d;OK(aster_document_create(a,&d));OK(aster_document_load(d,NULL,NULL));OK(aster_pump(a,64,NULL));

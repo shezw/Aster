@@ -89,7 +89,7 @@ def main():
     parser.add_argument('app', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--ca', type=Path)
-    parser.add_argument('--backend', choices=['cairo','thorvg'], default='cairo')
+    parser.add_argument('--backend', choices=['roman','cairo','thorvg'], default='cairo')
     parser.add_argument('--headless', action='store_true')
     parser.add_argument('--inline-close', action='store_true', help='Exercise the HTML onclick content attribute')
     parser.add_argument('--budget', default='unlimited')

@@ -48,7 +48,7 @@ static AsterStatus scene(Aster *a,AsterGraphics *graphics,FILE *json)
 }
 int main(int argc,char **argv)
 {
-    CHECK(argc==4);AsterBackend backend=!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG;
+    CHECK(argc==4);AsterBackend backend=(!strcmp(argv[1],"roman")?ASTER_ROMAN:(!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG));
     TestMemory memory={0};Aster *a=test_instance(&memory);size_t base=aster_memory_stats(a).live_bytes;
     AsterGraphics *graphics=NULL;OK(aster_graphics_create(a,backend,&graphics));
     uint32_t *pixels=calloc(512*896,4);CHECK(pixels);OK(aster_graphics_target(graphics,(AsterDrawTarget){pixels,512,896,512}));

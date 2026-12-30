@@ -159,7 +159,7 @@ int main(int argc,char **argv)
 {
     CHECK(argc==3);State s={0};s.owner=test_instance(&s.memory);OK(aster_mount(s.owner,argv[1]));
     s.now=1;s.owner->config.platform.now_ns=clock_ns;s.owner->config.platform.context=&s;
-    AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     uint32_t *pixels=malloc(100*80*4);CHECK(pixels);behavior(&s,backend,pixels);churn_and_remove(&s,backend,pixels);failures(&s,backend,pixels,true);failures(&s,backend,pixels,false);free(pixels);
     OK(aster_destroy(s.owner));CHECK(!s.memory.bytes && !s.memory.blocks);puts("PASS inline SVG cascade, viewport, JS mutation, motion, paint and lifecycle");return 0;
 }

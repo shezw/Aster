@@ -73,7 +73,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('binary','app','ca','output'):
         parser.add_argument(name,type=Path)
-    parser.add_argument('--backend',choices=('cairo','thorvg'),default='cairo')
+    parser.add_argument('--backend',choices=('roman','cairo','thorvg'),default='cairo')
     parser.add_argument('--cache-dir',type=Path)
     parser.add_argument('--connect-proxy',help='HTTP CONNECT endpoint for this run')
     raise SystemExit(run(parser.parse_args()))

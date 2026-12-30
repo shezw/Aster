@@ -37,7 +37,7 @@ rows=[];errors=[];models=[]
 scenes=sorted(p.name for p in root.iterdir() if p.is_dir() and (p/'cairo.png').exists())
 assert len(scenes)==20,scenes
 for scene in scenes:
-    native={backend:rgb(root/scene/(backend+'.png')) for backend in ('cairo','thorvg')}
+    native={backend:rgb(root/scene/(backend+'.png')) for backend in ('roman','cairo','thorvg')}
     for backend,pixels in native.items():
         # Independent shape/stop models justify the selected behavior when
         # the browsers disagree, rather than treating that difference as AA.

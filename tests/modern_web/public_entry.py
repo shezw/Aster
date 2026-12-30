@@ -130,7 +130,7 @@ def main():
     p.add_argument('--app',type=Path)
     p.add_argument('--ca',type=Path)
     p.add_argument('--derive-ca',action='store_true',help='test trusted PEM anchors with Aster and record any exclusions')
-    p.add_argument('--backend',choices=['cairo','thorvg'],default='cairo')
+    p.add_argument('--backend',choices=['roman','cairo','thorvg'],default='cairo')
     host=p.add_mutually_exclusive_group()
     host.add_argument('--host', choices=('meditation','window','headless'), default='meditation')
     host.add_argument('--headless', dest='host', action='store_const', const='headless',

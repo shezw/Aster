@@ -17,60 +17,20 @@
       "url": "https://storage.googleapis.com/downloads.webmproject.org/releases/webp/libwebp-1.6.0.tar.gz",
       "sha256": "e4ab7009bf0629fd11982d4c2aa83964cf244cffba7347ecd39019a9e38c4564"
     },
-    "freetype": {
-      "directory": "freetype-2.15.0",
-      "url": "https://codeload.github.com/freetype/freetype/tar.gz/refs/tags/VER-2-15-0",
-      "sha256": "87c7f1f8699b91e89f773f7dcfa505b044e1dae67f62a55d4e29c3afdcac4fb8"
+    "roman": {
+      "directory": "roman-3855e99ff0b5b1750430343ec3c1c164c2dabd8a",
+      "url": "https://codeload.github.com/shezw/roman/tar.gz/3855e99ff0b5b1750430343ec3c1c164c2dabd8a",
+      "sha256": "11f30cf8d04ebda12e08a611e48ea2bae323d75e2d8f528cc5aab6fdc63450f6"
+    },
+    "xfont": {
+      "directory": "XFont-7a53d1455d02fd51f9585576e9562529ebaab9ec",
+      "url": "https://codeload.github.com/shezw/XFont/tar.gz/7a53d1455d02fd51f9585576e9562529ebaab9ec",
+      "sha256": "98d67e5f61d4464a06052c495512cf96a16a980975b8c77b54a37b365c3064c4"
     },
     "brotli": {
       "directory": "brotli-1.2.1",
       "url": "https://codeload.github.com/google/brotli/tar.gz/refs/tags/v1.2.1",
       "sha256": "98d35d11a78dc453aebb7d10c3748f3f73ff78c8267c0dc697b8631f67bf7e8f"
-    },
-    "harfbuzz": {
-      "directory": "harfbuzz-15.1.0",
-      "url": "https://codeload.github.com/harfbuzz/harfbuzz/tar.gz/refs/tags/15.1.0",
-      "sha256": "5c057929413b8664592fea67edea5c2c47b4ffb0bf5f4accb5164bc6acc69d94",
-      "trimming": {
-        "config": "src/text/hb_config.h",
-        "cmake": "runtime/text.cmake",
-        "policy": "Modern embedded-focused Web runtime with full globalization preserved: keep all OpenType complex scripts (Arabic, Indic, Hebrew, SE Asian, CJK, etc.), vertical layout, variable fonts, BASE baselines, GDEF ligature carets, and legacy kern fallback; trim only non-shaping/unused surfaces and enable function/data section GC.",
-        "preserved": [
-          "opentype-all-scripts",
-          "arabic-indic-hebrew-complex-shaping",
-          "vertical-layout",
-          "variable-fonts",
-          "ot-metrics-base",
-          "gdef-ligature-carets",
-          "legacy-kern-fallback"
-        ],
-        "trimmed": [
-          "HB_DISABLE_DEPRECATED",
-          "HB_NO_AAT",
-          "HB_NO_DRAW",
-          "HB_NO_PAINT",
-          "HB_NO_COLOR",
-          "HB_NO_BITMAP",
-          "HB_NO_HINTING",
-          "HB_NO_SVG",
-          "HB_NO_MATH",
-          "HB_NO_CUBIC_GLYF",
-          "HB_NO_NAME",
-          "HB_NO_META",
-          "HB_NO_STYLE",
-          "HB_NO_OT_FONT_GLYPH_NAMES",
-          "HB_NO_FACE_COLLECT_UNICODES",
-          "HB_NO_LAYOUT_COLLECT_GLYPHS",
-          "HB_NO_LAYOUT_FEATURE_PARAMS",
-          "HB_NO_LAYOUT_RARELY_USED",
-          "HB_NO_BUFFER_SERIALIZE",
-          "HB_NO_BUFFER_VERIFY",
-          "HB_NO_BUFFER_MESSAGE",
-          "HB_NO_SUBSET_DEPEND",
-          "HB_NO_OT_FETCH",
-          "HB_OPTIMIZE_SIZE_MORE"
-        ]
-      }
     },
     "libunibreak": {
       "directory": "libunibreak-8.0",

@@ -664,7 +664,7 @@ static bool try_cache_node(AsterView *v, AsterDrawNode *orig, AsterTransform wor
     active_splices.items[active_splices.count++] = (ViewPaintSplice){
         .orig = orig, .picture = replacement, .image = img, .entry = entry,
     };
-    if (g->backend != ASTER_CAIRO) g->topology_changed = true;
+    if (g->backend != ASTER_CAIRO && g->backend != ASTER_ROMAN) g->topology_changed = true;
     return true;
 }
 
@@ -708,5 +708,5 @@ void view_paint_cache_restore(AsterView *v)
         aster_image_destroy(s->image);
     }
     active_splices.count = 0;
-    if (v->graphics->backend != ASTER_CAIRO) v->graphics->topology_changed = true;
+    if (v->graphics->backend != ASTER_CAIRO && v->graphics->backend != ASTER_ROMAN) v->graphics->topology_changed = true;
 }

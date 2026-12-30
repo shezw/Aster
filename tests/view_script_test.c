@@ -11,7 +11,7 @@ static void evaluate(AsterScript *script,const char *source)
 int main(int argc,char **argv)
 {
     CHECK(argc==3); TestMemory memory={0}; Aster *a=test_instance(&memory); OK(aster_mount(a,argv[1]));
-    AsterBackend backend=!strcmp(argv[2],"thorvg") ? ASTER_THORVG : ASTER_CAIRO;
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     size_t baseline=aster_memory_stats(a).live_bytes,errors=0;
     for (unsigned cycle=0;cycle<20;++cycle) {
         AsterDocument *document; OK(aster_document_create(a,&document)); AsterScript *script;

@@ -238,7 +238,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     for name in ("binary", "app", "fonts", "output"):
         p.add_argument(name, type=Path)
-    p.add_argument("backend", choices=("cairo", "thorvg"))
+    p.add_argument("backend", choices=("roman","cairo","thorvg"))
     p.add_argument("--repeat", type=int, default=50)
     args = p.parse_args()
     if args.repeat < 1:

@@ -16,7 +16,7 @@ def main():
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('binary',type=Path)
     cli.add_argument('fonts',type=Path)
-    cli.add_argument('backend',choices=['cairo','thorvg','blink'])
+    cli.add_argument('backend',choices=['roman','cairo','thorvg','blink'])
     cli.add_argument('--image',type=Path)
     cli.add_argument('--digests',choices=['ON','OFF'],default='ON')
     args=cli.parse_args()

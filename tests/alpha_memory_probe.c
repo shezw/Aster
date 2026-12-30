@@ -74,7 +74,7 @@ int main(int argc,char **argv)
 #endif
     AsterScript *js;OK(aster_script_create(d,&jc,&js));
     const AsterViewFont fonts[]={{.path="NotoSans-Regular.ttf",.family="Test"},{.path="NotoNaskhArabic-Regular.ttf",.family="Arabic"},{.path="NotoSansCJKsc-Regular.otf",.family="CJK"}};
-    AsterViewConfig vc;aster_view_config_init(&vc);vc.backend=!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG;vc.fonts=fonts;vc.font_count=3;
+    AsterViewConfig vc;aster_view_config_init(&vc);vc.backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));vc.fonts=fonts;vc.font_count=3;
     AsterView *view;OK(aster_view_create(d,&vc,&view));snapshot(&profile,a,"created");
     OK(aster_document_load(d,NULL,NULL));snapshot(&profile,a,"loaded");
     AsterStatus status=aster_pump(a,256,NULL);snapshot(&profile,a,"pumped");

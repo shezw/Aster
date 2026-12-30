@@ -222,13 +222,11 @@ else()
     aster_icu_bidi
     aster_icu_bidi_properties
     aster_unibreak
-    aster_harfbuzz
     aster_thorvg_vendor
     aster_llhttp
     aster_png
     aster_png_inflate
     aster_expat
-    freetype
     webpdecoder
     webpdecode
     webpdspdecode
@@ -341,10 +339,6 @@ else()
     string(APPEND _aster_targets_content
       "set_property(TARGET Aster::_vendor_aster_unicode PROPERTY INTERFACE_LINK_LIBRARIES \"Aster::_vendor_aster_dtoa;m\")\n")
   endif()
-  if(TARGET aster_harfbuzz AND TARGET freetype)
-    string(APPEND _aster_targets_content
-      "set_property(TARGET Aster::_vendor_aster_harfbuzz PROPERTY INTERFACE_LINK_LIBRARIES \"Aster::_vendor_freetype\")\n")
-  endif()
   if(webpdecoder IN_LIST _aster_installed_vendors AND webpdecode IN_LIST _aster_installed_vendors AND webpdspdecode IN_LIST _aster_installed_vendors AND webputilsdecode IN_LIST _aster_installed_vendors)
     string(APPEND _aster_targets_content
       "set_property(TARGET Aster::_vendor_webpdecoder PROPERTY INTERFACE_LINK_LIBRARIES \"Aster::_vendor_webpdecode;Aster::_vendor_webpdspdecode;Aster::_vendor_webputilsdecode;m\")\n")
@@ -416,15 +410,6 @@ else()
     string(APPEND _aster_targets_content
       "set_property(TARGET Aster::_vendor_aster_brotli PROPERTY INTERFACE_LINK_LIBRARIES \"Aster::core\")\n")
   endif()
-  if(TARGET freetype AND NOT ASTER_USE_EXTERNAL_FREETYPE)
-    if(WOFF2_ENABLE AND TARGET aster_brotli)
-      string(APPEND _aster_targets_content
-        "set_property(TARGET Aster::_vendor_freetype PROPERTY INTERFACE_LINK_LIBRARIES \"Aster::_vendor_aster_brotli;Aster::core;m\")\n")
-    else()
-      string(APPEND _aster_targets_content
-        "set_property(TARGET Aster::_vendor_freetype PROPERTY INTERFACE_LINK_LIBRARIES \"Aster::core;m\")\n")
-    endif()
-  endif()
   if(TARGET aster_icu_bidi_properties)
     if(APPLE)
       string(APPEND _aster_targets_content
@@ -443,10 +428,6 @@ else()
     string(APPEND _aster_targets_content
       "set_property(TARGET Aster::_vendor_aster_thorvg_vendor PROPERTY IMPORTED_LINK_INTERFACE_LANGUAGES \"CXX\")\n"
       "set_property(TARGET Aster::_vendor_aster_thorvg_vendor PROPERTY INTERFACE_LINK_LIBRARIES \"Aster::core;m\")\n")
-  endif()
-  if(TARGET aster_harfbuzz)
-    string(APPEND _aster_targets_content
-      "set_property(TARGET Aster::_vendor_aster_harfbuzz PROPERTY IMPORTED_LINK_INTERFACE_LANGUAGES \"CXX\")\n")
   endif()
 
   set(_links_posix Aster::core)
@@ -532,7 +513,7 @@ else()
   endif()
 
   if(TARGET aster_graphics)
-    set(_links_gfx Aster::_bitmap Aster::_geometry aster_cairo_vendor aster_pixman_vendor aster_thorvg_vendor freetype m)
+    set(_links_gfx Aster::_bitmap Aster::_geometry aster_cairo_vendor aster_pixman_vendor aster_thorvg_vendor m)
     if(TARGET aster_svg_geometry)
       list(APPEND _links_gfx Aster::_svg_geometry)
     endif()
@@ -540,7 +521,7 @@ else()
   endif()
 
   if(TARGET aster_text)
-    set(_links_text Aster::graphics freetype aster_harfbuzz aster_icu_bidi aster_unibreak m)
+    set(_links_text Aster::graphics aster_miniz aster_brotli aster_icu_bidi aster_unibreak m)
     _aster_emit_static(text aster_text _inc_core _links_text "" "CXX")
   endif()
 
@@ -600,6 +581,7 @@ macro(_aster_bool_var out cond)
     set(${out} FALSE)
   endif()
 endmacro()
+_aster_bool_var(ASTER_PKG_ROMAN        ASTER_BACKEND_ROMAN)
 _aster_bool_var(ASTER_PKG_CAIRO        ASTER_BACKEND_CAIRO)
 _aster_bool_var(ASTER_PKG_THORVG       ASTER_BACKEND_THORVG)
 _aster_bool_var(ASTER_PKG_SVG          SVG_ENABLE)

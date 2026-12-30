@@ -19,7 +19,7 @@ static void compare(AsterTextLayout *l,AsterGraphics *g,AsterTextPaint *p,size_t
 int main(int argc,char **argv)
 {
     CHECK(argc==3);TestMemory m={0};Aster *a=test_instance(&m);OK(aster_mount(a,argv[1]));size_t base=m.bytes;
-    AsterGraphics *g;OK(aster_graphics_create(a,!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG,&g));
+    AsterGraphics *g;OK(aster_graphics_create(a,(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG)),&g));
     AsterText *t;OK(aster_text_create(a,128*1024,&t));
     OK(aster_text_add_font(t,"NotoSans-Regular.ttf",NULL));OK(aster_text_add_font(t,"NotoNaskhArabic-Regular.ttf",NULL));OK(aster_text_add_font(t,"NotoSansCJKsc-Regular.otf",NULL));
     const char *s="office e\xcc\x81 العربية 你好";uint32_t split=7,length=(uint32_t)strlen(s);

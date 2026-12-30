@@ -150,6 +150,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ('binary','app','ca','output'):
         parser.add_argument(arg,type=Path)
-    parser.add_argument('--backend',choices=('cairo','thorvg'),required=True)
+    parser.add_argument('--backend',choices=('roman','cairo','thorvg'),required=True)
     parser.add_argument('--return-mode',choices=('close','back'),default='close')
     raise SystemExit(capture(parser.parse_args()))

@@ -85,7 +85,7 @@ static void fault_phase(const char *app,AsterBackend backend,unsigned phase)
 #ifndef ASTER_CANVAS_IMAGE_FAULT_TEST
 int main(int argc,char **argv)
 {
-    CHECK(argc==3);AsterBackend backend=!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG;
+    CHECK(argc==3);AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));
     for(unsigned phase=0;phase<13;++phase)fault_phase(argv[1],backend,phase);
     puts("PASS JS/context creation, draw/flush/ImageData, clear, dimension reset, paths, clips and Path2D/query failure sweeps");return 0;
 }

@@ -82,7 +82,7 @@ int main(int argc,char **argv)
 {
     CHECK(argc==3);State s={0};s.owner=test_instance(&s.memory);s.owner->config.platform.now_ns=now;
     OK(aster_mount(s.owner,argv[1]));size_t baseline=aster_memory_stats(s.owner).live_bytes;
-    AsterBackend backend=!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG;uint32_t *pixels=calloc(400*320,4),*reference=calloc(400*320,4);CHECK(pixels&&reference);
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));uint32_t *pixels=calloc(400*320,4),*reference=calloc(400*320,4);CHECK(pixels&&reference);
     for(unsigned cycle=0;cycle<20;++cycle){create(&s,backend);behavior(&s,pixels,reference);OK(aster_view_destroy(s.view));OK(aster_script_destroy(s.script));OK(aster_document_destroy(s.document));CHECK(aster_memory_stats(s.owner).live_bytes==baseline);}
     free(pixels);free(reference);OK(aster_destroy(s.owner));CHECK(!s.memory.bytes&&!s.memory.blocks);
     puts("PASS: retained color paths/images,299 allocation-free updates,full-resubmit pixels,transparent/currentColor,controls/popup/canvas,view OOM recovery,20 clean lifecycles");return 0;

@@ -71,7 +71,7 @@ for(const e of document.querySelectorAll('[data-scroll]')){const [x,y]=e.dataset
 document.body.getBoundingClientRect();await new Promise(r=>setTimeout(r,40));
 globalThis.__wptResults=Array.from(document.querySelectorAll('[id]'),e=>({id:e.id,rects:Array.from(e.getClientRects(),r=>({x:r.x,y:r.y,width:r.width,height:r.height})),scroll:[e.scrollLeft,e.scrollTop,e.scrollWidth,e.scrollHeight]}));
 globalThis.__asterExportReady=globalThis.__wptFinished=true;})();</script>''')
-    for backend in ('cairo','thorvg'):
+    for backend in ('roman','cairo','thorvg'):
         raw=directory/(backend+'.argb');run(directory/(backend+'.log'),[a.native.resolve(),app,backend,raw])
         Image.frombytes('RGBA',(240,180),raw.read_bytes(),'raw','BGRA').save(directory/(backend+'.png'))
     if a.webkit:run(directory/'webkit.log',[a.webkit.resolve(),page,directory/'webkit'])
@@ -81,7 +81,7 @@ globalThis.__asterExportReady=globalThis.__wptFinished=true;})();</script>''')
         assert a.webkit,'--webkit raster helper is required for PDF rasterization'
         run(directory/'blink-pdf.log',[a.webkit.resolve(),'--pdf',directory/'blink.pdf',directory/'blink'])
     references=a.references.resolve()/name if a.references else directory
-    for backend in ('cairo','thorvg'):
+    for backend in ('roman','cairo','thorvg'):
         native=Image.open(directory/(backend+'.png')).convert('RGB');pixels=list(native.getdata())
         for engine in ('webkit','blink'):
             path=references/(engine+'.png')

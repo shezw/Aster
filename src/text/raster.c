@@ -7,7 +7,6 @@
 #include "visibility.h"
 #include <math.h>
 #include <limits.h>
-#include FT_OUTLINE_H
 
 typedef struct { const uint8_t *pixels; unsigned width,height; int left,top,stride; bool immutable; } GlyphBitmap;
 typedef struct {uint32_t width,height;uint32_t *pixels;uint8_t *coverage;const TextHighlight *highlight;} RasterTarget;
@@ -129,47 +128,78 @@ static AsterStatus bitmap(AsterTextLayout *l, const AsterGlyph *glyph, GlyphBitm
             return ASTER_OK;
         }
     AsterStatus s=aster_font_size(t,glyph->font,raster_size); if (s!=ASTER_OK) return s;
-    FT_Face face=aster_font(t,glyph->font)->face;
-    bool embolden=glyph->bold;
-    FT_Int32 load_flags=((raster_size<64 || embolden) ? 0 : FT_LOAD_RENDER) |
-                        FT_LOAD_NO_HINTING | FT_LOAD_NO_BITMAP;
-    FT_Error error=FT_Load_Glyph(face,glyph->glyph,load_flags);
-    if (!error && raster_size<64) {
-        FT_Matrix scale={raster_size*1024,0,0,raster_size*1024};
-        FT_Outline_Transform(&face->glyph->outline,&scale);
+    if (!af) return ASTER_INVALID;
+    int32_t emb=0;
+    if (glyph->bold) {
+        emb=(int32_t)raster_size/32;
+        if (emb<16) emb=16;
     }
-    if (!error && embolden && face->glyph->format==FT_GLYPH_FORMAT_OUTLINE) {
-        FT_Pos xstrength=(FT_Pos)raster_size/32;
-        if (xstrength<16) xstrength=16;
-        FT_Outline_EmboldenXY(&face->glyph->outline,xstrength,0);
-        FT_Outline_Translate(&face->glyph->outline,-(xstrength/2),0);
+    XF_SfntBitmap xbm={0};
+    XF_SfntStatus xst=xf_sfnt_render_glyph(af->face,glyph->glyph,raster_size,emb,0,false,&xbm);
+    if (xst!=XF_SFNT_OK) return aster_xf_status(t,xst);
+    if (xbm.is_bgra) {
+        xf_sfnt_free_bitmap(af->face,&xbm);
+        return ASTER_UNSUPPORTED;
     }
-    if (!error && (raster_size<64 || embolden))
-        error=FT_Render_Glyph(face->glyph,FT_RENDER_MODE_NORMAL);
-    if (error) return aster_text_error(t,ASTER_CORRUPT);
-    FT_Bitmap *b=&face->glyph->bitmap;
-    if (b->pixel_mode!=FT_PIXEL_MODE_GRAY && b->width && b->rows) return ASTER_UNSUPPORTED;
-    if (b->width>INT_MAX || b->rows>INT_MAX || (b->rows && b->width>SIZE_MAX/b->rows)) return ASTER_LIMIT;
-    const uint8_t *pixels=b->buffer;
-    if (b->pitch<0 && b->rows) pixels+=(b->rows-1)*(size_t)(-b->pitch);
-    *out=(GlyphBitmap){pixels,b->width,b->rows,face->glyph->bitmap_left,face->glyph->bitmap_top,b->pitch,false};
-    size_t stride=((size_t)b->width+3)&~(size_t)3;
-    if(stride>INT_MAX || (b->rows && stride>SIZE_MAX/b->rows))return ASTER_LIMIT;
-    size_t size=stride*b->rows;
-    if (size>SIZE_MAX-sizeof(AsterGlyphCache)-sizeof(AsterAllocation)) return ASTER_LIMIT;
+    if (xbm.width>INT_MAX || xbm.height>INT_MAX || (xbm.height && xbm.width>SIZE_MAX/xbm.height)) {
+        xf_sfnt_free_bitmap(af->face,&xbm);
+        return ASTER_LIMIT;
+    }
+    size_t stride=((size_t)xbm.width+3u)&~(size_t)3u;
+    if(stride>INT_MAX || (xbm.height && stride>SIZE_MAX/xbm.height)){
+        xf_sfnt_free_bitmap(af->face,&xbm);
+        return ASTER_LIMIT;
+    }
+    size_t size=stride*xbm.height;
+    if (size>SIZE_MAX-sizeof(AsterGlyphCache)-sizeof(AsterAllocation)) {
+        xf_sfnt_free_bitmap(af->face,&xbm);
+        return ASTER_LIMIT;
+    }
     size_t charged=sizeof(AsterGlyphCache)+size+sizeof(AsterAllocation);
-    if (charged>t->cache_limit) return ASTER_OK;
+    if (charged>t->cache_limit) {
+        if (!xbm.width || !xbm.height || !xbm.pixels) {
+            xf_sfnt_free_bitmap(af->face,&xbm);
+            *out=(GlyphBitmap){NULL,0,0,xbm.left,xbm.top,0,false};
+            return ASTER_OK;
+        }
+        /* Free xbm into vendor pool first or allocate transient uncached buffer. */
+        if (t->uncached_pixels) {
+            aster_free(t->owner,t->uncached_pixels);
+            t->uncached_pixels=NULL;
+            t->uncached_bytes=0;
+        }
+        uint8_t *tmp=aster_allocate(t->owner,size);
+        if (!tmp) {
+            xf_sfnt_free_bitmap(af->face,&xbm);
+            return ASTER_NOMEM;
+        }
+        memset(tmp,0,size);
+        for (uint32_t row=0;row<xbm.height;++row)
+            memcpy(tmp+(size_t)row*stride,xbm.pixels+(ptrdiff_t)row*xbm.stride,xbm.width);
+        int bleft=xbm.left, btop=xbm.top;
+        unsigned bw=xbm.width, bh=xbm.height;
+        xf_sfnt_free_bitmap(af->face,&xbm);
+        t->uncached_pixels=tmp;
+        t->uncached_bytes=size;
+        *out=(GlyphBitmap){tmp,bw,bh,bleft,btop,(int)stride,false};
+        return ASTER_OK;
+    }
     while (t->cache_last && t->cache_bytes>t->cache_limit-charged) evict(t);
     AsterGlyphCache *c=aster_allocate(t->owner,sizeof(*c)+size);
-    if (!c) return ASTER_NOMEM;
+    if (!c) {
+        xf_sfnt_free_bitmap(af->face,&xbm);
+        return ASTER_NOMEM;
+    }
     *c=(AsterGlyphCache){.bucket_next=t->cache_buckets[bucket],.font=glyph->font,.glyph=glyph->glyph,.size=raster_size,.bold=glyph->bold,
-        .left=out->left,.top=out->top,.width=b->width,.height=b->rows,.bytes=charged};
-    for (unsigned row=0;row<b->rows;++row)
-        memcpy(c->pixels+(size_t)row*stride,pixels+(ptrdiff_t)row*b->pitch,b->width);
+        .left=xbm.left,.top=xbm.top,.width=xbm.width,.height=xbm.height,.bytes=charged};
+    if (size) memset(c->pixels,0,size);
+    for (uint32_t row=0;row<xbm.height;++row)
+        memcpy(c->pixels+(size_t)row*stride,xbm.pixels+(ptrdiff_t)row*xbm.stride,xbm.width);
+    xf_sfnt_free_bitmap(af->face,&xbm);
     t->cache_buckets[bucket]=c;
     cache_newest(t,c);
     t->cache_bytes+=charged;
-    out->pixels=c->width && c->height ? c->pixels : NULL; out->stride=(int)((c->width+3)&~3u);
+    *out=(GlyphBitmap){c->width && c->height ? c->pixels : NULL,c->width,c->height,c->left,c->top,(int)stride,false};
     return ASTER_OK;
 }
 /* The font-wide outline bounds conservatively reject invisible glyphs before
@@ -185,8 +215,7 @@ static bool outside(const AsterTextLayout *l,const AsterGlyph *glyph,const Aster
         const AstfHeader *h=af->astf.header;
         upem=h->units_per_em;xmin=h->bbox_xmin;ymin=h->bbox_ymin;xmax=h->bbox_xmax;ymax=h->bbox_ymax;
     }else{
-        FT_Face face=af->face;
-        upem=face->units_per_EM;xmin=(int)face->bbox.xMin;ymin=(int)face->bbox.yMin;xmax=(int)face->bbox.xMax;ymax=(int)face->bbox.yMax;
+        upem=af->info.units_per_em;xmin=af->info.bbox_xmin;ymin=af->info.bbox_ymin;xmax=af->info.bbox_xmax;ymax=af->info.bbox_ymax;
     }
     if(!upem||xmax<=xmin||ymax<=ymin)return false;
     double scale=(double)glyph->size_26_6/(64*upem);
@@ -233,8 +262,8 @@ bool text_span_bounds(const AsterTextLayout *layout,uint32_t span,AsterRect *bou
             const AstfHeader *h=af->astf.header;
             upem=h->units_per_em;xmin=h->bbox_xmin;ymin=h->bbox_ymin;xmax=h->bbox_xmax;ymax=h->bbox_ymax;
         }else{
-            FT_Face face=af->face;
-            upem=face->units_per_EM;xmin=(int)face->bbox.xMin;ymin=(int)face->bbox.yMin;xmax=(int)face->bbox.xMax;ymax=(int)face->bbox.yMax;
+            const XF_SfntFaceInfo *inf=&af->info;
+            upem=inf->units_per_em;xmin=inf->bbox_xmin;ymin=inf->bbox_ymin;xmax=inf->bbox_xmax;ymax=inf->bbox_ymax;
         }
         if(!upem || xmax<=xmin || ymax<=ymin)return false;
         double scale=(double)g->size_26_6/(64*upem);
@@ -455,6 +484,7 @@ static AsterStatus text_image_into(AsterTextLayout *l,AsterGraphics *g,AsterColo
     if (origin_x) *origin_x=(float)left;
     if (origin_y) *origin_y=(float)top;
 done:
+    if(t->uncached_pixels){aster_free(t->owner,t->uncached_pixels);t->uncached_pixels=NULL;t->uncached_bytes=0;}
     s=aster_text_error(t,s);
     if (s!=ASTER_OK && *out) { aster_image_destroy(*out); *out=NULL; }
     if(s!=ASTER_OK && coverage)text_coverage_clear(coverage);
@@ -608,6 +638,7 @@ AsterStatus text_draw_gpu_glyphs_spans(AsterTextLayout *l,AsterGraphics *g,const
         s=aster_draw_glyph_run(g,items,emitted,bounds,atlas_gen,out);
     }
     if(items!=stack_items)aster_free(t->owner,items);
+    if(t->uncached_pixels){aster_free(t->owner,t->uncached_pixels);t->uncached_pixels=NULL;t->uncached_bytes=0;}
     s=aster_text_error(t,s);
     aster_vendor_leave(previous);
     return s;
@@ -656,6 +687,7 @@ static AsterStatus repaint(AsterTextLayout *l,AsterImage *image,AsterColor color
     ++image->revision; /* Even a failed partial repaint invalidates backend data. */
     AsterRect clip={x,y,image->width,image->height};
     AsterStatus status=raster(l,(RasterTarget){image->width,image->height,image->pixels,NULL,NULL},(int)x,(int)y,color,NULL,count,&clip,paints,image->graphics->text_raster_scale>0?image->graphics->text_raster_scale:1,0u,l->metrics.glyphs,NULL,NULL,0);
+    if(t->uncached_pixels){aster_free(t->owner,t->uncached_pixels);t->uncached_pixels=NULL;t->uncached_bytes=0;}
     status=aster_text_error(t,status);aster_vendor_leave(previous);return status;
 }
 AsterStatus aster_text_image_repaint(AsterTextLayout *l,AsterImage *image,AsterColor color,float x,float y)

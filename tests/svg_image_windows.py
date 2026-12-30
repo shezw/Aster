@@ -34,7 +34,7 @@ for x, y, w, h, color in [(10,10,40,40,0xff000000),(50,10,40,40,0xff0000ff),
     for line in range(y, y+h):
         expected[line*800+x:line*800+x+w] = array('I', [color])*w
 summary = []
-for backend in ('cairo', 'thorvg'):
+for backend in ('roman','cairo','thorvg'):
     for source in ('app', 'app.astp'):
         framebuffer = output / f'{backend}-{source}.argb'
         command = [str(binary), '--app', str(output/source), '--backend', backend, '--frames', '6',

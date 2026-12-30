@@ -5,7 +5,7 @@
 #include "test_memory.h"
 int main(int argc,char **argv)
 {
-    CHECK(argc==3);AsterBackend backend=!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG;
+    CHECK(argc==3);AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));
     TestMemory memory={0};Aster *a=test_instance(&memory);size_t base=aster_memory_stats(a).live_bytes;
     OK(aster_mount(a,argv[1]));AsterDocument *doc;OK(aster_document_create(a,&doc));
     const char html[]="<!doctype html><style>body{margin:0;background:#123;color:white;font:18px Test}div{padding:12px;background:#648}</style><div>Page text</div>";

@@ -154,7 +154,7 @@ def main():
     parser.add_argument('app', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--fonts', type=Path)
-    parser.add_argument('--backend', choices=('cairo','thorvg'), default='cairo')
+    parser.add_argument('--backend', choices=('roman','cairo','thorvg'), default='cairo')
     display = parser.add_mutually_exclusive_group()
     display.add_argument('--window', action='store_true', help='present the Aster SDL window or WebKit reference window')
     display.add_argument('--headless', action='store_true', help=argparse.SUPPRESS)

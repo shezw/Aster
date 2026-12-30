@@ -406,7 +406,7 @@ static void test_overlay_growth(const char *app, AsterBackend backend)
 int main(int argc, char **argv)
 {
     const char *app = argc > 1 ? argv[1] : ".";
-    AsterBackend backend = (argc > 2 && !strcmp(argv[2], "thorvg")) ? ASTER_THORVG : ASTER_CAIRO;
+    AsterBackend backend = (argc > 2 && !strcmp(argv[2], "roman")) ? ASTER_ROMAN : ((argc > 2 && !strcmp(argv[2], "thorvg")) ? ASTER_THORVG : ASTER_CAIRO);
     test_modal_overlay_persistent(app, backend);
     test_overlay_growth(app, backend);
     test_local_boundary_swap_persistent(app, backend);

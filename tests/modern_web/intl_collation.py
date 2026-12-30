@@ -29,7 +29,7 @@ def main():
     parser = argparse.ArgumentParser()
     for key in ('binary','fonts','output'):
         parser.add_argument(key,type=Path)
-    parser.add_argument('--backend',choices=['cairo','thorvg'],required=True)
+    parser.add_argument('--backend',choices=['roman','cairo','thorvg'],required=True)
     parser.add_argument('--fixture',choices=['intl_collation','intl_labels'],default='intl_collation')
     args = parser.parse_args()
     labels_fixture = args.fixture == 'intl_labels'

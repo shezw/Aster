@@ -74,7 +74,7 @@ def main():
     parser.add_argument('binary',type=Path)
     parser.add_argument('app',type=Path)
     parser.add_argument('output',type=Path)
-    parser.add_argument('--backend',default='cairo',choices=['cairo','thorvg'])
+    parser.add_argument('--backend',default='cairo',choices=['roman','cairo','thorvg'])
     args=parser.parse_args()
     args.output.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory() as directory, ThreadingHTTPServer(('127.0.0.1',0),Origin) as server:

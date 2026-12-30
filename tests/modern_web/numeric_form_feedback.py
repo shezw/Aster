@@ -11,7 +11,7 @@ from govuk_task import packet, text_packet
 from number_edit import Inputs, fixture
 
 
-MATRIX_HTML = """<!doctype html>
+MATRIX_HTML = """<!doctype html><html data-aster-theme="celadon">
 <meta charset="utf-8">
 <style>
 body{margin:0;background:#f4f5f3;font:14px sans-serif;color:#1e2321}
@@ -60,7 +60,7 @@ window.addEventListener('load', () => setTimeout(() => console.log('MATRIX ' + J
 """
 
 
-FEEDBACK_HTML = """<!doctype html>
+FEEDBACK_HTML = """<!doctype html><html data-aster-theme="celadon">
 <meta charset="utf-8">
 <style>
 body{margin:0;background:white;font:14px sans-serif;color:#1e2321}
@@ -240,7 +240,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('binary', type=Path)
     parser.add_argument('fonts', type=Path)
-    parser.add_argument('backend', choices=['cairo', 'thorvg'])
+    parser.add_argument('backend', choices=['roman','cairo','thorvg'])
     parser.add_argument('--output', type=Path)
     args = parser.parse_args()
     with TemporaryDirectory() as tmp:

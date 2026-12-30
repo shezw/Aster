@@ -19,7 +19,7 @@ args.output.mkdir(parents=True, exist_ok=True)
 expected = [dict(left=left, right=right, revision=i, source=source) for i, (left, right, source) in enumerate(
     [(50, 150, 'ready'), (80, 150, 'mouse'), (85, 150, 'keyboard'), (85, 170, 'mouse'), (90, 170, 'touch'), (90, 175, 'touch')])]
 reports = []
-for backend in ('cairo', 'thorvg'):
+for backend in ('roman','cairo','thorvg'):
     images = []
     for source in ('app', 'app.astp'):
         name = backend+'-'+source

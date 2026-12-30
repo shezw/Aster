@@ -892,7 +892,7 @@ static void test_width_dependent_height_nesting(const char *app, AsterBackend ba
 int main(int argc, char **argv)
 {
     CHECK(argc == 3);
-    AsterBackend backend = !strcmp(argv[2], "thorvg") ? ASTER_THORVG : ASTER_CAIRO;
+    AsterBackend backend = (!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     test_config_and_env();
     test_overlay_default_unchanged(argv[1], backend);
     test_classic_lane_wrap_click_paint(argv[1], backend, 0, 15);

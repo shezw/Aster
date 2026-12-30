@@ -5,7 +5,7 @@
 #include "test_memory.h"
 int main(int argc,char **argv)
 {
-    CHECK(argc==2);AsterBackend backend=!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG;
+    CHECK(argc==2);AsterBackend backend=(!strcmp(argv[1],"roman")?ASTER_ROMAN:(!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG));
     TestMemory m={0};Aster *a=test_instance(&m);size_t base=aster_memory_stats(a).live_bytes;
     AsterGraphics *g;OK(aster_graphics_create(a,backend,&g));
     uint32_t pixels[64*32];OK(aster_graphics_target(g,(AsterDrawTarget){pixels,64,32,64}));

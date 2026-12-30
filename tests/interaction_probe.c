@@ -133,7 +133,7 @@ int main(int argc,char **argv)
 #endif
     AsterScript *js;OK(aster_script_create(document,&js_config,&js));
     const AsterViewFont fonts[]={{.path="NotoSans-Regular.ttf",.family="Test"},{.path="NotoNaskhArabic-Regular.ttf",.family="Arabic"},{.path="NotoSansCJKsc-Regular.otf",.family="CJK"}};
-    AsterViewConfig vc;aster_view_config_init(&vc);vc.backend=!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG;vc.fonts=fonts;vc.font_count=3;
+    AsterViewConfig vc;aster_view_config_init(&vc);vc.backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));vc.fonts=fonts;vc.font_count=3;
     AsterView *view;OK(aster_view_create(document,&vc,&view));
     if(cache_limit!=SIZE_MAX)text_layout_cache_limit(view->text,cache_limit);
     OK(aster_document_load(document,NULL,NULL));

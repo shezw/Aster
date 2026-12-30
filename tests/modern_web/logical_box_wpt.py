@@ -21,7 +21,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('binary', 'fonts', 'corpus', 'output'):
         parser.add_argument(name, type=Path)
-    parser.add_argument('--backend', choices=('cairo', 'thorvg'), default='cairo')
+    parser.add_argument('--backend', choices=('roman','cairo','thorvg'), default='cairo')
     args = parser.parse_args()
     manifest = json.loads(Path(__file__).parents[1].joinpath('logical-box-corpus.json').read_text())
     results = {}

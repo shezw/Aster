@@ -58,7 +58,7 @@ def main():
                   'tolerance': {'bounds_absolute': .003, 'matrix_absolute': .00002,
                                 'per_case_rgb_mean': 1.8, 'per_case_rgb_fraction_over_64': .015},
                   'comparisons': [], 'passed': True}
-        for backend in ('cairo', 'thorvg'):
+        for backend in ('roman','cairo','thorvg'):
             native = json.loads((args.runtime / f'svg-{backend}.json').read_text())
             raw = (args.runtime / f'svg-{backend}.argb').read_bytes()
             im = Image.frombytes('RGBA', (512, 896), raw, 'raw', 'BGRA')

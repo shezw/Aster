@@ -7,6 +7,9 @@
 #if ASTER_BACKEND_CAIRO
 #include "cairo_pixels.h"
 #endif
+#if ASTER_BACKEND_ROMAN
+#include "roman.h"
+#endif
 
 typedef struct {
     AsterGraphics *graphics;
@@ -269,10 +272,70 @@ static AsterStatus fill_rects(void *opaque,uint32_t *pixels,uint32_t width,uint3
     }
     return ASTER_OK;
 }
+#if ASTER_BACKEND_ROMAN
+static bool extract_roman_solid_rect(const AsterDrawNode *n,float rx,float ry,
+                                     RomanShape *shape,uint32_t *oargb)
+{
+    if(!n || n->kind!=ASTER_NODE_PATH || n->first || n->clip || n->clip_region || n->mask_source)return false;
+    if(n->blend_mode!=ASTER_BLEND_NORMAL || n->style.stroke.kind!=ASTER_BRUSH_NONE ||
+       n->style.fill.kind!=ASTER_BRUSH_SOLID)return false;
+    if(n->transform.b!=0.0f || n->transform.c!=0.0f)return false;
+    const AsterPath *p=n->path;
+    if(!p || p->count!=5)return false;
+    const AsterPathCommand *c=p->commands;
+    if(c[0].op!=ASTER_MOVE || c[1].op!=ASTER_LINE || c[2].op!=ASTER_LINE ||
+       c[3].op!=ASTER_LINE || c[4].op!=ASTER_CLOSE)return false;
+    bool h_first=(c[0].p[1]==c[1].p[1] && c[1].p[0]==c[2].p[0] &&
+                  c[2].p[1]==c[3].p[1] && c[3].p[0]==c[0].p[0]);
+    bool v_first=(c[0].p[0]==c[1].p[0] && c[1].p[1]==c[2].p[1] &&
+                  c[2].p[0]==c[3].p[0] && c[3].p[1]==c[0].p[1]);
+    if(!h_first && !v_first)return false;
+    double x0=(double)n->transform.a*(double)c[0].p[0]+(double)n->transform.e+(double)rx;
+    double y0=(double)n->transform.d*(double)c[0].p[1]+(double)n->transform.f+(double)ry;
+    double x1=(double)n->transform.a*(double)c[2].p[0]+(double)n->transform.e+(double)rx;
+    double y1=(double)n->transform.d*(double)c[2].p[1]+(double)n->transform.f+(double)ry;
+    if(!isfinite(x0)||!isfinite(y0)||!isfinite(x1)||!isfinite(y1))return false;
+    if(x0>x1){double t=x0;x0=x1;x1=t;}
+    if(y0>y1){double t=y0;y0=y1;y1=t;}
+    if(fabs(x0)>1048576.0 || fabs(y0)>1048576.0 || x1-x0>1048576.0 || y1-y0>1048576.0)return false;
+    *shape=(RomanShape){.bounds={(float)x0,(float)y0,(float)x1,(float)y1}};
+    AsterColor col=n->style.fill.color;
+    uint32_t a=((uint32_t)col.a*(uint32_t)n->opacity+127u)/255u;
+    *oargb=(a<<24)|((uint32_t)col.r<<16)|((uint32_t)col.g<<8)|(uint32_t)col.b;
+    return true;
+}
+
+static bool try_fast_roman_rects(AsterGraphics *g,uint32_t *pixels,uint32_t width,uint32_t height)
+{
+    if(!g || g->backend!=ASTER_ROMAN || !g->root || !g->root->first || !pixels || !width || !height)return false;
+    AsterDrawNode *root=g->root;
+    if(root->clip || root->clip_region || root->mask_source || root->opacity!=255 ||
+       root->blend_mode!=ASTER_BLEND_NORMAL)return false;
+    if(root->transform.a!=1.0f || root->transform.d!=1.0f ||
+       root->transform.b!=0.0f || root->transform.c!=0.0f)return false;
+    float rx=root->transform.e,ry=root->transform.f;
+    if(!isfinite(rx)||!isfinite(ry))return false;
+    RomanShape shape;uint32_t argb;
+    for(const AsterDrawNode *n=root->first;n;n=n->next){
+        if(!extract_roman_solid_rect(n,rx,ry,&shape,&argb))return false;
+    }
+    RomanTarget dst={pixels,(int)width,(int)height,(int)width};
+    RomanWindow clip={0,0,(float)width,(float)height};
+    for(const AsterDrawNode *n=root->first;n;n=n->next){
+        (void)extract_roman_solid_rect(n,rx,ry,&shape,&argb);
+        roman_fill_box(dst,clip,&shape,NULL,argb);
+    }
+    return true;
+}
+#endif
+
 static AsterStatus render(void *opaque,uint32_t *pixels,uint32_t width,uint32_t height)
 {
     AsterGraphics *g=((CanvasRenderer *)opaque)->graphics;
     if(try_fast_opaque_rects(g,pixels,width,height))return ASTER_OK;
+#if ASTER_BACKEND_ROMAN
+    if(try_fast_roman_rects(g,pixels,width,height))return ASTER_OK;
+#endif
     AsterStatus status=aster_graphics_target(g,(AsterDrawTarget){pixels,width,height,width});
     if(status!=ASTER_OK)return status;
     Aster2DSurface imported={0};

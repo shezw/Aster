@@ -315,7 +315,7 @@ static void density_cache_and_gradient_parity(const char *app,AsterBackend backe
 int main(int argc,char **argv)
 {
     CHECK(argc==3);
-    AsterBackend backend=!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG;
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));
     uint32_t *witness[SCALE_COUNT]={0};
     exercise(argv[1],backend,witness,false);exercise(argv[1],backend,witness,true);
     density_cache_and_gradient_parity(argv[1],backend);

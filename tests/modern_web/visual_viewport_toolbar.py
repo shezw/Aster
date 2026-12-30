@@ -18,7 +18,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     for name in ('binary','fonts','source','output'):
         parser.add_argument(name,type=Path)
-    parser.add_argument('--backend',choices=('cairo','thorvg'),default='cairo')
+    parser.add_argument('--backend',choices=('roman','cairo','thorvg'),default='cairo')
     args=parser.parse_args()
     output=args.output.resolve()
     output.mkdir(exist_ok=True,parents=True)

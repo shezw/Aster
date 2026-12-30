@@ -192,6 +192,6 @@ int main(int argc,char **argv)
      * HTTP completion is gated by the server; font deadlines remain exact. */
     AsterNetLimits limits;aster_net_limits_init(&limits);limits.poll_interval_ns=1;
     OK(aster_posix_network_install(a,&limits,NULL));
-    AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     pending_pair(a,&h,backend);timelines(a,&h,backend);content(a,backend);failures(a,&h,backend);OK(aster_destroy(a));CHECK(!h.memory.bytes && !h.memory.blocks);return 0;
 }

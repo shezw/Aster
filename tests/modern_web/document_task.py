@@ -87,7 +87,7 @@ def main():
     p.add_argument("engine", choices=["aster","blink","webkit"])
     p.add_argument("binary", type=Path)
     p.add_argument("--app", type=Path)
-    p.add_argument("--backend", default="cairo", choices=["cairo","thorvg"])
+    p.add_argument("--backend", default="cairo", choices=["roman","cairo","thorvg"])
     p.add_argument("--window", action="store_true")
     p.add_argument("--frames", type=Path)
     p.add_argument("--output", type=Path)

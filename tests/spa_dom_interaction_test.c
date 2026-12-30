@@ -654,7 +654,7 @@ int main(int argc, char **argv)
 {
     (void)test_instance;
     CHECK(argc == 3);
-    AsterBackend backend = !strcmp(argv[2], "cairo") ? ASTER_CAIRO : ASTER_THORVG;
+    AsterBackend backend = (!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));
     test_shadow_and_toplayer(argv[1], backend);
     test_focus_fixup(argv[1], backend);
     test_contenteditable_and_ime(argv[1], backend);

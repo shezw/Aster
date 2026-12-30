@@ -289,7 +289,9 @@ int main(int argc, char **argv)
     AsterViewFont font = { .path = "NotoSans-Regular.ttf", .family = "Test" };
     AsterViewConfig vcfg;
     aster_view_config_init(&vcfg);
-#if ASTER_BACKEND_CAIRO_COMPILED
+#if ASTER_BACKEND_ROMAN_COMPILED
+    vcfg.backend = ASTER_ROMAN;
+#elif ASTER_BACKEND_CAIRO_COMPILED
     vcfg.backend = ASTER_CAIRO;
 #else
     vcfg.backend = ASTER_THORVG;

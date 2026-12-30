@@ -45,7 +45,7 @@ if __name__ == '__main__':
     parser=argparse.ArgumentParser()
     for name in ('binary','fonts','ca','output'):
         parser.add_argument(name,type=Path)
-    parser.add_argument('--backend',choices=('cairo','thorvg'),default='cairo')
+    parser.add_argument('--backend',choices=('roman','cairo','thorvg'),default='cairo')
     parser.add_argument('--submit-ms',type=int,default=600,help='pointer-down time relative to first present')
     args=parser.parse_args()
     if args.submit_ms < 0:

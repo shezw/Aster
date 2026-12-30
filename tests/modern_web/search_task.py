@@ -155,7 +155,7 @@ def main():
     parser.add_argument("engine", choices=("aster", "blink", "webkit"))
     parser.add_argument("binary", type=Path)
     parser.add_argument("--app", type=Path, help="mounted app providing Aster host fonts")
-    parser.add_argument("--backend", choices=("cairo", "thorvg"), default="cairo")
+    parser.add_argument("--backend", choices=("roman","cairo","thorvg"), default="cairo")
     parser.add_argument("--window", action="store_true", help="present Aster frames through the SDL window")
     parser.add_argument("--output", type=Path)
     parser.add_argument("--frames", type=Path, help="keep the actual result-page images")

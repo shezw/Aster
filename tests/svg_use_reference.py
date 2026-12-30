@@ -110,7 +110,7 @@ def main():
                 (args.output/f'{prefix}{name}.png').write_bytes(base64.b64decode(data.pop('png').split(',',1)[1]))
                 (args.output/f'{prefix}{name}.json').write_text(json.dumps(raw,indent=2))
     report={'scope':__doc__,'passed':True,'comparisons':[],'tolerance':{'root_geometry':.03,'rgb_mean':1.8,'rgb_fraction_over_64':.015}}
-    for backend in ('cairo','thorvg'):
+    for backend in ('roman','cairo','thorvg'):
         capture=args.native_results or args.output;target=capture/f'{backend}.argb'
         if not args.native_results:
             cmd=[str((args.runtime/'aster_view_runner').resolve()),str((args.runtime/'text-fixtures/app').resolve()),str((args.output/'use.html').resolve()),backend,str(target.resolve())]

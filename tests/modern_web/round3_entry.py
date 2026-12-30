@@ -92,7 +92,7 @@ def main():
     p.add_argument('output', type=Path)
     p.add_argument('--app', type=Path, required=True)
     p.add_argument('--ca', type=Path, required=True)
-    p.add_argument('--backend', choices=('cairo', 'thorvg'), default='cairo')
+    p.add_argument('--backend', choices=('roman','cairo','thorvg'), default='cairo')
     p.add_argument('--corpus', choices=('dev', 'blind', 'all'), default='dev')
     p.add_argument('--workers', type=int, default=4)
     p.add_argument('--sites', nargs='+')

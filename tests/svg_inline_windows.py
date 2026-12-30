@@ -13,7 +13,7 @@ import sys
 
 binary,fixtures,output=map(lambda s:Path(s).resolve(),sys.argv[1:]);output.mkdir(parents=True,exist_ok=True)
 if sys.platform.startswith('linux'):os.environ.setdefault('SDL_FRAMEBUFFER_ACCELERATION','0')
-for backend in ('cairo','thorvg'):
+for backend in ('roman','cairo','thorvg'):
     for source in ('app','app.astp'):
         cmd=[str(binary),'--app',str(fixtures/source),'--backend',backend,'--frames','30','--budget-mib','8','--deny-network',
              '--dump',str(output/f'{backend}-{source}.argb')]

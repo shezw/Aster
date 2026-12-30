@@ -79,7 +79,7 @@ static void failures(State *s,uint32_t *pixels)
 int main(int argc,char **argv)
 {
     CHECK(argc==3);State s={0};s.owner=test_instance(&s.memory);OK(aster_mount(s.owner,argv[1]));
-    AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     uint32_t *pixels=calloc(320*240,4);CHECK(pixels);size_t baseline=aster_memory_stats(s.owner).live_bytes;
     for(unsigned i=0;i<100;++i){create(&s,backend);behavior(&s,pixels);if(!i)failures(&s,pixels);
         OK(aster_view_destroy(s.view));OK(aster_script_destroy(s.script));OK(aster_document_destroy(s.document));s.document=NULL;s.script=NULL;s.view=NULL;CHECK(aster_memory_stats(s.owner).live_bytes==baseline);}

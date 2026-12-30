@@ -14,7 +14,7 @@ int main(int argc,char **argv)
     AsterDocument *doc;OK(aster_document_create(a,&doc));Output output={0};
     AsterScriptConfig sc={.log=log_message,.context=&output,.stack_limit=4*1024*1024};AsterScript *script;
     OK(aster_script_create(doc,&sc,&script));AsterViewConfig vc;aster_view_config_init(&vc);
-    vc.backend=!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG;vc.width=320;vc.height=80;
+    vc.backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));vc.width=320;vc.height=80;
     AsterViewFont fonts[]={{.path="NotoSans-Regular.ttf",.family="Test"},
         {.path="NotoNaskhArabic-Regular.ttf",.family="Arabic"},{.path="NotoSansCJKsc-Regular.otf",.family="CJK"}};
     vc.fonts=fonts;vc.font_count=3;AsterView *view;OK(aster_view_create(doc,&vc,&view));

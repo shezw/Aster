@@ -14,7 +14,7 @@ def run():
     parser = argparse.ArgumentParser()
     for name in ('binary', 'fonts', 'output'):
         parser.add_argument(name, type=Path)
-    parser.add_argument('--backend', required=True, choices=('cairo', 'thorvg'))
+    parser.add_argument('--backend', required=True, choices=('roman','cairo','thorvg'))
     parser.add_argument('--window', action='store_true')
     args = parser.parse_args()
     args.output.mkdir(exist_ok=True, parents=True)

@@ -33,7 +33,7 @@ def check(engine, binary, output, fonts, save_png=True):
     out = output.resolve()
     out.mkdir(parents=True, exist_ok=True)
     html = HERE/'input_state_scope.html'
-    native = engine in ('cairo','thorvg')
+    native = engine in ('roman','cairo','thorvg')
     if save_png or not native:
         from PIL import Image
     stages = {}
@@ -91,7 +91,7 @@ def check(engine, binary, output, fonts, save_png=True):
 
 if __name__=='__main__':
     cli=argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('engine',choices=['cairo','thorvg','blink','webkit'])
+    cli.add_argument('engine',choices=['roman','cairo','thorvg','blink','webkit'])
     cli.add_argument('binary',type=Path)
     cli.add_argument('output',type=Path)
     cli.add_argument('--fonts',type=Path, default=HERE.parents[1]/'build-alpha-release-net/runtime/form-fixtures/app')

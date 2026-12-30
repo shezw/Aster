@@ -38,7 +38,7 @@ def audit_pixels(path,output,registration=False):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('engine',choices=('document','cairo','thorvg','blink','webkit'))
+    parser.add_argument('engine',choices=('document','roman','cairo','thorvg','blink','webkit'))
     for arg in ('binary','resources','output'):parser.add_argument(arg,type=Path)
     parser.add_argument('--layout-first',action='store_true',help='Measure the mutated element before reading ready')
     parser.add_argument('--no-optical-sizing',action='store_true',help='Use the default optical size of a variable font')
@@ -100,7 +100,7 @@ def main():
         url=f'http://127.0.0.1:{server.server_port}/'+('?layout-first' if args.layout_first else '')
         env=dict(os.environ);binary=str(args.binary.resolve());resources=str(args.resources.resolve())
         raw=Path(tmp)/'frame.argb'
-        if args.engine in ('cairo','thorvg','document'):
+        if args.engine in ('roman','cairo','thorvg','document'):
             command=[binary,'--app',resources,'--entry',url,'--run-ms','2500']
             if args.engine=='document':command+=['--stack-limit','4194304']
             else:command+=['--backend',args.engine,'--budget-mib','unlimited','--viewport','400x320','--dump',str(raw)]
@@ -116,7 +116,7 @@ def main():
         if args.engine=='document':
             records=[json.loads(line) for line in proc.stdout.splitlines()]
             messages=[r['message'] for r in records if r['kind']=='console']
-        elif args.engine in ('cairo','thorvg'):messages=proc.stderr.splitlines()
+        elif args.engine in ('roman','cairo','thorvg'):messages=proc.stderr.splitlines()
         else:
             messages=[]
             if proc.stdout.strip():result=json.loads(proc.stdout)['results']

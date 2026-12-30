@@ -39,7 +39,7 @@ def fresh_oracle(actual,witness):
         else:assert 112<=v[3]<=144,(i,v)
         area+=v[3]/255
     assert 71<=area<=73,area
-for backend in ('cairo','thorvg'):
+for backend in ('roman','cairo','thorvg'):
     path=a.output/(backend+'.json')
     run=subprocess.run([str(a.native.resolve()),str(a.assets.resolve()),backend,str(source),str(path.resolve())],capture_output=True,text=True,timeout=60)
     (a.output/(backend+'.log')).write_text(run.stdout+run.stderr)

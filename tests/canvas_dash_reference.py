@@ -60,7 +60,7 @@ curve_samples=[curve_distance(x+.5,y+.5) for y in range(0,64,4) for x in range(0
 def curve_hit(sample,cap):
     return any((d<=3 if cap=='round' else outside<=3 and cross<=3 if cap=='square' and outside else d<=3 and outside==0) for d,outside,cross in sample)
 rows=[];oracles=[]
-for backend in ('cairo','thorvg'):
+for backend in ('roman','cairo','thorvg'):
     data=json.loads((actual_dir/f'canvas-dash-{backend}.json').read_text());assert data['errors']==[],data['errors']
     cases={c['name']:{'alpha':unpack(c['alpha']),'hits':unpack(c['hits'])} for c in data['cases']}
     assert len(cases)==37 and data['observations']==[{'name':'arities','set':1,'get':0}]

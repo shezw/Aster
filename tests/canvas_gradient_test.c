@@ -38,4 +38,4 @@ static void gradients(AsterBackend backend)
     canvas_paint_destroy(p);page_ok(graphics,page_pixels);aster_graphics_destroy(graphics);CHECK(aster_memory_stats(a).live_bytes==base);OK(aster_destroy(a));CHECK(!m.bytes&&!m.blocks);
     puts("PASS gradient pixel oracle, mutable command snapshot, state lifetime, growth OOM atomicity and stop bound");
 }
-int main(int argc,char **argv){CHECK(argc==2);gradients(!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG);return 0;}
+int main(int argc,char **argv){CHECK(argc==2);gradients((!strcmp(argv[1],"roman")?ASTER_ROMAN:(!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG)));return 0;}

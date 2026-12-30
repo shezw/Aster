@@ -115,7 +115,7 @@ static void run(const char *app,AsterBackend backend,bool writer)
 int main(int argc,char **argv)
 {
     (void)test_instance; /* This fixture installs its own platform writer and clock. */
-    CHECK(argc==3);AsterBackend backend=!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG;
+    CHECK(argc==3);AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));
     run(argv[1],backend,true);run(argv[1],backend,false);
     puts("PASS clipboard commands, trusted and synthetic dispatch, cancellation, ownership and optional host");return 0;
 }

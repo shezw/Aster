@@ -122,7 +122,7 @@ def main():
                 raw=json.loads(run.stdout);data=raw['results'];assert 'error' not in data,data
                 (args.output/f'{suite}-{name}.png').write_bytes(base64.b64decode(data.pop('png').split(',',1)[1]))
                 (args.output/f'{suite}-{name}.json').write_text(json.dumps(raw,indent=2))
-        for backend in ('cairo','thorvg'):
+        for backend in ('roman','cairo','thorvg'):
             target=(args.native_results or args.output)/f'{suite}-{backend}.argb'
             if args.native_results:
                 native=json.loads((args.native_results/f'{suite}-{backend}.json').read_text())

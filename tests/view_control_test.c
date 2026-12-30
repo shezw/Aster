@@ -124,7 +124,7 @@ static void raster(State *s,AsterBackend backend,uint32_t *pixels,const char *du
     size_t visible=0;for(unsigned y=5;y<27;++y)for(unsigned x=5;x<175;++x)visible+=pixels[y*320+x]!=0xffffffff;CHECK(visible>20);
     eval(s,"a.focus();a.setSelectionRange(a.value.length,a.value.length);");key(s,"End",0);render(s,pixels);eval(s,"check(a.scrollLeft>1000,'caret reveal');");
     for(unsigned y=0;y<102;++y)for(unsigned x=180;x<320;++x){
-        uint32_t expected=x<182 && y<34 ? 0xff2f6973 : 0xffffffff;
+        uint32_t expected=x<182 && y<34 ? 0xff1469df : 0xffffffff;
         CHECK(pixels[y*320+x]==expected);
     }
     eval(s,"a.value='Hello Aster';t.value='مرحبا á 😀\\nAster textarea';p.value='á😀X';a.setSelectionRange(0,5);");render(s,pixels);
@@ -153,7 +153,7 @@ static void failures(State *s,AsterBackend backend,uint32_t *pixels)
 int main(int argc,char **argv)
 {
     CHECK(argc==3||argc==4);State s={0};s.owner=test_instance(&s.memory);OK(aster_mount(s.owner,argv[1]));
-    uint32_t *pixels=calloc(320*240,4);CHECK(pixels);AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
+    uint32_t *pixels=calloc(320*240,4);CHECK(pixels);AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     size_t baseline=aster_memory_stats(s.owner).live_bytes;
     for(unsigned i=0;i<100;++i){behavior(&s,backend,pixels);ime(&s,backend,pixels);CHECK(aster_memory_stats(s.owner).live_bytes==baseline);}
     raster(&s,backend,pixels,argc==4?argv[3]:NULL);failures(&s,backend,pixels);

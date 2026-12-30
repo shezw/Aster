@@ -55,7 +55,7 @@ def main():
     parser = argparse.ArgumentParser()
     for key in ('binary', 'app', 'wpt'):
         parser.add_argument(key, type=Path)
-    parser.add_argument('backend', choices=('cairo','thorvg'))
+    parser.add_argument('backend', choices=('roman','cairo','thorvg'))
     args=parser.parse_args()
     with ThreadingHTTPServer(('127.0.0.1',0), partial(Handler,directory=str(args.wpt))) as server, TemporaryDirectory() as tmp:
         Thread(target=server.serve_forever,daemon=True).start()

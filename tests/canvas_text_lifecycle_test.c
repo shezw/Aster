@@ -12,7 +12,7 @@ int main(int argc,char **argv)
     CHECK(argc==3);TestMemory memory={0};Aster *a=test_instance(&memory);OK(aster_mount(a,argv[1]));
     size_t base=aster_memory_stats(a).live_bytes;AsterDocument *doc;OK(aster_document_create(a,&doc));
     Output output={0};AsterScriptConfig sc={.log=log_message,.context=&output,.stack_limit=4*1024*1024};AsterScript *script;OK(aster_script_create(doc,&sc,&script));
-    AsterViewConfig vc;aster_view_config_init(&vc);vc.width=128;vc.height=96;vc.backend=!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG;
+    AsterViewConfig vc;aster_view_config_init(&vc);vc.width=128;vc.height=96;vc.backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));
     AsterViewFont font={.path="NotoSans-Regular.ttf",.family="Test"};vc.fonts=&font;vc.font_count=1;AsterView *view;OK(aster_view_create(doc,&vc,&view));
     const char html[]="<!doctype html><canvas id=draw width=96 height=64></canvas>";
     AsterHTMLParser *parser;OK(aster_html_parser_create(doc,NULL,NULL,&parser));OK(aster_html_parser_feed(parser,html,sizeof(html)-1,true));OK(aster_html_parser_destroy(parser));

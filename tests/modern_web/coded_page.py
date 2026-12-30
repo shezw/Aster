@@ -36,7 +36,7 @@ STOCK=b'{"stock":12,"description":"12 items available"}'
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('engine',choices=('cairo','thorvg','blink','webkit'))
+    p.add_argument('engine',choices=('roman','cairo','thorvg','blink','webkit'))
     p.add_argument('binary',type=Path)
     p.add_argument('fonts',type=Path)
     p.add_argument('output',type=Path)

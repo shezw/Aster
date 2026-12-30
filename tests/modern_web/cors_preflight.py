@@ -119,7 +119,7 @@ def main():
     p.add_argument('engine',choices=('aster','blink','webkit'))
     for name in ('binary','app','output'):
         p.add_argument(name,type=Path)
-    p.add_argument('--view',choices=('cairo','thorvg'))
+    p.add_argument('--view',choices=('roman','cairo','thorvg'))
     p.add_argument('--window',action='store_true')
     args=p.parse_args()
     args.output.mkdir(parents=True,exist_ok=True)

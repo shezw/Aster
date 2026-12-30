@@ -28,7 +28,7 @@ try:
             if path.suffix in ('.ttf','.otf') or 'OFL' in path.name or 'LICENSE' in path.name:shutil.copy(path,app/path.name)
         archive=Path(temp)/'app.astp'
         subprocess.run([sys.executable,str(root/'tools/pack.py'),str(app),str(archive)],check=True,capture_output=True)
-        for backend in ('cairo','thorvg'):
+        for backend in ('roman','cairo','thorvg'):
             for source in (app,archive):
                 result=subprocess.run([str(binary),'--app',str(source),'--backend',backend,'--budget-mib','16','--frames','160'],capture_output=True,text=True,timeout=35)
                 assert result.returncode==0 and 'NETWORK_DEMO_PASS' in result.stderr and 'Cancellation: aborted' in result.stderr,(result.returncode,result.stdout,result.stderr)

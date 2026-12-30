@@ -145,7 +145,7 @@ int main(int argc,char **argv)
 {
     CHECK(argc==3);TestState t={0};t.owner=test_instance(&t.memory);t.owner->config.platform.now_ns=now;
     OK(aster_mount(t.owner,argv[1]));size_t baseline=aster_memory_stats(t.owner).live_bytes;
-    AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     for(unsigned i=0;i<100;++i){lifecycle(&t,backend);CHECK(aster_memory_stats(t.owner).live_bytes==baseline);}
     dispatch_failures(&t,backend);queue_resources(&t,backend);paint_motion(&t,backend);
     realm_lifecycle(&t,backend);CHECK(aster_memory_stats(t.owner).live_bytes==baseline);

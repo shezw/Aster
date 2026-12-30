@@ -13,7 +13,7 @@ p.add_argument('--native', type=Path, required=True)
 p.add_argument('--assets', type=Path, required=True)
 p.add_argument('--references', type=Path, required=True)
 p.add_argument('--output', type=Path, required=True)
-p.add_argument('--backend', choices=['cairo', 'thorvg'], action='append')
+p.add_argument('--backend', choices=['roman','cairo','thorvg'], action='append')
 a = p.parse_args()
 root = Path(__file__).resolve().parents[1]
 source = root / 'tests/canvas_web.js'

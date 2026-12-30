@@ -30,7 +30,7 @@ int main(int argc,char **argv)
         CHECK(strstr(html_string(&image->source_path),"/assets/icon.svg") && !strcmp(html_string(&image->fragment),"chosen"));
         CHECK(a->documents==d && !d->next);
         AsterViewFont font={.path="NotoSans-Regular.ttf",.family="Test"};AsterViewConfig vc;aster_view_config_init(&vc);
-        vc.width=100;vc.height=60;vc.backend=!strcmp(argv[3],"thorvg")?ASTER_THORVG:ASTER_CAIRO;vc.fonts=&font;vc.font_count=1;
+        vc.width=100;vc.height=60;vc.backend=(!strcmp(argv[3],"roman")?ASTER_ROMAN:(!strcmp(argv[3],"thorvg")?ASTER_THORVG:ASTER_CAIRO));vc.fonts=&font;vc.font_count=1;
         AsterView *view=NULL;OK(aster_view_create(d,&vc,&view));OK(aster_view_render(view,(AsterDrawTarget){pixels,100,60,100}));
         /* Left half uses icon.svg#half, which only resolves after the redirect
          * base is changed to /assets/icon.svg. Right half is an ordinary rect. */

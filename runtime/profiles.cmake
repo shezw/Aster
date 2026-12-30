@@ -2,11 +2,11 @@
 # @link: https://shezw.com | @author: shezw | @email: hello@shezw.com
 #
 # Select a pre-validated feature pruning profile via -DASTER_PROFILE=<name>:
-#   CUSTOM        - Default; preserves manual option() defaults (100% backward compatible).
-#   MCU_MINIMAL   - Minimal footprint (ThorVG CPU, MCU_OPTIMIZE, no Cairo/SVG/XML/Net/SQLite/Media).
-#   EMBEDDED_LITE - Lightweight embedded UI (ThorVG CPU, MCU_OPTIMIZE, local apps + EMB + TINY media).
-#   EMBEDDED_UI   - Embedded Linux HMI (Cairo, SVG, WebP, WOFF2, HTTP/WS/TLS, EMB, SQLite, MID media).
-#   DESKTOP_FULL  - Full desktop build (SDL, Cairo + ThorVG, SVG, Net/TLS, Storage/IndexedDB, FULL media).
+#   CUSTOM        - Default; preserves manual option() defaults (Roman CPU + XFont).
+#   MCU_MINIMAL   - Minimal footprint (Roman CPU, XFont Lite, MCU_OPTIMIZE, no Cairo/ThorVG/SVG/XML/Net/SQLite/Media).
+#   EMBEDDED_LITE - Lightweight embedded UI (Roman CPU, XFont Lite, MCU_OPTIMIZE, local apps + EMB + TINY media).
+#   EMBEDDED_UI   - Embedded Linux HMI (Roman + GPU, XFont OT, SVG, WebP, WOFF2, HTTP/WS/TLS, EMB, SQLite, MID media).
+#   DESKTOP_FULL  - Full desktop build (SDL, Roman + GPU, XFont OT, SVG, Net/TLS, Storage/IndexedDB, FULL media).
 #
 # Explicit -D<OPTION>=ON|OFF command-line overrides always take precedence over profile defaults.
 
@@ -31,8 +31,9 @@ elseif(_aster_profile_upper STREQUAL "MCU_MINIMAL")
   _aster_profile_default(ASTER_PBT_JIT_ENABLE     OFF  BOOL   "Disable on-device PBT JIT emitters")
   _aster_profile_default(ASTER_HEADLESS_ONLY      ON   BOOL   "Headless build without SDL")
   _aster_profile_default(ASTER_BUILD_PLAYGROUNDS  OFF  BOOL   "Skip measurement playgrounds")
+  _aster_profile_default(ASTER_BACKEND_ROMAN      ON   BOOL   "Enable Roman software backend")
   _aster_profile_default(ASTER_BACKEND_CAIRO      OFF  BOOL   "Disable Cairo backend")
-  _aster_profile_default(ASTER_BACKEND_THORVG     ON   BOOL   "Enable ThorVG backend")
+  _aster_profile_default(ASTER_BACKEND_THORVG     OFF  BOOL   "Disable ThorVG backend")
   _aster_profile_default(ASTER_BACKEND_GPU        OFF  BOOL   "Disable GPU backend")
   _aster_profile_default(SVG_ENABLE               OFF  BOOL   "Disable SVG support")
   _aster_profile_default(ENABLE_IFRAME            OFF  BOOL   "Disable HTML iframe support")
@@ -60,8 +61,9 @@ elseif(_aster_profile_upper STREQUAL "EMBEDDED_LITE")
   _aster_profile_default(ASTER_PBT_JIT_ENABLE     OFF  BOOL   "Disable on-device PBT JIT emitters")
   _aster_profile_default(ASTER_HEADLESS_ONLY      ON   BOOL   "Headless build without SDL")
   _aster_profile_default(ASTER_BUILD_PLAYGROUNDS  OFF  BOOL   "Skip measurement playgrounds")
+  _aster_profile_default(ASTER_BACKEND_ROMAN      ON   BOOL   "Enable Roman software backend")
   _aster_profile_default(ASTER_BACKEND_CAIRO      OFF  BOOL   "Disable Cairo backend")
-  _aster_profile_default(ASTER_BACKEND_THORVG     ON   BOOL   "Enable ThorVG backend")
+  _aster_profile_default(ASTER_BACKEND_THORVG     OFF  BOOL   "Disable ThorVG backend")
   _aster_profile_default(ASTER_BACKEND_GPU        OFF  BOOL   "Disable GPU backend")
   _aster_profile_default(SVG_ENABLE               OFF  BOOL   "Disable SVG support")
   _aster_profile_default(ENABLE_IFRAME            OFF  BOOL   "Disable HTML iframe support")
@@ -89,7 +91,8 @@ elseif(_aster_profile_upper STREQUAL "EMBEDDED_UI")
   _aster_profile_default(ASTER_PBT_JIT_ENABLE     ON   BOOL   "Enable on-device PBT JIT emitters")
   _aster_profile_default(ASTER_HEADLESS_ONLY      ON   BOOL   "Headless build without SDL")
   _aster_profile_default(ASTER_BUILD_PLAYGROUNDS  OFF  BOOL   "Skip measurement playgrounds")
-  _aster_profile_default(ASTER_BACKEND_CAIRO      ON   BOOL   "Enable Cairo backend")
+  _aster_profile_default(ASTER_BACKEND_ROMAN      ON   BOOL   "Enable Roman software backend")
+  _aster_profile_default(ASTER_BACKEND_CAIRO      OFF  BOOL   "Disable Cairo backend")
   _aster_profile_default(ASTER_BACKEND_THORVG     OFF  BOOL   "Disable ThorVG backend")
   _aster_profile_default(ASTER_BACKEND_GPU        ON   BOOL   "Enable GPU backend")
   _aster_profile_default(SVG_ENABLE               ON   BOOL   "Enable SVG support")
@@ -116,8 +119,9 @@ elseif(_aster_profile_upper STREQUAL "DESKTOP_FULL")
   _aster_profile_default(ASTER_PBT_JIT_ENABLE     ON   BOOL   "Enable on-device PBT JIT emitters")
   _aster_profile_default(ASTER_HEADLESS_ONLY      OFF  BOOL   "Enable desktop SDL host")
   _aster_profile_default(ASTER_BUILD_PLAYGROUNDS  OFF  BOOL   "Skip measurement playgrounds")
-  _aster_profile_default(ASTER_BACKEND_CAIRO      ON   BOOL   "Enable Cairo backend")
-  _aster_profile_default(ASTER_BACKEND_THORVG     ON   BOOL   "Enable ThorVG backend")
+  _aster_profile_default(ASTER_BACKEND_ROMAN      ON   BOOL   "Enable Roman software backend")
+  _aster_profile_default(ASTER_BACKEND_CAIRO      OFF  BOOL   "Disable Cairo backend")
+  _aster_profile_default(ASTER_BACKEND_THORVG     OFF  BOOL   "Disable ThorVG backend")
   _aster_profile_default(ASTER_BACKEND_GPU        ON   BOOL   "Enable GPU backend")
   _aster_profile_default(SVG_ENABLE               ON   BOOL   "Enable SVG support")
   _aster_profile_default(ENABLE_IFRAME            ON   BOOL   "Enable HTML iframe support")

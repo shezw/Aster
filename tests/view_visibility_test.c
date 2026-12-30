@@ -56,7 +56,7 @@ int main(int argc,char **argv)
         for(unsigned i=0;i<100;++i){char row[120];int length=snprintf(row,sizeof(row),"<div class=row id=r%u>row %u <span style='position:relative;left:-2px'>e&#x301;</span></div>",i,i);CHECK(length>0&&(size_t)length<sizeof(row));OK(aster_html_parser_feed(parser,row,(size_t)length,false));}
         OK(aster_html_parser_feed(parser,after,sizeof(after)-1,true));OK(aster_html_parser_destroy(parser));
         const AsterViewFont font={.path="NotoSans-Regular.ttf",.family="Test"};AsterViewConfig config;aster_view_config_init(&config);
-        config.backend=!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG;config.width=240;config.height=180;config.fonts=&font;config.font_count=1;
+        config.backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));config.width=240;config.height=180;config.fonts=&font;config.font_count=1;
         AsterView *v;OK(aster_view_create(d,&config,&v));compare(v,actual,reference,&saved);CHECK(v->paint_clipped);
         AsterNode *scroller=find(aster_document_node(d),"scroll");CHECK(scroller);
         for(unsigned offset=0;offset<1900;offset+=137){

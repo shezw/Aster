@@ -226,7 +226,7 @@ def capture(args, url, width):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('engine', choices=['cairo', 'thorvg', 'blink', 'webkit'])
+    parser.add_argument('engine', choices=['roman','cairo','thorvg', 'blink', 'webkit'])
     parser.add_argument('binary', type=Path)
     parser.add_argument('assets', type=Path, help='original index.html, static/client styles and preloaded fonts')
     parser.add_argument('output', type=Path)
@@ -236,7 +236,7 @@ def main():
     parser.add_argument('--app', type=Path, help='Aster font mount')
     parser.add_argument('--width', type=int, action='append')
     args = parser.parse_args()
-    if args.engine in ('cairo', 'thorvg') and not args.app:
+    if args.engine in ('roman','cairo','thorvg') and not args.app:
         parser.error('Aster requires --app')
     args.output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as temp:

@@ -40,7 +40,7 @@ int main(int argc,char **argv)
     AsterViewConfig config;
     aster_view_config_init(&config);
     config.width=128;config.height=96;config.device_pixel_ratio=2;
-    config.backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
+    config.backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     static const AsterViewFont font={.path="NotoSans-Regular.ttf",.family="Test"};
     config.fonts=&font;config.font_count=1;
     OK(aster_view_create(document,&config,&view));

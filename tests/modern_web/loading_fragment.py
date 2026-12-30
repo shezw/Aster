@@ -43,7 +43,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('binary',type=Path)
     parser.add_argument('app',type=Path)
-    parser.add_argument('backend',choices=('cairo','thorvg'))
+    parser.add_argument('backend',choices=('roman','cairo','thorvg'))
     parser.add_argument('--webkit')
     parser.add_argument('--blink')
     parser.add_argument('--output',type=Path)

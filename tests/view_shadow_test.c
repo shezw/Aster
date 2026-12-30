@@ -92,7 +92,7 @@ int main(int argc,char **argv)
 {
     CHECK(argc==4);TestMemory m={0};(void)test_instance;AsterConfig cfg;aster_config_init(&cfg);cfg.platform=aster_posix_platform();cfg.platform.context=&m;cfg.platform.allocate=test_allocate;cfg.platform.deallocate=test_free;cfg.platform.now_ns=clock_ns;
     Aster *a;OK(aster_create(&cfg,&a));OK(aster_mount(a,argv[1]));size_t base=m.bytes;
-    AsterBackend backend=!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG;uint32_t pixels[240*180];
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));uint32_t pixels[240*180];
     const char html[]="<!doctype html><style>body{margin:0}div{position:absolute;width:40px;height:40px;top:20px}#outer{left:20px;box-shadow:10px 0 red}#inset{left:90px;background-color:blue;box-shadow:10px 0 red inset}#multiple{left:160px;background-color:lime;box-shadow:10px 0 red,20px 0 blue}#blur{left:20px;top:80px;box-shadow:10px 0 8px red}#inner-blur{left:90px;top:80px;background-color:blue;box-shadow:4px 4px 8px red inset}#offscreen{left:-100px;top:150px;width:20px;height:10px;box-shadow:100px 0 red}</style><div id=outer></div><div id=inset></div><div id=multiple></div><div id=blur></div><div id=inner-blur></div><div id=offscreen></div>";
     for(unsigned cycle=0;cycle<20;++cycle){
         AsterDocument *doc;OK(aster_document_create(a,&doc));AsterHTMLParser *parser;OK(aster_html_parser_create(doc,NULL,NULL,&parser));

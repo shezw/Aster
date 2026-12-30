@@ -35,7 +35,7 @@ int main(int argc,char **argv)
     TestMemory mem={0};Aster *a=test_instance(&mem);
     OK(aster_mount(a,argv[1]));
     size_t mounted=mem.bytes;
-    AsterBackend backend=strcmp(argv[2],"cairo")==0?ASTER_CAIRO:ASTER_THORVG;
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));
     AsterDocument *doc=NULL;AsterView *view=NULL;AsterNode *child=fixture(a,backend,&doc,&view,backdrop);
     uint32_t *pixels=malloc(W*H*4),*reference=malloc(W*H*4);CHECK(pixels && reference);
     AsterDrawTarget target={pixels,W,H,W};

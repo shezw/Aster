@@ -142,7 +142,7 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('binary',type=Path)
     parser.add_argument('fonts',type=Path)
-    parser.add_argument('backend',choices=['cairo','thorvg','blink','webkit'])
+    parser.add_argument('backend',choices=['roman','cairo','thorvg','blink','webkit'])
     parser.add_argument('out',type=Path)
     parser.add_argument('--png',action='store_true',help='also export checkpoint PNGs (Pillow)')
     args=parser.parse_args()

@@ -53,7 +53,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ('binary', 'app', 'corpus'):
         parser.add_argument(name, type=Path)
-    parser.add_argument('--backend', choices=('cairo', 'thorvg'), default='cairo')
+    parser.add_argument('--backend', choices=('roman','cairo','thorvg'), default='cairo')
     args = parser.parse_args()
     handler = functools.partial(Handler, directory=str(args.corpus))
     results = {}

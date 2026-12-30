@@ -385,7 +385,7 @@ int main(int argc, char **argv)
 {
     CHECK(argc >= 3);
     const char *app = argv[1];
-    AsterBackend backend = !strcmp(argv[2], "thorvg") ? ASTER_THORVG : ASTER_CAIRO;
+    AsterBackend backend = (!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     test_color_math(app, backend);
     test_table_layout_fixed(app, backend);
     test_transform_scroll_overflow(app, backend);

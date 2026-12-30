@@ -85,7 +85,7 @@ def main():
     p.add_argument('engine',choices=('aster','blink','webkit'))
     for arg in ('binary','app','output'):p.add_argument(arg,type=Path)
     p.add_argument('--frame',type=Path,help='Save a window screenshot. For Aster, pass aster_view_demo.')
-    p.add_argument('--backend',choices=('cairo','thorvg'),default='cairo')
+    p.add_argument('--backend',choices=('roman','cairo','thorvg'),default='cairo')
     args=p.parse_args()
     with ThreadingHTTPServer(('127.0.0.1',0),Store) as server,tempfile.TemporaryDirectory() as tmp:
         server.requests=[]

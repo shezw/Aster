@@ -37,7 +37,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     for name in ('binary','app','ca','output'):
         p.add_argument(name, type=Path)
-    p.add_argument('--backend', choices=['cairo','thorvg'], required=True)
+    p.add_argument('--backend', choices=['roman','cairo','thorvg'], required=True)
     p.add_argument('--storage-profile', type=Path)
     p.add_argument('--preference', action='store_true', help='Observe a switch and reopen the plain chapter with the same profile.')
     p.add_argument('--dismiss-tip', action='store_true', help='Use the visible first-visit acknowledgement before toggling the preference.')

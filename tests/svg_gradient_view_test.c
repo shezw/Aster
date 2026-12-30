@@ -188,7 +188,7 @@ int main(int argc,char **argv)
 {
     CHECK(argc==3);State s={0};s.owner=test_instance(&s.memory);OK(aster_mount(s.owner,argv[1]));
     s.now=1;s.owner->config.platform.now_ns=clock_ns;s.owner->config.platform.context=&s;
-    AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;uint32_t *pixels=malloc(160*100*4);CHECK(pixels);
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));uint32_t *pixels=malloc(160*100*4);CHECK(pixels);
     behavior(&s,backend,pixels);animated_and_cross_svg(&s,backend,pixels);failures(&s,backend,pixels,true);failures(&s,backend,pixels,false);free(pixels);
     OK(aster_destroy(s.owner));CHECK(!s.memory.bytes && !s.memory.blocks);puts("PASS SVG gradient lifecycle");return 0;
 }

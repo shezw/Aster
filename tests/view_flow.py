@@ -19,6 +19,7 @@ p.add_argument('--chromium',type=Path)
 p.add_argument('--write-witnesses',action='store_true')
 p.add_argument('--fragments',action='store_true')
 p.add_argument('--corpus',type=Path,default=Path(__file__).with_name('view-flow-corpus.json'))
+p.add_argument('--backend',default='roman',choices=('roman','cairo','thorvg'))
 p.add_argument('--case',help='Only cases with this substring (diagnostic browser runs).')
 a=p.parse_args()
 corpus=a.corpus
@@ -40,7 +41,7 @@ with tempfile.TemporaryDirectory(prefix='aster-flow-') as tmp:
         if a.case and a.case not in case['name']:continue
         page=tmp/'index.html'
         page.write_text('<!doctype html><meta charset=utf-8><style>'+font_css+'*{scrollbar-width:none}html,body{margin:0;padding:0}body{width:800px;font-family:Test,Arabic,CJK;font-size:20px;line-height:30px}'+case.get('css','')+'</style><body>'+case['html']+script)
-        run=subprocess.run([str(a.binary.resolve()),str(a.fonts.resolve()),str(page),'cairo'],text=True,capture_output=True,timeout=30)
+        run=subprocess.run([str(a.binary.resolve()),str(a.fonts.resolve()),str(page),a.backend],text=True,capture_output=True,timeout=30)
         row=dict(name=case['name'])
         if run.returncode: row['error']=run.stderr
         else:

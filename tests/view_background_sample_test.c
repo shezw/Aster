@@ -253,7 +253,7 @@ static void curve_matrix(Aster *a,TestMemory *m)
 }
 int main(int argc,char **argv)
 {
-    TestMemory memory={0};Aster *a=test_instance(&memory);size_t base=memory.bytes;AsterBackend backend=argc>1&&!strcmp(argv[1],"thorvg")?ASTER_THORVG:ASTER_CAIRO;OK(aster_graphics_create(a,backend,&graphics));coverage(a);bitmap();minified_tiles();repetition(a,&memory);tiny_tiles(a,&memory);hard_stops(a,&memory);radial_stops(a,&memory);
+    TestMemory memory={0};Aster *a=test_instance(&memory);size_t base=memory.bytes;AsterBackend backend=(argc>1&&!strcmp(argv[1],"roman"))?ASTER_ROMAN:((argc>1&&!strcmp(argv[1],"thorvg"))?ASTER_THORVG:ASTER_CAIRO);OK(aster_graphics_create(a,backend,&graphics));coverage(a);bitmap();minified_tiles();repetition(a,&memory);tiny_tiles(a,&memory);hard_stops(a,&memory);radial_stops(a,&memory);
     smooth_footprints(a,&memory);curve_matrix(a,&memory);aster_graphics_destroy(graphics);CHECK(memory.bytes==base);OK(aster_destroy(a));CHECK(!memory.bytes&&!memory.blocks);
     puts("PASS background sampler: fractional/affine coverage, premultiplied bilinear wrap, subpixel and degenerate repeat, currentColor, zero sample allocations");return 0;
 }

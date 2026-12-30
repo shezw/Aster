@@ -50,7 +50,7 @@ def main():
     from PIL import Image
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('binary');p.add_argument('app');p.add_argument('ca');p.add_argument('output',type=Path)
-    p.add_argument('--backend',choices=('cairo','thorvg'),default='cairo')
+    p.add_argument('--backend',choices=('roman','cairo','thorvg'),default='cairo')
     p.add_argument('--stage',choices=STAGES,action='append')
     args=p.parse_args()
     args.output.mkdir(parents=True,exist_ok=True)

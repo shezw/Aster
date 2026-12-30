@@ -138,5 +138,5 @@ def interactive(host,fonts,backend,root):
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('host',type=Path);p.add_argument('fonts',type=Path)
-    p.add_argument('backend',choices=('cairo','thorvg'));p.add_argument('--window',action='store_true')
+    p.add_argument('backend',choices=('roman','cairo','thorvg'));p.add_argument('--window',action='store_true')
     a=p.parse_args();run(a.host,a.fonts,a.backend,a.window)

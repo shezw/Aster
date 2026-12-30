@@ -60,7 +60,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ('binary','app','ca','output'):
         parser.add_argument(key,type=Path)
-    parser.add_argument('--backend',choices=('cairo','thorvg'),default='cairo')
+    parser.add_argument('--backend',choices=('roman','cairo','thorvg'),default='cairo')
     parser.add_argument('--width',type=int,choices=(1366,1720),default=1366)
     args=parser.parse_args()
     out=args.output

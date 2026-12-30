@@ -334,7 +334,7 @@ static void render_scene(AsterGraphics *g, bool rounded_clip, uint8_t img_opacit
     CHECK(aster_graphics_sync_target_cpu(g) == ASTER_OK);
 }
 
-int main(void)
+int main(int argc, char **argv)
 {
     AsterConfig cfg;
     aster_config_init(&cfg);
@@ -343,7 +343,12 @@ int main(void)
     Aster *a = NULL;
     CHECK(aster_create(&cfg, &a) == ASTER_OK);
     AsterGraphics *g = NULL;
-    CHECK(aster_graphics_create(a, ASTER_CAIRO, &g) == ASTER_OK);
+    AsterBackend backend = (argc > 1 && !strcmp(argv[1], "roman")) ? ASTER_ROMAN :
+                       (argc > 1 && !strcmp(argv[1], "cairo")) ? ASTER_CAIRO :
+                       (argc > 1 && !strcmp(argv[1], "thorvg")) ? ASTER_THORVG :
+                       (aster_backend_compiled(ASTER_ROMAN) ? ASTER_ROMAN :
+                        aster_backend_compiled(ASTER_CAIRO) ? ASTER_CAIRO : ASTER_THORVG);
+    CHECK(aster_graphics_create(a, backend, &g) == ASTER_OK);
 
     uint32_t *ref = calloc(320u * 320u, 4u);
     CHECK(ref != NULL);

@@ -181,8 +181,8 @@ int main(int argc,char **argv)
     OK(aster_mount(a,argv[1]));
     unsigned char *css=NULL;size_t css_length=0;OK(aster_resource_read_all(a,"app.css",1024*1024,&css,&css_length));CssSheet *sheet=NULL;OK(css_sheet_parse(a,(const char *)css,css_length,&sheet));size_t rules=0;
     for(size_t i=0;i<sheet->rule_count;++i)if(sheet->rules[i].kind==CSS_STYLE_RULE)++rules;CHECK(rules>=100);printf("baseline style_rules=%zu\n",rules);css_sheet_destroy(sheet);aster_free(a,css);
-    CHECK(!strcmp(argv[2],"cairo") || !strcmp(argv[2],"thorvg"));
-    AsterBackend backend=!strcmp(argv[2],"cairo") ? ASTER_CAIRO : ASTER_THORVG;
+    CHECK(!strcmp(argv[2],"roman") || !strcmp(argv[2],"cairo") || !strcmp(argv[2],"thorvg"));
+    AsterBackend backend=!strcmp(argv[2],"roman") ? ASTER_ROMAN : (!strcmp(argv[2],"cairo") ? ASTER_CAIRO : ASTER_THORVG);
     AsterScriptConfig jc={.context=&state,.log=log_message};
 #ifdef ASTER_TEST_SANITIZED
     jc.stack_limit=4*1024*1024;

@@ -1,6 +1,7 @@
 /* Aster | Roman software backend. Coordinates are device pixels throughout.
  * Preflight the entire retained tree before clearing or touching the target. */
 #include "gfx_internal.h"
+#include "internal.h"
 #include "roman.h"
 #include <float.h>
 #include <string.h>
@@ -13,6 +14,7 @@ typedef struct Mask {
     const struct Mask *next;
 } Mask;
 typedef struct {
+    Aster *owner;
     RomanWindow clip;
     const Mask *mask;
     float sx, sy, x, y;
@@ -21,7 +23,8 @@ typedef struct {
     RomanTarget behind;
     int bx, by;
     int ox, oy; /* absolute origin of the current target */
-
+    bool allow_alloc;
+    bool *dst_empty;
 } State;
 
 static uint32_t argb(AsterColor c, unsigned alpha)
@@ -89,6 +92,7 @@ typedef struct {
     uint32_t color;
     RomanTarget source;
     bool nearest;
+    bool opaque;
     const RomanVertex *line;
     size_t count;
     float width;
@@ -103,18 +107,112 @@ static RomanShape local(RomanShape a,int x,int y)
     return a;
 }
 
-static void draw(RomanTarget d,State s,const Paint *p,int x,int y)
+static void draw_single(RomanTarget d,State s,const Paint *p,int x,int y)
 {
     RomanShape a=local(p->shape,x,y), b;
     RomanWindow c={s.clip.left-x,s.clip.top-y,s.clip.right-x,s.clip.bottom-y};
-    if(p->gradient_box)roman_gradient_box(d,c,&a,p->path,x,y,p->brush);
+    bool was_empty=s.dst_empty && *s.dst_empty;
+    if(s.dst_empty)*s.dst_empty=false;
+    if(p->gradient_box){
+        RomanBrush br=p->brush;
+        if(was_empty && !s.mask)br.dst_empty=true;
+        roman_gradient_box(d,c,&a,p->path,x,y,br);
+    }
     else if(p->path)roman_draw_path(d,c,p->path,x,y,p->brush,p->even_odd,p->width,p->flat);
     else if(p->line)roman_draw_line(d,c,p->line,p->count,x,y,p->width,p->color);
-    else if(p->source.pixels)roman_draw_image(d,c,p->source,a.bounds,s.alpha,p->nearest);
+    else if(p->source.pixels){
+        RomanWindow r=a.bounds;
+        if(p->opaque && s.alpha==255 &&
+           r.left>=-1048576 && r.top>=-1048576 && r.left<=1048576 && r.top<=1048576 &&
+           r.left==(int)r.left && r.top==(int)r.top &&
+           r.right-r.left==p->source.width && r.bottom-r.top==p->source.height &&
+           c.left==(int)c.left && c.top==(int)c.top &&
+           c.right==(int)c.right && c.bottom==(int)c.bottom){
+            int rx=(int)r.left, ry=(int)r.top;
+            int cl=(int)c.left>0?(int)c.left:0;
+            int ct=(int)c.top>0?(int)c.top:0;
+            int cr=(int)c.right<d.width?(int)c.right:d.width;
+            int cb=(int)c.bottom<d.height?(int)c.bottom:d.height;
+            int l=rx>cl?rx:cl, t=ry>ct?ry:ct;
+            int end=rx+p->source.width<cr?rx+p->source.width:cr;
+            int bot=ry+p->source.height<cb?ry+p->source.height:cb;
+            if(l<end && t<bot){
+                size_t bytes=(size_t)(end-l)*4;
+                for(int j=t;j<bot;j++)
+                    memcpy(d.pixels+(size_t)j*d.stride+l,
+                           p->source.pixels+(size_t)(j-ry)*p->source.stride+(l-rx),bytes);
+            }
+            return;
+        }
+        roman_draw_image(d,c,p->source,r,s.alpha,p->nearest);
+    }
     else{
         if(p->hole)b=local(*p->hole,x,y);
         roman_fill_box(d,c,&a,p->hole?&b:NULL,p->color);
     }
+}
+
+typedef struct {
+    RomanTarget d;
+    State s;
+    const Paint *p;
+    int x, y;
+    int y0;
+} DrawJob;
+
+static void draw_slice(void *user,uint32_t begin,uint32_t end,uint32_t worker_id)
+{
+    (void)worker_id;
+    const DrawJob *j=user;
+    State ls=j->s;
+    ls.owner=NULL;
+    float top=(float)(j->y0+(int)begin+j->y);
+    float bot=(float)(j->y0+(int)end+j->y);
+    if(top>ls.clip.top)ls.clip.top=top;
+    if(bot<ls.clip.bottom)ls.clip.bottom=bot;
+    if(ls.clip.top<ls.clip.bottom)draw_single(j->d,ls,j->p,j->x,j->y);
+}
+
+static void draw(RomanTarget d,State s,const Paint *p,int x,int y)
+{
+    if(s.owner && !p->line && aster_parallel_workers(s.owner)>1u){
+        RomanWindow c={s.clip.left-x,s.clip.top-y,s.clip.right-x,s.clip.bottom-y};
+        RomanWindow b=local(p->shape,x,y).bounds;
+        RomanWindow vis=intersect(intersect(c,b),(RomanWindow){0,0,(float)d.width,(float)d.height});
+        if(!empty(vis)){
+            int y0=(int)floorf(vis.top), y1=(int)ceilf(vis.bottom);
+            int w_px=(int)ceilf(vis.right)-(int)floorf(vis.left);
+            int rows=y1-y0;
+            int64_t area=(int64_t)w_px*rows;
+            /* Only fan out primitives whose compute/RMW cost clearly exceeds thread sync:
+             * - Opaque solid fills/clears are DDR-write-bound (1.04x on 3xA7) -> keep 1T.
+             * - Small rounded boxes/borders (<64k px) take <0.2ms -> keep 1T.
+             * - Gradients, scaled/large images, and vector paths scale 2.3x-2.9x across 3 cores. */
+            bool do_par=false;
+            if(p->gradient_box){
+                do_par=(rows>=32 && area>=12288);
+            }else if(p->source.pixels){
+                do_par=(rows>=32 && area>=16384);
+            }else if(p->path){
+                do_par=(rows>=32 && area>=8192) || (p->width>=4.0f && rows>=48 && area>=3500);
+            }else if(!p->hole && (p->color>>24)<255u){
+                do_par=(rows>=64 && area>=65536);
+            }else if(p->hole){
+                do_par=(rows>=64 && area>=98304);
+            }
+            if(do_par){
+                Paint lp=*p;
+                bool was_empty=s.dst_empty && *s.dst_empty;
+                if(s.dst_empty)*s.dst_empty=false;
+                if(was_empty && !s.mask && lp.gradient_box)lp.brush.dst_empty=true;
+                State ps=s; ps.dst_empty=NULL;
+                DrawJob job={d,ps,&lp,x,y,y0};
+                aster_parallel_for(s.owner,(uint32_t)rows,16u,draw_slice,&job);
+                return;
+            }
+        }
+    }
+    draw_single(d,s,p,x,y);
 }
 
 /* Full containment lets leaves bypass the two short mask rows. */
@@ -130,10 +228,34 @@ static bool contains(const RomanShape *shape,RomanWindow w)
     return true;
 }
 
-static void masked(RomanTarget d,State s,const Paint *p,RomanWindow w)
+static int collect_masks(const Mask *m,RomanWindow r,const Mask **out,int max_out)
 {
-    enum { WIDTH=128 };
-    uint32_t pixels[WIDTH], alpha[WIDTH];
+    int n=0;
+    for(;m;m=m->next){
+        if(!m->path && contains(&m->shape,r))continue;
+        if(n<max_out)out[n]=m;
+        n++;
+    }
+    return n;
+}
+
+static float corner_band_inset(float rx,float ry,float dist_min)
+{
+    if(rx<=0 || ry<=0 || dist_min>=ry)return 0;
+    if(dist_min<=0)return rx;
+    float u=(ry-dist_min)/ry;
+    float t=1.0f-u*u;
+    return t>0?rx*(1.0f-sqrtf(t))+0.5f:rx;
+}
+
+static void masked_rows(RomanTarget d,State s,const Paint *p,RomanWindow w,int y_top,int y_bot)
+{
+#if defined(MCU_OPTIMIZE) && MCU_OPTIMIZE
+    enum { WIDTH=128, STRIP_H=1 };
+#else
+    enum { WIDTH=256, STRIP_H=8 };
+#endif
+    uint32_t pixels[WIDTH*STRIP_H], alpha[WIDTH*STRIP_H];
     RomanWindow sb=p->shape.bounds;
     bool direct_img=p->source.pixels && !p->path && !p->line && !p->gradient_box &&
                     sb.left==(int)sb.left && sb.top==(int)sb.top &&
@@ -141,64 +263,156 @@ static void masked(RomanTarget d,State s,const Paint *p,RomanWindow w)
                     s.clip.left<=w.left && s.clip.right>=w.right &&
                     s.clip.top<=w.top && s.clip.bottom>=w.bottom;
     int ix=(int)sb.left, iy=(int)sb.top;
-    for(int y=w.top;y<w.bottom;y++){
-        RomanWindow full_row={w.left,y,w.right,y+1};
-        const Mask *row_edge=s.mask;
-        while(row_edge && !row_edge->path && contains(&row_edge->shape,full_row))row_edge=row_edge->next;
-        if(!row_edge){
+    for(int y=y_top;y<y_bot;){
+        const Mask *row_edge=NULL;
+        int row_mc=collect_masks(s.mask,(RomanWindow){w.left,(float)y,w.right,(float)(y+1)},&row_edge,1);
+        if(!row_mc){
+            int y_end=y+1;
+            while(y_end<y_bot && !collect_masks(s.mask,(RomanWindow){w.left,(float)y_end,w.right,(float)(y_end+1)},NULL,0))
+                y_end++;
             State band=s;
-            band.clip=intersect(s.clip,full_row);
+            band.clip=intersect(s.clip,(RomanWindow){w.left,(float)y,w.right,(float)y_end});
             draw(d,band,p,s.ox,s.oy);
+            y=y_end;
             continue;
         }
-        for(int x=w.left;x<w.right;x+=WIDTH){
-            int count=(int)w.right-x;
+        int y_end=y+1;
+        int y_lim=y+STRIP_H<y_bot?y+STRIP_H:y_bot;
+        if(row_mc==1 && !row_edge->path){
+            const RomanShape *ms=&row_edge->shape;
+            if((float)y<ms->bounds.top)y_lim=y+1;
+            else if((float)y_lim>ms->bounds.bottom && (float)y<floorf(ms->bounds.bottom))
+                y_lim=(int)floorf(ms->bounds.bottom);
+        }
+        while(y_end<y_lim && collect_masks(s.mask,(RomanWindow){w.left,(float)y_end,w.right,(float)(y_end+1)},NULL,0)>0)
+            y_end++;
+        int rows=y_end-y;
+        const Mask *band_edge=NULL;
+        int band_mc=collect_masks(s.mask,(RomanWindow){w.left,(float)y,w.right,(float)y_end},&band_edge,1);
+        int spans_l[3], spans_r[3], nspans=1;
+        bool span_direct[3]={false,false,false};
+        spans_l[0]=(int)w.left; spans_r[0]=(int)w.right;
+        if(band_mc==1 && !band_edge->path){
+            const RomanShape *ms=&band_edge->shape;
+            if((float)y>=ms->bounds.top && (float)y_end<=ms->bounds.bottom){
+                float d_top=(float)y-ms->bounds.top;
+                float d_bot=ms->bounds.bottom-(float)y_end;
+                float li=fmaxf(corner_band_inset(ms->rx[0],ms->ry[0],d_top),
+                               corner_band_inset(ms->rx[3],ms->ry[3],d_bot));
+                float ri=fmaxf(corner_band_inset(ms->rx[1],ms->ry[1],d_top),
+                               corner_band_inset(ms->rx[2],ms->ry[2],d_bot));
+                int mid_l=(int)ceilf(ms->bounds.left+li);
+                int mid_r=(int)floorf(ms->bounds.right-ri);
+                if(mid_l<(int)w.left)mid_l=(int)w.left;
+                if(mid_r>(int)w.right)mid_r=(int)w.right;
+                if(mid_l<mid_r && contains(ms,(RomanWindow){(float)mid_l,(float)y,(float)mid_r,(float)y_end})){
+                    nspans=0;
+                    if((int)w.left<mid_l){spans_l[nspans]=(int)w.left;spans_r[nspans]=mid_l;span_direct[nspans]=false;nspans++;}
+                    spans_l[nspans]=mid_l;spans_r[nspans]=mid_r;span_direct[nspans]=true;nspans++;
+                    if(mid_r<(int)w.right){spans_l[nspans]=mid_r;spans_r[nspans]=(int)w.right;span_direct[nspans]=false;nspans++;}
+                }
+            }
+        }
+        for(int si=0;si<nspans;si++){
+            if(span_direct[si]){
+                State band=s;
+                band.clip=intersect(s.clip,(RomanWindow){(float)spans_l[si],(float)y,(float)spans_r[si],(float)y_end});
+                if(!empty(band.clip))draw(d,band,p,s.ox,s.oy);
+                continue;
+            }
+        for(int x=spans_l[si];x<spans_r[si];x+=WIDTH){
+            int count=spans_r[si]-x;
             if(count>WIDTH)count=WIDTH;
-            RomanWindow tile={x,y,x+count,y+1};
-            const Mask *edge=row_edge;
-            while(edge && !edge->path && contains(&edge->shape,tile))edge=edge->next;
-            if(!edge){
+            RomanWindow tile={(float)x,(float)y,(float)(x+count),(float)y_end};
+            if(p->hole && !p->source.pixels && !p->path && !p->line && !p->gradient_box &&
+               contains(p->hole,tile))continue;
+            const Mask *edge=NULL;
+            int mc=collect_masks(s.mask,tile,&edge,1);
+            if(!mc){
                 State band=s;
                 band.clip=intersect(s.clip,tile);
                 draw(d,band,p,s.ox,s.oy);
                 continue;
             }
-            RomanTarget coverage={alpha,count,1,WIDTH};
-            if(direct_img && !edge->next && x>=ix && x+count<=ix+p->source.width &&
-               y>=iy && y<iy+p->source.height){
+            RomanTarget coverage={alpha,count,rows,WIDTH};
+            if(direct_img && mc==1 && x>=ix && x+count<=ix+p->source.width &&
+               y>=iy && y+rows<=iy+p->source.height){
                 RomanShape a=local(edge->shape,x,y);
-                roman_clear_rect(coverage,0,0,count,1,0);
-                if(edge->path)roman_draw_path(coverage,(RomanWindow){0,0,count,1},edge->path,x,y,
+                roman_clear_rect(coverage,0,0,count,rows,0);
+                if(edge->path)roman_draw_path(coverage,(RomanWindow){0,0,(float)count,(float)rows},edge->path,x,y,
                     (RomanBrush){.color=0xffffffffu},edge->even_odd,0,false);
-                else roman_fill_box(coverage,(RomanWindow){0,0,count,1},&a,NULL,0xffffffffu);
-                roman_layer_row(d.pixels+(size_t)(y-s.oy)*d.stride+(x-s.ox),
-                                p->source.pixels+(size_t)(y-iy)*p->source.stride+(x-ix),
-                                alpha,count,s.alpha,ROMAN_OVER);
+                else roman_fill_box(coverage,(RomanWindow){0,0,(float)count,(float)rows},&a,NULL,0xffffffffu);
+                for(int j=0;j<rows;j++)
+                    roman_layer_row(d.pixels+(size_t)(y+j-s.oy)*d.stride+(x-s.ox),
+                                    p->source.pixels+(size_t)(y+j-iy)*p->source.stride+(x-ix),
+                                    alpha+(size_t)j*WIDTH,count,s.alpha,ROMAN_OVER);
                 continue;
             }
-            RomanTarget line={pixels,count,1,WIDTH};
-            roman_clear_rect(line,0,0,count,1,0);
-            draw(line,s,p,x,y);
-            if(!edge->next){
+            RomanTarget line={pixels,count,rows,WIDTH};
+            roman_clear_rect(line,0,0,count,rows,0);
+            State tile_s=s;
+            tile_s.owner=NULL;
+            draw_single(line,tile_s,p,x,y);
+            if(mc==1){
                 RomanShape a=local(edge->shape,x,y);
-                roman_clear_rect(coverage,0,0,count,1,0);
-                if(edge->path)roman_draw_path(coverage,(RomanWindow){0,0,count,1},edge->path,x,y,
+                roman_clear_rect(coverage,0,0,count,rows,0);
+                if(edge->path)roman_draw_path(coverage,(RomanWindow){0,0,(float)count,(float)rows},edge->path,x,y,
                     (RomanBrush){.color=0xffffffffu},edge->even_odd,0,false);
-                else roman_fill_box(coverage,(RomanWindow){0,0,count,1},&a,NULL,0xffffffffu);
-                roman_layer_row(d.pixels+(size_t)(y-s.oy)*d.stride+(x-s.ox),pixels,alpha,count,255,ROMAN_OVER);
+                else roman_fill_box(coverage,(RomanWindow){0,0,(float)count,(float)rows},&a,NULL,0xffffffffu);
+                for(int j=0;j<rows;j++)
+                    roman_layer_row(d.pixels+(size_t)(y+j-s.oy)*d.stride+(x-s.ox),
+                                    pixels+(size_t)j*WIDTH,alpha+(size_t)j*WIDTH,count,255,ROMAN_OVER);
                 continue;
             }
-            for(const Mask *m=edge;m;m=m->next){
+            for(const Mask *m=s.mask;m;m=m->next){
+                if(!m->path && contains(&m->shape,tile))continue;
                 RomanShape a=local(m->shape,x,y);
-                roman_clear_rect(coverage,0,0,count,1,0);
-                if(m->path)roman_draw_path(coverage,(RomanWindow){0,0,count,1},m->path,x,y,
+                roman_clear_rect(coverage,0,0,count,rows,0);
+                if(m->path)roman_draw_path(coverage,(RomanWindow){0,0,(float)count,(float)rows},m->path,x,y,
                     (RomanBrush){.color=0xffffffffu},m->even_odd,0,false);
-                else roman_fill_box(coverage,(RomanWindow){0,0,count,1},&a,NULL,0xffffffffu);
-                roman_mask_row(pixels,alpha,count);
+                else roman_fill_box(coverage,(RomanWindow){0,0,(float)count,(float)rows},&a,NULL,0xffffffffu);
+                for(int j=0;j<rows;j++)
+                    roman_mask_row(pixels+(size_t)j*WIDTH,alpha+(size_t)j*WIDTH,count);
             }
-            roman_blend_row(d.pixels+(size_t)(y-s.oy)*d.stride+(x-s.ox),pixels,count,255);
+            for(int j=0;j<rows;j++)
+                roman_blend_row(d.pixels+(size_t)(y+j-s.oy)*d.stride+(x-s.ox),
+                                pixels+(size_t)j*WIDTH,count,255);
         }
+        }
+        y=y_end;
     }
+}
+
+typedef struct {
+    RomanTarget d;
+    State s;
+    const Paint *p;
+    RomanWindow w;
+    int y_top;
+} MaskedJob;
+
+static void masked_slice(void *user,uint32_t begin,uint32_t end,uint32_t worker_id)
+{
+    (void)worker_id;
+    const MaskedJob *j=user;
+    State ls=j->s;
+    ls.owner=NULL;
+    masked_rows(j->d,ls,j->p,j->w,j->y_top+(int)begin,j->y_top+(int)end);
+}
+
+static void masked(RomanTarget d,State s,const Paint *p,RomanWindow w)
+{
+    if(s.dst_empty)*s.dst_empty=false;
+    s.dst_empty=NULL;
+    int y_top=(int)w.top, y_bot=(int)w.bottom;
+    int rows=y_bot-y_top;
+    int w_px=(int)w.right-(int)w.left;
+    if(s.owner && rows>=32 && (int64_t)w_px*rows>=16384 && aster_parallel_workers(s.owner)>1u){
+        MaskedJob job={d,s,p,w,y_top};
+        aster_parallel_for(s.owner,(uint32_t)rows,16u,masked_slice,&job);
+        return;
+    }
+    masked_rows(d,s,p,w,y_top,y_bot);
 }
 
 static void emit(RomanTarget d,State s,const Paint *p)
@@ -208,8 +422,40 @@ static void emit(RomanTarget d,State s,const Paint *p)
     if(p->path)s.clip=w;
     if(s.mask){
         w=(RomanWindow){floorf(w.left),floorf(w.top),ceilf(w.right),ceilf(w.bottom)};
-        for(const Mask *m=s.mask;m;m=m->next)
-            if(m->path || !contains(&m->shape,w)){masked(d,s,p,w);return;}
+        const Mask *m0=NULL;
+        int mc=collect_masks(s.mask,w,&m0,1);
+        if(mc>0){
+            if(mc==1 && !m0->path && !p->source.pixels && !p->path && !p->line &&
+               !p->gradient_box &&
+               p->shape.rx[0]==0 && p->shape.ry[0]==0 && p->shape.rx[1]==0 && p->shape.ry[1]==0 &&
+               p->shape.rx[2]==0 && p->shape.ry[2]==0 && p->shape.rx[3]==0 && p->shape.ry[3]==0){
+                if(!p->hole){
+                    Paint direct=*p;
+                    direct.shape=m0->shape;
+                    State ds=s;
+                    ds.mask=NULL;
+                    ds.clip=intersect(s.clip,p->shape.bounds);
+                    if(!empty(ds.clip))draw(d,ds,&direct,s.ox,s.oy);
+                    return;
+                }
+                /* Plain outer rect minus any hole clipped by a single rounded-box mask
+                 * that lies inside the outer rect -> exact direct (mask \ hole)! */
+                RomanWindow pb=p->shape.bounds, mb=m0->shape.bounds;
+                if(mb.left>=pb.left && mb.top>=pb.top && mb.right<=pb.right && mb.bottom<=pb.bottom){
+                    RomanWindow clip=intersect(s.clip,pb);
+                    if(!empty(clip)){
+                        if(s.dst_empty)*s.dst_empty=false;
+                        RomanShape a=local(m0->shape,s.ox,s.oy);
+                        RomanShape b=local(*p->hole,s.ox,s.oy);
+                        RomanWindow c={clip.left-s.ox,clip.top-s.oy,clip.right-s.ox,clip.bottom-s.oy};
+                        roman_fill_box_diff(d,c,&a,&b,p->color);
+                    }
+                    return;
+                }
+            }
+            masked(d,s,p,w);
+            return;
+        }
     }
     draw(d,s,p,s.ox,s.oy);
 }
@@ -221,7 +467,7 @@ static AsterStatus image(RomanTarget d, const AsterDrawNode *n, State s, bool pa
     RomanWindow area={s.x,s.y,s.x+s.sx*img->width,s.y+s.sy*img->height};
     if(!roman_target_valid(src) || fabsf(s.x)>1048576 || fabsf(s.y)>1048576 ||
        area.right-s.x>1048576 || area.bottom-s.y>1048576 || src.pixels==d.pixels)return ASTER_UNSUPPORTED;
-    if(paint)emit(d,s,&(Paint){.shape.bounds=area,.source=src,.nearest=n->image_sampling==ASTER_IMAGE_NEAREST});
+    if(paint)emit(d,s,&(Paint){.shape.bounds=area,.source=src,.nearest=n->image_sampling==ASTER_IMAGE_NEAREST,.opaque=img->opaque});
     return ASTER_OK;
 }
 
@@ -229,7 +475,10 @@ typedef struct { void *ptr; size_t bytes; } Buffer;
 typedef struct {
     State state;
     Mask mask;
-    Buffer clip, geometry, surface, layer, projection;
+    Buffer clip, geometry, surface, stroke, layer, projection;
+    const AsterDrawNode *cached_vec;
+    RomanPath *cached_path, *cached_outline;
+    float cached_sx, cached_sy, cached_b, cached_c, cached_x, cached_y;
     RomanTarget parent;
     RomanWindow bounds;
     int x,y;
@@ -238,17 +487,19 @@ typedef struct {
     bool isolated, masked, whole, projected;
 } Frame;
 
-/* Reuse storage between siblings. The second walk is allocation-free, even
- * for nested layers. Each preflight visits the entire unclipped tile range. */
-static AsterStatus reserve(Aster *owner,Buffer *b,size_t bytes,bool paint)
+/* Reuse storage between siblings and across frames (trimmed to <=64 KiB on exit).
+ * In two-pass mode the second walk is allocation-free; in single-pass mode allow_alloc grows on demand. */
+static AsterStatus reserve(Aster *owner,Buffer *b,size_t bytes,bool allow_alloc)
 {
     if(!bytes)return ASTER_LIMIT;
     if(bytes<=b->bytes)return ASTER_OK;
-    if(paint)return ASTER_LIMIT;
+    if(!allow_alloc)return ASTER_LIMIT;
+    void *ptr=aster_allocate(owner,bytes);
+    if(!ptr)return ASTER_NOMEM;
     aster_free(owner,b->ptr);
-    b->ptr=aster_allocate(owner,bytes);
-    b->bytes=b->ptr?bytes:0;
-    return b->ptr?ASTER_OK:ASTER_NOMEM;
+    b->ptr=ptr;
+    b->bytes=bytes;
+    return ASTER_OK;
 }
 
 static State transform(State s,AsterTransform m)
@@ -332,9 +583,10 @@ static AsterStatus prepare(Aster *owner,Buffer *buf,const AsterPath *p,State s,
                            size_t stops,bool paint,RomanPath **out,
                            const AsterClip *region)
 {
+    bool can_alloc=!paint || s.allow_alloc;
     size_t capacity=region?32:p->count;
     for(;;){
-        AsterStatus status=reserve(owner,buf,roman_path_bytes(capacity,stops),paint);
+        AsterStatus status=reserve(owner,buf,roman_path_bytes(capacity,stops),can_alloc);
         if(status!=ASTER_OK)return status;
         RomanPath *path=roman_path_begin(buf->ptr,capacity,stops);
         bool empty_clip=false;
@@ -413,32 +665,76 @@ static AsterStatus vector(RomanTarget d,const AsterDrawNode *n,State s,bool pain
     bool stroke=style->stroke.kind!=ASTER_BRUSH_NONE && style->stroke_width>0;
     bool fill=style->fill.kind!=ASTER_BRUSH_NONE;
     float scale=hypotf(s.sx,s.b);
-    if(stroke && ((style->join!=ASTER_JOIN_ROUND && !smooth(n->path)) ||
-       fabsf(hypotf(s.c,s.sy)-scale)>scale*0.00001f ||
-       fabsf(s.sx*s.c+s.sy*s.b)>scale*scale*0.00001f ||
-       (fill && s.alpha!=255)))return ASTER_UNSUPPORTED;
+    bool uniform=fabsf(hypotf(s.c,s.sy)-scale)<=scale*0.00001f &&
+                 fabsf(s.sx*s.c+s.sy*s.b)<=scale*scale*0.00001f;
+    bool expand_stroke=stroke && ((style->join!=ASTER_JOIN_ROUND && !smooth(n->path)) || !uniform);
+    if(stroke && ((style->dash && !uniform) || (fill && s.alpha!=255)))return ASTER_UNSUPPORTED;
     Paint p={.even_odd=style->rule==ASTER_FILL_EVENODD};
     p.shape.bounds=mapped(s,aster_node_local_bounds(n));
     if(empty(intersect(s.clip,p.shape.bounds)))return ASTER_OK;
     size_t stops=style->fill.stop_count;
     if(stroke && style->stroke.stop_count>stops)stops=style->stroke.stop_count;
-    AsterStatus status=prepare(n->graphics->owner,&frame->geometry,n->path,s,stops,paint,&p.path,NULL);
-    if(status!=ASTER_OK)return status;
-    RomanPath *outline=p.path;
-    if(stroke && style->dash){
-        const AsterStrokeDash *dash=style->dash;
-        size_t capacity=n->path->count;
-        for(;;){
-            size_t bytes=roman_path_bytes(capacity,style->stroke.stop_count);
-            status=reserve(n->graphics->owner,&frame->surface,bytes,paint);
-            if(status!=ASTER_OK)return status;
-            outline=roman_path_begin(frame->surface.ptr,capacity,style->stroke.stop_count);
-            size_t needed=roman_dash(outline,p.path,dash->lengths,dash->count,dash->offset,scale);
-            if(needed<=capacity)break;
-            if(needed>8192)return ASTER_LIMIT;
-            capacity=needed;
+    RomanPath *outline=NULL;
+    if(paint && frame->cached_vec==n &&
+       frame->cached_sx==s.sx && frame->cached_sy==s.sy &&
+       frame->cached_b==s.b && frame->cached_c==s.c &&
+       frame->cached_x==s.x && frame->cached_y==s.y){
+        p.path=frame->cached_path;
+        outline=frame->cached_outline;
+    }else{
+        bool can_alloc=!paint || s.allow_alloc;
+        frame->cached_vec=NULL;
+        AsterStatus status=prepare(n->graphics->owner,&frame->geometry,n->path,s,stops,paint,&p.path,NULL);
+        if(status!=ASTER_OK)return status;
+        outline=p.path;
+        if(stroke && style->dash){
+            const AsterStrokeDash *dash=style->dash;
+            size_t capacity=n->path->count;
+            for(;;){
+                size_t bytes=roman_path_bytes(capacity,style->stroke.stop_count);
+                status=reserve(n->graphics->owner,&frame->surface,bytes,can_alloc);
+                if(status!=ASTER_OK)return status;
+                outline=roman_path_begin(frame->surface.ptr,capacity,style->stroke.stop_count);
+                size_t needed=roman_dash(outline,p.path,dash->lengths,dash->count,dash->offset,scale);
+                if(needed<=capacity)break;
+                if(needed>8192)return ASTER_LIMIT;
+                capacity=needed;
+            }
+        }
+        if(expand_stroke){
+            if(!(style->stroke_width>0 && style->stroke_width<=4096))return ASTER_LIMIT;
+            uint8_t rcap=style->cap==ASTER_CAP_ROUND?ROMAN_CAP_ROUND:
+                         (style->cap==ASTER_CAP_SQUARE?ROMAN_CAP_SQUARE:ROMAN_CAP_BUTT);
+            uint8_t rjoin=style->join==ASTER_JOIN_ROUND?ROMAN_JOIN_ROUND:
+                          (style->join==ASTER_JOIN_BEVEL?ROMAN_JOIN_BEVEL:ROMAN_JOIN_MITER);
+            float ml=style->miter_limit>0?style->miter_limit:10.0f;
+            float mat2x2[4]={s.sx,s.b,s.c,s.sy};
+            size_t capacity=n->path->count*6+16;
+            if(capacity>8192)capacity=8192;
+            RomanPath *expanded=NULL;
+            for(;;){
+                size_t bytes=roman_path_bytes(capacity,style->stroke.stop_count);
+                if(!bytes)return ASTER_LIMIT;
+                status=reserve(n->graphics->owner,&frame->stroke,bytes,can_alloc);
+                if(status!=ASTER_OK)return status;
+                expanded=roman_path_begin(frame->stroke.ptr,capacity,style->stroke.stop_count);
+                size_t needed=roman_stroke_expand(expanded,outline,style->stroke_width,rcap,rjoin,ml,mat2x2);
+                if(needed<=capacity)break;
+                if(needed>8192)return ASTER_LIMIT;
+                capacity=needed;
+            }
+            outline=expanded;
+        }
+        if(!paint){
+            frame->cached_vec=n;
+            frame->cached_path=p.path;
+            frame->cached_outline=outline;
+            frame->cached_sx=s.sx; frame->cached_sy=s.sy;
+            frame->cached_b=s.b;   frame->cached_c=s.c;
+            frame->cached_x=s.x;   frame->cached_y=s.y;
         }
     }
+    AsterStatus status=ASTER_OK;
     for(unsigned pass=0;pass<2;++pass){
         if((pass && !stroke) || (!pass && !fill))continue;
         if(pass)p.path=outline;
@@ -446,10 +742,16 @@ static AsterStatus vector(RomanTarget d,const AsterDrawNode *n,State s,bool pain
         if(!roman_use_stops(p.path,b->kind==ASTER_BRUSH_SOLID?0:b->stop_count))return ASTER_LIMIT;
         p.brush=(RomanBrush){0};
         if(pass){
-            p.width=style->stroke_width*scale;
-            if(!(p.width>0 && p.width<=4096))return ASTER_LIMIT;
-            p.flat=style->cap==ASTER_CAP_BUTT;
-            p.brush.square=style->cap==ASTER_CAP_SQUARE;
+            if(expand_stroke){
+                p.width=0;
+                p.even_odd=false;
+                p.flat=false;
+            }else{
+                p.width=style->stroke_width*scale;
+                if(!(p.width>0 && p.width<=4096))return ASTER_LIMIT;
+                p.flat=style->cap==ASTER_CAP_BUTT;
+                p.brush.square=style->cap==ASTER_CAP_SQUARE;
+            }
         }
         if(b->kind==ASTER_BRUSH_SOLID)p.brush.color=argb(b->color,s.alpha);
         else{
@@ -463,6 +765,7 @@ static AsterStatus vector(RomanTarget d,const AsterDrawNode *n,State s,bool pain
 
 static AsterStatus texture(RomanTarget d,const AsterDrawNode *n,State s,bool paint,Frame *frame)
 {
+    frame->cached_vec=NULL;
     const AsterImage *im=n->image;
     Paint p={.brush={.color=s.alpha<<24,.nearest=n->image_sampling==ASTER_IMAGE_NEAREST,
                      .texture={im->pixels,im->width,im->height,im->width}}};
@@ -513,18 +816,64 @@ static AsterStatus polyline(RomanTarget d,const AsterDrawNode *n,State s,bool pa
  * device coordinates, applying the path, ancestor clips and opacity. */
 static AsterStatus raster(RomanTarget d,const AsterDrawNode *n,State s,bool paint,Frame *frame)
 {
+    frame->cached_vec=NULL;
     RomanBrush inv;
     if(!inverse(s,&inv))return ASTER_LIMIT;
-    RomanWindow w=intersect(s.clip,mapped(s,aster_path_bounds(n->path)));
+    RomanShape box;
+    bool is_box=upright(s) && read_box(n->path,s,&box);
+    RomanWindow w=intersect(s.clip,is_box?box.bounds:mapped(s,aster_path_bounds(n->path)));
     if(empty(w))return ASTER_OK;
     Paint p={.even_odd=n->style.rule==ASTER_FILL_EVENODD,
              .brush={.a=1,.d=1,.nearest=true,.color=s.alpha<<24}};
-    AsterStatus st=prepare(n->graphics->owner,&frame->geometry,n->path,s,0,paint,&p.path,NULL);
-    if(st!=ASTER_OK)return st;
+    AsterStatus st=ASTER_OK;
+    if(!is_box){
+        st=prepare(n->graphics->owner,&frame->geometry,n->path,s,0,paint,&p.path,NULL);
+        if(st!=ASTER_OK)return st;
+    }
     size_t width=fminf(256,ceilf(w.right)-floorf(w.left));
-    st=reserve(n->graphics->owner,&frame->surface,width*sizeof(uint32_t),paint);
+    st=reserve(n->graphics->owner,&frame->surface,width*sizeof(uint32_t),!paint || s.allow_alloc);
     if(st!=ASTER_OK || !paint)return st;
     uint32_t *row=frame->surface.ptr;
+    if(is_box){
+        if(s.dst_empty)*s.dst_empty=false;
+        s.dst_empty=NULL;
+        float top_cap=box.bounds.top+fmaxf(box.ry[0],box.ry[1]);
+        float bot_cap=box.bounds.bottom-fmaxf(box.ry[2],box.ry[3]);
+        int ix_in0=(int)ceilf(fmaxf(s.clip.left,box.bounds.left));
+        int ix_in1=(int)floorf(fminf(s.clip.right,box.bounds.right));
+        uint32_t alpha[256];
+        for(int y=(int)floorf(w.top);y<w.bottom;y++){
+            bool row_flat=!s.mask && (float)y>=top_cap && (float)(y+1)<=bot_cap &&
+                          (float)y>=s.clip.top && (float)(y+1)<=s.clip.bottom;
+            for(int x=(int)floorf(w.left);x<w.right;x+=256){
+                int count=(int)fminf(256,ceilf(w.right)-x);
+                AsterRasterSpan span={inv.a*(x+.5)+inv.c*(y+.5)+inv.e,inv.b*(x+.5)+inv.d*(y+.5)+inv.f,
+                                      inv.a,inv.b,inv.c,inv.d,(uint32_t)count};
+                st=n->raster->sample(n->raster->context,&span,row);
+                if(st!=ASTER_OK)return st;
+                if(row_flat && x>=ix_in0 && x+count<=ix_in1){
+                    roman_blend_row(d.pixels+(size_t)(y-s.oy)*d.stride+(x-s.ox),row,count,s.alpha);
+                    continue;
+                }
+                RomanWindow clip1=s.mask?(RomanWindow){0,0,(float)count,1}
+                                        :intersect((RomanWindow){0,0,(float)count,1},
+                                                   (RomanWindow){s.clip.left-x,s.clip.top-y,s.clip.right-x,s.clip.bottom-y});
+                RomanShape b1=local(box,x,y);
+                RomanTarget cov={alpha,count,1,count};
+                roman_clear_rect(cov,0,0,count,1,0);
+                roman_fill_box(cov,clip1,&b1,NULL,0xffffffffu);
+                if(!s.mask){
+                    roman_layer_row(d.pixels+(size_t)(y-s.oy)*d.stride+(x-s.ox),row,alpha,count,s.alpha,ROMAN_OVER);
+                }else{
+                    roman_mask_row(row,alpha,count);
+                    Paint sp={.shape.bounds={(float)x,(float)y,(float)(x+count),(float)(y+1)},
+                              .source={row,count,1,count},.nearest=true};
+                    emit(d,s,&sp);
+                }
+            }
+        }
+        return ASTER_OK;
+    }
     for(int y=floorf(w.top);y<w.bottom;y++)for(int x=floorf(w.left);x<w.right;x+=256){
         int count=fminf(256,ceilf(w.right)-x);
         AsterRasterSpan span={inv.a*(x+.5)+inv.c*(y+.5)+inv.e,inv.b*(x+.5)+inv.d*(y+.5)+inv.f,
@@ -539,7 +888,11 @@ static AsterStatus raster(RomanTarget d,const AsterDrawNode *n,State s,bool pain
     return ASTER_OK;
 }
 
+#if defined(MCU_OPTIMIZE) && MCU_OPTIMIZE
 enum { TILE_W=128, TILE_H=64 };
+#else
+enum { TILE_W=256, TILE_H=128 };
+#endif
 
 /* A backdrop needs its neighbors before the first tile overwrites them. */
 static bool reads_backdrop(const AsterDrawNode *root)
@@ -554,8 +907,34 @@ static bool reads_backdrop(const AsterDrawNode *root)
     }
 }
 
+static void backdrop_downsample(const uint32_t *src,int sstride,int w,int h,int ds,
+                                uint32_t *dst,int sw,int sh)
+{
+    for(int dy=0;dy<sh;dy++){
+        int y0=dy*ds, y1=y0+ds<h?y0+ds:h;
+        uint32_t *drow=dst+(size_t)dy*sw;
+        for(int dx=0;dx<sw;dx++){
+            int x0=dx*ds, x1=x0+ds<w?x0+ds:w;
+            uint32_t sa=0,sr=0,sg=0,sb=0,cnt=0;
+            for(int yy=y0;yy<y1;yy++){
+                const uint32_t *srow=src+(size_t)yy*sstride;
+                for(int xx=x0;xx<x1;xx++){
+                    uint32_t p=srow[xx];
+                    sa+=(p>>24)&0xffu; sr+=(p>>16)&0xffu;
+                    sg+=(p>>8)&0xffu;  sb+=p&0xffu;
+                    cnt++;
+                }
+            }
+            uint32_t half=cnt>>1;
+            drow[dx]=(((sa+half)/cnt)<<24)|(((sr+half)/cnt)<<16)|
+                     (((sg+half)/cnt)<<8)|((sb+half)/cnt);
+        }
+    }
+}
+
 static AsterStatus backdrop(RomanTarget dst,const AsterDrawNode *n,State s,bool paint,Frame *frame)
 {
+    frame->cached_vec=NULL;
     const AsterBackdropPayload *b=n->backdrop;
     if(!b || !b->op_count)return ASTER_INVALID;
     unsigned pad=0;
@@ -566,12 +945,80 @@ static AsterStatus backdrop(RomanTarget dst,const AsterDrawNode *n,State s,bool 
     if(empty(rect))return ASTER_OK;
     int l=floorf(rect.left),t=floorf(rect.top);
     int w=(int)ceilf(rect.right)-l,h=(int)ceilf(rect.bottom)-t;
-    size_t area=(size_t)w*h;
+    if(w<=0 || h<=0 || (size_t)w>SIZE_MAX/(size_t)h)return ASTER_LIMIT;
+
+    double max_blur=0.0;
+    size_t last_blur=0;
+    bool has_blur=false;
+    for(size_t i=0;i<b->op_count;i++){
+        if(b->ops[i].kind==ASTER_FILTER_BLUR && b->ops[i].amount>0){
+            if(b->ops[i].amount>max_blur)max_blur=b->ops[i].amount;
+            last_blur=i;
+            has_blur=true;
+        }
+    }
+
+    /* Downsampled frosted-glass fast path for large blur radii (>= 5px),
+     * matching backend_cairo's quality while eliminating 16-100x redundant blur work. */
+    if(has_blur && max_blur>=5.0 && w>=16 && h>=16 && b->op_count<=16){
+        int ds=(max_blur>=12.0 && w>=32 && h>=32)?4:2;
+        int sw=(w+ds-1)/ds, sh=(h+ds-1)/ds;
+        AsterFilterOp scaled_ops[16];
+        for(size_t i=0;i<b->op_count;i++){
+            scaled_ops[i]=b->ops[i];
+            if(scaled_ops[i].kind==ASTER_FILTER_BLUR)scaled_ops[i].amount/=(double)ds;
+        }
+        unsigned spad=0;
+        status=aster_filter_halo(scaled_ops,b->op_count,&spad);
+        if(status!=ASTER_OK)return status;
+        int pw=sw+2*(int)spad, ph=sh+2*(int)spad;
+        size_t sarea=(size_t)sw*(size_t)sh;
+        size_t parea=(size_t)pw*(size_t)ph;
+        if(parea>(SIZE_MAX/4-sarea)/2)return ASTER_LIMIT;
+        status=reserve(n->graphics->owner,&frame->surface,(sarea+parea*(spad?2:1))*4,!paint || s.allow_alloc);
+        if(!paint || status!=ASTER_OK)return status;
+        RomanTarget target=dst;
+        int ox=s.ox,oy=s.oy;
+        if(b->use_parent_surface && s.behind.pixels){
+            target=s.behind;ox=s.bx;oy=s.by;
+        }
+        if(l<ox || t<oy || l+w>ox+target.width || t+h>oy+target.height)return ASTER_LIMIT;
+        uint32_t *copy=frame->surface.ptr, *work=copy+sarea;
+        backdrop_downsample(target.pixels+(size_t)(t-oy)*target.stride+(l-ox),
+                            target.stride,w,h,ds,copy,sw,sh);
+        roman_halo(work,pw,ph,copy,sw,sh,-(int)spad,-(int)spad);
+        for(size_t i=0;i<b->op_count;i++){
+            AsterFilterOp op=scaled_ops[i];
+            if(op.kind==ASTER_FILTER_BLUR && op.amount>0){
+                AsterBlurPlan plan;
+                status=aster_blur_plan(op.amount,&plan);
+                if(status!=ASTER_OK)return status;
+                status=aster_backend_blur(n->graphics->owner,&plan,(uint8_t *)work,(uint8_t *)(work+parea),pw,ph,4);
+                if(status!=ASTER_OK)return status;
+            }else if(op.kind!=ASTER_FILTER_BLUR){
+                float matrix[20];
+                if(!aster_filter_op_matrix(op,matrix))return ASTER_INVALID;
+                if(i>last_blur){
+                    for(int j=0;j<sh;j++)roman_matrix(work+(size_t)(j+(int)spad)*pw+spad,(size_t)sw,matrix);
+                }else{
+                    roman_matrix(work,parea,matrix);
+                }
+            }
+        }
+        RomanTarget src_img={work+(size_t)spad*pw+spad,sw,sh,pw};
+        emit(dst,s,&(Paint){.shape.bounds={(float)l,(float)t,(float)(l+w),(float)(t+h)},
+                            .source=src_img,.nearest=false});
+        return ASTER_OK;
+    }
+
+    size_t area=(size_t)w*(size_t)h;
     int tw=roman_tile_size(w,TILE_W),th=roman_tile_size(h,TILE_H);
+#if !(defined(MCU_OPTIMIZE) && MCU_OPTIMIZE)
+    if((size_t)(w+2*(int)pad)*(size_t)(h+2*(int)pad)<=512u*512u){tw=w;th=h;}
+#endif
     size_t tile=(size_t)(tw+2*pad)*(th+2*pad);
-    if(w<=0 || h<=0 || (size_t)w>SIZE_MAX/(size_t)h || area>SIZE_MAX/4 ||
-       tile>(SIZE_MAX/4-area)/2)return ASTER_LIMIT;
-    status=reserve(n->graphics->owner,&frame->surface,(area+tile*(pad?2:1))*4,paint);
+    if(area>SIZE_MAX/4 || tile>(SIZE_MAX/4-area)/2)return ASTER_LIMIT;
+    status=reserve(n->graphics->owner,&frame->surface,(area+tile*(pad?2:1))*4,!paint || s.allow_alloc);
     if(!paint || status!=ASTER_OK)return status;
     RomanTarget target=dst;
     int ox=s.ox,oy=s.oy;
@@ -583,7 +1030,7 @@ static AsterStatus backdrop(RomanTarget dst,const AsterDrawNode *n,State s,bool 
     for(int y=0;y<h;y++)memcpy(copy+(size_t)y*w,target.pixels+(size_t)(t-oy+y)*target.stride+l-ox,(size_t)w*4);
     for(int y=0;y<h;y+=th)for(int x=0;x<w;x+=tw){
         int width=roman_tile_size(w-x,tw),height=roman_tile_size(h-y,th);
-        int pw=width+2*pad,ph=height+2*pad;
+        int pw=width+2*(int)pad,ph=height+2*(int)pad;
         roman_halo(work,pw,ph,copy,w,h,x-(int)pad,y-(int)pad);
         for(size_t i=0;i<b->op_count;i++){
             AsterFilterOp op=b->ops[i];
@@ -596,17 +1043,16 @@ static AsterStatus backdrop(RomanTarget dst,const AsterDrawNode *n,State s,bool 
             }else if(op.kind!=ASTER_FILTER_BLUR){
                 float matrix[20];
                 if(!aster_filter_op_matrix(op,matrix))return ASTER_INVALID;
-                roman_matrix(work,(size_t)pw*ph,matrix);
+                if(!has_blur || i>last_blur){
+                    for(int j=0;j<height;j++)roman_matrix(work+(size_t)(j+(int)pad)*pw+pad,(size_t)width,matrix);
+                }else{
+                    roman_matrix(work,(size_t)pw*(size_t)ph,matrix);
+                }
             }
         }
-        /* Sample the inner rectangle only. A tight staging row avoids
-         * requiring padding beyond the end of the halo allocation. */
-        for(int j=0;j<height;j++){
-            int px=l+x,py=t+y+j;
-            uint32_t *p=work+(size_t)(j+pad)*pw+pad;
-            emit(dst,s,&(Paint){.shape.bounds={px,py,px+width,py+1},
-                               .source={p,width,1,width},.nearest=true});
-        }
+        RomanTarget src_img={work+(size_t)pad*pw+pad,width,height,pw};
+        emit(dst,s,&(Paint){.shape.bounds={(float)(l+x),(float)(t+y),(float)(l+x+width),(float)(t+y+height)},
+                            .source=src_img,.nearest=true});
     }
     return ASTER_OK;
 }
@@ -637,7 +1083,7 @@ static AsterStatus project_setup(Frame *frame,const AsterDrawNode *n,State *s,bo
         double x=b.x+(k&1?b.width:0),y=b.y+(k&2?b.height:0);
         if(!(h[6]*x+h[7]*y+h[8]>1e-4))return ASTER_LIMIT;
     }
-    AsterStatus status=reserve(n->graphics->owner,&frame->projection,sizeof(Projection),paint);
+    AsterStatus status=reserve(n->graphics->owner,&frame->projection,sizeof(Projection),!paint || s->allow_alloc);
     if(status!=ASTER_OK)return status;
     Projection *out=frame->projection.ptr;
     out->output=*s;
@@ -648,8 +1094,44 @@ static AsterStatus project_setup(Frame *frame,const AsterDrawNode *n,State *s,bo
         out->inverse[k+3]=(out->inverse[k+3]-b.y*out->inverse[k+6])*sy;
     }
     frame->bounds=(RomanWindow){0,0,width,height};
-    *s=(State){.sx=sx,.sy=sy,.x=-b.x*sx,.y=-b.y*sy,.clip={0,0,b.width*sx,b.height*sy},.alpha=255};
+    *s=(State){.owner=s->owner,.sx=sx,.sy=sy,.x=-b.x*sx,.y=-b.y*sy,.clip={0,0,b.width*sx,b.height*sy},.alpha=255};
     return ASTER_OK;
+}
+
+typedef struct {
+    Frame *frame;
+    RomanTarget src;
+    int y0;
+} ProjectJob;
+
+static void project_rows(Frame *frame,RomanTarget src,int y_start,int y_end)
+{
+    Projection *p=frame->projection.ptr;
+    RomanWindow w=p->window;
+    State s=p->output;
+    s.owner=NULL;
+    uint32_t row[TILE_W];
+    for(int y=y_start;y<y_end;y++)for(int x=(int)floorf(w.left);x<w.right;x+=TILE_W){
+        int count=roman_tile_size((int)ceilf(w.right)-x,TILE_W);
+        roman_project_row(row,count,src.pixels,src.width,src.height,src.stride,p->inverse,x,y);
+        if(frame->op==ROMAN_OVER){
+            emit(frame->parent,s,&(Paint){.shape.bounds={(float)x,(float)y,(float)(x+count),(float)(y+1)},.source={row,count,1,count},.nearest=true});
+        }else{
+            uint32_t coverage[TILE_W]={0};
+            State local_s=s;local_s.ox=x;local_s.oy=y;
+            emit((RomanTarget){coverage,count,1,count},local_s,
+                 &(Paint){.shape.bounds={(float)x,(float)y,(float)(x+count),(float)(y+1)},.source={row,count,1,count},.nearest=true});
+            roman_layer_row(frame->parent.pixels+(size_t)(y-s.oy)*frame->parent.stride+x-s.ox,
+                            coverage,NULL,count,255,frame->op);
+        }
+    }
+}
+
+static void project_slice(void *user,uint32_t begin,uint32_t end,uint32_t worker_id)
+{
+    (void)worker_id;
+    const ProjectJob *j=user;
+    project_rows(j->frame,j->src,j->y0+(int)begin,j->y0+(int)end);
 }
 
 static void project_finish(Frame *frame,RomanTarget src)
@@ -657,22 +1139,13 @@ static void project_finish(Frame *frame,RomanTarget src)
     Projection *p=frame->projection.ptr;
     RomanWindow w=p->window;
     if(empty(w))return;
-    State s=p->output;
-    uint32_t row[TILE_W];
-    for(int y=floorf(w.top);y<w.bottom;y++)for(int x=floorf(w.left);x<w.right;x+=TILE_W){
-        int count=roman_tile_size((int)ceilf(w.right)-x,TILE_W);
-        roman_project_row(row,count,src.pixels,src.width,src.height,src.stride,p->inverse,x,y);
-        if(frame->op==ROMAN_OVER){
-            emit(frame->parent,s,&(Paint){.shape.bounds={x,y,x+count,y+1},.source={row,count,1,count},.nearest=true});
-        }else{
-            uint32_t coverage[TILE_W]={0};
-            State local=s;local.ox=x;local.oy=y;
-            emit((RomanTarget){coverage,count,1,count},local,
-                 &(Paint){.shape.bounds={x,y,x+count,y+1},.source={row,count,1,count},.nearest=true});
-            roman_layer_row(frame->parent.pixels+(size_t)(y-s.oy)*frame->parent.stride+x-s.ox,
-                            coverage,NULL,count,255,frame->op);
-        }
+    int y0=(int)floorf(w.top), y1=(int)ceilf(w.bottom);
+    if(p->output.owner && y1-y0>=24 && aster_parallel_workers(p->output.owner)>1u){
+        ProjectJob job={frame,src,y0};
+        aster_parallel_for(p->output.owner,(uint32_t)(y1-y0),12u,project_slice,&job);
+        return;
     }
+    project_rows(frame,src,y0,y1);
 }
 
 static AsterStatus primitive(RomanTarget d,const AsterDrawNode *n,State s,bool paint,Frame *frame)
@@ -689,8 +1162,9 @@ static AsterStatus primitive(RomanTarget d,const AsterDrawNode *n,State s,bool p
     if(fill && !stroke && upright(s) && style->fill.kind!=ASTER_BRUSH_SOLID){
         Paint p={.gradient_box=true};
         if(read_box(n->path,s,&p.shape)){
+            frame->cached_vec=NULL;
             size_t count=style->fill.stop_count;
-            AsterStatus st=reserve(n->graphics->owner,&frame->geometry,roman_path_bytes(0,count),paint);
+            AsterStatus st=reserve(n->graphics->owner,&frame->geometry,roman_path_bytes(0,count),!paint || s.allow_alloc);
             if(st!=ASTER_OK)return st;
             p.path=roman_path_begin(frame->geometry.ptr,0,count);
             st=gradient(s,&style->fill,&p);
@@ -718,27 +1192,32 @@ static AsterStatus primitive(RomanTarget d,const AsterDrawNode *n,State s,bool p
         if(b.left<a.left || b.top<a.top || b.right>a.right || b.bottom>a.bottom)
             return vector(d,n,s,paint,frame);
     }else if(!read_box(n->path,s,&box))return vector(d,n,s,paint,frame);
-    if(paint && fill)emit(d,s,&(Paint){.shape=box,.hole=ring?&inner:NULL,.color=argb(style->fill.color,s.alpha)});
     if(stroke){
-        if(ring || s.sx!=s.sy ||
-           (fill && s.alpha!=255) || style->join==ASTER_JOIN_BEVEL)return ASTER_UNSUPPORTED;
+        if(ring || s.sx!=s.sy || (fill && s.alpha!=255) || style->join==ASTER_JOIN_BEVEL)
+            return vector(d,n,s,paint,frame);
         float q=style->stroke_width*s.sx/2;
         RomanWindow a=box.bounds;
         if(!(q>0 && q<=2048) || a.right-a.left+2*q>1048576 || a.bottom-a.top+2*q>1048576 ||
            a.left-q < -1048576 || a.top-q < -1048576)return ASTER_UNSUPPORTED;
+        for(unsigned i=0;i<4;i++){
+            if(fabsf(box.rx[i]-box.ry[i])>0.001f)return vector(d,n,s,paint,frame);
+            float r=box.rx[i];
+            if(!r && style->join==ASTER_JOIN_MITER && style->miter_limit>0 &&
+               style->miter_limit<1.414214f)return vector(d,n,s,paint,frame);
+            if(r+q>2048)return ASTER_UNSUPPORTED;
+        }
+        if(paint && fill)emit(d,s,&(Paint){.shape=box,.hole=NULL,.color=argb(style->fill.color,s.alpha)});
         inner=box;
         box.bounds=(RomanWindow){a.left-q,a.top-q,a.right+q,a.bottom+q};
         inner.bounds=(RomanWindow){a.left+q,a.top+q,a.right-q,a.bottom-q};
         for(unsigned i=0;i<4;i++){
-            if(fabsf(box.rx[i]-box.ry[i])>0.001f)return ASTER_UNSUPPORTED;
             float r=box.rx[i];
-            if(!r && style->join==ASTER_JOIN_MITER && style->miter_limit>0 &&
-               style->miter_limit<1.414214f)return ASTER_UNSUPPORTED;
-            if(r+q>2048)return ASTER_UNSUPPORTED;
             box.rx[i]=box.ry[i]=r || style->join==ASTER_JOIN_ROUND?r+q:0;
             inner.rx[i]=inner.ry[i]=fmaxf(0,r-q);
         }
         if(paint)emit(d,s,&(Paint){.shape=box,.hole=empty(inner.bounds)?NULL:&inner,.color=argb(style->stroke.color,s.alpha)});
+    }else if(paint && fill){
+        emit(d,s,&(Paint){.shape=box,.hole=ring?&inner:NULL,.color=argb(style->fill.color,s.alpha)});
     }
     return ASTER_OK;
 }
@@ -853,6 +1332,7 @@ static AsterStatus node(RomanTarget d,const AsterDrawNode *n,State s,bool paint,
            s.clip.right==(int)s.clip.right && s.clip.bottom==(int)s.clip.bottom &&
            roman_target_valid(src) && im->pixels!=d.pixels){
             if(paint){
+                if(s.dst_empty)*s.dst_empty=false;
                 int ix=(int)cs.x, iy=(int)cs.y;
                 int l=ix>(int)s.clip.left?ix:(int)s.clip.left;
                 int t=iy>(int)s.clip.top?iy:(int)s.clip.top;
@@ -879,6 +1359,8 @@ static AsterStatus node(RomanTarget d,const AsterDrawNode *n,State s,bool paint,
         (s.alpha!=255 && (group?n->first!=n->last:
          n->kind==ASTER_NODE_PATH && n->style.fill.kind && n->style.stroke.kind));
     if(frame->isolated){
+        if(s.dst_empty)*s.dst_empty=false;
+        s.dst_empty=NULL;
         RomanWindow w=intersect(s.clip,mapped(s,aster_node_local_bounds(n)));
         if(empty(w))return ASTER_OK;
         w=(RomanWindow){floorf(w.left),floorf(w.top),ceilf(w.right),ceilf(w.bottom)};
@@ -899,7 +1381,7 @@ static AsterStatus node(RomanTarget d,const AsterDrawNode *n,State s,bool paint,
         }
         if(!height || width>SIZE_MAX/8/height)return ASTER_LIMIT;
         size_t bytes=width*height*sizeof(uint32_t)*(frame->masked?2:1);
-        AsterStatus st=reserve(n->graphics->owner,&frame->layer,bytes,paint);
+        AsterStatus st=reserve(n->graphics->owner,&frame->layer,bytes,!paint || s.allow_alloc);
         if(st!=ASTER_OK)return st;
         const uint32_t ops[]={ROMAN_OVER,ROMAN_MULTIPLY,ROMAN_SCREEN,ROMAN_OVERLAY,
                               ROMAN_DARKEN,ROMAN_LIGHTEN,ROMAN_ADD,ROMAN_DST_OUT,
@@ -967,16 +1449,76 @@ static AsterStatus walk(RomanTarget d,const AsterDrawNode *root,State initial,bo
     }
 }
 
+enum { ROMAN_CACHE_FRAMES = 24, ROMAN_CACHE_KEEP_BYTES = 65536 };
+
+typedef struct {
+    Frame frames[ROMAN_CACHE_FRAMES];
+} RomanCache;
+
+static void reset_frame_meta(Frame *f)
+{
+    f->state=(State){0};
+    f->mask=(Mask){0};
+    f->cached_vec=NULL;
+    f->cached_path=NULL;
+    f->cached_outline=NULL;
+    f->parent=(RomanTarget){0};
+    f->bounds=(RomanWindow){0};
+    f->x=0; f->y=0; f->opacity=0; f->op=0;
+    f->isolated=false; f->masked=false; f->whole=false; f->projected=false;
+}
+
+static void trim_buffer(Aster *a,Buffer *b,size_t max_keep)
+{
+    if(b->ptr && b->bytes>max_keep){
+        aster_free(a,b->ptr);
+        b->ptr=NULL;
+        b->bytes=0;
+    }
+}
+
 static void release(Aster *a,Frame *frames,size_t count,Frame *local)
 {
     for(size_t i=0;i<count;i++){
         aster_free(a,frames[i].clip.ptr);
         aster_free(a,frames[i].geometry.ptr);
         aster_free(a,frames[i].surface.ptr);
+        aster_free(a,frames[i].stroke.ptr);
         aster_free(a,frames[i].layer.ptr);
         aster_free(a,frames[i].projection.ptr);
     }
     if(frames!=local)aster_free(a,frames);
+}
+
+/* Fast metadata scan: trees without clip_region, isolated layers, backdrop, persp, or raster
+ * cannot fail mid-draw with ASTER_UNSUPPORTED and can execute in a single pass. */
+static bool can_single_pass(const AsterDrawNode *root,size_t max_depth)
+{
+    const AsterDrawNode *n=root;
+    size_t depth=0;
+    size_t op_depth=0;
+    for(;;){
+        if(depth>=max_depth)return false;
+        if(n->opacity){
+            if(n->blend_mode!=ASTER_BLEND_NORMAL || n->mask_source || n->persp || n->clip_region)
+                return false;
+            if(n->clip && n->clip_rule==ASTER_FILL_EVENODD)return false;
+            if(n->kind==ASTER_NODE_BACKDROP)return false;
+            if(n->kind==ASTER_NODE_GROUP){
+                bool iso=n->opacity!=255 && n->first && n->first!=n->last;
+                if(iso && op_depth>0)return false;
+                if(n->first){if(iso)op_depth++; n=n->first;depth++;continue;}
+            }else if(n->kind==ASTER_NODE_PATH){
+                if(n->opacity!=255 && n->style.fill.kind && n->style.stroke.kind)return false;
+            }
+        }
+        for(;;){
+            if(n==root)return true;
+            if(n->next){n=n->next;break;}
+            n=n->parent;depth--;
+            if(n->opacity && n->opacity!=255 && n->first && n->first!=n->last && op_depth>0)op_depth--;
+        }
+    }
 }
 
 static AsterStatus render(AsterGraphics *g,AsterColor clear,bool clear_target)
@@ -991,20 +1533,65 @@ static AsterStatus render(AsterGraphics *g,AsterColor clear,bool clear_target)
     RomanTarget original=d;
     bool replay=clear_target && (r.width!=t.width || r.height!=t.height) && reads_backdrop(g->root);
     if(replay)r=(AsterPixelRect){0,0,t.width,t.height};
-    State s={.clip={r.x,r.y,r.x+r.width,r.y+r.height},.sx=1,.sy=1,.alpha=255};
-    Frame local[6], *frames=local;
-    size_t count=sizeof(local)/sizeof(local[0]);
+    RomanCache *cache=g->backend_data;
+    Frame local[ROMAN_CACHE_FRAMES], *frames=cache?cache->frames:local;
+    size_t count=ROMAN_CACHE_FRAMES;
+    bool using_cache=cache!=NULL;
+    if(!using_cache)for(size_t i=0;i<count;i++)frames[i]=(Frame){0};
+
+    /* Single-pass direct render for flat / non-isolated trees (Canvas2D, normal DOM):
+     * skips Pass 1 preflight re-tessellation while reusing cached <=64 KiB scratch buffers. */
+    if(!replay && can_single_pass(g->root,count)){
+        for(size_t i=0;i<count;i++)reset_frame_meta(frames+i);
+        bool dst_clear=false;
+        if(clear_target){
+            uint32_t col=argb(clear,255);
+            dst_clear=(col==0u);
+            roman_clear_rect(d,r.x,r.y,r.width,r.height,col);
+        }
+        State s={.owner=g->owner,.clip={r.x,r.y,r.x+r.width,r.y+r.height},.sx=1,.sy=1,.alpha=255,.allow_alloc=true,.dst_empty=&dst_clear};
+        bool more=false;
+        AsterStatus st=walk(d,g->root,s,true,frames,count,&more);
+        if(using_cache){
+            for(size_t i=0;i<count;i++){
+                trim_buffer(g->owner,&frames[i].clip,ROMAN_CACHE_KEEP_BYTES);
+                trim_buffer(g->owner,&frames[i].geometry,ROMAN_CACHE_KEEP_BYTES);
+                trim_buffer(g->owner,&frames[i].surface,ROMAN_CACHE_KEEP_BYTES);
+                trim_buffer(g->owner,&frames[i].stroke,ROMAN_CACHE_KEEP_BYTES);
+                trim_buffer(g->owner,&frames[i].layer,0);
+                trim_buffer(g->owner,&frames[i].projection,0);
+            }
+        }else{
+            release(g->owner,frames,count,local);
+        }
+        return st;
+    }
+
+    State s={.owner=g->owner,.clip={r.x,r.y,r.x+r.width,r.y+r.height},.sx=1,.sy=1,.alpha=255,.allow_alloc=false};
     bool more;
     AsterStatus st;
     for(;;){
-        for(size_t i=0;i<count;i++)frames[i]=(Frame){0};
+        for(size_t i=0;i<count;i++)reset_frame_meta(frames+i);
         more=false;
         st=walk(d,g->root,s,false,frames,count,&more);
         if(!more || count>=257)break;
-        release(g->owner,frames,count,local);
+        if(using_cache){
+            for(size_t i=0;i<count;i++){
+                trim_buffer(g->owner,&frames[i].clip,0);
+                trim_buffer(g->owner,&frames[i].geometry,0);
+                trim_buffer(g->owner,&frames[i].surface,0);
+                trim_buffer(g->owner,&frames[i].stroke,0);
+                trim_buffer(g->owner,&frames[i].layer,0);
+                trim_buffer(g->owner,&frames[i].projection,0);
+            }
+            using_cache=false;
+        }else{
+            release(g->owner,frames,count,local);
+        }
         count=count<129?count*2:257;
         frames=aster_allocate(g->owner,count*sizeof(*frames));
         if(!frames)return ASTER_NOMEM;
+        for(size_t i=0;i<count;i++)frames[i]=(Frame){0};
     }
     if(st==ASTER_OK && replay){
         d.stride=d.width;
@@ -1012,7 +1599,10 @@ static AsterStatus render(AsterGraphics *g,AsterColor clear,bool clear_target)
         if(!d.pixels)st=ASTER_NOMEM;
     }
     if(st==ASTER_OK){
-        if(clear_target)roman_clear_rect(d,r.x,r.y,r.width,r.height,argb(clear,255));
+        if(clear_target){
+            uint32_t col=argb(clear,255);
+            roman_clear_rect(d,r.x,r.y,r.width,r.height,col);
+        }
         st=walk(d,g->root,s,true,frames,count,&more);
     }
     if(replay && d.pixels!=original.pixels){
@@ -1021,10 +1611,50 @@ static AsterStatus render(AsterGraphics *g,AsterColor clear,bool clear_target)
                    d.pixels+(size_t)y*d.stride+requested.x,requested.width*4);
         aster_free(g->owner,d.pixels);
     }
-    release(g->owner,frames,count,local);
+    if(using_cache){
+        /* Two-pass isolated/complex trees release scratch so peak/live accounting stays tight. */
+        for(size_t i=0;i<count;i++){
+            trim_buffer(g->owner,&frames[i].clip,0);
+            trim_buffer(g->owner,&frames[i].geometry,0);
+            trim_buffer(g->owner,&frames[i].surface,0);
+            trim_buffer(g->owner,&frames[i].stroke,0);
+            trim_buffer(g->owner,&frames[i].layer,0);
+            trim_buffer(g->owner,&frames[i].projection,0);
+        }
+    }else{
+        release(g->owner,frames,count,local);
+    }
     return st;
 }
 
-static AsterStatus create(AsterGraphics *g){(void)g;return ASTER_OK;}
-static void reset(AsterGraphics *g){(void)g;}
-const AsterGraphicsBackend aster_roman_backend={create,render,reset,reset,aster_pixels_composite};
+static AsterStatus create(AsterGraphics *g)
+{
+    RomanCache *cache=aster_allocate(g->owner,sizeof(*cache));
+    if(!cache)return ASTER_NOMEM;
+    *cache=(RomanCache){0};
+    g->backend_data=cache;
+    return ASTER_OK;
+}
+
+static void reset(AsterGraphics *g)
+{
+    RomanCache *cache=g->backend_data;
+    if(!cache)return;
+    for(size_t i=0;i<ROMAN_CACHE_FRAMES;i++){
+        trim_buffer(g->owner,&cache->frames[i].clip,0);
+        trim_buffer(g->owner,&cache->frames[i].geometry,0);
+        trim_buffer(g->owner,&cache->frames[i].surface,0);
+        trim_buffer(g->owner,&cache->frames[i].stroke,0);
+        trim_buffer(g->owner,&cache->frames[i].layer,0);
+        trim_buffer(g->owner,&cache->frames[i].projection,0);
+    }
+}
+
+static void destroy(AsterGraphics *g)
+{
+    reset(g);
+    aster_free(g->owner,g->backend_data);
+    g->backend_data=NULL;
+}
+
+const AsterGraphicsBackend aster_roman_backend={create,render,reset,destroy,aster_pixels_composite};

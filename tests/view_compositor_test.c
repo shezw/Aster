@@ -437,7 +437,7 @@ static void multi_region_and_controls(const char *app,AsterBackend backend)
 }
 int main(int argc,char **argv)
 {
-    CHECK(argc==3);AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
+    CHECK(argc==3);AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     uint32_t *reference=calloc(PIXELS*FRAMES,4);CHECK(reference);
     for(size_t n=0;n<sizeof(scenes)/sizeof(*scenes);++n){
         run(scenes+n,backend,argv[1],0,false,reference);

@@ -409,10 +409,10 @@ bool view_svg_repaint_in_place(AsterView *v, AsterStatus *out_status)
         aster_draw_clear_children(rec->group);
         AsterStatus st = svg_scene_render(v->svg_scene, (uint32_t)scene_root, v->graphics, v->styles,
             n->box.content_width, n->box.content_height, v->width, v->height, rec->group, viewport_size, v);
-        /* For Cairo, in-place SVG child replacement only invalidates any backing
-         * that actually contains rec->group (via rec->group->revision); avoid
-         * discarding unrelated ViewGroupBackings via global topology_changed. */
-        if (v->graphics->backend == ASTER_CAIRO) {
+        /* For stateless walkers (Cairo, Roman), in-place SVG child replacement only
+         * invalidates any backing that actually contains rec->group (via rec->group->revision);
+         * avoid discarding unrelated ViewGroupBackings via global topology_changed. */
+        if (v->graphics->backend == ASTER_CAIRO || v->graphics->backend == ASTER_ROMAN) {
             v->graphics->topology_changed = prev_topo;
             ++rec->group->revision;
         }

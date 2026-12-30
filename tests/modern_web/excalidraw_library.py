@@ -28,7 +28,7 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     for name in ('binary','app','ca','output'):
         cli.add_argument(name,type=Path)
-    cli.add_argument('--backend',default='cairo',choices=['cairo','thorvg'])
+    cli.add_argument('--backend',default='cairo',choices=['roman','cairo','thorvg'])
     cli.add_argument('--entry',default='https://excalidraw.com/')
     cli.add_argument('--cache-dir',type=Path,required=True)
     args = cli.parse_args()

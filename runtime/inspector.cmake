@@ -78,7 +78,7 @@ if(TARGET aster_posix)
   add_test(NAME aster_inspector_unit COMMAND aster_inspector_unit_test "${aster_text_fixtures}/app")
 
   if(TARGET aster_view_demo)
-    foreach(backend IN ITEMS cairo thorvg)
+    foreach(backend IN ITEMS roman cairo thorvg)
       string(TOUPPER "${backend}" upper_backend)
       if(ASTER_BACKEND_${upper_backend})
         add_test(NAME aster_remote_inspector_${backend}

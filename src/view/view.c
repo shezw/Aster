@@ -25,11 +25,18 @@
 void aster_view_config_init(AsterViewConfig *config)
 {
     if (!config) return;
-    *config=(AsterViewConfig){.backend=ASTER_CAIRO,.width=800,.height=480,
-        .glyph_cache_bytes=64*1024,.compositor_cache_bytes=ASTER_VIEW_CACHE_AUTO};
-#if ASTER_BACKEND_ROMAN_COMPILED && !ASTER_BACKEND_CAIRO && !ASTER_BACKEND_THORVG
-    config->backend=ASTER_ROMAN;
+    AsterBackend def = ASTER_ROMAN;
+#if !ASTER_BACKEND_ROMAN_COMPILED
+#if ASTER_BACKEND_CAIRO_COMPILED
+    def = ASTER_CAIRO;
+#elif ASTER_BACKEND_THORVG_COMPILED
+    def = ASTER_THORVG;
+#elif ASTER_BACKEND_GPU_COMPILED
+    def = ASTER_GPU;
 #endif
+#endif
+    *config=(AsterViewConfig){.backend=def,.width=800,.height=480,
+        .glyph_cache_bytes=64*1024,.compositor_cache_bytes=ASTER_VIEW_CACHE_AUTO};
 }
 static const unsigned cache_sides[]={128,256,512,1024,1536,2048,3072,4096};
 AsterStatus aster_view_config_cache_tier(AsterViewConfig *c,const char *tier)

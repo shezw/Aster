@@ -22,7 +22,7 @@ target_link_libraries(aster_svg_render_test PRIVATE aster_svg_geometry aster_gra
 target_include_directories(aster_svg_render_test PRIVATE "${aster_root}/src/svg" "${aster_svg_fixtures}")
 target_compile_options(aster_svg_render_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
 add_dependencies(aster_svg_render_test aster_svg_fixtures)
-foreach(backend cairo thorvg)
+foreach(backend roman cairo thorvg)
   string(TOUPPER "${backend}" backend_upper)
   if(ASTER_BACKEND_${backend_upper})
     add_test(NAME aster_svg_render_${backend} COMMAND aster_svg_render_test "${backend}"

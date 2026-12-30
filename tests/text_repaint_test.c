@@ -15,7 +15,7 @@ static void equal(const AsterImage *image,float x,float y,const AsterImage *fres
 int main(int argc,char **argv)
 {
     CHECK(argc==3);TestMemory memory={0};Aster *a=test_instance(&memory);OK(aster_mount(a,argv[1]));
-    size_t baseline=aster_memory_stats(a).live_bytes;AsterGraphics *g;OK(aster_graphics_create(a,!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG,&g));
+    size_t baseline=aster_memory_stats(a).live_bytes;AsterGraphics *g;OK(aster_graphics_create(a,(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG)),&g));
     AsterText *t;OK(aster_text_create(a,128*1024,&t));
     OK(aster_text_add_font(t,"NotoSans-Regular.ttf",NULL));OK(aster_text_add_font(t,"NotoNaskhArabic-Regular.ttf",NULL));OK(aster_text_add_font(t,"NotoSansCJKsc-Regular.otf",NULL));
     const char *source="office e\xcc\x81 العربية 你好";uint32_t first=7,second=(uint32_t)strlen("office e\xcc\x81 العربية "),length=(uint32_t)strlen(source);

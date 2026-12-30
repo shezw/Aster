@@ -496,7 +496,7 @@ int main(int argc,char **argv)
     AsterScript *s; AsterScriptConfig js={.stack_limit=4*1024*1024,.log=report};
     OK(aster_script_create(d,&js,&s));
     AsterViewConfig config;aster_view_config_init(&config);
-    config.backend=!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG;
+    config.backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));
     const AsterViewFont font={.path="NotoSans-Regular.ttf",.family="Test"};
     config.fonts=&font;config.font_count=1;config.width=240;config.height=140;
     AsterView *v;OK(aster_view_create(d,&config,&v));

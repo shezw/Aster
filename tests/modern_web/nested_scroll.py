@@ -12,7 +12,7 @@ from effects import run as effects
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('engine', choices=('cairo', 'thorvg', 'blink', 'webkit'))
+    parser.add_argument('engine', choices=('roman','cairo','thorvg', 'blink', 'webkit'))
     parser.add_argument('binary', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--fonts', type=Path, required=True)

@@ -11,7 +11,7 @@ assert (a.references/'reference.html').read_text()=='<!doctype html><body><scrip
 def pixels(case):
     data=bytes.fromhex(case['rgba']);assert len(data)==64*48*4
     return [tuple((data[i+j]*data[i+3]+127)//255 for j in range(3))+(data[i+3],) for i in range(0,len(data),4)]
-for backend in ('cairo','thorvg'):
+for backend in ('roman','cairo','thorvg'):
     actual=json.loads((a.results/('canvas-gradients-'+backend+'.json')).read_text());assert not actual['errors'] and len(actual['cases'])==27
     for engine in ('webkit','blink'):
         reference=json.loads((a.references/(engine+'.json')).read_text())['results'];assert len(reference['cases'])==27

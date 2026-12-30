@@ -49,7 +49,7 @@ def main():
     parser.add_argument('binary', type=Path)
     parser.add_argument('app', type=Path)
     parser.add_argument('output', type=Path)
-    parser.add_argument('--backend', required=True, choices=['cairo', 'thorvg'])
+    parser.add_argument('--backend', required=True, choices=['roman','cairo','thorvg'])
     args = parser.parse_args()
     out = args.output
     out.mkdir(exist_ok=True, parents=True)

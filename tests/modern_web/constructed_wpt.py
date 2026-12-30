@@ -18,7 +18,7 @@ from screen_markup_wpt import ScreenMarkupHandler
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for key in ('binary','fonts','corpus'):p.add_argument(key,type=Path)
-    p.add_argument('--backend',choices=('cairo','thorvg'),default='cairo')
+    p.add_argument('--backend',choices=('roman','cairo','thorvg'),default='cairo')
     args=p.parse_args()
     manifest=json.loads((Path(__file__).resolve().parents[1]/'constructed-sheets-corpus.json').read_text())
     rows={}

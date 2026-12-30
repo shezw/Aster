@@ -28,7 +28,7 @@ int main(int argc,char **argv)
     CHECK(svg && shape && foreign && label && normal);
     CHECK(svg->ns==ASTER_NS_SVG && shape->ns==ASTER_NS_SVG && label->ns==ASTER_NS_SVG && foreign->ns==ASTER_NS_HTML);
     AsterViewFont font={.path="NotoSans-Regular.ttf",.family="Test"};AsterViewConfig c;aster_view_config_init(&c);
-    c.width=64;c.height=48;c.backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;c.fonts=&font;c.font_count=1;
+    c.width=64;c.height=48;c.backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));c.fonts=&font;c.font_count=1;
     AsterView *view=NULL;OK(aster_view_create(d,&c,&view));uint32_t *pixels=calloc(64*48,4);CHECK(pixels);
     size_t stable=0;
     for(unsigned i=0;i<100;++i){

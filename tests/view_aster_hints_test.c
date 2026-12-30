@@ -326,7 +326,7 @@ static void test_policy_aligned_xscroll_and_hover_skip(Aster *a, AsterBackend ba
 int main(int argc, char **argv)
 {
     CHECK(argc >= 3);
-    AsterBackend backend = !strcmp(argv[2], "thorvg") ? ASTER_THORVG : ASTER_CAIRO;
+    AsterBackend backend = (!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     TestMemory mem = {0};
     Aster *a = test_instance(&mem);
     OK(aster_mount(a, argv[1]));

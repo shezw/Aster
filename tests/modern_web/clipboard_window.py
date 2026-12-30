@@ -54,7 +54,7 @@ def require_isolated_xvfb():
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('binary',type=Path);p.add_argument('fonts',type=Path)
-    p.add_argument('backend',choices=('cairo','thorvg'));p.add_argument('output',type=Path)
+    p.add_argument('backend',choices=('roman','cairo','thorvg'));p.add_argument('output',type=Path)
     args=p.parse_args()
     require_isolated_xvfb()
     args.output.mkdir(parents=True,exist_ok=True)

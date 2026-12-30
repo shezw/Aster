@@ -77,7 +77,7 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser()
     p.add_argument('binary',type=Path)
     p.add_argument('fonts',type=Path)
-    p.add_argument('backend',choices=('cairo','thorvg'))
+    p.add_argument('backend',choices=('roman','cairo','thorvg'))
     args = p.parse_args()
     with TemporaryDirectory() as tmp:
         run(args.binary,args.fonts,args.backend,Path(tmp))

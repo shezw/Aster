@@ -42,7 +42,7 @@ def reason(row):
     raise AssertionError(('unreviewed browser difference', row))
 
 rows = []
-for backend in ('cairo', 'thorvg'):
+for backend in ('roman','cairo','thorvg'):
     run = subprocess.run([str(args.native.resolve()), str(args.assets.resolve()), backend, str(source)],
                          capture_output=True, text=True, timeout=60)
     (args.output/(backend+'.log')).write_text(run.stdout+run.stderr)

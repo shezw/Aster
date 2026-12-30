@@ -40,6 +40,6 @@ static void sweep(const char *app,AsterBackend backend,unsigned phase)
 }
 int main(int argc,char **argv)
 {
-    CHECK(argc==3);for(unsigned phase=0;phase<3;++phase)sweep(argv[1],!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG,phase);
+    CHECK(argc==3);for(unsigned phase=0;phase<3;++phase)sweep(argv[1],(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG)),phase);
     puts("PASS dash sequence/state, curve raster, pattern raster, immutable source and failure recovery");return 0;
 }

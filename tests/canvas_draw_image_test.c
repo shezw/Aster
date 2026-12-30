@@ -130,6 +130,6 @@ static void retained_sampling(AsterBackend backend)
 }
 int main(int argc,char **argv)
 {
-    CHECK(argc==2);mapping();AsterBackend backend=!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG;raster(backend);retained_sampling(backend);
+    CHECK(argc==2);mapping();AsterBackend backend=(!strcmp(argv[1],"roman")?ASTER_ROMAN:(!strcmp(argv[1],"cairo")?ASTER_CAIRO:ASTER_THORVG));raster(backend);retained_sampling(backend);
     puts("PASS source clipping/sign mapping, independent nearest/bilinear oracle, source-edge sampling, immutable producer and overlapping self-copy");return 0;
 }

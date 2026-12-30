@@ -4,12 +4,7 @@
 #include "aster/pbt.h"
 #include "posix.h"
 #include "vendor_memory.h"
-#include <ft2build.h>
-#include FT_FREETYPE_H
-#include FT_MODULE_H
-#include FT_ADVANCES_H
-#include FT_OUTLINE_H
-#include FT_TRUETYPE_TABLES_H
+#include "xfont_sfnt.h"
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
@@ -202,43 +197,50 @@ static bool parse_sizes_arg(const char *arg, FaceList *list)
     return true;
 }
 
-static void fill_font_metrics(FT_Face face, float size, AsterFontMetrics *out)
+static void fill_font_metrics(XF_SfntFace *face, const XF_SfntFaceInfo *info, float size, AsterFontMetrics *out)
 {
     AsterFontMetrics r = { .ex = size * 0.5f, .ch = size * 0.5f, .cap = size * 0.7f, .ic = size };
-    float scale = size / (float)face->units_per_EM;
-    r.ascent = (float)face->ascender * scale;
-    r.descent = (float)(-face->descender) * scale;
-    r.line_height = (float)face->height * scale;
+    float scale = size / (float)info->units_per_em;
+    r.ascent = (float)info->ascender * scale;
+    r.descent = (float)(-info->descender) * scale;
+    r.line_height = (float)info->height * scale;
     if (r.line_height <= 0.0f) r.line_height = r.ascent + r.descent;
 
-    TT_OS2 *os2 = (TT_OS2 *)FT_Get_Sfnt_Table(face, FT_SFNT_OS2);
-    if (os2 && os2->version != 0xffff && os2->version >= 2 && os2->sxHeight > 0) {
-        r.ex = (float)os2->sxHeight * scale;
+    if (info->has_os2 && info->os2_version >= 2 && info->os2_sx_height > 0) {
+        r.ex = (float)info->os2_sx_height * scale;
     } else {
-        FT_UInt g = FT_Get_Char_Index(face, 'x');
-        if (g && FT_Load_Glyph(face, g, FT_LOAD_NO_SCALE | FT_LOAD_NO_BITMAP) == 0)
-            r.ex = (float)face->glyph->metrics.horiBearingY * scale;
+        uint32_t g = 0;
+        XF_SfntGlyphMetrics gm = {0};
+        if (xf_sfnt_glyph_index(face, 'x', 0, &g) == XF_SFNT_OK && g &&
+            xf_sfnt_glyph_metrics(face, g, 0, true, &gm) == XF_SFNT_OK)
+            r.ex = (float)gm.hori_bearing_y * scale;
     }
-    if (os2 && os2->version != 0xffff && os2->version >= 2 && os2->sCapHeight > 0) {
-        r.cap = (float)os2->sCapHeight * scale;
+    if (info->has_os2 && info->os2_version >= 2 && info->os2_s_cap_height > 0) {
+        r.cap = (float)info->os2_s_cap_height * scale;
     } else {
-        FT_UInt g = FT_Get_Char_Index(face, 'H');
-        if (g && FT_Load_Glyph(face, g, FT_LOAD_NO_SCALE | FT_LOAD_NO_BITMAP) == 0)
-            r.cap = (float)face->glyph->metrics.horiBearingY * scale;
+        uint32_t g = 0;
+        XF_SfntGlyphMetrics gm = {0};
+        if (xf_sfnt_glyph_index(face, 'H', 0, &g) == XF_SFNT_OK && g &&
+            xf_sfnt_glyph_metrics(face, g, 0, true, &gm) == XF_SFNT_OK)
+            r.cap = (float)gm.hori_bearing_y * scale;
     }
     {
-        FT_UInt g = FT_Get_Char_Index(face, '0');
-        if (g && FT_Load_Glyph(face, g, FT_LOAD_NO_SCALE | FT_LOAD_NO_BITMAP) == 0)
-            r.ch = (float)face->glyph->metrics.horiAdvance * scale;
+        uint32_t g = 0;
+        int32_t adv = 0;
+        if (xf_sfnt_glyph_index(face, '0', 0, &g) == XF_SFNT_OK && g &&
+            xf_sfnt_glyph_advance(face, g, &adv) == XF_SFNT_OK)
+            r.ch = (float)adv * scale;
     }
     {
-        FT_UInt g = FT_Get_Char_Index(face, 0x6c34u);
-        if (g && FT_Load_Glyph(face, g, FT_LOAD_NO_SCALE | FT_LOAD_NO_BITMAP) == 0)
-            r.ic = (float)face->glyph->metrics.horiAdvance * scale;
+        uint32_t g = 0;
+        int32_t adv = 0;
+        if (xf_sfnt_glyph_index(face, 0x6c34u, 0, &g) == XF_SFNT_OK && g &&
+            xf_sfnt_glyph_advance(face, g, &adv) == XF_SFNT_OK)
+            r.ic = (float)adv * scale;
     }
-    r.average = (os2 && os2->version != 0xffff && os2->xAvgCharWidth > 0)
-        ? (float)os2->xAvgCharWidth * scale : r.ch;
-    r.max_advance = fmaxf(r.average, (float)face->max_advance_width * scale);
+    r.average = (info->has_os2 && info->os2_x_avg_char_width > 0)
+        ? (float)info->os2_x_avg_char_width * scale : r.ch;
+    r.max_advance = fmaxf(r.average, (float)info->max_advance_width * scale);
     *out = r;
 }
 
@@ -269,6 +271,10 @@ static bool buf_align4(ByteBuf *b)
     if (!rem) return true;
     return buf_append(b, zeros, 4u - rem);
 }
+
+static void *cf_alloc(void *u, size_t b) { (void)u; return aster_vendor_malloc(b); }
+static void *cf_realloc(void *u, void *p, size_t ob, size_t nb) { (void)u; (void)ob; return aster_vendor_realloc(p, nb); }
+static void cf_free(void *u, void *p) { (void)u; aster_vendor_free(p); }
 
 int main(int argc, char **argv)
 {
@@ -361,32 +367,25 @@ int main(int argc, char **argv)
     AsterVendorScope scope = { .owner = aster, .tag = &scope };
     AsterVendorScope *prev_scope = aster_vendor_enter(&scope);
 
-    FT_Library lib = NULL;
-    FT_Face face = NULL;
-    if (FT_Init_FreeType(&lib) != 0) {
-        fprintf(stderr, "aster-compile-font: FT_Init_FreeType failed\n");
-        aster_vendor_leave(prev_scope);
-        aster_destroy(aster);
-        free(ttf_bytes);
-        free(list.items);
-        return 1;
-    }
-    if (FT_New_Memory_Face(lib, (const FT_Byte *)ttf_bytes, (FT_Long)ttf_len, 0, &face) != 0 ||
-        FT_Select_Charmap(face, FT_ENCODING_UNICODE) != 0) {
+    XF_SfntAlloc xalloc = { .alloc = cf_alloc, .realloc_fn = cf_realloc, .free_fn = cf_free };
+    XF_SfntStream xstream = { .size = ttf_len, .memory = (const uint8_t *)ttf_bytes };
+    XF_SfntFace *face = NULL;
+    if (xf_sfnt_open(&xstream, 0, 0, &xalloc, NULL, &face) != XF_SFNT_OK || !face) {
         fprintf(stderr, "aster-compile-font: failed to open font %s\n", ttf_path);
-        if (face) FT_Done_Face(face);
-        FT_Done_FreeType(lib);
         aster_vendor_leave(prev_scope);
         aster_destroy(aster);
         free(ttf_bytes);
         free(list.items);
         return 1;
     }
+    XF_SfntFaceInfo info = {0};
+    xf_sfnt_info(face, &info);
 
     uint16_t ascii_gid[ASTF_ASCII_COUNT];
     uint16_t max_gid = 0;
     for (unsigned c = 0; c < ASTF_ASCII_COUNT; ++c) {
-        FT_UInt g = FT_Get_Char_Index(face, ASTF_ASCII_FIRST + c);
+        uint32_t g = 0;
+        (void)xf_sfnt_glyph_index(face, ASTF_ASCII_FIRST + c, 0, &g);
         if (g > UINT16_MAX) g = 0;
         ascii_gid[c] = (uint16_t)g;
         if (g > max_gid) max_gid = (uint16_t)g;
@@ -395,8 +394,10 @@ int main(int argc, char **argv)
     size_t map_len = (size_t)max_gid + 1u;
     uint8_t *glyph_map = (uint8_t *)malloc(map_len);
     if (!glyph_map) {
-        FT_Done_Face(face);
-        FT_Done_FreeType(lib);
+        xf_sfnt_close(face);
+        aster_vendor_leave(prev_scope);
+        aster_destroy(aster);
+        free(ttf_bytes);
         free(list.items);
         return 1;
     }
@@ -412,18 +413,18 @@ int main(int argc, char **argv)
     hdr.magic = ASTF_MAGIC;
     hdr.version = ASTF_VERSION;
     hdr.face_count = (uint16_t)list.count;
-    hdr.flags = (FT_HAS_KERNING(face) ? 0u : ASTF_FLAG_NO_KERNING) |
-                ((face->style_flags & FT_STYLE_FLAG_BOLD) ? ASTF_FLAG_BOLD_FACE : 0u) |
+    hdr.flags = (info.has_kerning ? 0u : ASTF_FLAG_NO_KERNING) |
+                ((info.style_flags & XF_STYLE_BOLD) ? ASTF_FLAG_BOLD_FACE : 0u) |
                 ASTF_FLAG_HAS_SHA256;
-    hdr.units_per_em = (uint16_t)face->units_per_EM;
+    hdr.units_per_em = info.units_per_em;
     hdr.max_glyph_id = max_gid;
-    hdr.bbox_xmin = (int16_t)face->bbox.xMin;
-    hdr.bbox_ymin = (int16_t)face->bbox.yMin;
-    hdr.bbox_xmax = (int16_t)face->bbox.xMax;
-    hdr.bbox_ymax = (int16_t)face->bbox.yMax;
-    hdr.ascender = (int16_t)face->ascender;
-    hdr.descender = (int16_t)face->descender;
-    hdr.height = (int16_t)face->height;
+    hdr.bbox_xmin = info.bbox_xmin;
+    hdr.bbox_ymin = info.bbox_ymin;
+    hdr.bbox_xmax = info.bbox_xmax;
+    hdr.bbox_ymax = info.bbox_ymax;
+    hdr.ascender = info.ascender;
+    hdr.descender = info.descender;
+    hdr.height = info.height;
     hdr.glyph_map_off = (uint32_t)sizeof(AstfHeader);
 
     size_t faces_off = (sizeof(AstfHeader) + map_len + 3u) & ~(size_t)3u;
@@ -434,8 +435,10 @@ int main(int argc, char **argv)
     ByteBuf bitmaps = {0};
     if (!faces) {
         free(glyph_map);
-        FT_Done_Face(face);
-        FT_Done_FreeType(lib);
+        xf_sfnt_close(face);
+        aster_vendor_leave(prev_scope);
+        aster_destroy(aster);
+        free(ttf_bytes);
         free(list.items);
         return 1;
     }
@@ -449,68 +452,55 @@ int main(int argc, char **argv)
         af->size_26_6 = sp->size_26_6;
         af->bold = sp->bold;
         af->size_px = sp->size_px;
-        fill_font_metrics(face, sp->size_px, &af->metrics);
+        fill_font_metrics(face, &info, sp->size_px, &af->metrics);
 
-        if (FT_Set_Char_Size(face, 0, sp->size_26_6 < 64 ? 64 : sp->size_26_6, 72, 72) != 0) {
-            ok = false;
-            break;
-        }
-
+        int32_t eff_size = sp->size_26_6 < 64 ? 64 : sp->size_26_6;
         for (unsigned c = 0; c < ASTF_ASCII_COUNT && ok; ++c) {
             uint16_t gid = ascii_gid[c];
             AstfGlyph *ag = &af->glyphs[c];
             ag->glyph_id = gid;
             if (!gid) continue;
 
-            FT_Fixed adv = 0;
-            if (FT_Get_Advance(face, gid, FT_LOAD_NO_HINTING | FT_LOAD_NO_BITMAP, &adv) != 0) {
+            XF_SfntGlyphMetrics gm = {0};
+            if (xf_sfnt_glyph_metrics(face, gid, eff_size, false, &gm) != XF_SFNT_OK) {
                 ok = false;
                 break;
             }
-            int adv266 = (int)(((int64_t)adv + 512) / 1024);
+            int adv266 = gm.hori_advance;
             if (adv266 < INT16_MIN || adv266 > INT16_MAX) { ok = false; break; }
             ag->advance_26_6 = (int16_t)adv266;
 
-            bool embolden = sp->bold != 0;
-            FT_Int32 load_flags = ((sp->size_26_6 < 64 || embolden) ? 0 : FT_LOAD_RENDER) |
-                                  FT_LOAD_NO_HINTING | FT_LOAD_NO_BITMAP;
-            if (FT_Load_Glyph(face, gid, load_flags) != 0) { ok = false; break; }
-            if (sp->size_26_6 < 64) {
-                FT_Matrix scale = { sp->size_26_6 * 1024, 0, 0, sp->size_26_6 * 1024 };
-                FT_Outline_Transform(&face->glyph->outline, &scale);
+            int32_t emb = 0;
+            if (sp->bold) {
+                emb = sp->size_26_6 / 32;
+                if (emb < 16) emb = 16;
             }
-            if (embolden && face->glyph->format == FT_GLYPH_FORMAT_OUTLINE) {
-                FT_Pos xstrength = (FT_Pos)sp->size_26_6 / 32;
-                if (xstrength < 16) xstrength = 16;
-                FT_Outline_EmboldenXY(&face->glyph->outline, xstrength, 0);
-                FT_Outline_Translate(&face->glyph->outline, -(xstrength / 2), 0);
+            XF_SfntBitmap xbm = {0};
+            if (xf_sfnt_render_glyph(face, gid, sp->size_26_6, emb, 0, false, &xbm) != XF_SFNT_OK) {
+                ok = false;
+                break;
             }
-            if (sp->size_26_6 < 64 || embolden) {
-                if (FT_Render_Glyph(face->glyph, FT_RENDER_MODE_NORMAL) != 0) { ok = false; break; }
-            }
-
-            FT_Bitmap *b = &face->glyph->bitmap;
-            if (b->width && b->rows) {
-                if (b->pixel_mode != FT_PIXEL_MODE_GRAY || b->width > UINT16_MAX || b->rows > UINT16_MAX) {
+            if (xbm.width && xbm.height) {
+                if (xbm.is_bgra || xbm.width > UINT16_MAX || xbm.height > UINT16_MAX) {
+                    xf_sfnt_free_bitmap(face, &xbm);
                     ok = false;
                     break;
                 }
-                if (!buf_align4(&bitmaps)) { ok = false; break; }
-                ag->left = (int16_t)face->glyph->bitmap_left;
-                ag->top = (int16_t)face->glyph->bitmap_top;
-                ag->width = (uint16_t)b->width;
-                ag->height = (uint16_t)b->rows;
+                if (!buf_align4(&bitmaps)) { xf_sfnt_free_bitmap(face, &xbm); ok = false; break; }
+                ag->left = (int16_t)xbm.left;
+                ag->top = (int16_t)xbm.top;
+                ag->width = (uint16_t)xbm.width;
+                ag->height = (uint16_t)xbm.height;
                 ag->bitmap_off = (uint32_t)(bitmap_base_off + bitmaps.len);
 
-                size_t stride = ((size_t)b->width + 3u) & ~(size_t)3u;
+                size_t stride = ((size_t)xbm.width + 3u) & ~(size_t)3u;
                 uint8_t pad[4] = {0, 0, 0, 0};
-                const uint8_t *src = b->buffer;
-                if (b->pitch < 0) src += (size_t)(b->rows - 1u) * (size_t)(-b->pitch);
-                for (unsigned row = 0; row < b->rows; ++row) {
-                    if (!buf_append(&bitmaps, src + (ptrdiff_t)row * b->pitch, b->width)) { ok = false; break; }
-                    if (stride > b->width && !buf_append(&bitmaps, pad, stride - b->width)) { ok = false; break; }
+                for (uint32_t row = 0; row < xbm.height; ++row) {
+                    if (!buf_append(&bitmaps, xbm.pixels + (ptrdiff_t)row * xbm.stride, xbm.width)) { ok = false; break; }
+                    if (stride > xbm.width && !buf_append(&bitmaps, pad, stride - xbm.width)) { ok = false; break; }
                 }
             }
+            xf_sfnt_free_bitmap(face, &xbm);
         }
     }
 
@@ -546,8 +536,7 @@ int main(int argc, char **argv)
     free(bitmaps.data);
     free(faces);
     free(glyph_map);
-    FT_Done_Face(face);
-    FT_Done_FreeType(lib);
+    xf_sfnt_close(face);
     aster_vendor_leave(prev_scope);
     aster_destroy(aster);
     free(ttf_bytes);

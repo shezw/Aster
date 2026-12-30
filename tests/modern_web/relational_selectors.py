@@ -22,7 +22,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('binary', type=Path)
     parser.add_argument('fonts', type=Path)
-    parser.add_argument('backend', choices=('cairo', 'thorvg'))
+    parser.add_argument('backend', choices=('roman','cairo','thorvg'))
     args = parser.parse_args()
     with TemporaryDirectory() as directory:
         app = Path(directory)

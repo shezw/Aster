@@ -33,7 +33,7 @@ def expected(name,x,y):
 if __name__=='__main__':
     actual_dir,reference_dir,out=map(Path,sys.argv[1:]);out.mkdir(parents=True,exist_ok=True)
     oracles=[];comparisons=[]
-    for backend in ('cairo','thorvg'):
+    for backend in ('roman','cairo','thorvg'):
         data=json.loads((actual_dir/f'canvas-composite-{backend}.json').read_text());assert not data['errors'],data['errors']
         assert len(data['cases'])==52;assert data['observations']==[{'name':'optional overlay','actual':'multiply'}]
         by_name={c['name']:c for c in data['cases']}

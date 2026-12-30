@@ -12,7 +12,7 @@ p.add_argument('--native', type=Path, required=True)
 p.add_argument('--assets', type=Path, required=True)
 p.add_argument('--output', type=Path, required=True)
 p.add_argument('--references', type=Path)
-p.add_argument('--backend', choices=['cairo', 'thorvg'], action='append')
+p.add_argument('--backend', choices=['roman','cairo','thorvg'], action='append')
 args = p.parse_args()
 root = Path(__file__).resolve().parents[1]
 args.output.mkdir(parents=True, exist_ok=True)

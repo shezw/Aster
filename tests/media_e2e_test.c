@@ -440,7 +440,7 @@ int main(int argc, char **argv)
     AsterViewFont font = { .path = "NotoSans-Regular.ttf", .family = "Test" };
     AsterViewConfig vc;
     aster_view_config_init(&vc);
-    vc.backend = ASTER_CAIRO;
+    vc.backend = aster_backend_compiled(ASTER_ROMAN) ? ASTER_ROMAN : (aster_backend_compiled(ASTER_CAIRO) ? ASTER_CAIRO : ASTER_THORVG);
     vc.width = 320;
     vc.height = 240;
     vc.fonts = &font;

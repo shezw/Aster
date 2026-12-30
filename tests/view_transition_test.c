@@ -183,6 +183,7 @@ static void button_inset_transition_parity(State *s,uint32_t *pixels)
     };
     const char *const cases[]={
         /* UA Porcelain button with transform transition + active inset shadow. */
+        "document.documentElement.setAttribute('data-aster-theme','celadon');"
         "document.body.innerHTML='<style>#key{position:absolute;left:80px;top:60px;width:64px;height:40px;"
             "border:0;padding:0;background:#aaa;transition:transform 100ms linear}"
             "#key:active{transform:translateX(8px)}</style><button id=key></button>'",
@@ -310,7 +311,7 @@ int main(int argc,char **argv)
 {
     CHECK(argc==3);State s={0};s.owner=test_instance(&s.memory);
     s.owner->config.platform.context=&s;s.owner->config.platform.now_ns=clock_ns;
-    OK(aster_mount(s.owner,argv[1]));AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
+    OK(aster_mount(s.owner,argv[1]));AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     uint32_t *pixels=calloc(320*240,4);CHECK(pixels);size_t baseline=aster_memory_stats(s.owner).live_bytes;
     for(unsigned cycle=0;cycle<100;++cycle){create(&s,backend);behavior(&s,pixels);dispose(&s);
         CHECK(aster_memory_stats(s.owner).live_bytes==baseline);}

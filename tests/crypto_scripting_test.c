@@ -62,7 +62,7 @@ int main(int argc,char **argv)
     OK(aster_document_create(instance,&doc));
     AsterViewConfig settings;
     aster_view_config_init(&settings);
-    settings.backend=!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG;
+    settings.backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));
     AsterViewFont font={.family="Test",.path="NotoSans-Regular.ttf"};
     settings.fonts=&font;
     settings.font_count=1;

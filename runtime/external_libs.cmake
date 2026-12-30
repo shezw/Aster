@@ -2,7 +2,7 @@
 # @link: https://shezw.com | @author: shezw | @email: hello@shezw.com
 #
 # Allows Aster to link against pre-built or system-provided shared libraries
-# (e.g. libcairo.so, libpixman-1.so, libfreetype.so, libpng16.so, libjpeg.so,
+# (e.g. libcairo.so, libpixman-1.so, libpng16.so, libjpeg.so,
 # libz.so, libexpat.so on embedded Linux targets like RK3506) instead of
 # compiling vendored static copies.
 
@@ -12,7 +12,6 @@ option(ASTER_USE_EXTERNAL_LIBS "Use pre-built/system shared libraries for suppor
 
 option(ASTER_USE_EXTERNAL_CAIRO "Link against an external/prebuilt libcairo shared library" ${ASTER_USE_EXTERNAL_LIBS})
 option(ASTER_USE_EXTERNAL_PIXMAN "Link against an external/prebuilt libpixman-1 shared library" ${ASTER_USE_EXTERNAL_LIBS})
-option(ASTER_USE_EXTERNAL_FREETYPE "Link against an external/prebuilt libfreetype shared library" ${ASTER_USE_EXTERNAL_LIBS})
 option(ASTER_USE_EXTERNAL_PNG "Link against an external/prebuilt libpng shared library" ${ASTER_USE_EXTERNAL_LIBS})
 option(ASTER_USE_EXTERNAL_ZLIB "Link against an external/prebuilt libz shared library" ${ASTER_USE_EXTERNAL_LIBS})
 option(ASTER_USE_EXTERNAL_JPEG "Link against an external/prebuilt libjpeg-turbo shared library" ${ASTER_USE_EXTERNAL_LIBS})

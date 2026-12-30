@@ -46,7 +46,8 @@ static void lifecycle(Aster *a,AsterText *t)
     AsterTextStyle stale={.size=24,.fonts=&middle,.font_count=1};l=NULL;
     CHECK(aster_text_layout(t,"A",1,&stale,&l)==ASTER_INVALID && !l);
     CHECK(aster_text_remove_font(t,middle)==ASTER_NOT_FOUND);
-    AsterGraphics *g=NULL;AsterStatus status=aster_graphics_create(a,ASTER_CAIRO,&g);
+    AsterGraphics *g=NULL;AsterStatus status=aster_graphics_create(a,ASTER_ROMAN,&g);
+    if(status==ASTER_UNSUPPORTED)status=aster_graphics_create(a,ASTER_CAIRO,&g);
     if(status==ASTER_UNSUPPORTED)status=aster_graphics_create(a,ASTER_THORVG,&g);OK(status);
     for(int i=0;i<100;++i){
         l=shape(t,"cache recycle",&replacement,1);AsterImage *image=NULL;
@@ -112,7 +113,8 @@ static void check_home(AsterTextLayout *layout,float size)
 static void icons(Aster *a,AsterText *t)
 {
     uint32_t ids[2];OK(aster_text_add_font(t,"AsterIcons.ttf",&ids[0]));OK(aster_text_add_font(t,"AsterIcons.otf",&ids[1]));
-    AsterGraphics *g=NULL;AsterStatus status=aster_graphics_create(a,ASTER_CAIRO,&g);
+    AsterGraphics *g=NULL;AsterStatus status=aster_graphics_create(a,ASTER_ROMAN,&g);
+    if(status==ASTER_UNSUPPORTED)status=aster_graphics_create(a,ASTER_CAIRO,&g);
     if(status==ASTER_UNSUPPORTED)status=aster_graphics_create(a,ASTER_THORVG,&g);OK(status);
     const float sizes[]={12,24,48,96};
     for(size_t size=0;size<4;++size){

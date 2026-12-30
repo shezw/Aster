@@ -213,7 +213,8 @@ static void raster_io_retry(const char *path)
     config.platform.context=&io; config.platform.allocate=test_allocate; config.platform.deallocate=test_free;
     config.platform.file_read_at=font_read_fault; Aster *a; OK(aster_create(&config,&a)); OK(aster_mount(a,path));
     AsterText *t; OK(aster_text_create(a,0,&t)); OK(aster_text_add_font(t,fonts[0],NULL));
-    AsterGraphics *g; AsterStatus status=aster_graphics_create(a,ASTER_CAIRO,&g);
+    AsterGraphics *g; AsterStatus status=aster_graphics_create(a,ASTER_ROMAN,&g);
+    if (status==ASTER_UNSUPPORTED) status=aster_graphics_create(a,ASTER_CAIRO,&g);
     if (status==ASTER_UNSUPPORTED) status=aster_graphics_create(a,ASTER_THORVG,&g); OK(status);
     AsterTextLayout *l=layout(t,"retry glyph reads",0); AsterImage *image; float x,y;
     OK(aster_text_image(l,g,(AsterColor){255,255,255,255},&image,&x,&y));
@@ -230,7 +231,7 @@ int main(int argc,char **argv)
     if (!strcmp(argv[2],"faults")) {
         lifecycle_faults(argv[1]); layout_faults(argv[1]); metric_faults(argv[1]); raster_io_retry(argv[1]); puts("Aster text fault recovery: PASS"); return 0;
     }
-    AsterBackend backend=!strcmp(argv[2],"cairo") ? ASTER_CAIRO : ASTER_THORVG;
+    AsterBackend backend=!strcmp(argv[2],"roman") ? ASTER_ROMAN : (!strcmp(argv[2],"cairo") ? ASTER_CAIRO : ASTER_THORVG);
     render(argv[1],backend,argv[3]);
     puts("Aster shared text: PASS"); return 0;
 }

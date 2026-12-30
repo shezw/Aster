@@ -149,7 +149,7 @@ static void test_tier_helpers(void)
 static void test_js_api_and_raf_follow(void)
 {
     State s;
-    create_state(&s, NULL, NULL, ASTER_CAIRO, false);
+    create_state(&s, NULL, NULL, ASTER_ROMAN, false);
     CHECK(aster_get_fps_tier(s.owner) == ASTER_FPS_60);
     CHECK(aster_get_fps(s.owner) == aster_fps_resolve(ASTER_FPS_60));
     CHECK(aster_set_fps_tier(s.owner, (AsterFpsTier)42) == ASTER_INVALID);
@@ -220,7 +220,7 @@ static void test_fixed_js_frames_and_host_policy(void)
     c.allow_script_fps_control = false;
 
     State s;
-    create_state(&s, &c, NULL, ASTER_CAIRO, false);
+    create_state(&s, &c, NULL, ASTER_ROMAN, false);
     CHECK(aster_is_js_fps_fixed(s.owner));
     CHECK(aster_get_fps(s.owner) == 10);
     uint32_t expected_js = ASTER_FIXED_JS_FRAMES ? aster_fps_resolve((AsterFpsTier)ASTER_FIXED_JS_FRAMES) : 30;
@@ -373,7 +373,7 @@ int main(int argc, char **argv)
 {
     (void)test_instance;
     CHECK(argc == 3);
-    AsterBackend backend = !strcmp(argv[2], "thorvg") ? ASTER_THORVG : ASTER_CAIRO;
+    AsterBackend backend = !strcmp(argv[2], "roman") ? ASTER_ROMAN : (!strcmp(argv[2], "thorvg") ? ASTER_THORVG : ASTER_CAIRO);
     test_tier_helpers();
     test_js_api_and_raf_follow();
     test_fixed_js_frames_and_host_policy();

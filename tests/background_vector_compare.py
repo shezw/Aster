@@ -20,7 +20,7 @@ rows=[];errors=[];models=[]
 scenes=sorted(p.name for p in root.iterdir() if p.is_dir() and (p/'cairo.png').exists())
 assert len(scenes)==16,scenes
 for scene in scenes:
-    for backend in ('cairo','thorvg'):
+    for backend in ('roman','cairo','thorvg'):
         native=rgb(root/scene/(backend+'.png'))
         if scene in ('svg-fractional','svg-alpha'):
             bad=0

@@ -16,7 +16,7 @@ def main():
     p=argparse.ArgumentParser()
     for key in ('binary','fonts','output'):
         p.add_argument(key,type=Path)
-    p.add_argument('--backend',choices=('cairo','thorvg'),required=True)
+    p.add_argument('--backend',choices=('roman','cairo','thorvg'),required=True)
     p.add_argument('--associated',action='store_true',help='Exercise a stylesheet owned by a style element')
     p.add_argument('--range-contents',action='store_true',help='Replace visible content using two DOM ranges')
     args=p.parse_args()

@@ -90,5 +90,5 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ('binary', 'app', 'ca', 'cache_dir', 'reference', 'states', 'output'):
         parser.add_argument(key, type=Path)
-    parser.add_argument('backend', choices=['cairo', 'thorvg'])
+    parser.add_argument('backend', choices=['roman','cairo','thorvg'])
     replay(parser.parse_args())

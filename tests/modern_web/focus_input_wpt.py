@@ -119,7 +119,7 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('binary',type=Path)
     p.add_argument('fonts',type=Path)
-    p.add_argument('backend',choices=['cairo','thorvg'])
+    p.add_argument('backend',choices=['roman','cairo','thorvg'])
     p.add_argument('corpus',type=Path)
     p.add_argument('out',type=Path)
     args=p.parse_args()

@@ -44,7 +44,7 @@ ARCHIVE_CATEGORIES = {
     "libmbedcrypto.a": "optional_web_net",
     "libtfpsacrypto.a": "optional_web_net",
     "libwebpdecoder.a": "optional_web_net",
-    "libaster_harfbuzz.a": "optional_web_net",
+    "libaster_brotli.a": "optional_web_net",
     # Desktop-only host/storage/devtools
     "libaster_posix_storage.a": "desktop_only",
     "libaster_sdl.a": "desktop_only",
@@ -55,7 +55,6 @@ ARCHIVE_CATEGORIES = {
     "libaster_quickjs.a": "third_party_vendors",
     "libaster_dtoa.a": "third_party_vendors",
     "libaster_unicode.a": "third_party_vendors",
-    "libfreetype.a": "third_party_vendors",
     "libcairo.a": "third_party_vendors",
     "libpixman-1.a": "third_party_vendors",
     "libaster_pixman_vendor.a": "third_party_vendors",
@@ -283,9 +282,11 @@ def measure_build(label: str, build_dir: Path, repo_root: Path, run_tests: bool)
     alpha_app = rt / "alpha-fixtures/app"
     if alpha_bin.exists() and alpha_app.exists():
         backends = []
-        if opts.get("ASTER_BACKEND_CAIRO", 1):
+        if opts.get("ASTER_BACKEND_ROMAN", 1):
+            backends.append("roman")
+        if opts.get("ASTER_BACKEND_CAIRO", 0):
             backends.append("cairo")
-        if opts.get("ASTER_BACKEND_THORVG", 1):
+        if opts.get("ASTER_BACKEND_THORVG", 0):
             backends.append("thorvg")
         for backend in backends:
             for mib in (8, 16):
@@ -299,7 +300,10 @@ def measure_build(label: str, build_dir: Path, repo_root: Path, run_tests: bool)
 
     # 4. aster_view_demo meditation mode across 8 MiB, 16 MiB, and Desktop unlimited
     if view_demo.exists() and alpha_app.exists():
-        default_backend = "cairo" if opts.get("ASTER_BACKEND_CAIRO", 0) else "thorvg"
+        default_backend = (
+            "roman" if opts.get("ASTER_BACKEND_ROMAN", 1)
+            else ("cairo" if opts.get("ASTER_BACKEND_CAIRO", 0) else "thorvg")
+        )
         modes = [
             ("view_demo_8mib", ["--budget-mib", "8"]),
             ("view_demo_16mib", ["--budget-mib", "16"]),

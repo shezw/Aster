@@ -435,8 +435,8 @@ int main(int argc, char **argv)
 {
     setvbuf(stdout, NULL, _IONBF, 0);
     setvbuf(stderr, NULL, _IONBF, 0);
-    AsterBackend backend = ASTER_CAIRO;
-    if (argc > 1 && strcmp(argv[1], "thorvg") == 0) backend = ASTER_THORVG;
+    AsterBackend backend = aster_backend_compiled(ASTER_ROMAN) ? ASTER_ROMAN : (aster_backend_compiled(ASTER_CAIRO) ? ASTER_CAIRO : ASTER_THORVG);
+    if (argc > 1) backend = !strcmp(argv[1], "roman") ? ASTER_ROMAN : (!strcmp(argv[1], "thorvg") ? ASTER_THORVG : ASTER_CAIRO);
 
     AsterBuildInfo info = aster_build_info();
     CHECK((info.features & ASTER_FEATURE_IFRAME) != 0u);
@@ -449,6 +449,6 @@ int main(int argc, char **argv)
     test_xfo_and_csp_frame_ancestors(backend);
 #endif
     test_detached_context_and_pending_xorigin_identity(backend);
-    printf("ALL IFRAME TESTS PASSED (%s)\n", backend == ASTER_CAIRO ? "cairo" : "thorvg");
+    printf("ALL IFRAME TESTS PASSED (%s)\n", backend == ASTER_ROMAN ? "roman" : (backend == ASTER_CAIRO ? "cairo" : "thorvg"));
     return 0;
 }

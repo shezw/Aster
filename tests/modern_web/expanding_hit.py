@@ -41,13 +41,13 @@ def measure(image):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("engine", choices=("cairo", "thorvg", "blink", "webkit"))
+    p.add_argument("engine", choices=("roman","cairo","thorvg", "blink", "webkit"))
     for name in ("binary", "fonts", "output"):
         p.add_argument(name, type=Path)
     a = p.parse_args()
     out = a.output.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    native = a.engine in ("cairo", "thorvg")
+    native = a.engine in ("roman", "cairo", "thorvg")
     with TemporaryDirectory() as name:
         tmp = Path(name)
         app = tmp / "app"

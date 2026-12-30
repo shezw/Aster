@@ -40,7 +40,7 @@ STATES={
 }
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('engine',choices=('cairo','thorvg','blink','webkit'))
+    p.add_argument('engine',choices=('roman','cairo','thorvg','blink','webkit'))
     p.add_argument('binary',type=Path);p.add_argument('out',type=Path)
     for key in ('fonts','regular','bold'):p.add_argument('--'+key,type=Path,required=True)
     p.add_argument('--headless',action='store_true')

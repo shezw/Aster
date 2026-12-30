@@ -102,8 +102,12 @@ def main() -> int:
     if not opts.get("ASTER_DESKTOP_ENABLE"):
         check_no_deps(linked_bins, r"(JavaScriptCore\.framework|libJavaScriptCore|libv8)", "ASTER_DESKTOP_ENABLE=OFF must not link optional desktop JS engines")
 
+    check_no_symbols(runtime_all, r"^(FT_|hb_)", "FreeType and HarfBuzz must never be linked", use_regex=True)
+    check_no_deps(linked_bins, r"(libfreetype|libharfbuzz)", "FreeType and HarfBuzz must never be linked")
+
     if opts.get("MCU_OPTIMIZE"):
-        check_no_symbols(["aster_text", "aster_view_demo"], "hb_", "MCU_OPTIMIZE=ON must prune HarfBuzz")
+        check_no_symbols(["aster_text", "aster_view_demo"], r"^(xf_sfnt_shape|xf_sfnt_ligature_carets)",
+                         "MCU_OPTIMIZE=ON must prune XFont OpenType shaper", use_regex=True)
 
     if not opts.get("ASTER_BACKEND_CAIRO"):
         check_no_symbols(["aster_graphics", "aster_view", "aster_view_demo"], "cairo_", "ASTER_BACKEND_CAIRO=OFF")

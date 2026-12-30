@@ -66,7 +66,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ('binary', 'app', 'cache', 'output'):
         parser.add_argument(arg, type=Path)
-    parser.add_argument('--backend', choices=('cairo', 'thorvg'), required=True)
+    parser.add_argument('--backend', choices=('roman','cairo','thorvg'), required=True)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
     manifest = json.loads(MANIFEST.read_text())

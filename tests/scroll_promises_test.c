@@ -89,7 +89,7 @@ static void failures(State *s,AsterBackend backend,bool nested)
 int main(int argc,char **argv)
 {
     CHECK(argc==3);State s={0};s.owner=test_instance(&s.memory);s.owner->config.platform.now_ns=now;OK(aster_mount(s.owner,argv[1]));
-    AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;size_t baseline=aster_memory_stats(s.owner).live_bytes;
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));size_t baseline=aster_memory_stats(s.owner).live_bytes;
     for(unsigned i=0;i<100;++i){lifecycle(&s,backend);CHECK(aster_memory_stats(s.owner).live_bytes==baseline);}
     realm(&s,backend);resolver_reentry(&s,backend);failures(&s,backend,false);failures(&s,backend,true);CHECK(aster_memory_stats(s.owner).live_bytes==baseline);
     AsterDocument *d;AsterScript *js;create(&s,backend,&d,&js);eval(js,"s.scrollTo({top:120,behavior:'smooth'}).then(()=>console.log('close'));");

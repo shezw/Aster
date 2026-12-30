@@ -97,7 +97,7 @@ int main(int argc,char **argv)
         AsterDocument *d=NULL;OK(aster_document_create(a,&d));AsterScript *js=NULL;
         AsterScriptConfig jc={.context=&state,.log=log_message,.stack_limit=4*1024*1024};OK(aster_script_create(d,&jc,&js));
         AsterViewFont font={.path="NotoSans-Regular.ttf",.family="Test"};AsterViewConfig vc;aster_view_config_init(&vc);
-        vc.width=240;vc.height=160;vc.backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;vc.fonts=&font;vc.font_count=1;
+        vc.width=240;vc.height=160;vc.backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));vc.fonts=&font;vc.font_count=1;
         AsterView *view=NULL;OK(aster_view_create(d,&vc,&view));OK(aster_document_load(d,NULL,NULL));OK(aster_pump(a,256,NULL));
         CHECK(a->documents==d && !d->next);AsterNode *large=find(d,"large"),*small=find(d,"small");
         CHECK(dom_image_vector(large) && dom_image_vector(large)==dom_image_vector(small));

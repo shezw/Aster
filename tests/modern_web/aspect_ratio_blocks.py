@@ -24,7 +24,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ('binary', 'fonts', 'corpus', 'output'):
         parser.add_argument(arg, type=Path)
-    parser.add_argument('--backend', choices=['cairo','thorvg'], default='cairo')
+    parser.add_argument('--backend', choices=['roman','cairo','thorvg'], default='cairo')
     args = parser.parse_args()
     corpus = json.loads((Path(__file__).resolve().parents[1]/'aspect-ratio-block-corpus.json').read_text())
     output = args.output.resolve()

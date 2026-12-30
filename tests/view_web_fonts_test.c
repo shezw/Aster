@@ -121,7 +121,7 @@ static void faults(Aster *a,TestMemory *memory,AsterBackend backend)
 int main(int argc,char **argv)
 {
     CHECK(argc==3);TestMemory memory={0};Aster *a=test_instance(&memory);OK(aster_mount(a,argv[1]));
-    AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     unavailable_remote(a,backend);lifecycle(a,&memory,backend);matching(a,backend);faults(a,&memory,backend);OK(aster_destroy(a));CHECK(!memory.bytes && !memory.blocks);
     puts("Aster application font-face: PASS");return 0;
 }

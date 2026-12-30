@@ -76,7 +76,7 @@ ROWS = [('plain', 0, 24), ('styled', 24, 48), ('atomic', 48, 72),
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('engine', choices=('cairo','thorvg','blink','webkit'))
+    parser.add_argument('engine', choices=('roman','cairo','thorvg','blink','webkit'))
     parser.add_argument('binary', type=Path)
     parser.add_argument('out', type=Path)
     for key in ('fonts','regular','bold'):

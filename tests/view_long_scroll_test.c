@@ -395,7 +395,7 @@ int main(int argc, char **argv)
         fprintf(stderr, "usage: %s <app-dir> <cairo|thorvg>\n", argv[0]);
         return 2;
     }
-    AsterBackend backend = !strcmp(argv[2], "thorvg") ? ASTER_THORVG : ASTER_CAIRO;
+    AsterBackend backend = (!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     test_root_scroll_fixed_header(argv[1], backend);
     test_nested_overflow_hidden_shell_retina(argv[1], backend);
     test_multispan_code_pre_parity(argv[1], backend);

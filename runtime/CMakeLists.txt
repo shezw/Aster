@@ -148,7 +148,7 @@ if(NOT ESP_PLATFORM AND NOT CMAKE_CROSSCOMPILING)
 endif()
 
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
-if((NET_ENABLE AND HTTP_ENABLE AND ASTER_HTTP_BROTLI) OR (WOFF2_ENABLE AND NOT ASTER_USE_EXTERNAL_FREETYPE))
+if((NET_ENABLE AND HTTP_ENABLE AND ASTER_HTTP_BROTLI) OR WOFF2_ENABLE)
   include("${CMAKE_CURRENT_SOURCE_DIR}/dependencies.cmake")
   aster_dependency(brotli)
   file(GLOB aster_brotli_sources "${aster_brotli_source}/c/common/*.c" "${aster_brotli_source}/c/dec/*.c")

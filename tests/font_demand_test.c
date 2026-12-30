@@ -129,7 +129,7 @@ static void failures(Aster *a,TestMemory *memory,AsterBackend backend)
 int main(int argc,char **argv)
 {
     CHECK(argc==3);TestMemory m={0};Aster *a=test_instance(&m);OK(aster_mount(a,argv[1]));
-    AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     demand(a,backend);partitioned(a,backend);metrics(a,backend);controls(a,backend);failures(a,&m,backend);OK(aster_destroy(a));CHECK(!m.bytes && !m.blocks);
     puts("PASS font demand: render tree, ranges, fallback coverage, cross-span graphemes, CSS metric dependencies and controls");return 0;
 }

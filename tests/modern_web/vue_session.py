@@ -79,6 +79,6 @@ def run(args):
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     for name in ('binary','app','ca','output'): parser.add_argument(name,type=Path)
-    parser.add_argument('--backend',choices=('cairo','thorvg'),required=True)
+    parser.add_argument('--backend',choices=('roman','cairo','thorvg'),required=True)
     parser.add_argument('--settle-ms',type=int,default=24000)
     raise SystemExit(run(parser.parse_args()))

@@ -40,7 +40,7 @@ def assess(states):
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     for key in ('binary','fonts','ca','output'): p.add_argument(key,type=Path)
-    p.add_argument('--backend',choices=('cairo','thorvg'),required=True)
+    p.add_argument('--backend',choices=('roman','cairo','thorvg'),required=True)
     p.add_argument('--point',type=int,nargs=2,help='Override the initial editor click in CSS pixels')
     p.add_argument('--verify-clipboard',action='store_true',help='Also copy edited source to a dedicated Xvfb clipboard')
     a=p.parse_args()

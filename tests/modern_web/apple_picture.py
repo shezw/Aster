@@ -47,7 +47,7 @@ def main():
         app=Path(temp)
         for path in [*args.assets.glob('*.jpg'),*args.assets.glob('*.png'),*args.app.glob('*.ttf'),*args.app.glob('*.otf')]:
             shutil.copyfile(path,app/path.name)
-        for backend in ('cairo','thorvg'):
+        for backend in ('roman','cairo','thorvg'):
             for width,index in [(500,0),(900,1),(1366,2)]:
                 expected=[pics.groups['nav'][0],pics.groups['product'][index]]
                 marker=[]

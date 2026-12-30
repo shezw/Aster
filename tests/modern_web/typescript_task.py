@@ -78,7 +78,7 @@ def main():
     parser = argparse.ArgumentParser(description='Replace the source through host input and inspect the submitted frame')
     for name in ('binary', 'fonts', 'ca', 'output'):
         parser.add_argument(name, type=Path)
-    parser.add_argument('--backend', choices=('cairo', 'thorvg'), required=True)
+    parser.add_argument('--backend', choices=('roman','cairo','thorvg'), required=True)
     parser.add_argument('--point', type=int, nargs=2, default=(125, 215))
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)

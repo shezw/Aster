@@ -148,7 +148,7 @@ def run_case(host, app_dir, backend, extra_args, env_override, dump_path):
 
 def main():
     if len(sys.argv) != 4:
-        sys.exit('usage: classic_scrollbars.py <aster_view_demo> <fonts_app_dir> <cairo|thorvg>')
+        sys.exit('usage: classic_scrollbars.py <aster_view_demo> <fonts_app_dir> <roman|cairo|thorvg>')
     host = Path(sys.argv[1])
     fonts_dir = Path(sys.argv[2])
     backend = sys.argv[3]

@@ -101,7 +101,7 @@ int main(int argc,char **argv)
     CHECK(argc==3);State s={0};s.owner=test_instance(&s.memory);OK(aster_mount(s.owner,argv[1]));
     s.owner->config.platform.now_ns=clock_ns;s.owner->config.platform.context=&s;
     /* TestMemory is the first member; allocator and fake clock share context. */
-    AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     uint32_t *pixels=malloc(320*240*4);CHECK(pixels);behavior(&s,backend,pixels);free(pixels);failures(&s,backend);
     OK(aster_destroy(s.owner));CHECK(!s.memory.bytes && !s.memory.blocks);puts("PASS generated content: fonts, geometry, CSSOM, DOM identity, motion and lifecycle");return 0;
 }

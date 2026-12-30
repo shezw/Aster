@@ -17,7 +17,7 @@ p=argparse.ArgumentParser(description=__doc__)
 p.add_argument('host',type=Path);p.add_argument('fonts',type=Path);p.add_argument('output',type=Path)
 p.add_argument('--webkit-export',type=Path);p.add_argument('--chromium',type=Path)
 p.add_argument('--references',type=Path)
-p.add_argument('--backend',action='append',choices=['cairo','thorvg'])
+p.add_argument('--backend',action='append',choices=['roman','cairo','thorvg'])
 a=p.parse_args();root=Path(__file__).resolve().parents[1]
 a.output=a.output.resolve();a.output.mkdir(parents=True,exist_ok=True);app=a.output/'app';app.mkdir(exist_ok=True)
 (app/'index.html').write_text(native())

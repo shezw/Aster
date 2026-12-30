@@ -53,7 +53,7 @@ fields={
 }
 field_oracles={name:[sample(m,x,y,mode,smooth) if name!='pattern and drawing transforms' or (8<=x<88 and 8<=y<72) else (0,0,0,0) for y in range(80) for x in range(96)] for name,(m,mode,smooth) in fields.items()}
 geometry={'curve mask across tiles':(80,400),'stroke across tiles':(80,400),'transformed stroke':(80,300),'curve clip and global alpha':(40,200)}
-for backend in ('cairo','thorvg'):
+for backend in ('roman','cairo','thorvg'):
     actual=json.loads((a.results/('canvas-patterns-'+backend+'.json')).read_text());assert not actual['errors'] and len(actual['cases'])==24
     assert actual['observations']==[{'name':'unusable image before repetition validation','value':'null'}]
     for c in actual['cases']:

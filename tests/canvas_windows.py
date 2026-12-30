@@ -83,7 +83,7 @@ with tempfile.TemporaryDirectory(prefix='canvas-demo-', dir=a.output) as tempora
         f.write(observer)
     package = Path(temporary)/'app.astp'
     subprocess.run([sys.executable, str(root/'tools/pack.py'), str(app), str(package)], check=True)
-    for backend in ('cairo', 'thorvg'):
+    for backend in ('roman','cairo','thorvg'):
         for source in (app, package):
             name = backend+'-'+source.name
             command = [str(a.host), '--app', str(source), '--backend', backend, '--budget-mib', '8',

@@ -66,7 +66,7 @@ def main():
     parser=argparse.ArgumentParser()
     for name in ('binary','fonts','output'):
         parser.add_argument(name,type=Path)
-    parser.add_argument('--backend',choices=('cairo','thorvg'),required=True)
+    parser.add_argument('--backend',choices=('roman','cairo','thorvg'),required=True)
     parser.add_argument('--mode',choices=('http','directory','package'),default='http')
     parser.add_argument('--headless',action='store_true')
     args=parser.parse_args()

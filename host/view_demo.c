@@ -646,8 +646,8 @@ int main(int argc,char **argv)
     bool turn_budget_set=false,no_turn_budget=false,latency_report=false;
     int system_fonts_opt=-1; /* -1=auto (desktop interactive), 0=off, 1=on */
     AsterFormFactor form_factor=ASTER_FORM_DESKTOP;
-    AsterBackend backend=aster_backend_compiled(ASTER_CAIRO)?ASTER_CAIRO:
-        aster_backend_compiled(ASTER_THORVG)?ASTER_THORVG:aster_backend_compiled(ASTER_ROMAN)?ASTER_ROMAN:ASTER_GPU;
+    AsterBackend backend=aster_backend_compiled(ASTER_ROMAN)?ASTER_ROMAN:
+        aster_backend_compiled(ASTER_CAIRO)?ASTER_CAIRO:aster_backend_compiled(ASTER_THORVG)?ASTER_THORVG:ASTER_GPU;
 #if ENABLE_CMD_CONSOLE
     bool console_requested=false;
 #else

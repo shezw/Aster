@@ -218,7 +218,7 @@ if __name__ == '__main__':
     p.add_argument('binary', type=Path)
     p.add_argument('app', type=Path, help='font mount; fixture also contains history.html')
     p.add_argument('output', type=Path)
-    p.add_argument('--backend', choices=['cairo','thorvg'], default='cairo')
+    p.add_argument('--backend', choices=['roman','cairo','thorvg'], default='cairo')
     p.add_argument('--ca', type=Path)
     p.add_argument('--link', type=int, nargs=2, default=(1160,374), help='visible MDN Examples link, after wheel')
     p.add_argument('--wheel', type=int, default=128, help='MDN scroll delta before selecting the section')

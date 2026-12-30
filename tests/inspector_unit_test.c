@@ -97,7 +97,7 @@ int main(int argc, char **argv)
 
     AsterViewConfig vc;
     aster_view_config_init(&vc);
-    vc.backend = aster_backend_compiled(ASTER_CAIRO) ? ASTER_CAIRO : ASTER_THORVG;
+    vc.backend = aster_backend_compiled(ASTER_ROMAN) ? ASTER_ROMAN : (aster_backend_compiled(ASTER_CAIRO) ? ASTER_CAIRO : ASTER_THORVG);
     vc.width = 128;
     vc.height = 96;
     const AsterViewFont fonts[] = {

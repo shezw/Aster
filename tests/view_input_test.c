@@ -525,12 +525,12 @@ static void focus_modality(State *s,AsterBackend backend)
 int main(int argc,char **argv)
 {
     if(argc==3 || (argc==4 && !strcmp(argv[3],"--selection-policy"))){
-        AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
+        AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
         page_selection_policy(argv[1],backend,false);page_selection_policy(argv[1],backend,true);
         if(argc==4)return 0;
     }
     CHECK(argc==3||(argc==4&&(!strcmp(argv[3],"--keyboard-scroll")||!strcmp(argv[3],"--touch-scroll")||!strcmp(argv[3],"--scrollbar"))));State s={0};s.owner=test_instance(&s.memory);s.owner->config.platform.now_ns=now;OK(aster_mount(s.owner,argv[1]));
-    AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;size_t baseline=aster_memory_stats(s.owner).live_bytes;
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));size_t baseline=aster_memory_stats(s.owner).live_bytes;
     if(argc==3 || !strcmp(argv[3],"--touch-scroll"))touch_scroll(&s,backend);
     if(argc==3 || !strcmp(argv[3],"--keyboard-scroll")){keyboard_scroll(&s,backend);boundary_scroll(&s,backend);}
     if(argc==3 || !strcmp(argv[3],"--scrollbar"))scrollbar(&s,backend);

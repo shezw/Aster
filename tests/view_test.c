@@ -184,7 +184,7 @@ int main(int argc,char **argv)
 {
     CHECK(argc==3 || argc==4); flex_scene=argc==4 && !strcmp(argv[3],"flex");
     inline_scene=argc==4 && !strcmp(argv[3],"inline");float_scene=argc==4 && !strcmp(argv[3],"float");
-    AsterBackend backend=!strcmp(argv[2],"thorvg") ? ASTER_THORVG : ASTER_CAIRO;
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     TestMemory memory={0}; Aster *a=test_instance(&memory); OK(aster_mount(a,argv[1])); size_t baseline=aster_memory_stats(a).live_bytes;
     uint32_t *pixels=calloc(320*180,sizeof(*pixels)); CHECK(pixels);
     behavior(a,backend,pixels); CHECK(aster_memory_stats(a).live_bytes==baseline);

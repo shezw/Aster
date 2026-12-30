@@ -4,7 +4,7 @@
 import argparse,json,shutil,subprocess,tempfile
 from pathlib import Path
 p=argparse.ArgumentParser();p.add_argument('binary',type=Path);p.add_argument('fixtures',type=Path);p.add_argument('output',type=Path)
-p.add_argument('--backend',choices=['cairo','thorvg']);p.add_argument('--layout',action='store_true');p.add_argument('--fonts',type=Path);p.add_argument('--stack-limit',default='1048576');p.add_argument('--webkit',type=Path);p.add_argument('--chromium',type=Path);a=p.parse_args();tests=Path(__file__).resolve().parent
+p.add_argument('--backend',choices=['roman','cairo','thorvg']);p.add_argument('--layout',action='store_true');p.add_argument('--fonts',type=Path);p.add_argument('--stack-limit',default='1048576');p.add_argument('--webkit',type=Path);p.add_argument('--chromium',type=Path);a=p.parse_args();tests=Path(__file__).resolve().parent
 report={}
 with tempfile.TemporaryDirectory(prefix='aster-images-') as tmp:
     root=Path(tmp);shutil.copytree(a.fixtures,root,dirs_exist_ok=True)

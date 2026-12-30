@@ -34,7 +34,7 @@ def pixels(case):
     # Compare visual premultiplied values, avoiding meaningless RGB differences
     # between transparent and barely covered edge pixels.
     return [tuple((raw[i+j]*raw[i+3]+127)//255 for j in range(3))+(raw[i+3],) for i in range(0,len(raw),4)]
-for backend in ('cairo','thorvg'):
+for backend in ('roman','cairo','thorvg'):
     path = a.output/(backend+'.json')
     run = subprocess.run([str(a.native.resolve()),str(a.assets.resolve()),backend,str(source),str(path.resolve())],capture_output=True,text=True,timeout=60)
     (a.output/(backend+'.log')).write_text(run.stdout+run.stderr)

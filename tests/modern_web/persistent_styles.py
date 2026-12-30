@@ -91,7 +91,7 @@ def run(args,folder):
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('binary');p.add_argument('app');p.add_argument('backend',choices=('cairo','thorvg'))
+    p.add_argument('binary');p.add_argument('app');p.add_argument('backend',choices=('roman','cairo','thorvg'))
     p.add_argument('--window',action='store_true');p.add_argument('--baseline',action='store_true')
     p.add_argument('--dump')
     with tempfile.TemporaryDirectory() as folder:run(p.parse_args(),Path(folder))

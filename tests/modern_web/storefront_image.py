@@ -24,7 +24,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ('binary','fonts','response','output'):
         parser.add_argument(arg, type=Path)
-    parser.add_argument('--backend', choices=('cairo','thorvg'), required=True)
+    parser.add_argument('--backend', choices=('roman','cairo','thorvg'), required=True)
     parser.add_argument('--window', action='store_true', help='exercise the SDL window host')
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)

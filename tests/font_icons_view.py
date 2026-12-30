@@ -9,7 +9,7 @@ import subprocess
 import sys
 if sys.platform.startswith('linux'): os.environ.setdefault('SDL_FRAMEBUFFER_ACCELERATION', '0')
 binary, fixtures = (Path(value).resolve() for value in sys.argv[1:])
-for backend in ('cairo', 'thorvg'):
+for backend in ('roman','cairo','thorvg'):
     for source in ('app', 'app.astp'):
         run = subprocess.run([str(binary), '--app', str(fixtures/source), '--backend', backend,
                               '--frames', '90', '--budget-mib', '8', '--deny-network'], capture_output=True, text=True, timeout=40)

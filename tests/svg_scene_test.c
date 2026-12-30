@@ -152,7 +152,7 @@ static void close_lifecycle(State *s,AsterBackend backend)
 int main(int argc,char **argv)
 {
     CHECK(argc==3 || argc==4);State s={0};s.owner=test_instance(&s.memory);OK(aster_mount(s.owner,argv[1]));
-    AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;
+    AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));
     if(argc==3){behavior(&s,backend);disabled_viewports(&s,backend);for(unsigned op=0;op<3;++op)geometry_failures(&s,backend,op);
         for(unsigned op=3;op<5;++op)point_failures(&s,backend,op);zero_rect_queries(&s,backend);close_lifecycle(&s,backend);}
     else{size_t baseline=aster_memory_stats(s.owner).live_bytes;create(&s,backend);

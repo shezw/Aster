@@ -301,7 +301,7 @@ static void links(State *s,AsterBackend backend)
 }
 int main(int argc,char **argv)
 {
-    CHECK(argc==3||argc==4);State s={0};s.owner=test_instance(&s.memory);OK(aster_mount(s.owner,argv[1]));AsterBackend backend=!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO;uint32_t *pixels=calloc(240*80,4);CHECK(pixels);
+    CHECK(argc==3||argc==4);State s={0};s.owner=test_instance(&s.memory);OK(aster_mount(s.owner,argv[1]));AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"thorvg")?ASTER_THORVG:ASTER_CAIRO));uint32_t *pixels=calloc(240*80,4);CHECK(pixels);
     size_t baseline=aster_memory_stats(s.owner).live_bytes;
     if(argc==4 && (!strcmp(argv[3],"--submissions")||!strcmp(argv[3],"--links"))){
         if(!strcmp(argv[3],"--links")){links(&s,backend);related_links(&s,backend);history_position(&s,backend,false);history_position(&s,backend,true);}else submissions(&s,backend);

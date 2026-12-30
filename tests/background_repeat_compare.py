@@ -53,7 +53,7 @@ assert len(scenes)==16,scenes
 rows=[];errors=[]
 for scene in scenes:
     expected=[model(scene,x,y) for y in range(180) for x in range(240)]
-    for backend in ('cairo','thorvg'):
+    for backend in ('roman','cairo','thorvg'):
         pixels=rgb(a.native/scene/(backend+'.png'));bad=0;maximum=0;edge_count=0
         for value,(color,edge,skip) in zip(pixels,expected):
             delta=max(abs(x-y) for x,y in zip(value,color));maximum=max(maximum,delta)

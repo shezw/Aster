@@ -119,7 +119,7 @@ full = Image.new('RGBA', (240, 160), 'white')
 for name, (_, (x, y, w, h)) in cases.items():
     full.paste(expected(name), (x, y))
 full.save(a.output / 'independent-expected.png')
-for backend in ('cairo', 'thorvg'):
+for backend in ('roman','cairo','thorvg'):
     for source in ('app', 'store.astp', 'deflate.astp'):
         raw = (a.native / f'svg-image-{backend}-{source}.argb').read_bytes()
         actual = Image.frombytes('RGBA', (240, 160), raw, 'raw', 'BGRA')

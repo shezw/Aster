@@ -85,7 +85,7 @@ static void animation(Aster *a,AsterBackend backend)
 int main(int argc,char **argv)
 {
     CHECK(argc==3);(void)test_instance;TestMemory m={0};AsterConfig config;aster_config_init(&config);config.platform=aster_posix_platform();config.platform.context=&m;config.platform.allocate=test_allocate;config.platform.deallocate=test_free;config.platform.now_ns=clock_ns;
-    Aster *a;OK(aster_create(&config,&a));OK(aster_mount(a,argv[1]));size_t base=m.bytes;AsterBackend backend=!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG;
+    Aster *a;OK(aster_create(&config,&a));OK(aster_mount(a,argv[1]));size_t base=m.bytes;AsterBackend backend=(!strcmp(argv[2],"roman")?ASTER_ROMAN:(!strcmp(argv[2],"cairo")?ASTER_CAIRO:ASTER_THORVG));
     semantics(a,backend);layers(a,backend);CHECK(m.bytes==base);lifetime(a,&m,backend);animation(a,backend);CHECK(m.bytes==base);OK(aster_destroy(a));CHECK(!m.bytes&&!m.blocks);
     puts("PASS text shadow offsets, inheritance, transparent source, offscreen caster, controls, bounded clip, geometry, lifecycle, OOM, currentColor animation");return 0;
 }

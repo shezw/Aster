@@ -109,8 +109,9 @@ int main(int argc,char **argv)
 #if defined(ASTER_DOCUMENT_VIEW)
         else if (!strcmp(argv[i],"--font") && i+1<argc) font=argv[++i];
         else if (!strcmp(argv[i],"--backend") && i+1<argc) {
-            const char *name=argv[++i]; backend=!strcmp(name,"cairo") ? ASTER_CAIRO : ASTER_THORVG;
-            valid=!strcmp(name,"cairo") || !strcmp(name,"thorvg");
+            const char *name=argv[++i];
+            backend=!strcmp(name,"roman") ? ASTER_ROMAN : (!strcmp(name,"cairo") ? ASTER_CAIRO : ASTER_THORVG);
+            valid=!strcmp(name,"roman") || !strcmp(name,"cairo") || !strcmp(name,"thorvg");
         }
 #endif
 #if defined(ASTER_NETWORK_HOST)

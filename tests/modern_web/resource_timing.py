@@ -61,7 +61,7 @@ def main():
     p = argparse.ArgumentParser()
     for name in ['binary','app','output']:
         p.add_argument(name,type=Path)
-    p.add_argument('--backend',default='cairo',choices=['cairo','thorvg'])
+    p.add_argument('--backend',default='cairo',choices=['roman','cairo','thorvg'])
     p.add_argument('--window',action='store_true')
     p.add_argument('--webkit',type=Path)
     p.add_argument('--blink',type=Path)
