@@ -687,7 +687,7 @@ AsterStatus view_paint_paragraph(AsterView *v,const ViewPaintItem *item,AsterDra
 AsterStatus view_repaint_paragraph(AsterView *v,ViewParagraph *old,ViewParagraph *next,bool *done)
 {
     *done=false;
-    if(old->ellipsis || css_computed_keyword(v->nodes[old->parent].style,CSS_TEXT_OVERFLOW,"ellipsis") || !view_has_retained_target(v) || !old->paint_image || old->paint_generation!=v->paint_generation ||
+    if(old->ellipsis || css_computed_keyword(v->nodes[old->parent].style,CSS_TEXT_OVERFLOW,"ellipsis") || !v->retained_target.pixels || !old->paint_image || old->paint_generation!=v->paint_generation ||
        v->paint_dirty || v->overscan_ready || v->dirty || v->attribute_change || v->filters ||
        v->backdrop_painted || next->count!=1 || next->runs[0].node!=old->runs[0].node)return ASTER_OK;
     uint32_t node=next->runs[0].node;

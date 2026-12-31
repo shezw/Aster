@@ -325,7 +325,7 @@ static bool valid(CssProperty id,const CssSyntax *s,CssRange r)
         count=components(s,r,parts,2);
         return count==2 && ((keyword(s,parts[0],"row column") && ident(s,parts[1],"dense")) ||
             (ident(s,parts[0],"dense") && keyword(s,parts[1],"row column")));
-    case CSS_GRAMMAR_POSITION:return (id==CSS_OBJECT_POSITION?css_object_position_parse:css_position_parse)(NULL,s,r,&validation_context,NULL)==ASTER_OK;
+    case CSS_GRAMMAR_POSITION:return css_object_position_parse(NULL,s,r,&validation_context,NULL)==ASTER_OK;
     case CSS_GRAMMAR_OBJECT_FIT:return css_object_fit_pair(s,r,NULL);
     case CSS_GRAMMAR_BACKGROUND:return css_background_valid(id,s,r);
     case CSS_GRAMMAR_FILTER:return css_filter_valid(s,r);

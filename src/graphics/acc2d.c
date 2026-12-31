@@ -454,19 +454,14 @@ AsterStatus aster_acc2d_end_frame(AsterGraphics *g)
     if (!g || !g->domain) return ASTER_OK;
     AsterGraphicsDomain *d = g->domain;
     if (d->acc2d_frame_depth > 0u) d->acc2d_frame_depth--;
-    if (d->acc2d_frame_depth > 0u) return ASTER_OK;
-    AsterStatus gpu_st = d->gpu_present_pending ? aster_gpu_flush_present(d) : ASTER_OK;
-    if (!d->acc2d_active) return gpu_st;
+    if (d->acc2d_frame_depth > 0u || !d->acc2d_active) return ASTER_OK;
     /* Async batching engines submit the combined multi-region command list
      * without stalling the CPU; synchronous callers wait lazily on CPU readback
      * (sync_target_cpu) or present(). */
-    AsterStatus acc_st;
     if ((d->acc2d_caps.op_caps & ASTER_2D_CAP_ASYNC_BATCH) && d->acc2d.submit_batch) {
-        acc_st = aster_acc2d_submit_batch(d);
-    } else {
-        acc_st = aster_acc2d_finish_batch(d);
+        return aster_acc2d_submit_batch(d);
     }
-    return gpu_st != ASTER_OK ? gpu_st : acc_st;
+    return aster_acc2d_finish_batch(d);
 }
 
 static AsterStatus begin_batch_if_needed(AsterGraphicsDomain *d)

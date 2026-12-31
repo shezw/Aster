@@ -1,7 +1,6 @@
 /* Aster | A S T E R | 2026-11-16
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "internal.h"
-#include "aster/web3d.h"
 #include <limits.h>
 #include <math.h>
 
@@ -518,9 +517,6 @@ void aster_close(Aster *a)
     if (a->documents_close) a->documents_close(a);
     resource_loads_shutdown(a);
     if (a->canvases_close) a->canvases_close(a);
-#if ASTER_ENABLE_3D
-    if (a->web3d_close) a->web3d_close(a);
-#endif
     if (a->graphics_close) a->graphics_close(a);
     if (a->text_close) a->text_close(a->text);
     aster_resources_shutdown(a);
@@ -825,18 +821,6 @@ AsterBuildInfo aster_build_info(void)
     info.max_fps = (uint16_t)ASTER_MAX_FPS;
     return info;
 }
-
-#if !ASTER_ENABLE_3D
-uint32_t aster_3d_compiled_caps(void)
-{
-    return 0u;
-}
-bool aster_3d_hardware_available(Aster *instance)
-{
-    (void)instance;
-    return false;
-}
-#endif
 
 AsterBudgetTier aster_budget_tier(const Aster *a)
 {

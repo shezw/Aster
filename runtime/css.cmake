@@ -20,8 +20,7 @@ if(NOT aster_ok_color_sha256 STREQUAL "c4177a8c7b9363e83c7cc1125c0d6979f78c9c666
 endif()
 target_include_directories(aster_css SYSTEM PRIVATE "${aster_root}/src/css/vendor")
 target_link_libraries(aster_css PUBLIC aster_html PRIVATE m)
-target_compile_definitions(aster_css PUBLIC ASTER_CSS3D_ENABLE=$<BOOL:${CSS3D_ENABLE}>
-  PRIVATE WOFF2_ENABLE=$<BOOL:${WOFF2_ENABLE}>
+target_compile_definitions(aster_css PRIVATE WOFF2_ENABLE=$<BOOL:${WOFF2_ENABLE}>
   ASTER_CSS_TEXT_RENDERING=$<BOOL:${ASTER_BUILD_GRAPHICS}>)
 target_sources(aster_css PRIVATE "${aster_root}/src/css/computed_store.c"
   "${aster_root}/src/a11y/a11y_roles.c" "${aster_root}/src/a11y/a11y_name.c"
@@ -131,7 +130,6 @@ add_custom_command(OUTPUT "${cssom_aliases}"
 target_sources(aster_script PRIVATE "${cssom_aliases}")
 target_sources(aster_script PRIVATE "${aster_root}/src/script/stylesheet.c" "${aster_root}/src/script/stylesheet_rules.c")
 aster_builtin(stylesheets "${aster_root}/src/script/stylesheets.js")
-aster_builtin(cssom "${aster_root}/src/script/cssom.js")
 add_executable(aster_css_runner "${aster_root}/tests/css_runner.c")
 target_link_libraries(aster_css_runner PRIVATE aster_css aster_posix aster_quickjs)
 target_include_directories(aster_css_runner PRIVATE "${aster_root}/src/css" "${aster_root}/src/html")

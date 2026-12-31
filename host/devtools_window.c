@@ -398,7 +398,7 @@ AsterStatus host_devtools_present_app(AsterSDL *app_sdl, AsterInspector *ins,
     if (!app_sdl) return ASTER_INVALID;
     bool ov = ins && aster_inspector_overlay_active(ins);
     bool show_bar = (progress > 0.0 && progress_opacity > 0.005);
-    if (ov && app_sdl->pixels && app_sdl->width && app_sdl->height) {
+    if (ov) {
         size_t need = (size_t)app_sdl->width * (size_t)app_sdl->height;
         if (need > *scratch_pixels) {
             uint32_t *nb = realloc(*scratch, need * sizeof(uint32_t));
@@ -417,7 +417,7 @@ AsterStatus host_devtools_present_app(AsterSDL *app_sdl, AsterInspector *ins,
         if (had_progress) *had_progress = show_bar;
         return aster_sdl_present_buffer(app_sdl, *scratch);
     }
-    if (*had_overlay && app_sdl->pixels && app_sdl->width && app_sdl->height) {
+    if (*had_overlay) {
         *had_overlay = false;
         if (had_progress) *had_progress = show_bar;
         if (show_bar) {

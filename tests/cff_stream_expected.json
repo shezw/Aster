@@ -12,9 +12,9 @@
       "step": 97,
       "font_sha256": "2c76254f6fc379fddfce0a7e84fb5385bb135d3e399294f6eeb6680d0365b74b",
       "glyphs": [
-        "GLYPHS font=NotoSansCJKsc-Regular.otf size=12 count=65535 step=97 hash=7735277ba199bede",
-        "GLYPHS font=NotoSansCJKsc-Regular.otf size=24 count=65535 step=97 hash=465cf1c0e12356b8",
-        "GLYPHS font=NotoSansCJKsc-Regular.otf size=48 count=65535 step=97 hash=5ed5b2fde4dd709a"
+        "GLYPHS font=NotoSansCJKsc-Regular.otf size=12 count=65535 step=97 hash=aea6c177ed08f441",
+        "GLYPHS font=NotoSansCJKsc-Regular.otf size=24 count=65535 step=97 hash=06e9ce63c357ff9a",
+        "GLYPHS font=NotoSansCJKsc-Regular.otf size=48 count=65535 step=97 hash=18ded6128d4c4017"
       ]
     },
     {
@@ -22,9 +22,9 @@
       "step": 1,
       "font_sha256": "92489a5a21f71a08872949e560616284998bfa6bcaab576ff0e83465ad4f9e5c",
       "glyphs": [
-        "GLYPHS font=valid.cff size=12 count=4 step=1 hash=e2d9d2f6f382bac0",
-        "GLYPHS font=valid.cff size=24 count=4 step=1 hash=9b34dc717c06a59a",
-        "GLYPHS font=valid.cff size=48 count=4 step=1 hash=c9ffbe66a97bfca4"
+        "GLYPHS font=valid.cff size=12 count=4 step=1 hash=55e26220ec7baf60",
+        "GLYPHS font=valid.cff size=24 count=4 step=1 hash=f6f07b4e201967f7",
+        "GLYPHS font=valid.cff size=48 count=4 step=1 hash=22c2f22d801057b7"
       ]
     }
   ]

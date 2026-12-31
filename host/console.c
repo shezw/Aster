@@ -73,25 +73,16 @@ static void print_attribute(const AsterNode *node,const char *name)
 static void inspect(JSContext *ctx,JSValueConst value,bool threw,const AsterNode *node,void *opaque)
 {
     (void)opaque;
+    JSPrintValueOptions options;
+    JS_PrintValueSetDefaultOptions(&options);
+    options.max_depth=2;options.max_item_count=12;options.max_string_length=400;
     if(threw)fputs("Uncaught ",stdout);
+    /* RT-only inspection avoids executing application getters on successful results. */
     if(node && aster_node_type(node)==ASTER_NODE_ELEMENT){
         printf("<%s",aster_node_name(node));
         print_attribute(node,"id");print_attribute(node,"class");putchar('>');
-    }else{
-#if defined(ASTER_JS_ENGINE_XJS)
-        (void)write_preview;
-        size_t len=0;
-        const char *str=JS_ToCStringLen(ctx,&len,value);
-        if(str){fwrite(str,1,len,stdout);JS_FreeCString(ctx,str);}
-        else fputs("[object]",stdout);
-#else
-        JSPrintValueOptions options;
-        JS_PrintValueSetDefaultOptions(&options);
-        options.max_depth=2;options.max_item_count=12;options.max_string_length=400;
-        if(threw && JS_IsError(ctx,value))JS_PrintValue(ctx,write_preview,stdout,value,&options);
-        else JS_PrintValueRT(JS_GetRuntime(ctx),write_preview,stdout,value,&options);
-#endif
-    }
+    }else if(threw && JS_IsError(ctx,value))JS_PrintValue(ctx,write_preview,stdout,value,&options);
+    else JS_PrintValueRT(JS_GetRuntime(ctx),write_preview,stdout,value,&options);
     if(JS_HasException(ctx))JS_FreeValue(ctx,JS_GetException(ctx));
     putchar('\n');fflush(stdout);
 }

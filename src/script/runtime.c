@@ -353,13 +353,6 @@ static AsterStatus script_create_internal(AsterDocument *d,const AsterScriptConf
     script_enter(s);int rtc_status=script_rtc_init(s);script_leave(s);
     if(rtc_status<0)goto fail;
 #endif
-#if ASTER_WEBGL_ENABLE || ASTER_WEBGPU_ENABLE
-    {
-        extern int script_web3d_init(AsterScript *);
-        script_enter(s);int w3d_status=script_web3d_init(s);script_leave(s);
-        if(w3d_status<0)goto fail;
-    }
-#endif
     script_enter(s);int ui_status=script_widgets_init(s);script_leave(s);
     if(ui_status<0)goto fail;
     script_enter(s); int network_status=script_network_init(s); script_leave(s);
@@ -411,10 +404,6 @@ fail:
     /* Once published, undo all document/owner hooks as on normal detach. */
     if(d->script==s){aster_script_destroy(s);return failure_status;}
     if(s->context){
-#if ASTER_WEBGL_ENABLE || ASTER_WEBGPU_ENABLE
-        extern void script_web3d_destroy(AsterScript *);
-        script_web3d_destroy(s);
-#endif
 #if ASTER_RTC_ENABLE
         script_rtc_destroy(s);
 #endif
@@ -816,10 +805,6 @@ AsterStatus aster_script_destroy(AsterScript *s)
 #endif
     d->media_source_change=NULL;a->track_membership=NULL;script_tracks_close(s);script_playback_close(s);
     if(s->context){
-#if ASTER_WEBGL_ENABLE || ASTER_WEBGPU_ENABLE
-        extern void script_web3d_destroy(AsterScript *);
-        script_web3d_destroy(s);
-#endif
 #if ASTER_RTC_ENABLE
         script_rtc_destroy(s);
 #endif

@@ -101,9 +101,6 @@ struct AsterNode {
     AsterNode *form_owner; /* Attr: ownerElement; other nodes: Native association, including parser-only ancestors. */
     struct DomImage *image; /* Sparse image request/current decoded resource. */
     struct CanvasPaint *canvas; /* Sparse owned 2D context, independent of JS wrappers. */
-#if ASTER_ENABLE_3D
-    struct DomCanvas3D *canvas_3d; /* Sparse owned WebGL 1/2 or WebGPU context. */
-#endif
     struct DomEdit *edit; /* Optional native form value/selection state. */
     struct DomCustomStates *custom_states; /* Sparse CustomStateSet entries for :state(). */
 #if ENABLE_IFRAME

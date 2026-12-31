@@ -12,12 +12,11 @@
         const y = value.y, b = y === undefined ? 0 : +y;
         return [a, b, w, h];
     };
-    const PointCtor = DOMPoint, RectCtor = DOMRect, pointToJSON = DOMPointReadOnly.prototype.toJSON;
     const quadSlots = new WeakMap();
     const quadState = o => { const v = quadSlots.get(o); if (!v) throw new TypeError('Illegal DOMQuad receiver'); return v; };
     class DOMQuad {
         constructor(p1 = {}, p2 = {}, p3 = {}, p4 = {}) {
-            quadSlots.set(this, [PointCtor.fromPoint(p1), PointCtor.fromPoint(p2), PointCtor.fromPoint(p3), PointCtor.fromPoint(p4)]);
+            quadSlots.set(this, [DOMPoint.fromPoint(p1), DOMPoint.fromPoint(p2), DOMPoint.fromPoint(p3), DOMPoint.fromPoint(p4)]);
         }
         static fromRect(other = {}) {
             const [x, y, w, h] = dictionary(other);
@@ -26,13 +25,7 @@
         static fromQuad(other = {}) {
             if (other == null) other = {};
             if (typeof other !== 'object' && typeof other !== 'function') throw new TypeError('DOMQuadInit dictionary required');
-            const p1 = PointCtor.fromPoint(other.p1);
-            const p2 = PointCtor.fromPoint(other.p2);
-            const p3 = PointCtor.fromPoint(other.p3);
-            const p4 = PointCtor.fromPoint(other.p4);
-            const q = Object.create(DOMQuad.prototype);
-            quadSlots.set(q, [p1, p2, p3, p4]);
-            return q;
+            return new DOMQuad(other.p1, other.p2, other.p3, other.p4);
         }
         get p1() { return quadState(this)[0]; }
         get p2() { return quadState(this)[1]; }
@@ -42,12 +35,9 @@
             const pts = quadState(this);
             const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
             const left = Math.min(...xs), top = Math.min(...ys), right = Math.max(...xs), bottom = Math.max(...ys);
-            return new RectCtor(left, top, right - left, bottom - top);
+            return new DOMRect(left, top, right - left, bottom - top);
         }
-        toJSON() {
-            const [p1, p2, p3, p4] = quadState(this);
-            return {p1: pointToJSON.call(p1), p2: pointToJSON.call(p2), p3: pointToJSON.call(p3), p4: pointToJSON.call(p4)};
-        }
+        toJSON() { const [p1, p2, p3, p4] = quadState(this); return {p1: p1.toJSON(), p2: p2.toJSON(), p3: p3.toJSON(), p4: p4.toJSON()}; }
     }
     for (const key of Object.getOwnPropertyNames(DOMQuad.prototype))
         if (key !== 'constructor') Object.defineProperty(DOMQuad.prototype, key, {enumerable: true});

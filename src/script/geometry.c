@@ -360,25 +360,6 @@ static JSValue point_matrix_transform(JSContext *ctx, JSValueConst self, int arg
     JS_FreeValue(ctx, from_fn);
     JS_FreeValue(ctx, dm);
     if (JS_IsException(m)) return m;
-    JSValue is2d_val = JS_GetPropertyStr(ctx, m, "is2D");
-    if (JS_IsException(is2d_val)) { JS_FreeValue(ctx, m); return is2d_val; }
-    bool is_2d = JS_ToBool(ctx, is2d_val) > 0;
-    JS_FreeValue(ctx, is2d_val);
-    if (is_2d && p->z == 0.0 && p->w == 1.0) {
-        static const char *const k2[6] = {"m11", "m21", "m41", "m12", "m22", "m42"};
-        double v2[6];
-        for (int i = 0; i < 6; ++i) {
-            JSValue kv = JS_GetPropertyStr(ctx, m, k2[i]);
-            if (JS_IsException(kv)) { JS_FreeValue(ctx, m); return kv; }
-            int ok = JS_ToFloat64(ctx, &v2[i], kv);
-            JS_FreeValue(ctx, kv);
-            if (ok < 0) { JS_FreeValue(ctx, m); return JS_EXCEPTION; }
-        }
-        JS_FreeValue(ctx, m);
-        return new_point_object(ctx, point_class,
-            v2[0]*p->x + v2[1]*p->y + v2[2],
-            v2[3]*p->x + v2[4]*p->y + v2[5], 0.0, 1.0);
-    }
     static const char *const mkeys[16] = {
         "m11","m21","m31","m41", "m12","m22","m32","m42",
         "m13","m23","m33","m43", "m14","m24","m34","m44"

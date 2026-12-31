@@ -357,9 +357,6 @@ static void desktop_wait_tick(void *opaque, bool navigating)
     size_t count = 0u;
     bool suppress = desktop_suppress_paint(c, view, navigating && !(*c->page)->entry_done);
     if (view && !suppress) {
-        if (c->host->metal_layer) {
-            (void)aster_view_set_gpu_surface(view, c->host->metal_layer, c->host->width, c->host->height);
-        }
         (void)aster_view_set_display(view, c->host->logical_width, c->host->logical_height, c->host->device_pixel_ratio);
         AsterPixelRect reg = {0};
         if (aster_view_render_changes(view, cur_target, c->host->exposed, &reg) == ASTER_OK) {

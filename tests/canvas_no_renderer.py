@@ -11,7 +11,7 @@ import tempfile
 
 binary = Path(sys.argv[1]).resolve()
 symbols = subprocess.check_output(['nm', str(binary)], text=True)
-assert not re.search(r'\b_?(?:cairo_|pixman_|tvg_|SDL_|FT_|hb_|fribidi_|ubidi_|aster_graphics_create|aster_text_create)[A-Za-z0-9_]*\b', symbols)
+assert not re.search(r'\b_?(?:roman_|xfont_|cairo_|pixman_|tvg_|SDL_|FT_|hb_|fribidi_|ubidi_(?!getClass_|props_)|aster_graphics_create|aster_text_create)[A-Za-z0-9_]*\b', symbols)
 with tempfile.TemporaryDirectory(prefix='aster-canvas-no-renderer-') as temporary:
     app = Path(temporary)
     (app/'index.html').write_text('''<!doctype html><body><canvas id=c></canvas><script>

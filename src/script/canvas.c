@@ -911,18 +911,6 @@ static JSValue parse_matrix(JSContext *ctx, JSValueConst self, int argc, JSValue
     if (argc < 1 || !JS_IsString(argv[0])) return JS_ThrowTypeError(ctx, "Transform string required");
     size_t length; const char *text = JS_ToCStringLen(ctx, &length, argv[0]);
     if (!text) return JS_EXCEPTION;
-#if ASTER_CSS3D_ENABLE
-    CssMatrix4 m4; bool is_2d = true;
-    AsterStatus status = css_transform_parse_matrix4(script_context(ctx)->owner, (AsterStringView){text, length}, &m4, &is_2d);
-    JS_FreeCString(ctx, text);
-    if (status == ASTER_INVALID) return script_dom_error(ctx, "SyntaxError", "Invalid standalone CSS transform");
-    if (status != ASTER_OK) return script_status(ctx, status);
-    if (is_2d) {
-        const double values[] = {m4.m[0], m4.m[1], m4.m[4], m4.m[5], m4.m[12], m4.m[13]};
-        return numbers(ctx, values, 6);
-    }
-    return numbers(ctx, m4.m, 16);
-#else
     CssAffine matrix;
     AsterStatus status = css_transform_parse_matrix(script_context(ctx)->owner, (AsterStringView){text, length}, &matrix);
     JS_FreeCString(ctx, text);
@@ -930,7 +918,6 @@ static JSValue parse_matrix(JSContext *ctx, JSValueConst self, int argc, JSValue
     if (status != ASTER_OK) return script_status(ctx, status);
     const double values[] = {matrix.a, matrix.b, matrix.c, matrix.d, matrix.e, matrix.f};
     return numbers(ctx, values, 6);
-#endif
 }
 
 static JSValue install_matrix(JSContext *ctx)
@@ -938,8 +925,7 @@ static JSValue install_matrix(JSContext *ctx)
     JSValue install = script_eval_builtin(ctx, matrix_bytecode, sizeof(matrix_bytecode));
     if (JS_IsException(install)) return install;
     JSValue parse = JS_NewCFunction(ctx, parse_matrix, "parseMatrix", 1);
-    JSValue args[2] = {parse, JS_NewBool(ctx, ASTER_CSS3D_ENABLE != 0)};
-    JSValue result = JS_IsException(parse) ? JS_EXCEPTION : JS_Call(ctx, install, JS_UNDEFINED, 2, args);
+    JSValue result = JS_IsException(parse) ? JS_EXCEPTION : JS_Call(ctx, install, JS_UNDEFINED, 1, &parse);
     JS_FreeValue(ctx, parse); JS_FreeValue(ctx, install);
     return result;
 }

@@ -568,8 +568,7 @@ static uint64_t hash_view_node(uint64_t h, const AsterView *v, uint32_t j, doubl
     if (!n->style) return h;
     if (n->control) { *ok = false; return 0; }
     if (n->node && dom_is(n->node, "canvas")) {
-        extern uint64_t dom_canvas_any_revision(const AsterNode *);
-        uint64_t crev = dom_canvas_any_revision(n->node);
+        uint64_t crev = n->node->canvas ? canvas_paint_info(n->node->canvas).revision : 0;
         h = fnv_mix(h, &crev, sizeof(crev));
     }
     uintptr_t ptr = (uintptr_t)n->node;

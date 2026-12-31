@@ -885,10 +885,6 @@ static AsterStatus mtl_present(void *ctx, AsterGpuRenderTarget *rt, void *native
         CAMetalLayer *layer = (__bridge CAMetalLayer *)native_surface;
         if (!layer.device) layer.device = m->device;
         layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
-        CGSize want_size = CGSizeMake((CGFloat)rt->color.w, (CGFloat)rt->color.h);
-        if (layer.drawableSize.width != want_size.width || layer.drawableSize.height != want_size.height) {
-            layer.drawableSize = want_size;
-        }
         id<CAMetalDrawable> dr = [layer nextDrawable];
         if (!dr || !dr.texture) return ASTER_BUSY;
         id<MTLCommandBuffer> cb = [m->queue commandBuffer];

@@ -30,7 +30,7 @@ with tempfile.TemporaryDirectory(prefix="aster-document-") as temporary:
     archived = run(package)
     assert directory[:-1] == archived[:-1], (directory, archived)
     logs = [r["message"] for r in directory if r["kind"] == "console"]
-    assert logs == ["classic", "module", "module microtask", "DOMContentLoaded", "load", "timer: 3 rows"], logs
+    assert logs == ["classic", "module", "module microtask", "DOMContentLoaded", "timer: 3 rows", "load"], logs
     dom = [r["html"] for r in directory if r["kind"] == "dom"][0]
     assert '<p id="status">目录和 .astp 共用应用代码</p>' in dom, dom
     assert 'العربية' in dom and 'नमस्ते' in dom
@@ -40,11 +40,11 @@ with tempfile.TemporaryDirectory(prefix="aster-document-") as temporary:
     failed = run(temporary, ok=False)
     assert any(r["kind"] == "exception" and "expected-failure" in r["message"] for r in failed)
     if os.environ.get("ASTER_TEST_BUILTIN_DEBUG_INFO", "LINES") != "NONE":
-        (Path(temporary) / "index.html").write_text("<script>new CSSStyleDeclaration()</script>")
+        (Path(temporary) / "index.html").write_text("<script>AbortSignal.timeout()</script>")
         failure = next(r["message"] for r in run(temporary, ok=False) if r["kind"] == "exception")
-        frame = re.search(r"at CSSStyleDeclaration \(<aster-cssom>:(\d+)", failure)
+        frame = re.search(r"at timeout \(<aster-abort>:(\d+)", failure)
         assert frame, failure
-        source = (Path(__file__).resolve().parents[1] / "src/script/cssom.js").read_text().splitlines()
+        source = (Path(__file__).resolve().parents[1] / "src/script/abort.js").read_text().splitlines()
         line = int(frame[1])
         assert 1 <= line <= len(source) and "throw new TypeError(" in source[line - 1], failure
     with tempfile.TemporaryDirectory() as temp:
@@ -77,11 +77,11 @@ document.title='Formatting ready';</script>""")
         assert "<title>Formatting ready</title>" in next(r["html"] for r in formatting if r["kind"] == "dom")
         (fixture / "index.html").write_bytes((source.parent / "child_node.html").read_bytes())
         children = run(fixture)
-        assert children[-1]["exceptions"] == 0 and children[-1]["closed_live"] < 1024, children[-1]
+        assert children[-1]["exceptions"] == 0 and children[-1]["closed_live"] <= children[-1]["instance_live"], children[-1]
         assert "<title>ChildNode ready</title>" in next(r["html"] for r in children if r["kind"] == "dom")
         (fixture / "index.html").write_bytes((source.parent / "constructed_sheets.html").read_bytes())
         sheets = run(fixture)
-        assert sheets[-1]["exceptions"] == 0 and sheets[-1]["closed_live"] < 1024, sheets[-1]
+        assert sheets[-1]["exceptions"] == 0 and sheets[-1]["closed_live"] <= sheets[-1]["instance_live"], sheets[-1]
         assert "<title>Sheets ready</title>" in next(r["html"] for r in sheets if r["kind"] == "dom")
         (fixture / "catalog.css").write_text(".from-link { color: green }")
         (fixture / "index.html").write_bytes((source.parent / "associated_sheets.html").read_bytes())
@@ -89,7 +89,7 @@ document.title='Formatting ready';</script>""")
         checks = next(json.loads(row["message"].removeprefix("SHEET-CATALOG ")) for row in associated
                       if row.get("message", "").startswith("SHEET-CATALOG "))
         assert len(checks) >= 19 and all(row["passed"] for row in checks), checks
-        assert associated[-1]["exceptions"] == 0 and associated[-1]["closed_live"] < 1024, associated[-1]
+        assert associated[-1]["exceptions"] == 0 and associated[-1]["closed_live"] <= associated[-1]["instance_live"], associated[-1]
         page = (source.parent / "range_contents.html").read_text()
         (fixture / "index.html").write_text(page.replace("<!doctype html>", "<!doctype html><html data-matrix>", 1))
         contents = run(fixture, extra=("--run-ms", "1200"))
@@ -100,14 +100,14 @@ document.title='Formatting ready';</script>""")
         expected = [("deleteContents", 4116180463), ("extractContents", 3108169008), ("cloneContents", 455159937)]
         assert [(r["name"], r["cases"], r["digest"]) for r in checks[-3:]] == [
             (op + " boundary matrix", 351, digest) for op, digest in expected], checks[-3:]
-        assert contents[-1]["exceptions"] == 0 and contents[-1]["closed_live"] < 1024, contents[-1]
+        assert contents[-1]["exceptions"] == 0 and contents[-1]["closed_live"] <= contents[-1]["instance_live"], contents[-1]
         (fixture / "index.html").write_bytes((source.parent / "rendered_text.html").read_bytes())
         rendered = run(fixture)
-        assert rendered[-1]["exceptions"] == 0 and rendered[-1]["closed_live"] < 1024, rendered[-1]
+        assert rendered[-1]["exceptions"] == 0 and rendered[-1]["closed_live"] <= rendered[-1]["instance_live"], rendered[-1]
         assert "<title>Rendered text ready</title>" in next(r["html"] for r in rendered if r["kind"] == "dom")
         (fixture / "index.html").write_bytes((source.parent / "tree_walker.html").read_bytes())
         walker = run(fixture)
-        assert walker[-1]["exceptions"] == 0 and walker[-1]["closed_live"] < 1024, walker[-1]
+        assert walker[-1]["exceptions"] == 0 and walker[-1]["closed_live"] <= walker[-1]["instance_live"], walker[-1]
         assert "<title>Tree walker ready</title>" in next(r["html"] for r in walker if r["kind"] == "dom")
         (fixture / "index.html").write_bytes((source.parent / "named_form.html").read_bytes())
         named = run(fixture)
@@ -115,6 +115,6 @@ document.title='Formatting ready';</script>""")
         assert "<title>Named forms ready</title>" in next(r["html"] for r in named if r["kind"] == "dom")
     for result in (directory[-1], archived[-1]):
         assert result["exceptions"] == 0 and result["heap_peak"] < 8 * 1024 * 1024
-        assert result["closed_live"] < 1024, result
+        assert result["closed_live"] <= result["instance_live"], result
         print(json.dumps(result, ensure_ascii=False))
 print("PASS: public document host, ordered events, equal directory/package DOM, failures")

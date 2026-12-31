@@ -586,7 +586,6 @@ void view_damage_reason(AsterView *,const char *);
 void view_repaint_full(AsterView *);
 void view_damage_scroll(AsterView *,uint32_t);
 void view_damage_node(AsterView *,const AsterNode *);
-bool view_has_retained_target(const AsterView *);
 void view_damage_visible_bounds(AsterView *,uint32_t,AsterRect);
 void view_damage_paragraph(AsterView *,const ViewParagraph *);
 bool view_motion_context(void *,AsterNode *,unsigned pseudo,bool transform_changed);

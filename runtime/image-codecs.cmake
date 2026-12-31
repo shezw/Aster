@@ -73,7 +73,7 @@ if(ASTER_USE_EXTERNAL_JPEG)
 ")
   aster_find_external_include(aster_ext_jpeg_inc ASTER_EXTERNAL_JPEG_INCLUDE_DIR
     HEADER_NAMES jpeglib.h FALLBACK "${aster_libjpeg_turbo_source}/src")
-  add_library(aster_jpeg_vendor SHARED IMPORTED)
+  add_library(aster_jpeg_vendor SHARED IMPORTED GLOBAL)
   set_target_properties(aster_jpeg_vendor PROPERTIES
     IMPORTED_LOCATION "${aster_ext_jpeg_lib}"
     INTERFACE_INCLUDE_DIRECTORIES "${jpeg_ext_headers};${aster_ext_jpeg_inc}")
@@ -108,7 +108,7 @@ else()
   add_custom_target(aster_jpeg_vendor_build
     COMMAND "${CMAKE_COMMAND}" --build "${jpeg_build}" --config Release --target jpeg-static --parallel 4
     BYPRODUCTS "${jpeg_archive}" VERBATIM)
-  add_library(aster_jpeg_vendor STATIC IMPORTED)
+  add_library(aster_jpeg_vendor STATIC IMPORTED GLOBAL)
   set_target_properties(aster_jpeg_vendor PROPERTIES IMPORTED_LOCATION "${jpeg_archive}"
     INTERFACE_INCLUDE_DIRECTORIES "${jpeg_build};${aster_libjpeg_turbo_source}/src")
   add_dependencies(aster_jpeg_vendor aster_jpeg_vendor_build)
