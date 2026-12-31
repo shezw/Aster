@@ -67,10 +67,16 @@ static bool hits_fragment(const AsterView *v,uint32_t index,double x,double y)
     }
     return false;
 }
+#if ASTER_CSS3D_ENABLE
+extern bool view_node_backface_hidden(const AsterView *,uint32_t);
+#endif
 static bool contains(AsterView *v,uint32_t index,uint32_t target,double client_x,double client_y)
 {
     const ViewNode *item=&v->nodes[index],*element=&v->nodes[target];
     if(element->owned_style || element->node->type!=ASTER_NODE_ELEMENT)return false;
+#if ASTER_CSS3D_ENABLE
+    if(view_node_backface_hidden(v,index))return false;
+#endif
     /* Reject misses in fragment coordinates before walking clip and DOM ancestors.
      * Each clip maps the original client point into its own coordinate space. */
     if(!hits_fragment(v,index,client_x,client_y))return false;
@@ -89,11 +95,20 @@ typedef struct { double x,y;AsterHitVisitor visit;void *context;AsterNode *last;
 static bool svg_visit(void *opaque,AsterNode *node)
 {Hit *h=opaque;h->last=node;h->more=h->visit(h->context,node);return h->more;}
 #endif
-static void hit_group(AsterView *v,uint32_t index,Hit *h)
+#if ASTER_CSS3D_ENABLE
+typedef struct {
+    uint32_t node,item_begin,item_end,order;
+    bool is_slice;
+    double z_depth,h[9];
+    AsterRect box;
+} ViewPlane3D;
+extern bool view_is_3d_context_root(const AsterView *,uint32_t);
+extern AsterStatus view_collect_3d_planes(const AsterView *,uint32_t,bool,ViewPlane3D **,size_t *);
+#endif
+static void hit_group(AsterView *,uint32_t,Hit *);
+static void hit_group_range(AsterView *v,uint32_t begin,uint32_t end,Hit *h)
 {
-    const ViewNode *n=&v->nodes[index];
-    if(index && (!dom_dialog_allows(v->document,n->node) || (!v->document->top_modal && !dom_fullscreen_allows(v->document,n->node))))return;
-    for(uint32_t at=n->paint_end;at>n->paint_begin && h->more && h->status==ASTER_OK && !v->owner->closed;){
+    for(uint32_t at=end;at>begin && h->more && h->status==ASTER_OK && !v->owner->closed;){
         const ViewPaintItem *item=&v->paint_items[--at];
         if(item->kind==VIEW_PAINT_GROUP){hit_group(v,item->node,h);continue;}
         if(item->kind==VIEW_PAINT_OUTLINE || item->kind==VIEW_PAINT_ELLIPSIS)continue;
@@ -135,6 +150,26 @@ static void hit_group(AsterView *v,uint32_t index,Hit *h)
 #endif
             v->nodes[target].hit_seen=true;h->last=v->nodes[target].node;h->more=h->visit(h->context,h->last);}
     }
+}
+static void hit_group(AsterView *v,uint32_t index,Hit *h)
+{
+    const ViewNode *n=&v->nodes[index];
+    if(index && (!dom_dialog_allows(v->document,n->node) || (!v->document->top_modal && !dom_fullscreen_allows(v->document,n->node))))return;
+#if ASTER_CSS3D_ENABLE
+    if(index && view_is_3d_context_root(v,index)){
+        ViewPlane3D *planes=NULL;size_t count=0;
+        AsterStatus st=view_collect_3d_planes(v,index,false,&planes,&count);
+        if(st!=ASTER_OK){h->status=st;return;}
+        for(size_t k=count;k>0 && h->more && h->status==ASTER_OK && !v->owner->closed;--k){
+            const ViewPlane3D *pl=&planes[k-1];
+            if(pl->is_slice)hit_group_range(v,pl->item_begin,pl->item_end,h);
+            else hit_group(v,pl->node,h);
+        }
+        aster_free(v->owner,planes);
+        return;
+    }
+#endif
+    hit_group_range(v,n->paint_begin,n->paint_end,h);
 }
 AsterStatus aster_view_hit_nodes(AsterView *v,double x,double y,AsterHitVisitor visit,void *context)
 {

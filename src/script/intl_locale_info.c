@@ -34,9 +34,19 @@ static JSValue singleton(JSContext *ctx, JSValue item)
     }
     return array;
 }
-static int order(const void *left, const void *right)
+static void sort_strings(char **values, size_t count)
 {
-    return strcmp(*(const char *const *)left, *(const char *const *)right);
+    for (size_t gap = count / 2; gap > 0; gap /= 2) {
+        for (size_t i = gap; i < count; ++i) {
+            char *cur = values[i];
+            size_t j = i;
+            while (j >= gap && strcmp(cur, values[j - gap]) < 0) {
+                values[j] = values[j - gap];
+                j -= gap;
+            }
+            values[j] = cur;
+        }
+    }
 }
 static JSValue enumeration(JSContext *ctx, UEnumeration *it, enum LocaleQuery q, UErrorCode error)
 {
@@ -71,7 +81,7 @@ static JSValue enumeration(JSContext *ctx, UEnumeration *it, enum LocaleQuery q,
     if (U_FAILURE(error))
         goto icu_error;
     if (q != L_CALENDARS && count > 1)
-        qsort(values, count, sizeof(*values), order);
+        sort_strings(values, count);
     result = JS_NewArray(ctx);
     if (JS_IsException(result))
         goto done;

@@ -105,6 +105,9 @@ struct AsterScript {
 #if ASTER_RTC_ENABLE
     void *rtc_binding;
 #endif
+#if ASTER_ENABLE_3D
+    void *webgl_binding,*webgpu_binding,*canvas_export_binding;
+#endif
     struct ScriptCrypto *crypto_state;
     struct Playback *playback_nodes;
     uint64_t playback_listener_id;

@@ -80,11 +80,24 @@ static JSValue array(JSContext *ctx,const Records *r,int filter,JSValueConst nam
     }
     JS_FreeCString(ctx,url);JS_FreeAtom(ctx,atom);return result;
 }
-static int chronological(const void *left,const void *right)
+static bool chronological_before(Record a,Record b)
 {
-    const Record *a=left,*b=right;
-    if(a->entry->start!=b->entry->start)return a->entry->start<b->entry->start?-1:1;
-    return a->order<b->order?-1:a->order>b->order;
+    if(a.entry->start!=b.entry->start)return a.entry->start<b.entry->start;
+    return a.order<b.order;
+}
+static void sort_records(Record *data,size_t count)
+{
+    for(size_t gap=count/2;gap>0;gap/=2){
+        for(size_t i=gap;i<count;++i){
+            Record cur=data[i];
+            size_t j=i;
+            while(j>=gap && chronological_before(cur,data[j-gap])){
+                data[j]=data[j-gap];
+                j-=gap;
+            }
+            data[j]=cur;
+        }
+    }
 }
 static void deliver(AsterScript *s,Watch *w)
 {
@@ -102,7 +115,7 @@ static void deliver(AsterScript *s,Watch *w)
         if(!batch)script_report_exception(s);
         else{
             *batch=w->pending;w->pending=(Records){0};w->report_drops=false;
-            if(batch->count>1)qsort(batch->data,batch->count,sizeof(*batch->data),chronological);
+            if(batch->count>1)sort_records(batch->data,batch->count);
             JS_SetOpaque(list,batch);
             JSValueConst args[]={list,w->self,options};
             JSValue ret=JS_Call(ctx,w->callback,w->self,3,args);

@@ -23,9 +23,14 @@
       "sha256": "11f30cf8d04ebda12e08a611e48ea2bae323d75e2d8f528cc5aab6fdc63450f6"
     },
     "xfont": {
-      "directory": "XFont-7a53d1455d02fd51f9585576e9562529ebaab9ec",
-      "url": "https://codeload.github.com/shezw/XFont/tar.gz/7a53d1455d02fd51f9585576e9562529ebaab9ec",
-      "sha256": "98d67e5f61d4464a06052c495512cf96a16a980975b8c77b54a37b365c3064c4"
+      "directory": "XFont-f6872165d87f87d8c6a2f5afaae548f27cc9e71d",
+      "url": "https://codeload.github.com/shezw/XFont/tar.gz/f6872165d87f87d8c6a2f5afaae548f27cc9e71d",
+      "sha256": "d9cfea721ca3ca338a6282f471eaaabaee2dfd96f71b68888f6ad9a4a191aab1"
+    },
+    "xjs": {
+      "directory": "xjs-d70c3d281874d0f93a5d8779d9ee212e4a0a65d3",
+      "url": "https://codeload.github.com/shezw/xjs/tar.gz/d70c3d281874d0f93a5d8779d9ee212e4a0a65d3",
+      "sha256": "1a85385b4948b17cede92a5da1a7195de707a012032d84eea32941ef5d874098"
     },
     "brotli": {
       "directory": "brotli-1.2.1",

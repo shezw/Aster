@@ -29,8 +29,10 @@ bytecode = subprocess.run(
     [str(compiler), logical_name, str(len(data)), profile],
     input=data, stdout=subprocess.PIPE, check=True,
 ).stdout
-lines = ["/* Aster | generated QuickJS bytecode */",
-         f"_Alignas(4) static const unsigned char {name}_bytecode[] = {{"]
+# XJB stores 64-bit constants immediately after the padded instruction array.
+alignment = 8 if bytecode.startswith(b"XJB") else 4
+lines = ["/* Aster | generated script bytecode */",
+         f"_Alignas({alignment}) static const unsigned char {name}_bytecode[] = {{"]
 for start in range(0, len(bytecode), 24):
     lines.append("    " + ",".join(map(str, bytecode[start:start+24])) + ",")
 lines.append("};\n")

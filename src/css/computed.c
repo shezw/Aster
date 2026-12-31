@@ -364,7 +364,7 @@ AsterStatus css_value_convert(Aster *a,CssProperty p,const CssSyntax *s,CssRange
     }
     case CSS_GRAMMAR_POSITION:{
         CssPosition position;
-        AsterStatus status=css_object_position_parse(a,s,r,context,&position);
+        AsterStatus status=(p==CSS_OBJECT_POSITION?css_object_position_parse:css_position_parse)(a,s,r,context,&position);
         if(status!=ASTER_OK)return status;
         CssComputedPosition *value=aster_allocate(a,sizeof(*value));
         if(!value){css_position_clear(&position);return ASTER_NOMEM;}

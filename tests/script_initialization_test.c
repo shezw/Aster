@@ -17,15 +17,17 @@ static const char binding_probe[] =
     "  if (!d.enumerable || !d.configurable || d.get.length!==0 || d.set.length!==1)"
     "    throw Error('CSS accessor '+key);"
     "}"
-    "const setter=Object.getOwnPropertyDescriptor(proto,'marginLeft').set;"
+    /* CSS accessors are native. Exercise the configured bytecode debug
+     * profile with a JS builtin whose missing-argument check throws. */
+    "const timeout=AbortSignal.timeout;"
 #if ASTER_TEST_BUILTIN_SOURCE
-    "if (!setter.toString().includes('writable(data)')) throw Error('missing builtin source');"
+    "if (!timeout.toString().includes('Timeout required')) throw Error('missing builtin source');"
 #else
-    "if (setter.toString().includes('writable(data)')) throw Error('unexpected builtin source');"
+    "if (timeout.toString().includes('Timeout required')) throw Error('unexpected builtin source');"
 #endif
 #if ASTER_TEST_BUILTIN_LINES
-    "let stack=''; try {setter.call(null, '1px')} catch(e) {stack=e.stack}"
-    "if (!/<aster-cssom>:[0-9]+/.test(stack)) throw Error('missing builtin line: '+stack);"
+    "let stack=''; try {timeout()} catch(e) {stack=e.stack}"
+    "if (!/<aster-abort>:[0-9]+/.test(stack)) throw Error('missing builtin line: '+stack);"
 #endif
     "function author(){return 987654;}"
     "if (!author.toString().includes('return 987654')) throw Error('missing application source');";

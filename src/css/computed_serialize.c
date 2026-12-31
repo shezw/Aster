@@ -104,6 +104,9 @@ AsterStatus css_value_serialize(const CssComputed *s,CssProperty p,const CssComp
             return status;
         }
         if (p==CSS_WORD_SPACING) return put(a,out,"0px");
+#if ASTER_CSS3D_ENABLE
+        if (p==CSS_PERSPECTIVE_ORIGIN) return put(a,out,"50% 50%");
+#endif
         const char *word=info->keywords;
         for (uint16_t i=0;i<v->keyword && *word;++i) { const char *end=strchr(word,' '); word=end ? end+1 : word+strlen(word); }
         if (v->modifier) {
@@ -149,6 +152,22 @@ static AsterStatus longhand(const CssComputed *s,CssProperty p,CssResolvedValue 
         if(value->kind!=CSS_COMPUTED_BACKGROUND)return put(s->owner,out,css_property_initial(p));
         return css_background_serialize(value->data.background,css_used_rgba(&s->values[CSS_COLOR],(float[4]){0}),out);
     }
+#if ASTER_CSS3D_ENABLE
+    if(p==CSS_PERSPECTIVE_ORIGIN){
+        const CssComputedValue *pv=css_computed_value(s,p);
+        double width=0,height=0;
+        if(resolve && resolve(context,(CssProperty)CSS_RESOLVED_REFERENCE_WIDTH,&width) &&
+           resolve(context,(CssProperty)CSS_RESOLVED_REFERENCE_HEIGHT,&height)){
+            double px=pv->kind==CSS_COMPUTED_POSITION?css_position_resolve(&pv->data.position->value,0,width):0.5*width;
+            double py=pv->kind==CSS_COMPUTED_POSITION?css_position_resolve(&pv->data.position->value,1,height):0.5*height;
+            AsterStatus st=css_serialize_number(s->owner,fabs(px)<1e-12?0:px,out);
+            if(st==ASTER_OK)st=put(s->owner,out,"px ");
+            if(st==ASTER_OK)st=css_serialize_number(s->owner,fabs(py)<1e-12?0:py,out);
+            return st==ASTER_OK?put(s->owner,out,"px"):st;
+        }
+        return pv->kind==CSS_COMPUTED_POSITION?css_position_serialize(s->owner,&pv->data.position->value,out):put(s->owner,out,"50% 50%");
+    }
+#endif
     if((p>=CSS_GRID_TEMPLATE_AREAS && p<=CSS_JUSTIFY_SELF) || (p>=CSS_TEXT_DECORATION_LINE && p<=CSS_SPARSE_END))
         return css_value_serialize(s,p,css_computed_value(s,p),out);
     const CssComputedValue *transform=&s->values[p];
@@ -206,6 +225,9 @@ bool css_computed_needs_layout(CssProperty p)
     if(p>=CSS_MARGIN_BLOCK && p<=CSS_INSET_INLINE)return true;
     if(p==CSS_GRID_TEMPLATE_COLUMNS || p==CSS_GRID_TEMPLATE_ROWS || p==CSS_GRID || p==CSS_GRID_TEMPLATE)return true;
     if (p==CSS_TRANSFORM || p==CSS_TRANSFORM_ORIGIN || p==CSS_WIDTH || p==CSS_HEIGHT || (p>=CSS_TOP && p<=CSS_PADDING_LEFT)) return true;
+#if ASTER_CSS3D_ENABLE
+    if (p==CSS_PERSPECTIVE_ORIGIN) return true;
+#endif
     return p==CSS_MARGIN || p==CSS_PADDING || p==CSS_INSET;
 }
 AsterStatus css_computed_serialize(const CssComputed *s,AsterStringView name,CssResolvedValue resolve,void *context,HtmlBuffer *out)

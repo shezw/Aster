@@ -108,6 +108,10 @@ struct Aster {
     const struct CanvasRendererOps *canvas_renderer;
     void *canvases;
     void (*canvases_close)(Aster *);
+#if ASTER_ENABLE_3D
+    void *web3d_device;
+    void (*web3d_close)(Aster *);
+#endif
     void *view;
     void (*view_trim)(void *);
     AsterStatus (*view_pump)(void *,unsigned phase,size_t *remaining,bool *complete);

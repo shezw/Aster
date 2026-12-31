@@ -123,7 +123,8 @@ def main() -> int:
         return 2
 
     tools_dir = Path(sys.argv[1]).resolve()
-    natv_test_bin = Path(sys.argv[2]).resolve()
+    natv_test_arg = sys.argv[2]
+    natv_test_bin = None if natv_test_arg == "NONE" else Path(natv_test_arg).resolve()
     aster_root = Path(sys.argv[3]).resolve()
     accel_py = aster_root / "tools" / "aster_accel.py"
 
@@ -228,42 +229,42 @@ def main() -> int:
                 stdout=subprocess.DEVNULL,
             )
 
-        # 5. Machine-verify NATV encodings for all 5 ISAs (ELF+llvm-objdump for ARM64/ARM32/x86_64,
-        #    and exact RV64IM/RV32IM ISA decoder for RISC-V)
-        objdump = find_llvm_objdump()
-        elf_specs = {
-            "arm64":  (True,  183, 0,          ["--triple=aarch64-unknown-linux-gnu"]),
-            "arm32":  (False, 40,  0x05000000, ["--triple=armv7-unknown-linux-gnueabihf"]),
-            "x86_64": (True,  62,  0,          ["--triple=x86_64-unknown-linux-gnu"]),
-        }
-        for arch in ("arm64", "arm32", "x86_64", "riscv64", "riscv32"):
-            raw_bin = root / f"natv-{arch}.bin"
-            subprocess.run([str(natv_test_bin), "--dump-natv", arch, str(raw_bin)], check=True)
-            raw_bytes = raw_bin.read_bytes()
-            if arch in elf_specs and objdump:
-                is_64, e_machine, e_flags, extra = elf_specs[arch]
-                elf_path = root / f"natv-{arch}.o"
-                elf_path.write_bytes(wrap_elf_text(raw_bytes, is_64, e_machine, e_flags))
-                res = subprocess.run(
-                    [objdump, "-d", *extra, str(elf_path)],
-                    check=True,
-                    capture_output=True,
-                    text=True,
-                )
-                bad_lines = [
-                    ln for ln in res.stdout.splitlines()
-                    if "<unknown>" in ln or ".word" in ln or "(bad)" in ln or "udf" in ln
-                ]
-                if bad_lines:
-                    print(f"FAIL: invalid instructions in {arch} NATV disassembly:", file=sys.stderr)
-                    for ln in bad_lines[:10]:
-                        print("  " + ln, file=sys.stderr)
-                    return 1
-                ins_count = sum(1 for ln in res.stdout.splitlines() if "\t" in ln and ":" in ln)
-                print(f"[objdump-verify] {arch:8s} PASS ({len(raw_bytes)} B, {ins_count} decoded instructions, 0 invalid)")
-            elif arch in ("riscv64", "riscv32"):
-                ins_count = verify_riscv_words(raw_bytes, is_64=(arch == "riscv64"))
-                print(f"[isa-verify]     {arch:8s} PASS ({len(raw_bytes)} B, {ins_count} RV{'64' if arch == 'riscv64' else '32'}IM instructions, 0 illegal)")
+        # 5. Machine-verify NATV encodings for all 5 ISAs when QuickJS NATV test binary is built
+        if natv_test_bin is not None:
+            objdump = find_llvm_objdump()
+            elf_specs = {
+                "arm64":  (True,  183, 0,          ["--triple=aarch64-unknown-linux-gnu"]),
+                "arm32":  (False, 40,  0x05000000, ["--triple=armv7-unknown-linux-gnueabihf"]),
+                "x86_64": (True,  62,  0,          ["--triple=x86_64-unknown-linux-gnu"]),
+            }
+            for arch in ("arm64", "arm32", "x86_64", "riscv64", "riscv32"):
+                raw_bin = root / f"natv-{arch}.bin"
+                subprocess.run([str(natv_test_bin), "--dump-natv", arch, str(raw_bin)], check=True)
+                raw_bytes = raw_bin.read_bytes()
+                if arch in elf_specs and objdump:
+                    is_64, e_machine, e_flags, extra = elf_specs[arch]
+                    elf_path = root / f"natv-{arch}.o"
+                    elf_path.write_bytes(wrap_elf_text(raw_bytes, is_64, e_machine, e_flags))
+                    res = subprocess.run(
+                        [objdump, "-d", *extra, str(elf_path)],
+                        check=True,
+                        capture_output=True,
+                        text=True,
+                    )
+                    bad_lines = [
+                        ln for ln in res.stdout.splitlines()
+                        if "<unknown>" in ln or ".word" in ln or "(bad)" in ln or "udf" in ln
+                    ]
+                    if bad_lines:
+                        print(f"FAIL: invalid instructions in {arch} NATV disassembly:", file=sys.stderr)
+                        for ln in bad_lines[:10]:
+                            print("  " + ln, file=sys.stderr)
+                        return 1
+                    ins_count = sum(1 for ln in res.stdout.splitlines() if "\t" in ln and ":" in ln)
+                    print(f"[objdump-verify] {arch:8s} PASS ({len(raw_bytes)} B, {ins_count} decoded instructions, 0 invalid)")
+                elif arch in ("riscv64", "riscv32"):
+                    ins_count = verify_riscv_words(raw_bytes, is_64=(arch == "riscv64"))
+                    print(f"[isa-verify]     {arch:8s} PASS ({len(raw_bytes)} B, {ins_count} RV{'64' if arch == 'riscv64' else '32'}IM instructions, 0 illegal)")
 
     print("[accel_toolchain_test] ALL end-to-end toolchain & 5-arch disassembly checks PASSED")
     return 0

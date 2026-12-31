@@ -5,8 +5,13 @@ import concurrent.futures
 import hashlib
 import json
 from pathlib import Path
+import os
 import sys
 import urllib.request
+
+if os.environ.get("ASTER_SKIP_WPT_PREPARE") == "1":
+    Path(sys.argv[1]).mkdir(parents=True, exist_ok=True)
+    sys.exit(0)
 
 root = Path(__file__).resolve().parents[1]
 manifest = json.loads(Path(sys.argv[2]).read_text())

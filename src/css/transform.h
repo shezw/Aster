@@ -5,10 +5,20 @@
 #include "values.h"
 typedef struct { double a,b,c,d,e,f; } CssAffine;
 #define CSS_AFFINE_IDENTITY ((CssAffine){1,0,0,1,0,0})
+typedef struct { double m[16]; } CssMatrix4;
+#define CSS_MATRIX4_IDENTITY ((CssMatrix4){{1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1}})
 typedef struct CssTransformList CssTransformList;
 /* Internal used-value requests; these are not CSS properties. */
 enum { CSS_RESOLVED_REFERENCE_WIDTH=0x10000,CSS_RESOLVED_REFERENCE_HEIGHT };
 AsterStatus css_transform_parse_matrix(Aster *,AsterStringView,CssAffine *);
+#if ASTER_CSS3D_ENABLE
+CssMatrix4 css_matrix4_multiply(CssMatrix4,CssMatrix4);
+bool css_matrix4_inverse(CssMatrix4,CssMatrix4 *);
+bool css_matrix4_is_2d(const CssMatrix4 *);
+AsterStatus css_transform_parse_matrix4(Aster *,AsterStringView,CssMatrix4 *,bool *is_2d);
+CssMatrix4 css_transform_matrix4(const CssTransformList *,double width,double height);
+CssMatrix4 css_transform_sample4(const CssTransformList *from,const CssTransformList *to,double progress,double width,double height);
+#endif
 bool css_translate_valid(const CssSyntax *,CssRange);
 AsterStatus css_translate_compute(Aster *,const CssSyntax *,CssRange,const CssNumericContext *,CssTransformList **);
 AsterStatus css_translate_serialize(Aster *,const CssTransformList *,HtmlBuffer *);

@@ -242,7 +242,11 @@ static AsterStatus commit(AsterNode *n,size_t i,DomAttribute replacement)
     dom_form_attribute(n,v->ns,vname);
     if(is_style)++n->style_revision;
     if(df & (DOM_TAG_SELECT | DOM_TAG_OPTION | DOM_TAG_OPTGROUP))dom_select_attribute(n,v->ns,vname,added);
+#if ASTER_ENABLE_3D
+    if(n->canvas || n->canvas_3d)dom_canvas_attribute(n,v->ns,vname);
+#else
     if(n->canvas)dom_canvas_attribute(n,v->ns,vname);
+#endif
     ++n->attribute_revision;
     if(n->document->select_elements)dom_controls_changed(n);
     dom_attribute_changed_old(n,vname,has_old_cls?&old_cls_view:NULL);
@@ -261,7 +265,11 @@ static AsterStatus dom_attribute_at(AsterNode *n,size_t i,AsterNamespace ns,cons
         bool safe_fast=!cur->node && !a->observe_mutation && !n->document->custom_attribute && !n->attributes_initializing &&
             !(n->dom_flags & (DOM_TAG_INPUT|DOM_TAG_IMG|DOM_TAG_DETAILS|DOM_TAG_SELECT|DOM_TAG_OPTION|DOM_TAG_OPTGROUP|DOM_TAG_DIALOG|DOM_TAG_STYLE_LINK)) &&
             !(n->script_flags & (DOM_SCRIPT_ELEMENT|DOM_LINK_ELEMENT|DOM_MEDIA_ELEMENT)) &&
-            !n->canvas && !n->popover_open &&
+            !n->canvas &&
+#if ASTER_ENABLE_3D
+            !n->canvas_3d &&
+#endif
+            !n->popover_open &&
             !(ns==ASTER_NS_NONE && cname[0]=='o' && cname[1]=='n' && cname[2]) &&
             !(n->ns==ASTER_NS_HTML && n->name.length==6 && !memcmp(html_string(&n->name),"source",6));
         if(safe_fast && !(is_style && n->style_attr_dirty)){
