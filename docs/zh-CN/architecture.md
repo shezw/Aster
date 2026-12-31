@@ -9,7 +9,7 @@ Aster 是一个采用 C11 编写、可嵌入的单应用 Web 运行时。外部�
 ```mermaid
 flowchart TD
     App["HTML / CSS / JS / .astp / .astbc / .astb"] --> Doc["HTML5 + DOM + XML + CSS"]
-    App --> JS["QuickJS（演进路线: XJS）+ Aster 绑定 + SLOT / PBT"]
+    App --> JS["默认纯 C11 XJS（可选对照: QuickJS）+ Aster 绑定 + SLOT / PBT"]
     JS <--> Doc
     Doc --> View["View: Grid / Flex / Table / 控件 / 命中 / 脏区"]
     View --> Comp["Layer Compositor + --aster-* 策略层"]
@@ -37,7 +37,7 @@ flowchart TD
 | `src/net/`、`src/emb/` | `aster` *（可选）* | 有界 HTTP/1.1（`llhttp`）、WebSocket、Mbed TLS、HTTP 磁盘缓存；标准化 `aster.emb` 嵌入式能力桥接与无锁 `AsterRing` SPSC 环形缓冲。 |
 | `src/html/`、`src/dom/`、`src/xml/` | `aster_html` | 增量 UTF-8 HTML5 分词与建树、DOM/Shadow DOM/Range/表单控件、可选 Expat XML DOM；不依赖 JS 引擎。 |
 | `src/css/` | `aster_css` | 分词解析、精确 `RuleMap` + 祖先 Bloom 选择器匹配、层叠（`@layer`/`@container`/`@media`/`@supports`）、CSS 变量、样式复用、细粒度失效、Transforms L2（`rotate`/`scale`）、过渡与 WAAPI。 |
-| `src/script/` | `aster_script` + `aster_pbt_natv` | 适配版 QuickJS、DOM/CSSOM/Web/`aster.emb` 绑定、ES Module 图与 `importmap`、`.astbc` 字节码钩子、Kernel SLOT ABI v1、PBT 原生发射器。 |
+| `src/script/` | `aster_script` + `aster_pbt_natv` | 纯 C11 XJS（或可选 QuickJS）生命周期、DOM/CSSOM/Web/`aster.emb` 绑定、ES Module 图与 `importmap`、`.astbc` ROM 字节码钩子、Kernel SLOT ABI v1、PBT 原生发射器。 |
 | `src/text/`、`src/image/` | `aster_text`、`aster_bitmap` | 纯 C11 字体流式读取与 OpenType `GDEF`/`GSUB`/`GPOS` 整形（`XFont`，`MCU_OPTIMIZE=ON` 下切换 `XFONT_LITE`、OS 无关 `AsterFontStream`、内嵌 8.9 KiB Noto Sans ASCII 回退字体）、基于 Roman 的字形/COLRv0/CBDT 光栅化、Unicode BiDi（`ICU`）、断行（`libunibreak`）、`.astf` 静态字体；PNG/JPEG/WebP 流式解码。 |
 | `src/geometry/`、`src/canvas/`、`src/svg/`、`src/graphics/` | `aster_geometry`、`aster_canvas`、`aster_graphics` | 路径几何、Canvas 2D 状态与绘制（含零 Pixman GPU 合成与 Roman 矩形快路径）、内联/外部 SVG、统一保留场景、纯 C11 默认 **Roman** 后端（`backend_roman.c`、`roman_shadow.c`）、厂商无关 `ASTER_GPU` 后端（`Metal`/`GL`/`GLES`/`Vulkan` + 路径细分）、`acc2d.h` 分发，以及可选开启的 Cairo/ThorVG 历史对照适配层。 |
 | `src/view/` | `aster_view` | 块/行内/Flex/Grid/Table/Float 布局、`position: sticky`、滚动、釉白/天目原生表单与选择器、`<audio>`/`<video>` 原生控件、宿主 IME 与 2D 空间焦点、命中测试、Layer Compositor、`--aster-*` 缓存与多区域脏区追踪。 |
@@ -53,7 +53,7 @@ flowchart TD
 - 若多核宿主希望加速无状态数据并行任务（如图像解码），可通过可选的同步分叉合并钩子 `AsterPlatform.parallel_for` 注入线程池，运行时状态本身依然严格单线程。
 
 ### 2. 显式、硬性的内存预算与分级体系
-所有动态分配——覆盖 Aster 核心、QuickJS、Roman、XFont、ICU BiDi、Expat、libpng/jpeg/webp、Mbed TLS 及任何显式开启的对照后端——全部经过实例分配器并实时记入 `AsterMemoryStats`。
+所有动态分配——覆盖 Aster 核心、XJS（或可选 QuickJS）、Roman、XFont、ICU BiDi、Expat、libpng/jpeg/webp、Mbed TLS 及任何显式开启的对照后端——全部经过实例分配器并实时记入 `AsterMemoryStats`。
 
 - `AsterConfig.memory_limit`（默认 `8 MiB`，`ASTER_STANDARD_MEMORY_LIMIT` = `16 MiB`，或 `SIZE_MAX`）设定堆上限；`reserved_bytes` 用于扣除已测量的静态区与调用栈占用。
 - `aster_budget_tier()` 按实例上限划分 `CONSTRAINED`（`<= 8 MiB`）、`STANDARD`（`<= 16 MiB`）与 `DESKTOP`（`> 16 MiB`）三档；`aster_build_info()` 返回编译期 Profile 与能力位掩码（`ASTER_DESKTOP_ENABLE` 与 `MCU_OPTIMIZE` 互斥）。

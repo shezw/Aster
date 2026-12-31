@@ -23,7 +23,9 @@
 | `ASTER_DESKTOP_ENABLE` | 自动（本机 macOS/Linux 且 `MCU_OPTIMIZE=OFF` 时为 `ON`） | 开启桌面层能力与容量档位。在 `MCU_OPTIMIZE=ON` 或交叉编译（`CMAKE_CROSSCOMPILING`）时默认 `OFF`，与 `MCU_OPTIMIZE=ON` 互斥。 |
 | `MCU_OPTIMIZE` | `OFF` | 面向受限设备的性能与体积反向裁剪模式：文字排版切至 `XFONT_LITE` 名义字形映射（裁剪 OpenType `GDEF`/`GSUB`/`GPOS` 整形表），并将重型默认项反向关闭（`ASTER_DESKTOP_ENABLE`、`ASTER_BACKEND_GPU`、`WOFF2_ENABLE`、`ASTER_HTTP_BROTLI`、`WEBP_ENABLE`、`ASTER_PBT_JIT_ENABLE`、`ASTER_SYSTEM_INTL`、`ASTER_POSIX_STORAGE` 均默认 `OFF`）。 |
 | `ASTER_BUILD_ALPHA` | `ON` | 构建正式运行时静态/共享库与桌面宿主（`runtime/`）。 |
-| `ASTER_BUILD_DOCUMENT` | `ON` | 构建 HTML/DOM/CSS/QuickJS（`aster_html`、`aster_css`、`aster_script`）。 |
+| `ASTER_BUILD_DOCUMENT` | `ON` | 构建 HTML/DOM/CSS/JS（`aster_html`、`aster_css`、`aster_script`）。 |
+| `ASTER_JS_ENGINE` | `XJS` | 选择 JavaScript 脚本引擎后端：默认纯 C11 `XJS`（自动发现本地源码或按 `dependencies.json` 拉取），或可选对照基线 `QUICKJS`。 |
+| `ASTER_XJS_ROOT` | `""` *（自动发现/拉取）* | 可选本地 `xjs` 源码根目录覆盖（含 `src/xjs.c` 与 `bridge/qjs_compat/quickjs.h`）。 |
 | `ASTER_BUILD_GRAPHICS` | `ON` | 构建文字、图像、图形与视图模块（`aster_graphics`、`aster_view`）。 |
 | `ASTER_BUILD_PLAYGROUNDS` | `ON` | 构建独立的 PBT（及显式开启时的 Cairo / ThorVG）实验台（`Playground/`）。 |
 | `ASTER_HEADLESS_ONLY` | `OFF` | 剥离 SDL2 与桌面窗口链接，保留纯软件绘制与 Meditation。 |
@@ -31,7 +33,7 @@
 | `ASTER_XFONT_ROOT` | `""` *（自动拉取）* | 可选本地 XFont 源码根目录覆盖（含 `XFont.cmake`，未指定时按 `dependencies.json` 自动获取）。 |
 | `ASTER_BACKEND_CAIRO` / `ASTER_BACKEND_THORVG` | `OFF` / `OFF` | 可选开启的历史对照 CPU 图形后端（`OFF` 态不下载、不编译、不链接）。 |
 | `ASTER_BACKEND_GPU` | 自动（宿主/Linux `ON`，`MCU_OPTIMIZE` 下 `OFF`） | 开启厂商无关 `ASTER_GPU` 后端（`ASTER_GPU_METAL`/`GL`/`GLES`/`VULKAN`）；开启 `ASTER_BUILD_GRAPHICS=ON` 时 Roman/Cairo/ThorVG/GPU 须至少启用其一。 |
-| `ASTER_PBT_JIT_ENABLE` | 自动（默认 `ON`，`MCU_OPTIMIZE` 下 `OFF`） | 编译片上多架构 PBT 原生代码生成器（`arm64`/`arm32`/`x86_64`/`riscv64`/`riscv32`）。 |
+| `ASTER_PBT_JIT_ENABLE` | 自动（`XJS` 与 `MCU_OPTIMIZE` 下为 `OFF`，`QUICKJS` 下为 `ON`） | 编译片上多架构 QuickJS PBT 原生代码生成器（`arm64`/`arm32`/`x86_64`/`riscv64`/`riscv32`）。 |
 | `ENABLE_SHARED_ASTER` | `OFF` | 以共享库形式构建 `libaster.so` 与 `libqjs.so`（启用 PIC）。 |
 | `ENABLE_CMD_CONSOLE` | `OFF` | 在桌面宿主中启用交互式 `--console` 终端与 `aster.capture()`。 |
 | `ASTER_BUILTIN_DEBUG_INFO` | `LINES` | 内置脚本字节码调试信息档位（`LINES`、`FULL`、`NONE`）。 |
@@ -49,7 +51,7 @@
 | `BACKDROP_FILTER_ENABLE` | `ON` | 控制 CSS `backdrop-filter` 背景采样与滤镜。 |
 | `WOFF2_ENABLE` / `WEBP_ENABLE` | 自动（`MCU_OPTIMIZE` 下 `OFF`） | 控制 Brotli WOFF2 字体与静态 WebP 解码。 |
 | `ASTER_INDEXED_DB` / `ASTER_SYSTEM_INTL` / `ASTER_POSIX_STORAGE` | 自动（`INTL`/`POSIX_STORAGE` 在 `MCU_OPTIMIZE` 下 `OFF`） | 控制 IndexedDB、系统 ICU `Intl` 集成与 POSIX 文件系统存储 Provider。 |
-| `ASTER_DESKTOP_JSC_EVAL` | `OFF` | 可选 macOS 专用 `JavaScriptCore` 桌面引擎评估入口（`aster_desktop_jsc_eval`）。在 `MCU_OPTIMIZE=ON` 或交叉编译时永不编入；QuickJS 仍是运行时默认脚本引擎。 |
+| `ASTER_DESKTOP_JSC_EVAL` | `OFF` | 可选 macOS 专用 `JavaScriptCore` 桌面引擎评估入口（`aster_desktop_jsc_eval`）。在 `MCU_OPTIMIZE=ON` 或交叉编译时永不编入；`XJS` 仍是运行时默认脚本引擎。 |
 | `ASTER_USE_EXTERNAL_LIBS` | `OFF` | 链接系统/预编共享库（支持按库覆盖 `ASTER_USE_EXTERNAL_{CAIRO,PIXMAN,PNG,ZLIB,JPEG,EXPAT}`）。 |
 | `ASTER_SANITIZE` | `OFF` | 为运行时及私有图形库开启 ASan + UBSan 检测。 |
 

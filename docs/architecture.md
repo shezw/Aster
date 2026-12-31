@@ -9,7 +9,7 @@ Aster is an embeddable, single-application Web runtime written in C11. The host 
 ```mermaid
 flowchart TD
     App["HTML / CSS / JS / .astp / .astbc / .astb"] --> Doc["HTML5 + DOM + XML + CSS"]
-    App --> JS["QuickJS (Roadmap: XJS) + Aster Bindings + SLOT / PBT"]
+    App --> JS["Default Pure-C11 XJS (Opt-in: QuickJS) + Aster Bindings + SLOT / PBT"]
     JS <--> Doc
     Doc --> View["View: Grid / Flex / Table / Controls / Hit / Damage"]
     View --> Comp["Layer Compositor + --aster-* Policy"]
@@ -37,7 +37,7 @@ Every subsystem under `src/` builds as a clean, composable CMake target so const
 | `src/net/`, `src/emb/` | `aster` *(optional)* | Bounded HTTP/1.1 (`llhttp`), WebSocket, Mbed TLS, HTTP disk cache; standardized `aster.emb` provider bridge & lock-free `AsterRing` SPSC buffers. |
 | `src/html/`, `src/dom/`, `src/xml/` | `aster_html` | Incremental UTF-8 HTML5 tokenizer/tree builder, DOM/Shadow DOM/Range/Forms, optional Expat XML DOM. Independent of JS. |
 | `src/css/` | `aster_css` | Tokenizer, parser, exact `RuleMap` + ancestor Bloom selector matching, cascade (`@layer`/`@container`/`@media`/`@supports`), variables, style reuse, fine-grained invalidation, Transforms L2 (`rotate`/`scale`), transitions/WAAPI. |
-| `src/script/` | `aster_script` + `aster_pbt_natv` | Adapted QuickJS lifecycle, DOM/CSSOM/Web/`aster.emb` bindings, ES module graph + `importmap`, `.astbc` bytecode lookup, Kernel SLOT ABI v1, PBT native emitters. |
+| `src/script/` | `aster_script` + `aster_pbt_natv` | Pure-C11 XJS (or opt-in QuickJS) lifecycle, DOM/CSSOM/Web/`aster.emb` bindings, ES module graph + `importmap`, `.astbc` ROM bytecode lookup, Kernel SLOT ABI v1, PBT native emitters. |
 | `src/text/`, `src/image/` | `aster_text`, `aster_bitmap` | Pure-C11 font streaming & OpenType `GDEF`/`GSUB`/`GPOS` shaping (`XFont`, `XFONT_LITE` under `MCU_OPTIMIZE=ON`, OS-agnostic `AsterFontStream`, embedded 8.9 KiB Noto Sans ASCII fallback), Roman glyph/COLRv0/CBDT rasterization, Unicode BiDi (`ICU`), line break (`libunibreak`), `.astf` static bitmap fonts; PNG/JPEG/WebP streaming decoders. |
 | `src/geometry/`, `src/canvas/`, `src/svg/`, `src/graphics/` | `aster_geometry`, `aster_canvas`, `aster_graphics` | Path geometry, Canvas 2D state & paint (including zero-Pixman GPU composite and Roman fast rect fills), inline/external SVG, unified retained scene, pure-C11 default **Roman** backend (`backend_roman.c`, `roman_shadow.c`), vendor-neutral `ASTER_GPU` backend (`Metal`/`GL`/`GLES`/`Vulkan` + `gpu_tess`), `acc2d.h` dispatch, and opt-in Cairo/ThorVG legacy adapters. |
 | `src/view/` | `aster_view` | Block/Inline/Flex/Grid/Table/Float layout, `position: sticky`, scrolling, Porcelain & Celadon native controls/pickers, `<audio>`/`<video>` controls, Host IME & 2D spatial focus, hit testing, Layer Compositor, `--aster-*` cache, multi-region damage. |
@@ -53,7 +53,7 @@ Every `aster_*` call runs on the instance's owner thread—no hidden worker thre
 - Optional synchronous fork-join parallelism (`AsterPlatform.parallel_for`) lets multi-core hosts accelerate stateless data-parallel steps (such as image decoding) while keeping the runtime state strictly single-threaded.
 
 ### 2. Explicit, Hard Memory Budgets & Tiered Layering
-Every heap allocation—across Aster core, QuickJS, Roman, XFont, ICU BiDi, Expat, libpng/jpeg/webp, Mbed TLS, and any opt-in comparison backend—is routed through the instance allocator and tracked in `AsterMemoryStats`.
+Every heap allocation—across Aster core, XJS (or opt-in QuickJS), Roman, XFont, ICU BiDi, Expat, libpng/jpeg/webp, Mbed TLS, and any opt-in comparison backend—is routed through the instance allocator and tracked in `AsterMemoryStats`.
 
 - `AsterConfig.memory_limit` (default `8 MiB`, `ASTER_STANDARD_MEMORY_LIMIT` = `16 MiB`, or `SIZE_MAX`) enforces an explicit ceiling; `reserved_bytes` deducts measured static/stack footprint from the remaining heap budget.
 - `aster_budget_tier()` classifies instances into `CONSTRAINED` (`<= 8 MiB`), `STANDARD` (`<= 16 MiB`), or `DESKTOP` (`> 16 MiB`), while `aster_build_info()` reports the compiled profile and feature flags (`ASTER_DESKTOP_ENABLE` vs `MCU_OPTIMIZE` are mutually exclusive).

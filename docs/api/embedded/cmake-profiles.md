@@ -23,7 +23,9 @@ Select a pre-validated feature bundle via `-DASTER_PROFILE=<name>` (`runtime/pro
 | `ASTER_DESKTOP_ENABLE` | Auto (`ON` on native macOS/Linux when `MCU_OPTIMIZE=OFF`) | Enables desktop-layer capabilities and sizing. Defaults `OFF` when `MCU_OPTIMIZE=ON` or cross-compiling (`CMAKE_CROSSCOMPILING`). Mutually exclusive with `MCU_OPTIMIZE=ON`. |
 | `MCU_OPTIMIZE` | `OFF` | Explicit performance/size tradeoff mode for constrained targets: switches XFont text layout to `XFONT_LITE` nominal glyph mapping (pruning OpenType `GDEF`/`GSUB`/`GPOS` shaping tables) and reverse-prunes desktop/heavy defaults (`ASTER_DESKTOP_ENABLE`, `ASTER_BACKEND_GPU`, `WOFF2_ENABLE`, `ASTER_HTTP_BROTLI`, `WEBP_ENABLE`, `ASTER_PBT_JIT_ENABLE`, `ASTER_SYSTEM_INTL`, `ASTER_POSIX_STORAGE` all default `OFF`). |
 | `ASTER_BUILD_ALPHA` | `ON` | Build runtime libraries & desktop hosts (`runtime/`). |
-| `ASTER_BUILD_DOCUMENT` | `ON` | Build HTML/DOM/CSS/QuickJS (`aster_html`, `aster_css`, `aster_script`). |
+| `ASTER_BUILD_DOCUMENT` | `ON` | Build HTML/DOM/CSS/JS (`aster_html`, `aster_css`, `aster_script`). |
+| `ASTER_JS_ENGINE` | `XJS` | Select the JavaScript engine backend: pure-C11 `XJS` (default, auto-discovered or fetched via `dependencies.json`) or `QUICKJS` (opt-in comparison baseline). |
+| `ASTER_XJS_ROOT` | `""` *(auto-discovered / fetched)* | Optional local override path to an `xjs` checkout containing `src/xjs.c` and `bridge/qjs_compat/quickjs.h`. |
 | `ASTER_BUILD_GRAPHICS` | `ON` | Build text, image, graphics & view modules (`aster_graphics`, `aster_view`). |
 | `ASTER_BUILD_PLAYGROUNDS` | `ON` | Build independent PBT (and opt-in Cairo/ThorVG) experimental benches (`Playground/`). |
 | `ASTER_HEADLESS_ONLY` | `OFF` | Omit SDL2 and desktop window linkage; keep software rendering & Meditation. |
@@ -31,7 +33,7 @@ Select a pre-validated feature bundle via `-DASTER_PROFILE=<name>` (`runtime/pro
 | `ASTER_XFONT_ROOT` | `""` *(auto-fetched)* | Optional local override path to a checkout containing `XFont.cmake` (otherwise auto-fetched via `dependencies.json`). |
 | `ASTER_BACKEND_CAIRO` / `ASTER_BACKEND_THORVG` | `OFF` / `OFF` | Opt-in legacy CPU comparison backends (never downloaded or linked when `OFF`). |
 | `ASTER_BACKEND_GPU` | Auto (`ON` on host/Linux, `OFF` under `MCU_OPTIMIZE`) | Enable vendor-neutral `ASTER_GPU` backend (`ASTER_GPU_METAL`, `ASTER_GPU_GL`, `ASTER_GPU_GLES`, `ASTER_GPU_VULKAN`). At least one of Roman/Cairo/ThorVG/GPU must be `ON` when `ASTER_BUILD_GRAPHICS=ON`. |
-| `ASTER_PBT_JIT_ENABLE` | Auto (`ON`, `OFF` under `MCU_OPTIMIZE`) | Compile on-device multi-arch PBT native code emitters (`arm64`/`arm32`/`x86_64`/`riscv64`/`riscv32`). |
+| `ASTER_PBT_JIT_ENABLE` | Auto (`OFF` on `XJS` / `MCU_OPTIMIZE`, `ON` on `QUICKJS`) | Compile on-device multi-arch QuickJS PBT native code emitters (`arm64`/`arm32`/`x86_64`/`riscv64`/`riscv32`). |
 | `ENABLE_SHARED_ASTER` | `OFF` | Build `libaster.so` and `libqjs.so` as shared libraries (PIC enabled). |
 | `ENABLE_CMD_CONSOLE` | `OFF` | Build interactive `--console` JS REPL and `aster.capture()` in desktop host. |
 | `ASTER_BUILTIN_DEBUG_INFO` | `LINES` | Built-in JS bytecode debug level (`LINES`, `FULL`, `NONE`). |
@@ -49,7 +51,7 @@ Select a pre-validated feature bundle via `-DASTER_PROFILE=<name>` (`runtime/pro
 | `BACKDROP_FILTER_ENABLE` | `ON` | Toggle CSS `backdrop-filter` sampling & filtering. |
 | `WOFF2_ENABLE` / `WEBP_ENABLE` | Auto (`OFF` under `MCU_OPTIMIZE`) | Toggle Brotli WOFF2 font decoding and static WebP decoding. |
 | `ASTER_INDEXED_DB` / `ASTER_SYSTEM_INTL` / `ASTER_POSIX_STORAGE` | Auto (`INTL`/`POSIX_STORAGE` `OFF` under `MCU_OPTIMIZE`) | Toggle IndexedDB support, system ICU `Intl` integration, and POSIX filesystem storage provider. |
-| `ASTER_DESKTOP_JSC_EVAL` | `OFF` | Optional macOS-only `JavaScriptCore` desktop engine evaluation harness (`aster_desktop_jsc_eval`). Never compiled under `MCU_OPTIMIZE=ON` or cross-compiling; QuickJS remains the runtime's default JS engine. |
+| `ASTER_DESKTOP_JSC_EVAL` | `OFF` | Optional macOS-only `JavaScriptCore` desktop engine evaluation harness (`aster_desktop_jsc_eval`). Never compiled under `MCU_OPTIMIZE=ON` or cross-compiling; `XJS` remains the runtime's default JS engine. |
 | `ASTER_USE_EXTERNAL_LIBS` | `OFF` | Link prebuilt/system shared libs (`ASTER_USE_EXTERNAL_{CAIRO,PIXMAN,PNG,ZLIB,JPEG,EXPAT}`). |
 | `ASTER_SANITIZE` | `OFF` | Instrument runtime and adapted graphics vendors with ASan + UBSan. |
 

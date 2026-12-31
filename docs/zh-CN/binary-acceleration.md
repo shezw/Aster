@@ -13,7 +13,7 @@ Aster 给出的解法是一套**透明、安全（fail-closed）的二进制加�
 | 产物 | 魔数 / 形态 | 加速环节 | 当前内核状态 |
 | --- | --- | --- | --- |
 | **`.astp`** | 流式 ZIP（字体与二进制加速产物 `STORE` + 文本 `DEFLATE`） | 单文件应用交付，字体随机读与 `.pbt`/`.astbc`/`.astf`/`.astb` 零拷贝 `mmap`。 | 已稳定（`tools/pack.py`） |
-| **`.astbc`** | `ASBC`（QuickJS ROM 字节码 + 64B 校验头） | 跳过冷启动 JS 解析与字节码生成，从 Flash 或只读 `mmap` 直接执行。 | 已稳定（`include/aster/astbc.h`、`tools/precompile_app.py`） |
+| **`.astbc`** | `ASBC`（XJS `.xjb` / QuickJS ROM 字节码 + 64B 校验头） | 跳过冷启动 JS 解析与字节码生成，从 Flash 或只读 `mmap` 直接执行。 | 已稳定（`include/aster/astbc.h`、`tools/precompile_app.py`） |
 | **`.astb`** | `ASTB`（**Kernel SLOT ABI v1**） | 框架无关的静态 DOM 蓝图 + 16 字节紧凑批量提交指令 + 零包装事件派发 + 线缆校验器。 | 已稳定（`include/aster/slot_abi.h`、`src/core/pbt_wire.c`） |
 | **`.astf`** | `ASTF`（静态位图字体 + 尾部 SHA-256） | 预烘焙 UI 位图字形表并附带源 TTF/OTF SHA-256 校验（`ASTF_FLAG_HAS_SHA256`），跳过运行时轮廓光栅化与整形开销。 | 已稳定（`include/aster/astf.h`、`tools/compile_font.c`） |
 | **`CSSB` / `JSB` / `PBTB`** | **PBT**（Prebuilt Binary Turbo） | 预展开类型化静态 CSS 层叠表（`CSSB`）+ 4 KB 对齐 5 架构 PIC 原生代码段（`NATV.<arch>`：`arm64` / `arm32` / `x86_64` / `riscv64` / `riscv32`）并聚合至 `app.pbt`。 | 已稳定（`include/aster/pbt.h`、`tools/compile_pbt.c`、`tools/aster_accel.py`） |
@@ -23,7 +23,7 @@ Aster 给出的解法是一套**透明、安全（fail-closed）的二进制加�
 ## 1. `.astp` —— 流式免解压应用包
 
 通过 `tools/pack.py` 打包的 `.astp` 是面向嵌入式内存预算定制的标准 ZIP 容器：
-- 字体文件（`.ttf` / `.otf` / `.woff2`）与二进制加速产物（`.pbt` / `.cssb` / `.jsb` / `.astbc` / `.astb` / `.astf` / `.astc`）默认以无压缩 `ZIP_STORED` 存放，支持 FreeType/HarfBuzz 与 PBT/字节码加载器直接定位或零拷贝 `mmap`。
+- 字体文件（`.ttf` / `.otf` / `.woff2`）与二进制加速产物（`.pbt` / `.cssb` / `.jsb` / `.astbc` / `.astb` / `.astf` / `.astc`）默认以无压缩 `ZIP_STORED` 存放，支持 XFont 与 PBT/字节码加载器直接定位或零拷贝 `mmap`。
 - HTML、CSS、JS、JSON、SVG 等文本资源采用 `DEFLATE` 压缩，经 `AsterPlatform.file_read_at`（或 ROM/XIP 零拷贝 `AsterPlatform.file_map`）按需流式读取。
 
 ## 2. `.astbc` —— 本地 JS 字节码预编译（强烈推荐）
@@ -31,8 +31,8 @@ Aster 给出的解法是一套**透明、安全（fail-closed）的二进制加�
 在低主频嵌入式 CPU 上，打包后的 60–250 KiB React/Vue `app.js` 在设备端做词法、语法与字节码编译通常占掉脚本冷加载 **75%–90%** 的耗时，并在编译瞬间推高堆峰值。
 
 启用 `.astbc` 预编译（`tools/precompile_app.py` 或 CMake `aster_precompile_classic`）后：
-- 开发机/CI 使用与目标运行时同源构建的 QuickJS 编译器生成 `.astbc`。
-- 运行时 Aster 调用 `AsterScriptConfig.lookup_classic()`；宿主校验魔数、字节序、QuickJS 版本与源码 SHA-256 全部一致后，直接通过 `JS_READ_OBJ_BYTECODE | JS_READ_OBJ_ROM_DATA` 从 Flash 或只读 `mmap` 执行。
+- 开发机/CI 使用与目标运行时同源构建的 XJS（或可选 QuickJS）字节码编译器（`aster-compile-builtin`）生成 `.astbc`。
+- 运行时 Aster 调用 `AsterScriptConfig.lookup_classic()`；宿主校验魔数、字节序、引擎构建标识与源码 SHA-256 全部一致后，直接通过 `JS_READ_OBJ_BYTECODE | JS_READ_OBJ_ROM_DATA`（在 XJS 上为零拷贝 `.xjb` ROM 模块）从 Flash 或只读 `mmap` 执行。
 - 嵌入式 Linux 实测收益（`191 KiB` React 应用，`LINES` 档）：
   - `app.js` 加载与顶层执行：**`328.4 ms → 43.1 ms`（提速 7.6×）**
   - 文档加载总耗时：**`363.0 ms → 84.1 ms`（下降 76.8%）**

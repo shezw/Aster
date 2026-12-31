@@ -13,7 +13,7 @@ Aster's answer is a **transparent, fail-closed binary acceleration stack**. Your
 | Artifact | Magic / Format | What It Accelerates | Status in Core |
 | --- | --- | --- | --- |
 | **`.astp`** | Streaming ZIP (`STORE` fonts & binary accel + `DEFLATE` text) | Single-file app delivery with random-access font streaming and zero-copy `mmap` for `.pbt`/`.astbc`/`.astf`/`.astb`. | Stable (`tools/pack.py`) |
-| **`.astbc`** | `ASBC` (QuickJS ROM bytecode + 64B verification header) | Eliminates JS lexing/parsing/bytecode-gen at cold boot; executes directly from Flash / read-only `mmap`. | Stable (`include/aster/astbc.h`, `tools/precompile_app.py`) |
+| **`.astbc`** | `ASBC` (XJS `.xjb` / QuickJS ROM bytecode + 64B verification header) | Eliminates JS lexing/parsing/bytecode-gen at cold boot; executes directly from Flash / read-only `mmap`. | Stable (`include/aster/astbc.h`, `tools/precompile_app.py`) |
 | **`.astb`** | `ASTB` (**Kernel SLOT ABI v1**) | Framework-agnostic static DOM blueprint + 16-byte packed batch commit opcodes + zero-wrapper action bitmask dispatch + wire validator. | Stable (`include/aster/slot_abi.h`, `src/core/pbt_wire.c`) |
 | **`.astf`** | `ASTF` (Static Bitmap Font + trailing SHA-256) | Pre-baked ASCII/UI bitmap glyph tables with source TTF/OTF SHA-256 verification (`ASTF_FLAG_HAS_SHA256`), bypassing runtime FreeType/HarfBuzz shaping. | Stable (`include/aster/astf.h`, `tools/compile_font.c`) |
 | **`CSSB` / `JSB` / `PBTB`** | **PBT** (Prebuilt Binary Turbo) | Pre-expanded typed CSS cascade tables (`CSSB`) + QuickJS bytecode with 4 KB-aligned PIC native code (`NATV.<arch>` for `arm64`, `arm32`, `x86_64`, `riscv64`, `riscv32`) bundled in `app.pbt`. | Stable (`include/aster/pbt.h`, `tools/compile_pbt.c`, `tools/aster_accel.py`) |
@@ -23,16 +23,16 @@ Aster's answer is a **transparent, fail-closed binary acceleration stack**. Your
 ## 1. `.astp` — Streaming Application Package
 
 Built with `tools/pack.py`, an `.astp` archive is a standard ZIP container tailored for embedded RAM budgets:
-- Fonts (`.ttf`, `.otf`, `.woff2`) and binary acceleration artifacts (`.pbt`, `.cssb`, `.jsb`, `.astbc`, `.astb`, `.astf`, `.astc`) are stored uncompressed (`ZIP_STORED`) so FreeType/HarfBuzz and the PBT/bytecode loaders map or seek directly into the archive without heap decompression.
+- Fonts (`.ttf`, `.otf`, `.woff2`) and binary acceleration artifacts (`.pbt`, `.cssb`, `.jsb`, `.astbc`, `.astb`, `.astf`, `.astc`) are stored uncompressed (`ZIP_STORED`) so XFont and the PBT/bytecode loaders map or seek directly into the archive without heap decompression.
 - HTML, CSS, JS, JSON, and SVG assets use `DEFLATE` and stream on demand through `AsterPlatform.file_read_at` (or zero-copy `AsterPlatform.file_map` for ROM/XIP storage).
 
-## 2. `.astbc` — Precompiled QuickJS Bytecode (Strongly Recommended)
+## 2. `.astbc` — Precompiled JS ROM Bytecode (Strongly Recommended)
 
 On single-core or low-clock embedded CPUs, parsing a 60–250 KiB bundled React/Vue `app.js` takes **75%–90%** of cold script load time and spikes heap usage while holding AST + source + bytecode buffers simultaneously.
 
 With `.astbc` precompilation (`tools/precompile_app.py` or CMake `aster_precompile_classic`):
-- The build host compiles trusted local classic scripts with the exact pinned QuickJS build.
-- At runtime, Aster calls `AsterScriptConfig.lookup_classic()`. Once the host verifies magic, endianness, QuickJS build ID, and exact SHA-256 of the source, QuickJS executes directly via `JS_READ_OBJ_BYTECODE | JS_READ_OBJ_ROM_DATA`.
+- The build host compiles trusted local classic scripts with the exact target-matched XJS (or opt-in QuickJS) bytecode compiler (`aster-compile-builtin`).
+- At runtime, Aster calls `AsterScriptConfig.lookup_classic()`. Once the host verifies magic, endianness, engine build ID, and exact SHA-256 of the source, the engine executes directly via `JS_READ_OBJ_BYTECODE | JS_READ_OBJ_ROM_DATA` (zero-copy `.xjb` ROM modules on XJS).
 - Measured impact on embedded Linux (`191 KiB` React app, `LINES` profile):
   - `app.js` load & top-level eval: **`328.4 ms → 43.1 ms` (7.6× faster)**
   - Total document load: **`363.0 ms → 84.1 ms` (-76.8%)**

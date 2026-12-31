@@ -16,9 +16,10 @@ Aster 的全部运行时第三方依赖均在 [runtime/dependencies.json](../../
 | 依赖库 | 锁定版本 | 用途与裁剪 | 控制开关 | 上游许可证 |
 | --- | --- | --- | --- | --- |
 | **miniz** | `3.0.2` | `.astp` ZIP 中央目录、`STORE`/`DEFLATE` 流式读取与 CRC；关闭写归档/stdio/zlib 兼容接口。 | 必选（`aster`） | [licenses/miniz/LICENSE](../../licenses/miniz/LICENSE) (MIT) |
-| **QuickJS** | `2026-06-04`（`shezw/quickjs@d80b4aa4`） | 核心 JS 引擎（ES2022+、正则、模块、Promise、BigInt），基于上游 `bellard/quickjs@3d5e064`；关闭 `quickjs-libc`/OS/std/Atomics，补齐 OOM 与模块钩子；桌面构建（`ASTER_DESKTOP_ENABLE=ON && !MCU_OPTIMIZE`）启用 `CONFIG_LAZY_COMPILE=1` 并在运行期通过 `JS_SetLazyCompile()` 仅对桌面预算档开启惰性预解析（MCU/非桌面/ROM 预编译器为 `CONFIG_LAZY_COMPILE=0` 零开销裁剪）。 | `ASTER_BUILD_DOCUMENT` | [licenses/quickjs/LICENSE](../../licenses/quickjs/LICENSE) (MIT) |
+| **XJS** | `d70c3d28`（`shezw/xjs`） | 默认纯 C11 脚本引擎（ES2022+、内联缓存 VM、`.xjb` ROM 字节码、ES Modules、Promise、BigInt、结构化克隆与 QuickJS C API 兼容桥接层），全量路由至 Aster 预算分配器与平台时钟/时区钩子（`XJS_ASTER_EMBED=1`、`XJS_NO_JIT=1`）。 | `ASTER_BUILD_DOCUMENT`（默认 `ASTER_JS_ENGINE=XJS`） | [licenses/xjs/LICENSE](../../licenses/xjs/LICENSE) (BSD-3-Clause) |
+| **QuickJS** *（可选对照）* | `2026-06-04`（`shezw/quickjs@d80b4aa4`） | 可选对照 JS 引擎（`-DASTER_JS_ENGINE=QUICKJS`），同时提供共享的独立 `dtoa`/`libregexp`/`libunicode` 基础例程（`aster_dtoa`、`aster_unicode`）；关闭 `quickjs-libc`/OS/std/Atomics。 | `ASTER_BUILD_DOCUMENT` | [licenses/quickjs/LICENSE](../../licenses/quickjs/LICENSE) (MIT) |
 | **Roman** | `3855e99f`（`shezw/roman`） | 默认纯 C11 2D 软件矢量光栅化、像素合成、渐变/图案采样与圆角阴影覆盖率（`roman_shadow.c`）；零外部依赖，支持 ARM NEON / x86 SSE2 行核。 | `ASTER_BACKEND_ROMAN`（默认 `ON`）/ `ASTER_BUILD_GRAPHICS` | [licenses/roman/LICENSE](../../licenses/roman/LICENSE) (BSD-3-Clause) |
-| **XFont** | `7a53d145`（`shezw/XFont`） | 默认纯 C11 流式 SFNT/TTC/CFF/WOFF1/WOFF2 解析、Unicode 18.0.0 属性与 NFC、OpenType `GDEF`/`GSUB`/`GPOS` 整形（`MCU_OPTIMIZE=ON` 下启用 `XFONT_LITE` 名义字形裁剪），以及基于 Roman 的字形/COLRv0/CBDT 光栅化（走 Aster 预算分配器 `XFONT_NO_STDLIB_ALLOC=1`）；彻底替代 FreeType 与 HarfBuzz。 | `ASTER_BUILD_GRAPHICS` | [licenses/xfont/LICENSE](../../licenses/xfont/LICENSE) (BSD-3-Clause) |
+| **XFont** | `f6872165`（`shezw/XFont`） | 默认纯 C11 流式 SFNT/TTC/CFF/WOFF1/WOFF2 解析、Unicode 18.0.0 属性与 NFC、OpenType `GDEF`/`GSUB`/`GPOS` 整形（`MCU_OPTIMIZE=ON` 下启用 `XFONT_LITE` 名义字形裁剪），以及基于 Roman 的字形/COLRv0/CBDT 光栅化（走 Aster 预算分配器 `XFONT_NO_STDLIB_ALLOC=1`）；彻底替代 FreeType 与 HarfBuzz。 | `ASTER_BUILD_GRAPHICS` | [licenses/xfont/LICENSE](../../licenses/xfont/LICENSE) (BSD-3-Clause) |
 | **Cairo** *（可选对照）* | `1.18.6` (`018b3424`) | 历史对照用 Image surface 与 CPU 路径绘制；关闭 X11/PDF/SVG/字体后端与 mutex。 | `ASTER_BACKEND_CAIRO`（默认 `OFF`） | [licenses/cairo/LICENSE](../../licenses/cairo/LICENSE) (LGPL-2.1 / MPL-1.1) |
 | **Pixman** *（可选对照）* | `0.46.4` | Cairo/ThorVG 对照后端的像素合成与采样；显式所有权与 TLS 清理。 | `ASTER_BACKEND_CAIRO` / `ASTER_BACKEND_THORVG`（默认 `OFF`） | [licenses/pixman/LICENSE](../../licenses/pixman/LICENSE) (MIT) |
 | **ThorVG** *（可选对照）* | `1.1.2` (`b004a778`) | 历史对照用 CPU C API 与 raw image loader；关闭线程、GPU、SVG/Lottie/字体/动画解析；实例域分配器。 | `ASTER_BACKEND_THORVG`（默认 `OFF`） | [licenses/thorvg/LICENSE](../../licenses/thorvg/LICENSE) (MIT) |
@@ -40,4 +41,4 @@ Aster 的全部运行时第三方依赖均在 [runtime/dependencies.json](../../
 
 - **桌面开发宿主**：仅在 `ASTER_HEADLESS_ONLY=OFF` 时链接系统 SDL2 ≥ 2.0.22。
 - **复用系统共享库**：嵌入式 Linux 平台可通过 `-DASTER_USE_EXTERNAL_LIBS=ON`（或按库开关如 `-DASTER_USE_EXTERNAL_PNG=ON`、`-DASTER_USE_EXTERNAL_JPEG=ON`、`-DASTER_USE_EXTERNAL_CAIRO=ON`）链接预装共享库，详见 [CMake 裁剪配置](api/embedded/cmake-profiles.md)。
-- **二进制再分发提示**：Aster 原创源码、Roman 与 XFont 均采用 BSD-3-Clause；分发编译产物或固件时，须按实际启用的依赖履行对应上游许可义务（例如 Mbed TLS 的 Apache-2.0、ICU 的 Unicode 许可，以及显式开启对照后端时 Cairo 的 LGPL-2.1/MPL-1.1）。
+- **二进制再分发提示**：Aster 原创源码、XJS、Roman 与 XFont 均采用 BSD-3-Clause；分发编译产物或固件时，须按实际启用的依赖履行对应上游许可义务（例如 Mbed TLS 的 Apache-2.0、ICU 的 Unicode 许可，以及显式开启对照后端时 Cairo 的 LGPL-2.1/MPL-1.1）。

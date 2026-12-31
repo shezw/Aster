@@ -23,7 +23,7 @@
 | **M9 · 厂商无关 `ASTER_GPU` 硬件后端（Wave 1+2）与离树表面即时回收** | 纯 C11 `include/aster/gpu.h` RHI（`ASTER_GPU_METAL`/`GLES`/`GL`/`VULKAN`/`CUSTOM`）、6 类统一着色器（`SOLID_SDF`/`PATH`/`TEXTURE` + `2048×1024` R8 字形图集/`BLUR`/`BLEND`/`YUV_VIDEO`）、7 模块 Vulkan 1.1+ SPIR-V 1.0 生成器、解析式圆角阴影、复杂嵌套裁剪、2.5D 透视、零 Pixman Canvas 2D 合成与零回读 `CAMetalLayer`/表面直呈；离树 DOM/合成层表面即时驱逐与 QuickJS `orphan_pressure`/私有字段事件回收 | `aster_gpu_backend` 覆盖 Mock RHI 契约、实机 GPU 测试 A–M（SDF、纹理、双通道毛玻璃模糊与 `DEST_OUT` 打洞、CSS `mix-blend-mode`、2.5D 透视、复杂裁剪、解析阴影、CSS 滤镜、12 帧环形缓冲压测、R8 字形图集、YUV420P/NV12 视频、Canvas 2D 合成）与 Vulkan 7 模块 SPIR-V 结构校验（已在 Metal、OpenGL 3.3 Core 与 ARMHF 实测通过） |
 | **M10（v0.2.0）· 预算分层、协作式回合调度、表单与桌面/GPU 稳定性** | `aster.h` ABI v0.2.0（`AsterConfig` 经典滚动条字段、`ASTER_STANDARD_MEMORY_LIMIT`、`AsterBudgetTier`/`aster_budget_tier`、`AsterBuildInfo`/`aster_build_info`、可选 `aster_pump_turn` + `AsterTurnBudget`/`AsterTurnReport`）；`ASTER_DESKTOP_ENABLE` 与 `MCU_OPTIMIZE` 互斥及反向裁剪（`ASTER_PBT_JIT_ENABLE`、`ASTER_HTTP_BROTLI`、默认 `OFF` 的 `ASTER_DESKTOP_JSC_EVAL`）；ES2025 JSON 模块、`blob:` URL、`crypto.randomUUID()` 与受限 `crypto.subtle.digest()`、`requestIdleCallback`、`contenteditable`、`appearance: none` 复选/单选框、数字/滑块/焦点/光标完善、CSS Color 4 数学与 `filter` 动画、根视口/容器 `ScrollWindowLayer`、局部微重绘、SVG 裁剪 DAG 回收、Metal 生命周期与遮罩背景模糊加固、Meditation Inspector `Runtime.quit` 响应修复 | 覆盖 `aster_pump_turn`、`aster_budget_profile`、`aster_profile_pruning_audit`、滚动条、表单控件、SVG 裁剪回收与 GPU/Meditation 稳定性的定向单测、回归与裁剪审计；更广泛的公网站点兼容仍在持续推进 |
 | **M11（v0.3.0）· WebRTC 1.0、内置可移植引擎、外部实时流与实时音频 HAL** | 可裁剪 WebRTC 1.0 JS 控制平面与 `include/aster/rtc.h`（`AsterRtcEngine`、`ASTER_RTC_ENABLE`）；内置可移植 C11 WebRTC 协议栈（`src/rtc/*`：ICE、STUN、Mbed TLS 4.1.2 DTLS 1.2 + Extended Master Secret、PSA 密钥缓存 DTLS-SRTP、支持 RFC 4960 §5.2.3 同时 INIT 的 SCTP/DCEP、`libopus 1.5.2` 定点/浮点 FEC+PLC 音频、128 ms 低延迟采集环）；`AsterMediaLiveStreamDesc`（`aster-stream://`）外部实时流桥接；`AsterUdpTransport`（`net.h`、`platform/posix/udp.c`）；`AsterWebSocketConfig.headers` + 16 块/tick 排空；`ASTER_AUDIO_IN_CAP_AEC` 全双工、全局 `audioOut.flush()`、原生 C `media.audio{In,Out}.{read,write}B64`；`tools/namespace_tls.py` ESP-IDF Mbed TLS 4.1.2 符号隔离 | 宿主 CTest（`aster_rtc_*`、`aster_realtime_protocols_e2e`、`aster_media_e2e`、`aster_websocket_*`、`aster_profile_pruning_audit`）与 ESP32-S3 实板全双工本地 AEC + 云端 WebRTC / WebSocket 实时语音端到端实测通过 |
-| **M12 · 自研纯 C11 图形与字体排版底座全线切换（`Roman` + `XFont`）** | 全套 5 档 `ASTER_PROFILE`（`CUSTOM`、`MCU_MINIMAL`、`EMBEDDED_LITE`、`EMBEDDED_UI`、`DESKTOP_FULL`）默认切换至纯 C11 BSD-3-Clause **Roman**（`ASTER_BACKEND_ROMAN=ON`、`roman_shadow.c`；`Cairo`/`Pixman` 与 `ThorVG` 退为默认 `OFF` 的可选对照基线）与纯 C11 BSD-3-Clause **XFont**（流式 SFNT/TTC/CFF/WOFF1/WOFF2、Unicode 18.0.0 属性与 NFC、支持 `MCU_OPTIMIZE=ON` 下 `XFONT_LITE` 裁剪的 OpenType `GDEF`/`GSUB`/`GPOS` 整形、基于 Roman 的字形/COLRv0/CBDT 光栅化及 `aster-compile-font`）；彻底移除 FreeType 与 HarfBuzz | 默认 Release（73/73 CTest）、`MCU_MINIMAL`（`aster_profile_pruning_audit` 确认零 `FT_`/`hb_`/`cairo_`/`tvg_` 符号，24/24 CTest）、Debug ASan+UBSan（16/16 CTest，含 65,535 字形 CFF 流式遍历与 OOM 故障注入）及下游 `Spica` 与 MCU/Linux 卫星目标验证通过 |
+| **M12 · 自研纯 C11 图形、字体排版与脚本引擎底座全线切换（`Roman` + `XFont` + `XJS`）** | 全套 5 档 `ASTER_PROFILE`（`CUSTOM`、`MCU_MINIMAL`、`EMBEDDED_LITE`、`EMBEDDED_UI`、`DESKTOP_FULL`）默认切换至纯 C11 BSD-3-Clause **Roman**（`ASTER_BACKEND_ROMAN=ON`）、**XFont**（`f6872165`，流式 SFNT/TTC/CFF/WOFF1/WOFF2、Unicode 18.0.0、OpenType `GDEF`/`GSUB`/`GPOS` 与 `XFONT_LITE`）及 **XJS**（`d70c3d28`，默认 `ASTER_JS_ENGINE=XJS`、`.xjb` ROM 字节码、预算分配器与时钟隔离，保留 `-DASTER_JS_ENGINE=QUICKJS` 可选对照基线）；彻底移除 FreeType 与 HarfBuzz | 默认 Release 全量 492 项 CTest 追平并优于 QuickJS 基线（`477/492` vs `476/492`，**0 XJS 新增回归**）、`MCU_MINIMAL`（20/20 项核心/裁剪/脚本/OOM 测试）、Debug ASan+UBSan（12/12 项脚本/DOM/模块/OOM 零泄漏零未定义行为）、`XJS` `make check`（`1284/1284` 语义、`293/293` 模块、`148/148` 正则）及 `Spica`（`spica_core_suite`）与 ARMv7 `linux-fbdev` 交叉编译全部通过 |
 
 ---
 
@@ -119,21 +119,22 @@
 - **验证范围**：
   - 已通过宿主 CTest（核心、WebRTC 控制平面、内置 UDP/DTLS/SRTP/SCTP/Opus 环回、实时协议端到端、媒体、WebSocket 与 Profile 裁剪审计）以及 ESP32-S3 实板端到端验证（全双工本地 AEC + 云端 WebRTC 与 WebSocket 实时语音协议）。
 
-#### M12 · 自研纯 C11 图形与字体排版底座全线切换（`Roman` + `XFont`）
+#### M12 · 自研纯 C11 图形、字体排版与脚本引擎底座全线切换（`Roman` + `XFont` + `XJS`）
 - **实现规格**：
   - **Cairo/ThorVG + Pixman → 纯 C11 `Roman`（`runtime/graphics.cmake`、`src/graphics/backend_roman.c`、`src/graphics/roman_shadow.c`）**：全套 5 档 `ASTER_PROFILE` 默认开启 `ASTER_BACKEND_ROMAN=ON`，并将 `ASTER_BACKEND_CAIRO` 与 `ASTER_BACKEND_THORVG` 统一默认设为 `OFF`（仅保留作显式开启的历史对照基线）；以纯 C11 Roman 覆盖率实现（`roman_shadow.c`）替代原 `ft_grays_raster` 圆角阴影，并解除跨实例全局 vendor 互斥锁，实现多 `Aster *` 实例无锁并发渲染隔离。
   - **FreeType + HarfBuzz → 纯 C11 `XFont`（`runtime/text.cmake`、`src/text/*`、`tools/compile_font.c`）**：彻底移除 FreeType（FTL/GPLv2）与 C++ HarfBuzz，全量切换至纯 C11 BSD-3-Clause `XFont`（`XFONT_NO_STDLIB_ALLOC=1` 全程走 Aster 预算分配器）：支持按需流式随机读取 SFNT/TTC/TrueType `glyf`/CFF/CFF2/WOFF1/WOFF2、Unicode 18.0.0 字符属性与 NFC 组合、OpenType `GDEF`/`GSUB`/`GPOS` 复杂脚本整形（阿语/印地语/CJK/拉丁/字距/连字/标记定位，`MCU_OPTIMIZE=ON` 下自动启用 `XFONT_LITE` 裁剪整形器）、基于 Roman 的 A8/BGRA（`COLRv0`/`CBDT`）字形光栅化，以及 `.astf` 静态位图字体编译。
+  - **QuickJS → 纯 C11 `XJS`（`runtime/document.cmake`、`runtime/builtins.cmake`）**：全套 Profile 与下游卫星工程默认开启 `ASTER_JS_ENGINE=XJS`，实现宿主 `.xjb` 字节码预编译器与目标运行时自包含纯 C11 源码直编（`XJS_ASTER_EMBED=1`，经 `aster_document_dependency_audit` 验证零 libc 堆/时钟符号绕过），同时保留 `-DASTER_JS_ENGINE=QUICKJS` 作为显式对照基线，并清理已由原生 C 接管的死内置脚本目标（`attributes.js`、`cssom.js`）。
 - **验证范围**：
-  - 已在默认 Release（73/73 CTest）、`MCU_MINIMAL`（24/24 CTest，含 `aster_profile_pruning_audit` 与 `aster_text_profile_linkage`）、Debug ASan + UBSan（16/16 CTest，含 65,535 字形 CJK CFF 流式遍历与 `.astp` OOM 故障注入）以及下游 `Spica` 与各嵌入式卫星工程上验证通过。
+  - 已在默认 Release（全量 492 项 CTest：`XJS` `477/492` 对比 `QuickJS` `476/492` 实现 `0` 新增回归）、`MCU_MINIMAL`（20/20 项核心/裁剪审计/脚本/OOM 测试，含 `aster_profile_pruning_audit` 与 `aster_view_range_roman`）、Debug ASan + UBSan（12/12 项 JS/DOM/模块/OOM 测试 + 16/16 项字体/图形测试）、`XJS` 独立 `make check WITH_REGEXP=1` 以及下游 `Spica` / ARMv7 `linux-fbdev` 交叉编译上验证通过。
 
 ---
 
 ## 后续演进路线
 
-### 核心底座全自研演进主线（`QuickJS → XJS`、`Roman`、`XFont`）
+### 核心底座全自研收敛与内置绑定原生化（`XJS`、`Roman`、`XFont`）
 
-- **已全线切换（`Cairo/ThorVG + Pixman → Roman` & `FreeType + HarfBuzz → XFont`）**：所有默认构建与裁剪档位现已全线运行于自研纯 C11 BSD-3-Clause 图形引擎（`Roman`）与字体/排版引擎（`XFont`），彻底消除运行时对 C++ 图形/整形库及 LGPL/FTL 第三方依赖的耦合。
-- **下一阶段主线迁移（`QuickJS → XJS`）**：将脚本执行引擎、`.astbc` ROM 字节码链路、DOM/CSSOM/`aster.emb` 绑定以及 PBT `JSB`/`NATV` 集成从适配版 `QuickJS` 迁移至自研纯 C11 **`XJS`**，完成 HTML + CSS + JS + 2D 图形 + 字体整形全栈确定性预算化纯 C11 收敛。
+- **已全线切换（`Cairo/ThorVG + Pixman → Roman`、`FreeType + HarfBuzz → XFont` & `QuickJS → XJS`）**：所有默认构建与裁剪档位现已全线运行于自研纯 C11 BSD-3-Clause 图形引擎（`Roman`）、字体/排版引擎（`XFont`）与脚本引擎（`XJS`），统一收归 Aster 实例硬内存预算管理。
+- **下一步纯 C11 深化收敛**：将纯透传类 Web/DOM/CSSOM/`aster.emb` 内置 JS 包装层逐步下沉为原生 C 类表，并将异步流/Promise 状态机类内置脚本由 Realm 启动急切求值改为首次访问懒加载 getter，同时推进原生 XJS 与 PBT `NATV` 发射器融合。
 
 ### Short-term（`v0.3.x` · 质量收口与双嵌入场景闭环）
 
