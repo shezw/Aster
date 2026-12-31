@@ -310,19 +310,11 @@ static JSValue token_list_contains(JSContext *ctx, JSValueConst self, int argc, 
     return JS_NewBool(ctx, found);
 }
 
-static JSValue validate_token_arg(JSContext *ctx, JSValueConst arg, const char **str_out, size_t *len_out)
+static JSValue check_token_str(JSContext *ctx, const char *s, size_t len)
 {
-    const char *s = JS_ToCStringLen(ctx, len_out, arg);
-    if (!s) return JS_EXCEPTION;
-    if (!*len_out) {
-        JS_FreeCString(ctx, s);
-        return script_dom_error(ctx, "SyntaxError", "Token is empty");
-    }
-    if (token_contains_ws(s, *len_out)) {
-        JS_FreeCString(ctx, s);
+    if (!len) return script_dom_error(ctx, "SyntaxError", "Token is empty");
+    if (token_contains_ws(s, len))
         return script_dom_error(ctx, "InvalidCharacterError", "Token contains whitespace");
-    }
-    *str_out = s;
     return JS_UNDEFINED;
 }
 
@@ -345,7 +337,11 @@ static JSValue token_list_add(JSContext *ctx, JSValueConst self, int argc, JSVal
     int parsed = 0;
     JSValue res = JS_UNDEFINED;
     for (; parsed < argc; ++parsed) {
-        res = validate_token_arg(ctx, argv[parsed], &arg_strs[parsed], &arg_lens[parsed]);
+        arg_strs[parsed] = JS_ToCStringLen(ctx, &arg_lens[parsed], argv[parsed]);
+        if (!arg_strs[parsed]) { res = JS_EXCEPTION; goto cleanup_args; }
+    }
+    for (int i = 0; i < argc; ++i) {
+        res = check_token_str(ctx, arg_strs[i], arg_lens[i]);
         if (JS_IsException(res)) goto cleanup_args;
     }
     bool present = false;
@@ -400,7 +396,11 @@ static JSValue token_list_remove(JSContext *ctx, JSValueConst self, int argc, JS
     int parsed = 0;
     JSValue res = JS_UNDEFINED;
     for (; parsed < argc; ++parsed) {
-        res = validate_token_arg(ctx, argv[parsed], &arg_strs[parsed], &arg_lens[parsed]);
+        arg_strs[parsed] = JS_ToCStringLen(ctx, &arg_lens[parsed], argv[parsed]);
+        if (!arg_strs[parsed]) { res = JS_EXCEPTION; goto cleanup_args; }
+    }
+    for (int i = 0; i < argc; ++i) {
+        res = check_token_str(ctx, arg_strs[i], arg_lens[i]);
         if (JS_IsException(res)) goto cleanup_args;
     }
     bool present = false;
@@ -432,12 +432,13 @@ static JSValue token_list_toggle(JSContext *ctx, JSValueConst self, int argc, JS
     TokenListObject *t = token_list_receiver(ctx, self);
     if (!t) return JS_EXCEPTION;
     if (!argc) return JS_ThrowTypeError(ctx, "Token required");
-    const char *tok = NULL;
     size_t tlen = 0;
-    JSValue vres = validate_token_arg(ctx, argv[0], &tok, &tlen);
-    if (JS_IsException(vres)) return vres;
+    const char *tok = JS_ToCStringLen(ctx, &tlen, argv[0]);
+    if (!tok) return JS_EXCEPTION;
     bool has_force = argc >= 2 && !JS_IsUndefined(argv[1]);
     bool force = has_force ? JS_ToBool(ctx, argv[1]) != 0 : false;
+    JSValue vres = check_token_str(ctx, tok, tlen);
+    if (JS_IsException(vres)) { JS_FreeCString(ctx, tok); return vres; }
     AsterNode *n = t->node;
     if (!n) { JS_FreeCString(ctx, tok); return JS_EXCEPTION; }
     Aster *owner = n->document->owner;
@@ -488,12 +489,15 @@ static JSValue token_list_replace(JSContext *ctx, JSValueConst self, int argc, J
     TokenListObject *t = token_list_receiver(ctx, self);
     if (!t) return JS_EXCEPTION;
     if (argc < 2) return JS_ThrowTypeError(ctx, "Two tokens required");
-    const char *old_s = NULL, *new_s = NULL;
     size_t old_len = 0, new_len = 0;
-    JSValue vres = validate_token_arg(ctx, argv[0], &old_s, &old_len);
-    if (JS_IsException(vres)) return vres;
-    vres = validate_token_arg(ctx, argv[1], &new_s, &new_len);
-    if (JS_IsException(vres)) { JS_FreeCString(ctx, old_s); return vres; }
+    const char *old_s = JS_ToCStringLen(ctx, &old_len, argv[0]);
+    if (!old_s) return JS_EXCEPTION;
+    const char *new_s = JS_ToCStringLen(ctx, &new_len, argv[1]);
+    if (!new_s) { JS_FreeCString(ctx, old_s); return JS_EXCEPTION; }
+    JSValue vres = check_token_str(ctx, old_s, old_len);
+    if (JS_IsException(vres)) { JS_FreeCString(ctx, old_s); JS_FreeCString(ctx, new_s); return vres; }
+    vres = check_token_str(ctx, new_s, new_len);
+    if (JS_IsException(vres)) { JS_FreeCString(ctx, old_s); JS_FreeCString(ctx, new_s); return vres; }
     AsterNode *n = t->node;
     if (!n) { JS_FreeCString(ctx, old_s); JS_FreeCString(ctx, new_s); return JS_EXCEPTION; }
     Aster *owner = n->document->owner;

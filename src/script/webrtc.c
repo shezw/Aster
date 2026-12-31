@@ -756,6 +756,13 @@ static JSValue rtc_track_info(JSContext *ctx, JSValueConst self, int argc, JSVal
 
 int script_rtc_init(AsterScript *s)
 {
+    (void)s;
+    return 0;
+}
+
+int script_rtc_materialize(AsterScript *s)
+{
+    if (s->rtc_binding) return 0;
     JSContext *ctx = s->context;
     JSRuntime *rt = s->runtime;
     StateRtc *st = (StateRtc *)aster_allocate(s->owner, sizeof(*st));
@@ -774,6 +781,7 @@ int script_rtc_init(AsterScript *s)
     JSClassDef ddef = { .class_name = "AsterRtcDataChannel", .finalizer = dc_finalizer };
     if (script_ensure_class(rt, st->peer_class, &pdef) < 0 ||
         script_ensure_class(rt, st->dc_class, &ddef) < 0) {
+        script_rtc_destroy(s);
         return -1;
     }
 
@@ -805,22 +813,24 @@ int script_rtc_init(AsterScript *s)
     };
 
     JSValue native = JS_NewObject(ctx);
-    if (JS_IsException(native)) return -1;
+    if (JS_IsException(native)) { script_rtc_destroy(s); return -1; }
     if (JS_SetPropertyFunctionList(ctx, native, native_funcs, sizeof(native_funcs) / sizeof(*native_funcs)) < 0) {
         JS_FreeValue(ctx, native);
+        script_rtc_destroy(s);
         return -1;
     }
 
     JSValue fn = script_eval_builtin(ctx, webrtc_bytecode, sizeof(webrtc_bytecode));
     if (JS_IsException(fn)) {
         JS_FreeValue(ctx, native);
+        script_rtc_destroy(s);
         return -1;
     }
     JSValue args[2] = { native, s->helpers };
     JSValue res = JS_Call(ctx, fn, JS_UNDEFINED, 2, args);
     JS_FreeValue(ctx, fn);
     JS_FreeValue(ctx, native);
-    if (JS_IsException(res)) return -1;
+    if (JS_IsException(res)) { script_rtc_destroy(s); return -1; }
     JS_FreeValue(ctx, res);
     return 0;
 }

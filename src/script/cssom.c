@@ -792,6 +792,11 @@ static JSValue create_rule_style(JSContext *ctx, JSValueConst self, int argc, JS
     return create_style_object(ctx, STYLE_RULE, 0, argv[0], argv[1]);
 }
 
+JSValue script_cssom_rule_style_fn(JSContext *ctx)
+{
+    return JS_NewCFunction(ctx, create_rule_style, "createRuleStyle", 2);
+}
+
 static JSValue illegal_constructor(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
 {
     (void)self; (void)argc; (void)argv;
@@ -841,6 +846,7 @@ static int define_css_prop(JSContext *ctx, JSValueConst proto, const char *key, 
 
 int script_cssom_init(AsterScript *script, JSValueConst node_state)
 {
+    (void)node_state;
     init_cssom_tables();
     JSContext *ctx = script->context;
     JS_NewClassID(&style_class);
@@ -862,12 +868,11 @@ int script_cssom_init(AsterScript *script, JSValueConst node_state)
     JSValue array_proto = JS_IsException(array_ctor) ? JS_EXCEPTION : JS_GetPropertyStr(ctx, array_ctor, "prototype");
     JSValue array_values = JS_IsException(array_proto) ? JS_EXCEPTION : JS_GetPropertyStr(ctx, array_proto, "values");
     JSValue css_obj = JS_NewObject(ctx);
-    JSValue make_rule_style = JS_NewCFunction(ctx, create_rule_style, "createRuleStyle", 2);
     int error = -1;
 
     if (JS_IsException(global) || JS_IsException(decl_proto) || JS_IsException(decl_ctor) ||
         JS_IsException(props_proto) || JS_IsException(props_ctor) || JS_IsException(array_values) ||
-        JS_IsException(css_obj) || JS_IsException(make_rule_style))
+        JS_IsException(css_obj))
         goto done;
 
     static const JSCFunctionListEntry decl_members[] = {
@@ -949,10 +954,9 @@ int script_cssom_init(AsterScript *script, JSValueConst node_state)
         JS_DefinePropertyValueStr(ctx, global, "CSS", JS_DupValue(ctx, css_obj), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
         goto done;
 
-    error = script_stylesheets_init(script, node_state, make_rule_style);
+    error = 0;
 
 done:
-    JS_FreeValue(ctx, make_rule_style);
     JS_FreeValue(ctx, css_obj);
     JS_FreeValue(ctx, array_values);
     JS_FreeValue(ctx, array_proto);

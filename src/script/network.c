@@ -56,6 +56,19 @@ done:
 }
 static JSValue base_url(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv)
 {(void)self;(void)argc;(void)argv;AsterDocument *d=script_context(ctx)->document;return JS_NewString(ctx,dom_resource_path(d));}
+static JSValue base64_bytes(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv)
+{
+    (void)self;
+    if(!argc)return JS_ThrowTypeError(ctx,"Bytes required");
+    size_t off=0,len=0,bpe=0,total=0;
+    JSValue ab=JS_GetTypedArrayBuffer(ctx,argv[0],&off,&len,&bpe);
+    if(JS_IsException(ab))return ab;
+    uint8_t *ptr=JS_GetArrayBuffer(ctx,&total,ab);
+    JSValue res=(ptr && off<=total && len<=total-off)?
+        script_base64_encode_bytes(ctx,ptr+off,len):JS_ThrowTypeError(ctx,"Detached buffer");
+    JS_FreeValue(ctx,ab);
+    return res;
+}
 static int install(AsterScript *s,const unsigned char *bytecode,size_t size,JSValueConst native)
 {
     JSContext *ctx=s->context;JSValue init=script_eval_builtin(ctx,bytecode,size);
@@ -64,13 +77,24 @@ static int install(AsterScript *s,const unsigned char *bytecode,size_t size,JSVa
 }
 int script_network_init(AsterScript *s)
 {
-    ScriptNetwork *n=aster_allocate(s->owner,sizeof(*n));if(!n)return -1;
-    *n=(ScriptNetwork){.script=s,.next_id=1};s->network_binding=n;JSContext *ctx=s->context;
-    JSValue native=JS_NewObject(ctx);if(JS_IsException(native))return -1;
+    (void)s;
+    return 0;
+}
+int script_network_materialize(AsterScript *s)
+{
+    if(script_ensure_lazy_builtin(s,SCRIPT_LAZY_ABORT)<0)return -1;
+    ScriptNetwork *n=s->network_binding;
+    if(!n){
+        n=aster_allocate(s->owner,sizeof(*n));if(!n)return -1;
+        *n=(ScriptNetwork){.script=s,.next_id=1};s->network_binding=n;
+    }
+    JSContext *ctx=s->context;
+    JSValue native=JS_NewObject(ctx);if(JS_IsException(native)){script_network_destroy(s);return -1;}
     int st=-1;
     if(own(ctx,native,"fetch",JS_NewCFunction(ctx,script_fetch_access,"fetchNative",6))<0 ||
        own(ctx,native,"encode",JS_NewCFunctionMagic(ctx,codec,"encode",1,JS_CFUNC_generic_magic,0))<0 ||
        own(ctx,native,"decode",JS_NewCFunctionMagic(ctx,codec,"decode",1,JS_CFUNC_generic_magic,1))<0 ||
+       own(ctx,native,"base64",JS_NewCFunction(ctx,base64_bytes,"base64",1))<0 ||
        own(ctx,native,"base",JS_NewCFunction(ctx,base_url,"base",0))<0 ||
        own(ctx,native,"blobCreate",JS_NewCFunction(ctx,script_blob_url_register,"blobCreate",4))<0 ||
        own(ctx,native,"blobRevoke",JS_NewCFunction(ctx,script_blob_url_revoke,"blobRevoke",1))<0 ||
@@ -91,7 +115,9 @@ int script_network_init(AsterScript *s)
     if(st==0)st=install(s,websocket_bytecode,sizeof(websocket_bytecode),native);
 #endif
 done:
-    JS_FreeValue(ctx,native);return st;
+    JS_FreeValue(ctx,native);
+    if(st<0)script_network_destroy(s);
+    return st;
 }
 void script_network_destroy(AsterScript *s)
 {

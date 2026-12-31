@@ -14,7 +14,7 @@
 #if ENABLE_CMD_CONSOLE || ASTER_INSPECTOR_ENABLE
 #include "inspect.h"
 #endif
-JSValue script_eval_builtin(JSContext *ctx, const unsigned char *bytes, size_t size)
+static JSValue script_eval_builtin_impl(JSContext *ctx, const unsigned char *bytes, size_t size)
 {
     int flags = JS_READ_OBJ_BYTECODE;
 #ifdef ASTER_BUILTIN_ROM_DATA
@@ -24,6 +24,407 @@ JSValue script_eval_builtin(JSContext *ctx, const unsigned char *bytes, size_t s
 #endif
     JSValue unit = JS_ReadObject(ctx, bytes, size, flags);
     return JS_IsException(unit) ? unit : JS_EvalFunction(ctx, unit);
+}
+
+JSValue script_eval_builtin(JSContext *ctx, const unsigned char *bytes, size_t size)
+{
+    return script_eval_builtin_impl(ctx, bytes, size);
+}
+
+/* --- First-access lazy loading for non-core stateful / Proxy JS builtins --- */
+
+typedef struct {
+    const char *name;
+    uint32_t    bit;
+    uint8_t     getter_only;
+} LazyGlobalSpec;
+
+typedef struct {
+    const char *name;
+    uint32_t    bit;
+    uint16_t    proto_index;
+    uint8_t     has_setter;
+} LazyProtoSpec;
+
+enum {
+    LAZY_MTGT_DOCUMENT_PROTO = 0,
+    LAZY_MTGT_SHADOW_PROTO   = 1,
+    LAZY_MTGT_ELEMENT_PROTO  = 2,
+    LAZY_MTGT_URL_CTOR       = 3,
+    LAZY_MTGT_STRING_PROTO   = 4,
+    LAZY_MTGT_NUMBER_PROTO   = 5,
+    LAZY_MTGT_BIGINT_PROTO   = 6,
+    LAZY_MTGT_DATE_PROTO     = 7
+};
+
+typedef struct {
+    const char *name;
+    uint32_t    bit;
+    uint8_t     target;
+    uint8_t     arity;
+    uint8_t     enumerable;
+} LazyMethodSpec;
+
+static const LazyGlobalSpec k_lazy_globals[] = {
+    /* abort.js */
+    {"AbortController", SCRIPT_LAZY_ABORT, 0},
+    {"AbortSignal", SCRIPT_LAZY_ABORT, 0},
+    /* stylesheets.js */
+    {"StyleSheet", SCRIPT_LAZY_STYLESHEETS, 0},
+    {"CSSStyleSheet", SCRIPT_LAZY_STYLESHEETS, 0},
+    {"CSSRule", SCRIPT_LAZY_STYLESHEETS, 0},
+    {"CSSGroupingRule", SCRIPT_LAZY_STYLESHEETS, 0},
+    {"CSSConditionRule", SCRIPT_LAZY_STYLESHEETS, 0},
+    {"CSSMediaRule", SCRIPT_LAZY_STYLESHEETS, 0},
+    {"CSSSupportsRule", SCRIPT_LAZY_STYLESHEETS, 0},
+    {"CSSContainerRule", SCRIPT_LAZY_STYLESHEETS, 0},
+    {"CSSLayerBlockRule", SCRIPT_LAZY_STYLESHEETS, 0},
+    {"CSSLayerStatementRule", SCRIPT_LAZY_STYLESHEETS, 0},
+    {"CSSFontFaceRule", SCRIPT_LAZY_STYLESHEETS, 0},
+    {"CSSKeyframesRule", SCRIPT_LAZY_STYLESHEETS, 0},
+    {"CSSKeyframeRule", SCRIPT_LAZY_STYLESHEETS, 0},
+    {"CSSStyleRule", SCRIPT_LAZY_STYLESHEETS, 0},
+    {"CSSRuleList", SCRIPT_LAZY_STYLESHEETS, 0},
+    {"StyleSheetList", SCRIPT_LAZY_STYLESHEETS, 0},
+    {"MediaList", SCRIPT_LAZY_STYLESHEETS, 0},
+    /* web_animations.js */
+    {"Animation", SCRIPT_LAZY_WEB_ANIMATIONS, 0},
+    {"CSSAnimation", SCRIPT_LAZY_WEB_ANIMATIONS, 0},
+    {"CSSTransition", SCRIPT_LAZY_WEB_ANIMATIONS, 0},
+    {"KeyframeEffect", SCRIPT_LAZY_WEB_ANIMATIONS, 0},
+    {"AnimationPlaybackEvent", SCRIPT_LAZY_WEB_ANIMATIONS, 0},
+    {"AnimationTimeline", SCRIPT_LAZY_WEB_ANIMATIONS, 0},
+    {"DocumentTimeline", SCRIPT_LAZY_WEB_ANIMATIONS, 0},
+    {"ViewTransition", SCRIPT_LAZY_WEB_ANIMATIONS, 0},
+    /* font_set.js */
+    {"FontFace", SCRIPT_LAZY_FONT_SET, 0},
+    {"FontFaceSet", SCRIPT_LAZY_FONT_SET, 0},
+    /* network_base.js + form_data.js + network_body.js + fetch.js */
+    {"Headers", SCRIPT_LAZY_NETWORK, 0},
+    {"Blob", SCRIPT_LAZY_NETWORK, 0},
+    {"ProgressEvent", SCRIPT_LAZY_NETWORK, 0},
+    {"FileReader", SCRIPT_LAZY_NETWORK, 0},
+    {"File", SCRIPT_LAZY_NETWORK, 0},
+    {"FormData", SCRIPT_LAZY_NETWORK, 0},
+    {"FormDataEvent", SCRIPT_LAZY_NETWORK, 0},
+    {"Response", SCRIPT_LAZY_NETWORK, 0},
+    {"ReadableStream", SCRIPT_LAZY_NETWORK, 0},
+    {"ReadableStreamDefaultReader", SCRIPT_LAZY_NETWORK, 0},
+    {"ReadableStreamDefaultController", SCRIPT_LAZY_NETWORK, 0},
+    {"WritableStream", SCRIPT_LAZY_NETWORK, 0},
+    {"WritableStreamDefaultWriter", SCRIPT_LAZY_NETWORK, 0},
+    {"WritableStreamDefaultController", SCRIPT_LAZY_NETWORK, 0},
+    {"TransformStream", SCRIPT_LAZY_NETWORK, 0},
+    {"TransformStreamDefaultController", SCRIPT_LAZY_NETWORK, 0},
+    {"CountQueuingStrategy", SCRIPT_LAZY_NETWORK, 0},
+    {"ByteLengthQueuingStrategy", SCRIPT_LAZY_NETWORK, 0},
+    {"Request", SCRIPT_LAZY_NETWORK, 0},
+    {"fetch", SCRIPT_LAZY_NETWORK, 0},
+#if NET_ENABLE && HTTP_ENABLE
+    {"XMLHttpRequest", SCRIPT_LAZY_NETWORK, 0},
+    {"XMLHttpRequestEventTarget", SCRIPT_LAZY_NETWORK, 0},
+    {"XMLHttpRequestUpload", SCRIPT_LAZY_NETWORK, 0},
+#endif
+#if NET_ENABLE && WEBSOCKET_ENABLE
+    {"WebSocket", SCRIPT_LAZY_NETWORK, 0},
+    {"CloseEvent", SCRIPT_LAZY_NETWORK, 0},
+#endif
+#ifdef ASTER_INDEXED_DB
+    {"IDBVersionChangeEvent", SCRIPT_LAZY_IDB, 0},
+    {"DOMStringList", SCRIPT_LAZY_IDB, 0},
+    {"IDBKeyRange", SCRIPT_LAZY_IDB, 0},
+    {"IDBRequest", SCRIPT_LAZY_IDB, 0},
+    {"IDBOpenDBRequest", SCRIPT_LAZY_IDB, 0},
+    {"IDBFactory", SCRIPT_LAZY_IDB, 0},
+    {"IDBDatabase", SCRIPT_LAZY_IDB, 0},
+    {"IDBTransaction", SCRIPT_LAZY_IDB, 0},
+    {"IDBObjectStore", SCRIPT_LAZY_IDB, 0},
+    {"IDBIndex", SCRIPT_LAZY_IDB, 0},
+    {"IDBCursor", SCRIPT_LAZY_IDB, 0},
+    {"IDBCursorWithValue", SCRIPT_LAZY_IDB, 0},
+    {"indexedDB", SCRIPT_LAZY_IDB, 1},
+#endif
+#if ASTER_RTC_ENABLE
+    {"RTCPeerConnection", SCRIPT_LAZY_WEBRTC, 0},
+    {"webkitRTCPeerConnection", SCRIPT_LAZY_WEBRTC, 0},
+    {"RTCSessionDescription", SCRIPT_LAZY_WEBRTC, 0},
+    {"RTCIceCandidate", SCRIPT_LAZY_WEBRTC, 0},
+    {"RTCDataChannel", SCRIPT_LAZY_WEBRTC, 0},
+    {"RTCRtpSender", SCRIPT_LAZY_WEBRTC, 0},
+    {"RTCRtpReceiver", SCRIPT_LAZY_WEBRTC, 0},
+    {"RTCRtpTransceiver", SCRIPT_LAZY_WEBRTC, 0},
+    {"RTCTrackEvent", SCRIPT_LAZY_WEBRTC, 0},
+    {"RTCPeerConnectionIceEvent", SCRIPT_LAZY_WEBRTC, 0},
+    {"RTCDataChannelEvent", SCRIPT_LAZY_WEBRTC, 0},
+    {"RTCStatsReport", SCRIPT_LAZY_WEBRTC, 0},
+#endif
+#if ASTER_SYSTEM_INTL
+    {"Intl", SCRIPT_LAZY_INTL, 0},
+#endif
+};
+
+static const LazyProtoSpec k_lazy_protos[] = {
+    {"fonts", SCRIPT_LAZY_FONT_SET, 1, 0},
+    {"adoptedStyleSheets", SCRIPT_LAZY_STYLESHEETS, 1, 1},
+    {"adoptedStyleSheets", SCRIPT_LAZY_STYLESHEETS, SCRIPT_SHADOW_ROOT, 1},
+    {"styleSheets", SCRIPT_LAZY_STYLESHEETS, 1, 0},
+    {"styleSheets", SCRIPT_LAZY_STYLESHEETS, SCRIPT_SHADOW_ROOT, 0},
+    {"sheet", SCRIPT_LAZY_STYLESHEETS, SCRIPT_STYLE, 0},
+    {"sheet", SCRIPT_LAZY_STYLESHEETS, SCRIPT_LINK, 0},
+    {"disabled", SCRIPT_LAZY_STYLESHEETS, SCRIPT_STYLE, 1},
+    {"timeline", SCRIPT_LAZY_WEB_ANIMATIONS, 1, 0},
+};
+
+static const LazyMethodSpec k_lazy_methods[] = {
+    {"getAnimations", SCRIPT_LAZY_WEB_ANIMATIONS, LAZY_MTGT_ELEMENT_PROTO, 0, 1},
+    {"getAnimations", SCRIPT_LAZY_WEB_ANIMATIONS, LAZY_MTGT_DOCUMENT_PROTO, 0, 1},
+    {"getAnimations", SCRIPT_LAZY_WEB_ANIMATIONS, LAZY_MTGT_SHADOW_PROTO, 0, 1},
+    {"animate", SCRIPT_LAZY_WEB_ANIMATIONS, LAZY_MTGT_ELEMENT_PROTO, 1, 1},
+    {"startViewTransition", SCRIPT_LAZY_WEB_ANIMATIONS, LAZY_MTGT_DOCUMENT_PROTO, 1, 1},
+    {"createObjectURL", SCRIPT_LAZY_NETWORK, LAZY_MTGT_URL_CTOR, 1, 1},
+    {"revokeObjectURL", SCRIPT_LAZY_NETWORK, LAZY_MTGT_URL_CTOR, 1, 1},
+#if ASTER_SYSTEM_INTL
+    {"localeCompare", SCRIPT_LAZY_INTL, LAZY_MTGT_STRING_PROTO, 1, 0},
+    {"toLocaleString", SCRIPT_LAZY_INTL, LAZY_MTGT_NUMBER_PROTO, 0, 0},
+    {"toLocaleString", SCRIPT_LAZY_INTL, LAZY_MTGT_BIGINT_PROTO, 0, 0},
+    {"toLocaleString", SCRIPT_LAZY_INTL, LAZY_MTGT_DATE_PROTO, 0, 0},
+    {"toLocaleDateString", SCRIPT_LAZY_INTL, LAZY_MTGT_DATE_PROTO, 0, 0},
+    {"toLocaleTimeString", SCRIPT_LAZY_INTL, LAZY_MTGT_DATE_PROTO, 0, 0},
+#endif
+};
+
+int script_ensure_lazy_builtin(AsterScript *s, uint32_t bit)
+{
+    if (!s || !s->context) return -1;
+    if ((s->lazy_builtins & bit) || (s->lazy_loading & bit)) return 0;
+    s->lazy_loading |= bit;
+    int rc = -1;
+    switch (bit) {
+    case SCRIPT_LAZY_ABORT:          rc = script_abort_materialize(s); break;
+    case SCRIPT_LAZY_STYLESHEETS:    rc = script_stylesheets_materialize(s); break;
+    case SCRIPT_LAZY_WEB_ANIMATIONS: rc = script_web_animations_materialize(s); break;
+    case SCRIPT_LAZY_FONT_SET:       rc = script_font_set_materialize(s); break;
+    case SCRIPT_LAZY_NETWORK:        rc = script_network_materialize(s); break;
+#ifdef ASTER_INDEXED_DB
+    case SCRIPT_LAZY_IDB:            rc = script_idb_materialize(s); break;
+#endif
+#if ASTER_RTC_ENABLE
+    case SCRIPT_LAZY_WEBRTC:         rc = script_rtc_materialize(s); break;
+#endif
+#if ASTER_SYSTEM_INTL
+    case SCRIPT_LAZY_INTL:
+        rc = script_intl_context_init(s->context, s->owner->config.preferred_language);
+        break;
+#endif
+    default: break;
+    }
+    s->lazy_loading &= ~bit;
+    if (rc >= 0) {
+        s->lazy_builtins |= bit;
+        return 0;
+    }
+    if (!JS_HasException(s->context)) JS_ThrowOutOfMemory(s->context);
+    return -1;
+}
+
+static JSValue resolve_lazy_method_target(JSContext *ctx, AsterScript *s, uint8_t target)
+{
+    switch (target) {
+    case LAZY_MTGT_DOCUMENT_PROTO: return JS_DupValue(ctx, s->prototypes[1]);
+    case LAZY_MTGT_SHADOW_PROTO:   return JS_DupValue(ctx, s->prototypes[SCRIPT_SHADOW_ROOT]);
+    case LAZY_MTGT_ELEMENT_PROTO:  return JS_DupValue(ctx, s->prototypes[3]);
+    default: break;
+    }
+    static const char *const k_ctors[] = {"URL", "String", "Number", "BigInt", "Date"};
+    JSValue global = JS_GetGlobalObject(ctx);
+    if (JS_IsException(global)) return JS_EXCEPTION;
+    JSValue ctor = JS_GetPropertyStr(ctx, global, k_ctors[target - LAZY_MTGT_URL_CTOR]);
+    JS_FreeValue(ctx, global);
+    if (JS_IsException(ctor) || target == LAZY_MTGT_URL_CTOR) return ctor;
+    if (!JS_IsObject(ctor)) { JS_FreeValue(ctx, ctor); return JS_UNDEFINED; }
+    JSValue proto = JS_GetPropertyStr(ctx, ctor, "prototype");
+    JS_FreeValue(ctx, ctor);
+    return proto;
+}
+
+static JSValue lazy_global_get(JSContext *ctx, JSValueConst self, int magic)
+{
+    (void)self;
+    AsterScript *s = script_context(ctx);
+    const LazyGlobalSpec *spec = &k_lazy_globals[magic];
+    if (!s || (s->lazy_loading & spec->bit)) return JS_UNDEFINED;
+    if (script_ensure_lazy_builtin(s, spec->bit) < 0) return JS_EXCEPTION;
+    JSValue global = JS_GetGlobalObject(ctx);
+    if (JS_IsException(global)) return JS_EXCEPTION;
+    JSValue val = JS_GetPropertyStr(ctx, global, spec->name);
+    JS_FreeValue(ctx, global);
+    return val;
+}
+
+static JSValue lazy_global_set(JSContext *ctx, JSValueConst self, JSValueConst val, int magic)
+{
+    AsterScript *s = script_context(ctx);
+    const LazyGlobalSpec *spec = &k_lazy_globals[magic];
+    if (!s || script_ensure_lazy_builtin(s, spec->bit) < 0) return JS_EXCEPTION;
+    JSValue global = JS_GetGlobalObject(ctx);
+    if (JS_IsException(global)) return JS_EXCEPTION;
+    bool on_global = JS_StrictEq(ctx, self, global) != 0;
+    JS_FreeValue(ctx, global);
+    int flags = on_global ? (JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) : JS_PROP_C_W_E;
+    if (JS_DefinePropertyValueStr(ctx, self, spec->name, JS_DupValue(ctx, val), flags) < 0)
+        return JS_EXCEPTION;
+    return JS_UNDEFINED;
+}
+
+static JSValue lazy_proto_get(JSContext *ctx, JSValueConst self, int magic)
+{
+    AsterScript *s = script_context(ctx);
+    const LazyProtoSpec *spec = &k_lazy_protos[magic];
+    if (!s || script_ensure_lazy_builtin(s, spec->bit) < 0) return JS_EXCEPTION;
+    JSValue proto = s->prototypes[spec->proto_index];
+    JSAtom atom = JS_NewAtom(ctx, spec->name);
+    if (atom == JS_ATOM_NULL) return JS_EXCEPTION;
+    JSPropertyDescriptor desc;
+    int rc = JS_GetOwnProperty(ctx, &desc, proto, atom);
+    JS_FreeAtom(ctx, atom);
+    if (rc < 0) return JS_EXCEPTION;
+    if (!rc) return JS_UNDEFINED;
+    JSValue res = JS_UNDEFINED;
+    if (desc.flags & JS_PROP_GETSET) {
+        if (JS_IsFunction(ctx, desc.getter))
+            res = JS_Call(ctx, desc.getter, self, 0, NULL);
+    } else {
+        res = JS_DupValue(ctx, desc.value);
+    }
+    JS_FreeValue(ctx, desc.value);
+    JS_FreeValue(ctx, desc.getter);
+    JS_FreeValue(ctx, desc.setter);
+    return res;
+}
+
+static JSValue lazy_proto_set(JSContext *ctx, JSValueConst self, JSValueConst val, int magic)
+{
+    AsterScript *s = script_context(ctx);
+    const LazyProtoSpec *spec = &k_lazy_protos[magic];
+    if (!s || script_ensure_lazy_builtin(s, spec->bit) < 0) return JS_EXCEPTION;
+    JSValue proto = s->prototypes[spec->proto_index];
+    JSAtom atom = JS_NewAtom(ctx, spec->name);
+    if (atom == JS_ATOM_NULL) return JS_EXCEPTION;
+    JSPropertyDescriptor desc;
+    int rc = JS_GetOwnProperty(ctx, &desc, proto, atom);
+    JS_FreeAtom(ctx, atom);
+    if (rc < 0) return JS_EXCEPTION;
+    if (!rc) return JS_UNDEFINED;
+    JSValue res = JS_UNDEFINED;
+    if ((desc.flags & JS_PROP_GETSET) && JS_IsFunction(ctx, desc.setter))
+        res = JS_Call(ctx, desc.setter, self, 1, &val);
+    JS_FreeValue(ctx, desc.value);
+    JS_FreeValue(ctx, desc.getter);
+    JS_FreeValue(ctx, desc.setter);
+    if (JS_IsException(res)) return JS_EXCEPTION;
+    JS_FreeValue(ctx, res);
+    return JS_UNDEFINED;
+}
+
+static JSValue lazy_method_call(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv, int magic)
+{
+    AsterScript *s = script_context(ctx);
+    const LazyMethodSpec *spec = &k_lazy_methods[magic];
+    if (!s || script_ensure_lazy_builtin(s, spec->bit) < 0) return JS_EXCEPTION;
+    JSValue target = resolve_lazy_method_target(ctx, s, spec->target);
+    if (JS_IsException(target)) return JS_EXCEPTION;
+    JSValue fn = JS_IsObject(target) ? JS_GetPropertyStr(ctx, target, spec->name) : JS_UNDEFINED;
+    JS_FreeValue(ctx, target);
+    if (JS_IsException(fn)) return JS_EXCEPTION;
+    if (!JS_IsFunction(ctx, fn)) {
+        JS_FreeValue(ctx, fn);
+        return JS_ThrowTypeError(ctx, "%s is not a function", spec->name);
+    }
+    JSValue res = JS_Call(ctx, fn, self, argc, argv);
+    JS_FreeValue(ctx, fn);
+    return res;
+}
+
+static JSValue helper_ensure_abort(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)self; (void)argc; (void)argv;
+    AsterScript *s = script_context(ctx);
+    if (!s || script_ensure_lazy_builtin(s, SCRIPT_LAZY_ABORT) < 0) return JS_EXCEPTION;
+    return JS_GetPropertyStr(ctx, s->helpers, "abort");
+}
+
+static JSValue helper_ensure_network(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)self; (void)argc; (void)argv;
+    AsterScript *s = script_context(ctx);
+    if (!s || script_ensure_lazy_builtin(s, SCRIPT_LAZY_NETWORK) < 0) return JS_EXCEPTION;
+    return JS_GetPropertyStr(ctx, s->helpers, "network");
+}
+
+int script_lazy_builtins_init(AsterScript *s)
+{
+    JSContext *ctx = s->context;
+    JSValue global = JS_GetGlobalObject(ctx);
+    if (JS_IsException(global)) return -1;
+    int rc = -1;
+    if (JS_DefinePropertyValueStr(ctx, s->helpers, "ensureAbort",
+            JS_NewCFunction(ctx, helper_ensure_abort, "ensureAbort", 0), JS_PROP_C_W_E) < 0 ||
+        JS_DefinePropertyValueStr(ctx, s->helpers, "ensureNetwork",
+            JS_NewCFunction(ctx, helper_ensure_network, "ensureNetwork", 0), JS_PROP_C_W_E) < 0)
+        goto done;
+    for (size_t i = 0; i < sizeof(k_lazy_globals) / sizeof(*k_lazy_globals); ++i) {
+        const LazyGlobalSpec *g = &k_lazy_globals[i];
+#ifdef ASTER_INDEXED_DB
+        if (g->bit == SCRIPT_LAZY_IDB && !s->config.open_indexed_db) continue;
+#endif
+#if ASTER_SYSTEM_INTL
+        if (g->bit == SCRIPT_LAZY_INTL && s->owner->config.memory_limit != SIZE_MAX) continue;
+#endif
+        JSCFunctionListEntry entry = {
+            g->name,
+            (uint8_t)(JS_PROP_CONFIGURABLE | (g->getter_only ? JS_PROP_ENUMERABLE : 0)),
+            JS_DEF_CGETSET_MAGIC, (int16_t)i,
+            .u.getset = {
+                .get.getter_magic = lazy_global_get,
+                .set.setter_magic = g->getter_only ? NULL : lazy_global_set
+            }
+        };
+        if (JS_SetPropertyFunctionList(ctx, global, &entry, 1) < 0) goto done;
+    }
+    for (size_t i = 0; i < sizeof(k_lazy_protos) / sizeof(*k_lazy_protos); ++i) {
+        const LazyProtoSpec *p = &k_lazy_protos[i];
+        JSCFunctionListEntry entry = {
+            p->name, JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE,
+            JS_DEF_CGETSET_MAGIC, (int16_t)i,
+            .u.getset = {
+                .get.getter_magic = lazy_proto_get,
+                .set.setter_magic = p->has_setter ? lazy_proto_set : NULL
+            }
+        };
+        if (JS_SetPropertyFunctionList(ctx, s->prototypes[p->proto_index], &entry, 1) < 0) goto done;
+    }
+    for (size_t i = 0; i < sizeof(k_lazy_methods) / sizeof(*k_lazy_methods); ++i) {
+        const LazyMethodSpec *m = &k_lazy_methods[i];
+#if ASTER_SYSTEM_INTL
+        if (m->bit == SCRIPT_LAZY_INTL && s->owner->config.memory_limit != SIZE_MAX) continue;
+#endif
+        JSValue target = resolve_lazy_method_target(ctx, s, m->target);
+        if (JS_IsException(target)) goto done;
+        if (!JS_IsObject(target)) { JS_FreeValue(ctx, target); continue; }
+        JSCFunctionListEntry entry = {
+            m->name,
+            (uint8_t)(JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE | (m->enumerable ? JS_PROP_ENUMERABLE : 0)),
+            JS_DEF_CFUNC, (int16_t)i,
+            .u.func = { m->arity, JS_CFUNC_generic_magic, { .generic_magic = lazy_method_call } }
+        };
+        int ok = JS_SetPropertyFunctionList(ctx, target, &entry, 1);
+        JS_FreeValue(ctx, target);
+        if (ok < 0) goto done;
+    }
+    rc = 0;
+done:
+    JS_FreeValue(ctx, global);
+    return rc;
 }
 
 static JSClassID node_class_id, exotic_node_class_id;
@@ -284,13 +685,13 @@ static AsterStatus script_create_internal(AsterDocument *d,const AsterScriptConf
     if (d->owner->script || d->script) return ASTER_BUSY;
     Aster *a=d->owner; AsterScript *s=aster_allocate(a,sizeof(*s)); if (!s) return ASTER_NOMEM;
     uint64_t failures=a->memory.allocation_failures;AsterStatus failure_status=ASTER_NOMEM;
-    *s=(AsterScript){.owner=a,.document=d,.ui_api=JS_UNDEFINED,.helpers=JS_UNDEFINED,.current_window_event=JS_UNDEFINED,
+    *s=(AsterScript){.owner=a,.document=d,.web_notify=JS_UNDEFINED,.ui_api=JS_UNDEFINED,.helpers=JS_UNDEFINED,.current_window_event=JS_UNDEFINED,
         .font_prototype=JS_UNDEFINED,.font_set=JS_UNDEFINED,.font_ready=JS_UNDEFINED,.font_resolve=JS_UNDEFINED,
         .navigator_plugins=JS_UNDEFINED,.navigator_mime_types=JS_UNDEFINED,
         .location_get=JS_UNDEFINED,.location_set=JS_UNDEFINED,.navigator=JS_UNDEFINED,.screen=JS_UNDEFINED,.visual_viewport=JS_UNDEFINED,
         .resource_prototype=JS_UNDEFINED,.resource_buffer_event=JS_UNDEFINED,.navigation_prototype=JS_UNDEFINED,.resource_capacity=250,
         .crypto=JS_UNDEFINED,.crypto_prototype=JS_UNDEFINED,
-        .html_constructor=JS_UNDEFINED,.navigator_languages=JS_UNDEFINED,.history_state=JS_NULL,.selection_object=JS_UNDEFINED,.selection_range=JS_UNDEFINED,.nodelist_proto=JS_UNDEFINED,.htmlcoll_proto=JS_UNDEFINED,.radio_proto=JS_UNDEFINED,.form_controls_proto=JS_UNDEFINED,.media_notify=JS_UNDEFINED,.next_timer=1,.next_frame=1
+        .html_constructor=JS_UNDEFINED,.navigator_languages=JS_UNDEFINED,.history_state=JS_NULL,.selection_object=JS_UNDEFINED,.selection_range=JS_UNDEFINED,.nodelist_proto=JS_UNDEFINED,.htmlcoll_proto=JS_UNDEFINED,.radio_proto=JS_UNDEFINED,.form_controls_proto=JS_UNDEFINED,.options_coll_proto=JS_UNDEFINED,.options_write_fn=JS_UNDEFINED,.media_notify=JS_UNDEFINED,.next_timer=1,.next_frame=1
 #if ENABLE_IFRAME
         ,.iframe_handles=JS_UNDEFINED,.iframe_dispatch_msg=JS_UNDEFINED,.iframe_wrap_xorigin=JS_UNDEFINED
 #endif
@@ -336,10 +737,6 @@ static AsterStatus script_create_internal(AsterDocument *d,const AsterScriptConf
     if (script_ensure_class(s->runtime,s->node_class,&cls)<0 ||
         script_ensure_class(s->runtime,s->exotic_node_class,&exotic_cls)<0 ||
         script_dom_init(s)<0) goto fail;
-#if ASTER_SYSTEM_INTL
-    /* System ICU owns shared process caches outside an instance allocator. */
-    if (a->config.memory_limit==SIZE_MAX && script_intl_context_init(s->context,a->config.preferred_language)<0) goto fail;
-#endif
     if (script_tasks_init(s)<0 || script_web_init(s)<0) goto fail;
 #if EMB_ENABLE
     script_enter(s);int emb_status=script_emb_init(s);script_leave(s);
@@ -349,10 +746,6 @@ static AsterStatus script_create_internal(AsterDocument *d,const AsterScriptConf
     if(slot_status<0)goto fail;
     script_enter(s);int media_status=script_media_apis_init(s);script_leave(s);
     if(media_status<0)goto fail;
-#if ASTER_RTC_ENABLE
-    script_enter(s);int rtc_status=script_rtc_init(s);script_leave(s);
-    if(rtc_status<0)goto fail;
-#endif
 #if ASTER_WEBGL_ENABLE || ASTER_WEBGPU_ENABLE
     {
         extern int script_web3d_init(AsterScript *);
@@ -362,8 +755,6 @@ static AsterStatus script_create_internal(AsterDocument *d,const AsterScriptConf
 #endif
     script_enter(s);int ui_status=script_widgets_init(s);script_leave(s);
     if(ui_status<0)goto fail;
-    script_enter(s); int network_status=script_network_init(s); script_leave(s);
-    if(network_status<0)goto fail;
     d->toggle_or_close_task=script_toggle_or_close_task; d->script=s; d->script_event=script_native_event;d->script_visual_event=script_visual_event; d->script_ui_event=script_ui_event; a->script=s; a->script_close=close_script;
     a->script_regexp_guard=regexp_guard;
     a->content_attribute=script_content_attribute; a->track_membership=script_track_membership;
@@ -410,6 +801,7 @@ fail:
     if (s->context && JS_HasException(s->context)) script_report_exception(s);
     /* Once published, undo all document/owner hooks as on normal detach. */
     if(d->script==s){aster_script_destroy(s);return failure_status;}
+    script_tracks_close(s);script_playback_close(s);
     if(s->context){
 #if ASTER_WEBGL_ENABLE || ASTER_WEBGPU_ENABLE
         extern void script_web3d_destroy(AsterScript *);
@@ -432,7 +824,7 @@ fail:
     if (s->context){
         JS_FreeValue(s->context,s->html_constructor);JS_FreeValue(s->context,s->helpers);JS_FreeValue(s->context,s->location_get);JS_FreeValue(s->context,s->location_set);
         JS_FreeValue(s->context,s->navigator_plugins);JS_FreeValue(s->context,s->navigator_mime_types);
-        JS_FreeValue(s->context,s->crypto);JS_FreeValue(s->context,s->crypto_prototype);JS_FreeValue(s->context,s->screen);JS_FreeValue(s->context,s->visual_viewport);JS_FreeValue(s->context,s->navigator);JS_FreeValue(s->context,s->navigator_languages);JS_FreeValue(s->context,s->history_state);JS_FreeValue(s->context,s->nodelist_proto);JS_FreeValue(s->context,s->htmlcoll_proto);JS_FreeValue(s->context,s->radio_proto);JS_FreeValue(s->context,s->form_controls_proto);script_media_close(s);script_selection_close(s);
+        JS_FreeValue(s->context,s->crypto);JS_FreeValue(s->context,s->crypto_prototype);JS_FreeValue(s->context,s->screen);JS_FreeValue(s->context,s->visual_viewport);JS_FreeValue(s->context,s->navigator);JS_FreeValue(s->context,s->navigator_languages);JS_FreeValue(s->context,s->history_state);JS_FreeValue(s->context,s->nodelist_proto);JS_FreeValue(s->context,s->htmlcoll_proto);JS_FreeValue(s->context,s->radio_proto);JS_FreeValue(s->context,s->form_controls_proto);JS_FreeValue(s->context,s->options_coll_proto);JS_FreeValue(s->context,s->options_write_fn);script_media_close(s);script_selection_close(s);
     }
     a->binding_changed=NULL;
     if (s->context) {
@@ -558,6 +950,7 @@ AsterStatus script_evaluate_classic(AsterScript *s,const char *source,size_t len
     return script_run_classic(s,source,length,name,bytecode,muted,line,column,NULL,NULL);
 }
 #endif
+static void script_post_turn_gc(AsterScript *s);
 AsterStatus aster_script_evaluate(AsterScript *s,const char *source,size_t length,const char *filename,bool module)
 {
     if (!s || (!source && length)) return ASTER_INVALID;
@@ -576,7 +969,12 @@ AsterStatus aster_script_evaluate(AsterScript *s,const char *source,size_t lengt
     if (!html_buffer_append(s->owner,&code,source,length)) return ASTER_NOMEM;
     AsterStatus status=script_evaluate_classic(s,html_string(&code),length,name,(AsterScriptBytecode){0},false,0,0);
     html_buffer_free(s->owner,&code);
-    return status;
+    if (status==ASTER_OK && !s->executing && !s->owner->closed) {
+        script_enter(s);
+        script_post_turn_gc(s);
+        script_leave(s);
+    }
+    return s->owner->closed ? ASTER_CLOSED : status;
 }
 static void report_interrupt_once(AsterScript *s)
 {
@@ -691,6 +1089,42 @@ AsterStatus script_drain_jobs(AsterScript *s)
     bool yielded=false;
     return script_drain_jobs_ex(s,false,&yielded);
 }
+static void script_post_turn_gc(AsterScript *s)
+{
+    size_t limit=s->owner->config.memory_limit;
+    bool ran_gc=false;
+    if (limit!=SIZE_MAX && s->owner->memory.live_bytes>=(limit/10u)*7u) {
+        size_t gc_step=limit/32u;
+        if (gc_step<32u*1024u) gc_step=32u*1024u;
+        if (gc_step>128u*1024u) gc_step=128u*1024u;
+        if (s->qjs_alloc_since_gc>=gc_step) {
+            s->qjs_alloc_since_gc=0;
+            JS_RunGC(s->runtime);
+            script_collect_documents(s,false);
+            ran_gc=true;
+        }
+    }
+    if (!ran_gc) script_safepoint(s);
+    if (!ran_gc && s->owner->dom_roots_changed) {
+        bool need_collect=false;
+        for (AsterDocument *d=s->owner->documents;d;d=d->next) {
+            if (d->detached_nodes || d->script_created || d->inert_template) { need_collect=true; break; }
+        }
+        if (need_collect) {
+            /* Sweep unreferenced DOM nodes without moving s->gc_nodes;
+             * s->gc_nodes tracks the post-JS_RunGC baseline so cyclic
+             * detached wrapper subtrees still trigger script_safepoint. */
+            dom_collect_managed(s->owner);
+            s->collected_revision=s->owner->document_revision;
+            s->owner->dom_roots_changed=false;
+            size_t live_nodes=0;
+            for (AsterDocument *d=s->owner->documents;d;d=d->next)
+                if (d==s->document || d->binding_owner==s) live_nodes+=d->node_count;
+            if (live_nodes<s->gc_nodes) s->gc_nodes=live_nodes;
+        }
+        else { s->owner->dom_roots_changed=false; s->collected_revision=s->owner->document_revision; }
+    }
+}
 static AsterStatus script_checkpoint_ex(AsterScript *s,bool allow_yield)
 {
     if (!s) return ASTER_INVALID;
@@ -718,41 +1152,7 @@ static AsterStatus script_checkpoint_ex(AsterScript *s,bool allow_yield)
     script_enter(s);
     if (script_modules_checkpoint(s)) failed=true;
     if (s->rejection_lost) { s->rejection_lost=false; script_leave(s); return ASTER_NOMEM; }
-    if (s->executing<=1) {
-        size_t limit=s->owner->config.memory_limit;
-        bool ran_gc=false;
-        if (limit!=SIZE_MAX && s->owner->memory.live_bytes>=(limit/10u)*7u) {
-            size_t gc_step=limit/32u;
-            if (gc_step<32u*1024u) gc_step=32u*1024u;
-            if (gc_step>128u*1024u) gc_step=128u*1024u;
-            if (s->qjs_alloc_since_gc>=gc_step) {
-                s->qjs_alloc_since_gc=0;
-                JS_RunGC(s->runtime);
-                script_collect_documents(s,false);
-                ran_gc=true;
-            }
-        }
-        if (!ran_gc) script_safepoint(s);
-        if (!ran_gc && s->owner->dom_roots_changed) {
-            bool need_collect=false;
-            for (AsterDocument *d=s->owner->documents;d;d=d->next) {
-                if (d->detached_nodes || d->script_created || d->inert_template) { need_collect=true; break; }
-            }
-            if (need_collect) {
-                /* Sweep unreferenced DOM nodes without moving s->gc_nodes;
-                 * s->gc_nodes tracks the post-JS_RunGC baseline so cyclic
-                 * detached wrapper subtrees still trigger script_safepoint. */
-                dom_collect_managed(s->owner);
-                s->collected_revision=s->owner->document_revision;
-                s->owner->dom_roots_changed=false;
-                size_t live_nodes=0;
-                for (AsterDocument *d=s->owner->documents;d;d=d->next)
-                    if (d==s->document || d->binding_owner==s) live_nodes+=d->node_count;
-                if (live_nodes<s->gc_nodes) s->gc_nodes=live_nodes;
-            }
-            else { s->owner->dom_roots_changed=false; s->collected_revision=s->owner->document_revision; }
-        }
-    }
+    if (s->executing<=1) script_post_turn_gc(s);
     script_leave(s);
     AsterStatus loading=script_loading_checkpoint(s);if(loading!=ASTER_OK)return loading;
     return failed ? ASTER_INVALID : ASTER_OK;
@@ -837,7 +1237,7 @@ AsterStatus aster_script_destroy(AsterScript *s)
     script_crypto_destroy(s);
     script_tasks_destroy(s); JS_FreeValue(s->context,s->html_constructor);JS_FreeValue(s->context,s->helpers);JS_FreeValue(s->context,s->location_get);JS_FreeValue(s->context,s->location_set);
     JS_FreeValue(s->context,s->navigator_plugins);JS_FreeValue(s->context,s->navigator_mime_types);
-    JS_FreeValue(s->context,s->crypto);JS_FreeValue(s->context,s->crypto_prototype);JS_FreeValue(s->context,s->screen);JS_FreeValue(s->context,s->visual_viewport);JS_FreeValue(s->context,s->navigator);JS_FreeValue(s->context,s->navigator_languages);JS_FreeValue(s->context,s->history_state);JS_FreeValue(s->context,s->nodelist_proto);JS_FreeValue(s->context,s->htmlcoll_proto);JS_FreeValue(s->context,s->radio_proto);JS_FreeValue(s->context,s->form_controls_proto);script_media_close(s);script_selection_close(s);
+    JS_FreeValue(s->context,s->crypto);JS_FreeValue(s->context,s->crypto_prototype);JS_FreeValue(s->context,s->screen);JS_FreeValue(s->context,s->visual_viewport);JS_FreeValue(s->context,s->navigator);JS_FreeValue(s->context,s->navigator_languages);JS_FreeValue(s->context,s->history_state);JS_FreeValue(s->context,s->nodelist_proto);JS_FreeValue(s->context,s->htmlcoll_proto);JS_FreeValue(s->context,s->radio_proto);JS_FreeValue(s->context,s->form_controls_proto);JS_FreeValue(s->context,s->options_coll_proto);JS_FreeValue(s->context,s->options_write_fn);script_media_close(s);script_selection_close(s);
     for (size_t i=0;i<SCRIPT_PROTOTYPES;++i) JS_FreeValue(s->context,s->prototypes[i]);
     a->binding_changed=NULL;
 #if ENABLE_IFRAME

@@ -1147,7 +1147,16 @@ static const JSCFunctionListEntry properties[]={
 };
 static JSValue log_message(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv,int error)
 {
-    (void)self; AsterScript *s=script_context(ctx); if (!s) return JS_UNDEFINED; HtmlBuffer text={0};
+    (void)self; AsterScript *s=script_context(ctx); if (!s) return JS_UNDEFINED;
+    if (argc<=1) {
+        if (!argc) { script_log(s,error!=0,"",0); return JS_UNDEFINED; }
+        size_t length=0; const char *part=JS_ToCStringLen(ctx,&length,argv[0]);
+        if (!part) return JS_EXCEPTION;
+        script_log(s,error!=0,part,length);
+        JS_FreeCString(ctx,part);
+        return JS_UNDEFINED;
+    }
+    HtmlBuffer text={0};
     for (int i=0;i<argc;++i) {
         size_t length; const char *part=JS_ToCStringLen(ctx,&length,argv[i]); if (!part) { html_buffer_free(s->owner,&text); return JS_EXCEPTION; }
         bool ok=(!i || html_buffer_cp(s->owner,&text,' ')) && html_buffer_append(s->owner,&text,part,length);

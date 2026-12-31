@@ -721,16 +721,29 @@ static JSValue call(JSContext *ctx,JSValueConst self,int argc,JSValueConst *argv
 }
 int script_idb_init(AsterScript *s)
 {
+    (void)s;
+    return 0;
+}
+int script_idb_materialize(AsterScript *s)
+{
     if(!s->config.open_indexed_db)return 0;
-    JSContext *ctx=s->context;ScriptIdb *b=js_mallocz(ctx,sizeof(*b));if(!b)return -1;
-    s->idb=b;b->script=s;b->notify=JS_UNDEFINED;
+    if(s->idb && !JS_IsUndefined(s->idb->notify) && !JS_IsException(s->idb->notify))return 0;
+    JSContext *ctx=s->context;
+    ScriptIdb *b=s->idb;
+    if(!b){
+        b=js_mallocz(ctx,sizeof(*b));
+        if(!b)return -1;
+        s->idb=b;b->script=s;b->notify=JS_UNDEFINED;
+    }
     JSValue init=script_eval_builtin(ctx,indexed_db_bytecode,sizeof(indexed_db_bytecode));
-    if(JS_IsException(init))return -1;
+    if(JS_IsException(init)){script_idb_destroy(s);return -1;}
     JSValue args[10]={s->helpers};bool failed=false;
     for(int i=0;i<9;++i){args[i+1]=JS_NewCFunctionMagic(ctx,call,"idb",1,JS_CFUNC_generic_magic,i);failed|=JS_IsException(args[i+1]);}
     b->notify=failed?JS_EXCEPTION:JS_Call(ctx,init,JS_UNDEFINED,10,args);
     for(int i=1;i<10;++i)JS_FreeValue(ctx,args[i]);
-    JS_FreeValue(ctx,init);return JS_IsException(b->notify)?-1:0;
+    JS_FreeValue(ctx,init);
+    if(JS_IsException(b->notify)){b->notify=JS_UNDEFINED;script_idb_destroy(s);return -1;}
+    return 0;
 }
 void script_idb_checkpoint(AsterScript *s)
 {

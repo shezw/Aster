@@ -224,7 +224,7 @@
             if(this!==navigator)throw new TypeError('Illegal Navigator receiver');
             if(!arguments.length)throw new TypeError('URL required');
             const target=usv(url);
-            const net=helpers.network;
+            const net=helpers.network || (helpers.ensureNetwork && helpers.ensureNetwork());
             const resolved=net?net.resolve(target):new URL(target,location.href).href;
             if(!/^https?:/i.test(resolved))throw new TypeError('sendBeacon requires an http(s) URL');
             let body=null,type=null;

@@ -138,6 +138,14 @@ static JSValue binary_string(JSContext *ctx, JSValueConst self, int argc,
     return result;
 }
 
+JSValue script_base64_encode_bytes(JSContext *ctx, const uint8_t *data, size_t len)
+{
+    uint8_t *out = NULL;
+    JSValue result = aster_qjs_new_latin1(ctx, 4 * ((len + 2) / 3), &out);
+    if (out && len) aster_base64_encode(data, len, out);
+    return result;
+}
+
 int script_base64_init(JSContext *ctx)
 {
     const char *names[] = { "atob", "btoa" };

@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-16
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "script_internal.h"
+#include "qjs_modules.h"
 static void finalize(JSRuntime *rt,JSValue value)
 {
     AsterScript *rt_owner=JS_GetRuntimeOpaque(rt);
@@ -19,8 +20,8 @@ static void finalize(JSRuntime *rt,JSValue value)
     script_observer_node_free(b);
     b->node->binding=NULL; aster_node_release(b->node);
     for (size_t i=0;i<SCRIPT_NODE_EDGES;++i) JS_FreeValueRT(rt,b->edges[i]);
-    JS_FreeValueRT(rt,b->listeners);
-    JS_FreeValueRT(rt,b->state);
+    aster_qjs_free_traced(rt,b->listeners);
+    aster_qjs_free_traced(rt,b->state);
     JS_FreeValueRT(rt,b->style);
     JS_FreeValueRT(rt,b->class_list);
     JS_FreeValueRT(rt,b->attrs);
@@ -344,6 +345,7 @@ JSValue script_wrap(AsterScript *s,AsterNode *n)
  * external roots before destroying the realm; pin all wrappers during release. */
 void script_release_activity(AsterScript *s)
 {
+    aster_qjs_prepare_teardown(s->context);
     pin(s);
     for(ScriptNode *b=s->nodes;b;b=b->next){JSValue value=b->activity;b->activity=JS_UNDEFINED;JS_FreeValue(s->context,value);}
     for(ScriptNode *b=s->nodes;b;){ScriptNode *next=b->next;JSValue value=b->hold;b->hold=JS_UNDEFINED;JS_FreeValue(s->context,value);b=next;}
@@ -374,8 +376,8 @@ void script_detach_all_wrappers(AsterScript *s)
         script_resize_node_free(b);
         script_observer_node_free(b);
         for (size_t i = 0; i < SCRIPT_NODE_EDGES; ++i) JS_FreeValueRT(rt, b->edges[i]);
-        JS_FreeValueRT(rt, b->listeners);
-        JS_FreeValueRT(rt, b->state);
+        aster_qjs_free_traced(rt, b->listeners);
+        aster_qjs_free_traced(rt, b->state);
         JS_FreeValueRT(rt, b->style);
         JS_FreeValueRT(rt, b->class_list);
         JS_FreeValueRT(rt, b->attrs);

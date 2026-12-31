@@ -140,3 +140,8 @@ int script_web_animations_init(AsterScript *s)
     JS_FreeValue(ctx, init);
     return rc;
 }
+
+int script_web_animations_materialize(AsterScript *s)
+{
+    return script_web_animations_init(s);
+}

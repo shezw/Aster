@@ -54,6 +54,7 @@ struct ScriptNode {
     struct IntersectionWatch *intersection_watches;
     struct CustomState *custom;
     bool exposed;
+    uint8_t control_guard;
     JSValue weak, hold, activity, edges[SCRIPT_NODE_EDGES], listeners, state, style, class_list, attrs, dataset, child_nodes, children;
 };
 struct AsterScript {
@@ -75,8 +76,6 @@ struct AsterScript {
     ScriptFrame *frames,*frames_tail,*frame_batch;
     struct ResizeState *resize;
     struct IntersectionState *intersection;
-    JSValue intersection_entry;
-    JSValue resize_entry,resize_error;
     JSValue font_set,font_ready,font_resolve,font_prototype;
     struct ScriptFontFace *font_faces;
     uint64_t font_promise_epoch,font_layout_epoch;
@@ -119,7 +118,7 @@ struct AsterScript {
     JSValue navigator_plugins,navigator_mime_types;
     JSValue html_constructor,helpers,location_get,location_set,navigator,navigator_languages,screen,visual_viewport;
     JSValue history_state, selection_object, selection_range;
-    JSValue nodelist_proto, htmlcoll_proto, radio_proto, form_controls_proto;
+    JSValue nodelist_proto, htmlcoll_proto, radio_proto, form_controls_proto, options_coll_proto, options_write_fn;
     uint64_t history_revision;
     struct ScriptMediaQuery *media_list;
     uint64_t media_generation, media_serial;
@@ -169,6 +168,7 @@ struct AsterScript {
     bool reporting_error, synchronizing, closing, document_finished, rejection_lost, interrupted, interrupt_logged;
     bool checkpoint_pending, checkpoint_failed;
     bool parsing_finished,draining_scripts,loading_progress,draining_ordered,executing_async;
+    uint32_t lazy_builtins,lazy_loading;
     bool hotpath_enabled;
     AsterHotpathStats hotpath;
     struct AsterSlotRuntime *slot;
@@ -197,6 +197,20 @@ struct AsterScript {
 };
 static inline int script_ensure_class(JSRuntime *rt, JSClassID id, const JSClassDef *def)
 { return JS_IsRegisteredClass(rt, id) ? 0 : JS_NewClass(rt, id, def); }
+#define SCRIPT_IDL_METHOD(name, arity, fn) \
+    { name, JS_PROP_C_W_E, JS_DEF_CFUNC, 0, .u.func = { arity, JS_CFUNC_generic, { .generic = fn } } }
+#define SCRIPT_IDL_METHOD_MAGIC(name, arity, fn, magic) \
+    { name, JS_PROP_C_W_E, JS_DEF_CFUNC, magic, .u.func = { arity, JS_CFUNC_generic_magic, { .generic_magic = fn } } }
+#define SCRIPT_IDL_GETTER(name, get_fn) \
+    { name, JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE, JS_DEF_CGETSET, 0, .u.getset = { .get.getter = get_fn, .set.setter = NULL } }
+#define SCRIPT_IDL_GETSET(name, get_fn, set_fn) \
+    { name, JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE, JS_DEF_CGETSET, 0, .u.getset = { .get.getter = get_fn, .set.setter = set_fn } }
+#define SCRIPT_IDL_GETTER_MAGIC(name, get_fn, magic) \
+    { name, JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE, JS_DEF_CGETSET_MAGIC, magic, .u.getset = { .get.getter_magic = get_fn, .set.setter_magic = NULL } }
+#define SCRIPT_IDL_GETSET_MAGIC(name, get_fn, set_fn, magic) \
+    { name, JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE, JS_DEF_CGETSET_MAGIC, magic, .u.getset = { .get.getter_magic = get_fn, .set.setter_magic = set_fn } }
+JSValue script_create_options_collection(AsterScript *, JSValueConst select_obj, bool all_options);
+JSValue script_options_collection_root(JSContext *, JSValueConst self);
 #if ENABLE_IFRAME
 AsterStatus script_create_with_runtime(AsterDocument *, const AsterScriptConfig *, JSRuntime *shared_rt, AsterScript **out);
 void script_detach_all_wrappers(AsterScript *);
@@ -292,15 +306,19 @@ JSValue script_media_url(JSContext *,AsterNode *,AsterStringView,bool,bool);
 int script_canvas_init(AsterScript *,JSValueConst);
 typedef struct CanvasPath CanvasPath;
 typedef struct CanvasPaint CanvasPaint;
-JSValue script_canvas_paths_init(AsterScript *);
-JSValue script_canvas_gradients_init(AsterScript *);
-JSValue script_canvas_patterns_init(AsterScript *);
+int script_canvas_paths_register(AsterScript *,JSValueConst global);
+int script_canvas_round_rect(JSContext *,CanvasPath *,CanvasPaint *,int,JSValueConst *);
+int script_canvas_gradients_register(AsterScript *,JSValueConst global);
+JSValue script_canvas_gradient_new(JSContext *,bool radial,const double coords[6]);
+int script_canvas_patterns_register(AsterScript *,JSValueConst global);
+JSValue script_canvas_pattern_new(JSContext *,AsterNode *canvas,JSValueConst image,JSValueConst repetition);
 CanvasPattern *script_canvas_pattern(JSValueConst);
 JSValue script_canvas_identity(JSContext *,AsterNode *,JSValueConst);
 CanvasGradient *script_canvas_gradient(JSValueConst);
 AsterStatus script_canvas_color(JSContext *,JSValueConst,CanvasColor *,bool *);
 AsterStatus script_canvas_color_str(Aster *,const char *,size_t,CanvasColor *,bool *);
 CanvasPath *script_canvas_path(JSContext *,JSValueConst);
+CanvasPath *script_canvas_path_opt(JSValueConst);
 JSValue script_canvas_path_build(JSContext *,CanvasPath *,CanvasPaint *,int,JSValueConst *);
 void script_release_activity(AsterScript *);
 AsterStatus script_loading_checkpoint(AsterScript *);
@@ -320,6 +338,31 @@ void script_record_navigation(void *,const char *,const ResourceTiming *,unsigne
 typedef enum {NAV_INTERACTIVE,NAV_DCL_START,NAV_DCL_END,NAV_COMPLETE,NAV_LOAD_START,NAV_LOAD_END} ScriptNavigationPhase;
 void script_navigation_phase(AsterScript *,ScriptNavigationPhase);
 void script_timing_clear(AsterScript *);
+enum {
+    SCRIPT_LAZY_ABORT          = 1u << 0,
+    SCRIPT_LAZY_STYLESHEETS    = 1u << 1,
+    SCRIPT_LAZY_WEB_ANIMATIONS = 1u << 2,
+    SCRIPT_LAZY_FONT_SET       = 1u << 3,
+    SCRIPT_LAZY_IDB            = 1u << 4,
+    SCRIPT_LAZY_NETWORK        = 1u << 5,
+    SCRIPT_LAZY_WEBRTC         = 1u << 6,
+    SCRIPT_LAZY_INTL           = 1u << 7
+};
+int script_lazy_builtins_init(AsterScript *);
+int script_ensure_lazy_builtin(AsterScript *,uint32_t bit);
+JSValue script_node_state_fn(JSContext *);
+JSValue script_cssom_rule_style_fn(JSContext *);
+int script_abort_materialize(AsterScript *);
+int script_stylesheets_materialize(AsterScript *);
+int script_web_animations_materialize(AsterScript *);
+int script_font_set_materialize(AsterScript *);
+int script_network_materialize(AsterScript *);
+#ifdef ASTER_INDEXED_DB
+int script_idb_materialize(AsterScript *);
+#endif
+#if ASTER_RTC_ENABLE
+int script_rtc_materialize(AsterScript *);
+#endif
 int script_web_init(AsterScript *);
 int script_motion_functions(AsterScript *,JSValue *,JSValue *);
 AsterStatus script_motion_objects(AsterScript *,AsterNode *,bool,int,JSValue,uint32_t);
@@ -347,6 +390,11 @@ void script_ui_data_mark(JSRuntime *,ScriptUIData *,JS_MarkFunc *);
 ScriptUIData *script_event_ui(JSContext *,JSValueConst,int);
 JSValue script_create_event(JSContext *,JSValueConst,JSAtom,double,bool,bool,bool,ScriptUIData *,int);
 int script_ui_bindings(JSContext *,JSValueConst);
+JSValue script_ui_from_init(JSContext *,JSValueConst new_target,int kind,int argc,JSValueConst *argv);
+int script_ui_install_proto(JSContext *,JSValueConst proto,int kind);
+bool script_ui_check_kind(JSContext *,JSValueConst self,int kind);
+JSValue script_ui_modifier_state(JSContext *,JSValueConst self,int kind,JSValueConst key);
+bool script_is_mouse_event(JSContext *,JSValueConst event);
 JSValue script_event_new(AsterScript *,const char *,const DomUIEvent *,ScriptUIData *,int);
 JSValue script_new_error_event(AsterScript *,JSValueConst,JSValueConst,JSValueConst,uint32_t,uint32_t);
 JSValue script_call_error_handler(JSContext *,int,ScriptUIData *,JSValueConst,JSValueConst,JSValueConst);
@@ -372,6 +420,7 @@ int script_document_address_init(AsterScript *);
 bool script_window_receiver(JSContext *,JSValueConst);
 int script_encoding_init(JSContext *);
 int script_base64_init(JSContext *);
+JSValue script_base64_encode_bytes(JSContext *, const uint8_t *data, size_t len);
 #if ASTER_SYSTEM_INTL
 int script_intl_context_init(JSContext *, const char *preferred);
 #endif
@@ -421,8 +470,15 @@ void script_controls_destroy(AsterScript *);
 AsterStatus script_ui_event(void *,AsterNode *,const char *,const DomUIEvent *,bool *);
 int script_stylesheets_init(AsterScript *,JSValueConst,JSValueConst);
 int script_cssom_init(AsterScript *,JSValueConst node_state);
-int script_caret_init(AsterScript *,JSValueConst);
+int script_caret_init(AsterScript *);
 int script_geometry_init(AsterScript *);
+JSValue script_new_dom_rect(JSContext *, double x, double y, double w, double h);
+JSValue script_new_dom_rect_ro(JSContext *, double x, double y, double w, double h);
+JSValue script_new_dom_point_from_init(JSContext *, JSValueConst init);
+int script_matrix_init(AsterScript *);
+int script_matrix_dictionary(JSContext *, JSValueConst val, bool validate, double out[6]);
+int script_freeze_object(JSContext *, JSValueConst obj);
+void script_iterator_close_on_exception(JSContext *, JSValueConst iter);
 JSValue script_scroll(AsterScript *,AsterDocument *,AsterNode *,double,double,unsigned,const DomScrollIntoOptions *,JSValueConst resolve);
 AsterStatus script_scroll_checkpoint(AsterScript *);
 void script_scroll_destroy(AsterScript *);

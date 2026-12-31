@@ -78,11 +78,12 @@ if(ASTER_JS_ENGINE STREQUAL "XJS")
       set(aster_xjs_dir "${aster_xjs_source}")
     endif()
   endif()
+  set(aster_xjs_compat_dir "${aster_root}/src/script/xjs_compat")
   set(ASTER_XJS_HOST_LIB "" CACHE FILEPATH "Optional prebuilt native XJS archive for compiling Aster builtins")
   set(ASTER_XJS_TARGET_LIB "" CACHE FILEPATH "Optional prebuilt XJS archive for the Aster runtime")
   set(_aster_xjs_target_sources
-    "${aster_xjs_dir}/bridge/qjs_compat/xjs_qjs_shim.c"
-    "${aster_xjs_dir}/bridge/qjs_compat/xjs_aster_hooks.c"
+    "${aster_xjs_compat_dir}/xjs_qjs_shim.c"
+    "${aster_xjs_compat_dir}/xjs_aster_hooks.c"
     "${aster_xjs_dir}/src/xjs_stdlib.c"
     "${aster_xjs_dir}/src/xjs_stdlib_extra.c")
   if(ASTER_XJS_TARGET_LIB)
@@ -110,7 +111,7 @@ if(ASTER_JS_ENGINE STREQUAL "XJS")
   else()
     add_library(aster_quickjs STATIC ${_aster_xjs_target_sources})
   endif()
-  target_include_directories(aster_quickjs BEFORE PUBLIC "${aster_xjs_dir}/bridge/qjs_compat")
+  target_include_directories(aster_quickjs BEFORE PUBLIC "${aster_xjs_compat_dir}")
   # The QuickJS VERSION file shadows libc++ <version> on case-insensitive volumes.
   target_include_directories(aster_quickjs SYSTEM PUBLIC "$<$<COMPILE_LANGUAGE:C>:${aster_quickjs_source}>")
   target_include_directories(aster_quickjs PRIVATE
@@ -120,7 +121,8 @@ if(ASTER_JS_ENGINE STREQUAL "XJS")
   set_source_files_properties("${aster_xjs_dir}/src/xjs_stdlib_extra.c" PROPERTIES
     COMPILE_DEFINITIONS XJS_WITH_REGEXP=1)
   target_compile_definitions(aster_quickjs PUBLIC ASTER_JS_ENGINE_XJS=1)
-  target_compile_options(aster_quickjs PRIVATE -fwrapv -funsigned-char)
+  target_compile_options(aster_quickjs PRIVATE -fwrapv -funsigned-char
+    "-include" "${aster_xjs_compat_dir}/xjs_embed_alloc.h")
   if(ASTER_XJS_TARGET_LIB)
     target_link_libraries(aster_quickjs PUBLIC "${ASTER_XJS_TARGET_LIB}")
   endif()
@@ -257,7 +259,7 @@ add_library(aster_script STATIC "${aster_root}/src/script/encoding.c" "${aster_r
   "${aster_root}/src/script/runtime.c"
   "${aster_root}/src/script/custom_elements.c" "${aster_root}/src/script/observer.c" "${aster_root}/src/script/wrapper.c" "${aster_root}/src/script/dom.c" "${aster_root}/src/script/node_mutation.c" "${aster_root}/src/script/shadow_tree.c" "${aster_root}/src/script/dialog.c"
   "${aster_root}/src/script/tasks.c" "${aster_root}/src/script/frames.c" "${aster_root}/src/script/web_animations.c" "${aster_root}/src/script/web_effect_binding.c" "${aster_root}/src/script/resize_observer.c" "${aster_root}/src/script/intersection_observer.c" "${aster_root}/src/script/font_set.c" "${aster_root}/src/script/font_binding.c" "${aster_root}/src/script/events.c" "${aster_root}/src/script/event_dispatch.c" "${aster_root}/src/script/event_data.c" "${aster_root}/src/script/input.c" "${aster_root}/src/script/controls.c" "${aster_root}/src/script/select.c" "${aster_root}/src/script/named.c" "${aster_root}/src/script/attributes.c" "${aster_root}/src/script/modules.c"
-  "${aster_root}/src/script/dataset.c" "${aster_root}/src/script/module_graph.c" "${aster_root}/src/script/import_map.c" "${aster_root}/src/script/module_integrity.c" "${aster_root}/src/script/crypto.c" "${aster_root}/src/script/image.c" "${aster_root}/src/script/loading.c" "${aster_root}/src/script/namespace.c" "${aster_root}/src/script/geometry.c" "${aster_root}/src/script/caret_position.c" "${aster_root}/src/script/scroll.c" "${aster_root}/src/script/documents.c" "${aster_root}/src/script/editor_commands.c" "${aster_root}/src/script/window.c" "${aster_root}/src/script/navigator_plugins.c" "${aster_root}/src/script/ui.c" "${aster_root}/src/script/slot.c" "${aster_root}/src/script/media_apis.c")
+  "${aster_root}/src/script/dataset.c" "${aster_root}/src/script/module_graph.c" "${aster_root}/src/script/import_map.c" "${aster_root}/src/script/module_integrity.c" "${aster_root}/src/script/crypto.c" "${aster_root}/src/script/image.c" "${aster_root}/src/script/loading.c" "${aster_root}/src/script/namespace.c" "${aster_root}/src/script/geometry.c" "${aster_root}/src/script/matrix.c" "${aster_root}/src/script/caret_position.c" "${aster_root}/src/script/scroll.c" "${aster_root}/src/script/documents.c" "${aster_root}/src/script/editor_commands.c" "${aster_root}/src/script/window.c" "${aster_root}/src/script/navigator_plugins.c" "${aster_root}/src/script/ui.c" "${aster_root}/src/script/slot.c" "${aster_root}/src/script/media_apis.c")
 
 include("${CMAKE_CURRENT_LIST_DIR}/builtins.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/intl.cmake")
@@ -271,13 +273,12 @@ endif()
 target_sources(aster_script PRIVATE "${aster_root}/src/script/tree_walker.c" "${aster_root}/src/script/node_iterator.c" "${aster_root}/src/script/live_range.c" "${aster_root}/src/script/storage.c" "${aster_root}/src/script/history.c" "${aster_root}/src/script/media_query.c" "${aster_root}/src/script/user_timing.c")
 target_sources(aster_script PRIVATE "${aster_root}/src/script/playback.c" "${aster_root}/src/script/text_tracks.c" "${aster_root}/src/script/performance_observer.c" "${aster_root}/src/script/server_timing.c")
 target_sources(aster_script PRIVATE "${aster_root}/src/script/url.c" "${aster_root}/src/script/url_params.c")
-foreach(part IN ITEMS web web_animations abort geometry resize_observer intersection_observer font_set documents input controls select window ui matrix canvas url_params
+foreach(part IN ITEMS web web_animations abort font_set window
     network_base form_data network_body fetch)
   aster_builtin(${part} "${aster_root}/src/script/${part}.js")
 endforeach()
 if(SVG_ENABLE AND ASTER_BUILD_GRAPHICS)
   target_sources(aster_script PRIVATE "${aster_root}/src/script/svg.c")
-  aster_builtin(svg "${aster_root}/src/script/svg.js")
 endif()
 if(ENABLE_IFRAME)
   target_sources(aster_script PRIVATE "${aster_root}/src/script/iframe_bridge.c")
@@ -755,7 +756,6 @@ if(NET_ENABLE AND HTTP_ENABLE)
 endif()
 
 if(EMB_ENABLE)
-  aster_builtin(emb "${emb_generated}/emb.js")
   target_sources(aster_script PRIVATE "${aster_root}/src/script/emb.c")
   target_include_directories(aster_script PRIVATE "${aster_root}/src/emb")
 endif()

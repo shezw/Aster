@@ -1,6 +1,7 @@
 /* Aster | A S T E R | 2026-11-16
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 #include "script_internal.h"
+#include "qjs_modules.h"
 #include "web_bytecode.inc"
 #include "abort_bytecode.inc"
 #include "token_list.inc"
@@ -15,12 +16,17 @@ static JSValue node_storage(JSContext *ctx,JSValueConst self,int argc,JSValueCon
     }
     JSValue *slot=state ? &b->state : &b->listeners;
     if (JS_IsUndefined(*slot)) {
-        *slot=state?JS_NewArray(ctx):JS_NewObjectProto(ctx,JS_NULL);
-        if (JS_IsException(*slot)) { *slot=JS_UNDEFINED; return JS_EXCEPTION; }
+        JSValue created=state?JS_NewArray(ctx):JS_NewObjectProto(ctx,JS_NULL);
+        if (JS_IsException(created)) return JS_EXCEPTION;
+        *slot=aster_qjs_own_traced(ctx,created);
     }
     return JS_DupValue(ctx,*slot);
 }
-static int abort_init(AsterScript *s)
+JSValue script_node_state_fn(JSContext *ctx)
+{
+    return JS_NewCFunctionMagic(ctx,node_storage,"nodeState",1,JS_CFUNC_generic_magic,1);
+}
+int script_abort_materialize(AsterScript *s)
 {
     JSContext *ctx=s->context;JSValue init=script_eval_builtin(ctx,abort_bytecode,sizeof(abort_bytecode));
     JSValue result=JS_IsException(init)?JS_EXCEPTION:JS_Call(ctx,init,JS_UNDEFINED,1,&s->helpers);
@@ -72,14 +78,14 @@ int script_web_init(AsterScript *s)
     for(size_t i=0;i<count;++i)if(JS_IsException(natives[i]))ready=false;
     if(ready)s->helpers=JS_Call(s->context,initializer,JS_UNDEFINED,(int)count,natives);
     else s->helpers=JS_EXCEPTION;
-    if (!JS_IsException(s->helpers) && (abort_init(s)<0 || script_cssom_init(s,natives[1])<0 || script_web_animations_init(s)<0 || script_geometry_init(s)<0 || script_intersection_init(s)<0 || script_font_set_init(s)<0 || script_documents_init(s,natives[1])<0 || script_input_init(s)<0 || script_resize_init(s)<0 || script_controls_init(s,natives[1])<0 || script_select_init(s,natives[1])<0 || script_attributes_init(s,natives[1])<0
+    if (!JS_IsException(s->helpers) && (script_cssom_init(s,natives[1])<0 || script_geometry_init(s)<0 || script_matrix_init(s)<0 || script_intersection_init(s)<0 || script_documents_init(s,natives[1])<0 || script_input_init(s)<0 || script_resize_init(s)<0 || script_controls_init(s,natives[1])<0 || script_select_init(s,natives[1])<0 || script_attributes_init(s,natives[1])<0
 #if XML_ENABLE
         || script_xml_init(s)<0
 #endif
 #if SVG_ENABLE
         || script_svg_init(s)<0
 #endif
-        || script_window_init(s)<0 || script_idb_init(s)<0 || script_url_init(s)<0 || script_image_init(s)<0 || script_playback_init(s)<0 || script_tracks_init(s)<0 || script_canvas_init(s,natives[1])<0
+        || script_window_init(s)<0 || script_url_init(s)<0 || script_image_init(s)<0 || script_playback_init(s)<0 || script_tracks_init(s)<0 || script_canvas_init(s,natives[1])<0 || script_lazy_builtins_init(s)<0
 )) {
         JS_FreeValue(s->context,s->helpers); s->helpers=JS_EXCEPTION;
     }
@@ -88,6 +94,31 @@ int script_web_init(AsterScript *s)
     script_leave(s); return JS_IsException(s->helpers) ? -1 : 0;
 }
 typedef enum { EVENT_TARGET, VISUAL_VIEWPORT_TARGET, DOCUMENT_LOAD_TARGET } DispatchTarget;
+static bool has_any_node_or_window_listener(AsterScript *s,const char *type)
+{
+    JSContext *ctx=s->context;
+    if (JS_IsObject(s->helpers)) {
+        JSValue win_rec=JS_GetProperty(ctx,s->helpers,s->atom_window_records);
+        if (JS_IsObject(win_rec)) {
+            JSValue list=JS_GetPropertyStr(ctx,win_rec,type);
+            bool found=!JS_IsUndefined(list);
+            JS_FreeValue(ctx,list);
+            JS_FreeValue(ctx,win_rec);
+            if (found) return true;
+        } else {
+            JS_FreeValue(ctx,win_rec);
+        }
+    }
+    for (ScriptNode *b=s->nodes;b;b=b->next) {
+        if (JS_IsObject(b->listeners)) {
+            JSValue list=JS_GetPropertyStr(ctx,b->listeners,type);
+            bool found=!JS_IsUndefined(list);
+            JS_FreeValue(ctx,list);
+            if (found) return true;
+        }
+    }
+    return false;
+}
 static AsterStatus dispatch_event(AsterScript *s,AsterNode *target,const char *type,bool bubbles,bool cancelable,
                                   bool *cancelled,DispatchTarget mode)
 {
@@ -95,6 +126,7 @@ static AsterStatus dispatch_event(AsterScript *s,AsterNode *target,const char *t
     if (cancelled) *cancelled=false;
     if (s->owner->closed) return ASTER_CLOSED;
     if (s->waiting_dialog) return ASTER_BUSY;
+    if (mode==EVENT_TARGET && !has_any_node_or_window_listener(s,type)) return ASTER_OK;
     JSContext *ctx=s->context; uint64_t failures=s->owner->memory.allocation_failures;
     AsterStatus previous=s->native_event_status; s->native_event_status=ASTER_OK;
     script_enter(s);

@@ -33,8 +33,6 @@ endif()
 target_sources(aster_html PRIVATE "${aster_root}/src/xml/parser.c" "${aster_root}/src/xml/serialize.c")
 target_link_libraries(aster_html PRIVATE aster_expat)
 target_sources(aster_script PRIVATE "${aster_root}/src/script/xml.c")
-
-aster_builtin(xml "${aster_root}/src/script/xml.js")
 add_test(NAME aster_xml_dependency_audit COMMAND "${Python3_EXECUTABLE}" "${aster_root}/tests/audit_document.py"
   "$<TARGET_FILE:aster_expat>" "${aster_root}")
 

@@ -382,7 +382,8 @@
                 passive = !!options.passive;
                 signal = options.signal;
             }
-            if (signal != null && abortHooks.state(signal).aborted) return;
+            const hooks = signal != null ? (abortHooks || (helpersObj.ensureAbort(), abortHooks)) : null;
+            if (hooks && hooks.state(signal).aborted) return;
             const registry = records(this);
             if (callback == null) return;
             if (typeof callback !== 'function' && typeof callback !== 'object') throw new TypeError('Invalid event listener');
@@ -394,9 +395,9 @@
                 }
             }
             const record = { type, callback, flags: (capture?CAPTURE:0)|(once?ONCE:0)|(passive?PASSIVE:0) };
-            if (signal != null) {
+            if (hooks) {
                 const targetRef = new WeakRef(this), recordRef = new WeakRef(record);
-                record.abortStop = abortHooks.subscribe(signal, () => {
+                record.abortStop = hooks.subscribe(signal, () => {
                     const target = targetRef.deref(), entry = recordRef.deref();
                     if (target && entry) removeRecord(target, records(target), entry);
                 });
@@ -877,7 +878,7 @@
     for (const ctor of [Node, Document, DocumentFragment, Element, HTMLElement, SVGElement, MathMLElement,
         TextTrack, TextTrackList, TrackEvent, HTMLTrackElement, HTMLMediaElement, HTMLAudioElement, HTMLVideoElement, HTMLPictureElement, HTMLSourceElement, HTMLBRElement, HTMLOutputElement, HTMLLIElement, HTMLHeadingElement, HTMLStyleElement, HTMLMetaElement, HTMLScriptElement, HTMLTemplateElement, HTMLImageElement, HTMLIFrameElement, HTMLEmbedElement, HTMLObjectElement, HTMLLinkElement, HTMLAnchorElement, HTMLAreaElement, HTMLBaseElement, HTMLHtmlElement, HTMLHeadElement, HTMLTitleElement, HTMLSpanElement, HTMLParagraphElement, HTMLPreElement, HTMLUListElement, HTMLOListElement, HTMLDListElement, HTMLHRElement, HTMLQuoteElement, HTMLTimeElement, HTMLDataElement, HTMLModElement, HTMLMeterElement, HTMLMenuElement, HTMLDataListElement, HTMLLegendElement, HTMLTableElement, HTMLTableSectionElement, HTMLTableRowElement, HTMLTableCellElement, HTMLTableCaptionElement, HTMLTableColElement, HTMLMapElement, HTMLDetailsElement, HTMLDivElement, CharacterData, Text, Comment, ProcessingInstruction, DocumentType])
         Object.defineProperty(ctor.prototype, Symbol.toStringTag, { value: ctor.name, configurable: true });
-    return { DOMException, QuotaExceededError, mutationRecord: row => new MutationRecord(recordKey, row), installHandler, setContentHandler, contentHandlers, bodyContentHandlers, nativeUIObserved, native, eventTargetClass: EventTarget,
+    const helpersObj = { DOMException, QuotaExceededError, mutationRecord: row => new MutationRecord(recordKey, row), installHandler, setContentHandler, contentHandlers, bodyContentHandlers, nativeUIObserved, native, eventTargetClass: EventTarget,
         validateRanges(value) { if ([...value].length) throw new DOMException('StaticRange is not implemented','NotSupportedError'); }, windowRecords, ownRecords, removeRecord, setAbortHooks(hooks) { abortHooks = hooks; },
         observeListeners(target, observer) { hasListenerObservers = true; listenerObservers.set(target, observer); },
         listenerCount(target, types) { const registry=records(target); return types.reduce((n,type)=>n+(registry[type]?.length||0),0); },
@@ -890,4 +891,5 @@
         dispatchDatabaseEvent(target,event){return targetDispatch(target,event,true,true);},
         dispatchActivation(target,event,checkpoints=false){return native.dispatch(target,event,true,checkpoints);}
     };
+    return helpersObj;
 })

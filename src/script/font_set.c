@@ -107,3 +107,7 @@ int script_font_set_init(AsterScript *s)
     JS_FreeValue(ctx,result);JS_FreeValue(ctx,api);JS_FreeValue(ctx,init);
     return ok?0:-1;
 }
+int script_font_set_materialize(AsterScript *s)
+{
+    return script_font_set_init(s);
+}

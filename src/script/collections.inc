@@ -346,7 +346,7 @@ static int coll_set_prop(JSContext *ctx, JSValueConst obj, JSAtom prop, JSValueC
     if (is_idx) {
         if (co->subtype == COLL_SUB_OPTIONS && JS_IsFunction(ctx, co->write_fn)) {
             JSValue args[2] = { JS_NewUint32(ctx, idx), val };
-            JSValue res = JS_Call(ctx, co->write_fn, JS_UNDEFINED, 2, args);
+            JSValue res = JS_Call(ctx, co->write_fn, co->root, 2, args);
             if (JS_IsException(res)) return -1;
             JS_FreeValue(ctx, res);
             return 1;
@@ -405,7 +405,7 @@ static int coll_define(JSContext *ctx, JSValueConst obj, JSAtom prop, JSValueCon
             if (flags & (JS_PROP_HAS_GET | JS_PROP_HAS_SET)) return aster_qjs_readonly_property(ctx, flags, prop);
             JSValue v = (flags & JS_PROP_HAS_VALUE) ? val : JS_UNDEFINED;
             JSValue args[2] = { JS_NewUint32(ctx, idx), v };
-            JSValue res = JS_Call(ctx, co->write_fn, JS_UNDEFINED, 2, args);
+            JSValue res = JS_Call(ctx, co->write_fn, co->root, 2, args);
             if (JS_IsException(res)) return -1;
             JS_FreeValue(ctx, res);
             return 1;
@@ -638,6 +638,27 @@ static JSValue native_collection_root(JSContext *ctx, JSValueConst self, int arg
     if (!co || co->subtype != COLL_SUB_OPTIONS)
         return JS_ThrowTypeError(ctx, "Illegal options receiver");
     return JS_DupValue(ctx, co->root);
+}
+
+JSValue script_options_collection_root(JSContext *ctx, JSValueConst self)
+{
+    CollectionObject *co = JS_GetOpaque(self, collection_class);
+    if (!co || co->subtype != COLL_SUB_OPTIONS)
+        return JS_ThrowTypeError(ctx, "Illegal options receiver");
+    return JS_DupValue(ctx, co->root);
+}
+
+JSValue script_create_options_collection(AsterScript *s, JSValueConst select_obj, bool all_options)
+{
+    JSContext *ctx = s->context;
+    JSValue obj = create_live_coll(ctx, all_options ? s->options_coll_proto : s->htmlcoll_proto,
+                                   all_options ? COLL_SUB_OPTIONS : COLL_SUB_HTMLCOLLECTION,
+                                   true, select_obj, all_options ? 3 : 4, JS_NULL, JS_UNDEFINED);
+    if (!JS_IsException(obj) && all_options) {
+        CollectionObject *co = JS_GetOpaque(obj, collection_class);
+        co->write_fn = JS_DupValue(ctx, s->options_write_fn);
+    }
+    return obj;
 }
 
 /* Direct C DOM collection properties & methods */

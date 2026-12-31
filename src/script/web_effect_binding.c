@@ -621,7 +621,10 @@ AsterStatus script_motion_events(AsterScript *s, size_t *remaining, bool *comple
         AsterStatus prev_event = s->native_event_status;
         s->native_event_status = ASTER_OK;
         script_enter(s);
-        JSValue object = JS_Call(ctx, s->web_notify, JS_UNDEFINED, 4, args);
+        if (JS_IsUndefined(s->web_notify))
+            (void)script_ensure_lazy_builtin(s, SCRIPT_LAZY_WEB_ANIMATIONS);
+        JSValue object = JS_IsUndefined(s->web_notify) ? JS_EXCEPTION
+                                                       : JS_Call(ctx, s->web_notify, JS_UNDEFINED, 4, args);
         /* Promise jobs run before animation playback events in the frame. */
         AsterStatus dispatch_status = ASTER_OK;
         if (!JS_IsException(object) && !s->owner->closed) {

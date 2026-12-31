@@ -6,13 +6,13 @@
 #include <math.h>
 #include <string.h>
 #include "live_range.h"
-#include "geometry_bytecode.inc"
 
 typedef struct { double x, y, w, h; } ScriptRect;
 typedef struct { JSValue *items; uint32_t count; } ScriptRectList;
 typedef struct { double x, y, z, w; } ScriptPoint;
+typedef struct { JSValue p[4]; } ScriptQuad;
 
-static JSClassID rect_ro_class, rect_class, rect_list_class, point_ro_class, point_class;
+static JSClassID rect_ro_class, rect_class, rect_list_class, point_ro_class, point_class, quad_class;
 
 static double js_min(double a, double b)
 {
@@ -74,7 +74,7 @@ static int read_rect_dict(JSContext *ctx, JSValueConst arg, double out[4])
 {
     out[0] = out[1] = out[2] = out[3] = 0;
     if (JS_IsUndefined(arg) || JS_IsNull(arg)) return 0;
-    if (!JS_IsObject(arg)) { JS_ThrowTypeError(ctx, "DOMRectInit dictionary required"); return -1; }
+    if (!JS_IsObject(arg) && !JS_IsFunction(ctx, arg)) { JS_ThrowTypeError(ctx, "DOMRectInit dictionary required"); return -1; }
     /* Web IDL reads dictionary members in lexicographic order: height, width, x, y. */
     static const char *const keys[4] = {"height", "width", "x", "y"};
     static const int map[4] = {3, 2, 0, 1};
@@ -298,7 +298,7 @@ static int read_point_dict(JSContext *ctx, JSValueConst arg, double out[4])
 {
     out[0] = out[1] = out[2] = 0; out[3] = 1;
     if (JS_IsUndefined(arg) || JS_IsNull(arg)) return 0;
-    if (!JS_IsObject(arg)) { JS_ThrowTypeError(ctx, "DOMPointInit dictionary required"); return -1; }
+    if (!JS_IsObject(arg) && !JS_IsFunction(ctx, arg)) { JS_ThrowTypeError(ctx, "DOMPointInit dictionary required"); return -1; }
     static const char *const keys[4] = {"w", "x", "y", "z"};
     static const int map[4] = {3, 0, 1, 2};
     for (int i = 0; i < 4; ++i) {
@@ -349,7 +349,7 @@ static JSValue point_matrix_transform(JSContext *ctx, JSValueConst self, int arg
     JSValue dm = JS_GetPropertyStr(ctx, global, "DOMMatrixReadOnly");
     JS_FreeValue(ctx, global);
     if (JS_IsException(dm)) return dm;
-    if (!JS_IsObject(dm)) {
+    if (!JS_IsObject(dm) && !JS_IsFunction(ctx, dm)) {
         JS_FreeValue(ctx, dm);
         return new_point_object(ctx, point_class, p->x, p->y, p->z, p->w);
     }
@@ -622,41 +622,206 @@ static JSValue doc_scrolling_element_get(JSContext *ctx, JSValueConst self)
     return element ? script_wrap(script_context(ctx), element) : JS_NULL;
 }
 
-static JSValue scroll_control(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+JSValue script_new_dom_rect(JSContext *ctx, double x, double y, double w, double h)
 {
-    (void)self; if (argc < 2) return JS_ThrowTypeError(ctx, "Scroll arguments required");
-    int32_t mode; if (JS_ToInt32(ctx, &mode, argv[1]) < 0) return JS_EXCEPTION;
-    AsterNode *node = NULL; AsterDocument *document = script_context(ctx)->document;
-    if (mode == -1 || !JS_IsNull(argv[0])) {
-        node = script_node(ctx, argv[0]); if (!node) return JS_EXCEPTION;
-        if (node->type != ASTER_NODE_ELEMENT) return JS_ThrowTypeError(ctx, "Element required");
-        document = node->document;
-    }
-    if (mode == -1) return JS_UNDEFINED;
-    if (argc < 7 || mode < 0 || mode > 2) return JS_ThrowTypeError(ctx, "Invalid scroll command");
-    double x, y; uint32_t mask, behavior;
-    if (JS_ToFloat64(ctx, &x, argv[2]) < 0 || JS_ToFloat64(ctx, &y, argv[3]) < 0 ||
-        JS_ToUint32(ctx, &mask, argv[4]) < 0 || JS_ToUint32(ctx, &behavior, argv[5]) < 0) return JS_EXCEPTION;
-    if (mode == 2) {
-        DomScrollIntoOptions options = {(DomScrollAlignment)x, (DomScrollAlignment)y, mask != 0};
-        return script_scroll(script_context(ctx), document, node, 0, 0, behavior, &options, argv[6]);
-    }
-    if (!isfinite(x)) x = 0; if (!isfinite(y)) y = 0;
-    if (node) document = node->document;
-    double current[4] = {0};
-    AsterStatus status = document->view_scroll_metrics ? document->view_scroll_metrics(document->view, node, current) : ASTER_OK;
-    if (status != ASTER_OK) return script_status(ctx, status);
-    x = mode ? current[0] + x : mask & 1 ? x : current[0];
-    y = mode ? current[1] + y : mask & 2 ? y : current[1];
-    return script_scroll(script_context(ctx), document, node, x, y, behavior, NULL, argv[6]);
+    return new_rect_object(ctx, rect_class, x, y, w, h);
 }
 
-static JSValue check_visibility(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+JSValue script_new_dom_rect_ro(JSContext *ctx, double x, double y, double w, double h)
 {
-    (void)self; if (argc < 2) return JS_ThrowTypeError(ctx, "Element required");
-    AsterNode *node = script_node(ctx, argv[0]); if (!node) return JS_EXCEPTION;
+    return new_rect_object(ctx, rect_ro_class, x, y, w, h);
+}
+
+JSValue script_new_dom_point_from_init(JSContext *ctx, JSValueConst init)
+{
+    double v[4];
+    if (read_point_dict(ctx, init, v) < 0) return JS_EXCEPTION;
+    return new_point_object(ctx, point_class, v[0], v[1], v[2], v[3]);
+}
+
+/* DOMQuad */
+static void quad_finalize(JSRuntime *rt, JSValue val)
+{
+    ScriptQuad *q = JS_GetOpaque(val, quad_class);
+    if (!q) return;
+    for (int i = 0; i < 4; ++i) JS_FreeValueRT(rt, q->p[i]);
+    js_free_rt(rt, q);
+}
+
+static void quad_mark(JSRuntime *rt, JSValueConst val, JS_MarkFunc *mark)
+{
+    ScriptQuad *q = JS_GetOpaque(val, quad_class);
+    if (!q) return;
+    for (int i = 0; i < 4; ++i) JS_MarkValue(rt, q->p[i], mark);
+}
+
+static ScriptQuad *quad_data(JSContext *ctx, JSValueConst self)
+{
+    ScriptQuad *q = JS_GetOpaque(self, quad_class);
+    if (!q) JS_ThrowTypeError(ctx, "Illegal DOMQuad receiver");
+    return q;
+}
+
+static JSValue new_quad_from_points(JSContext *ctx, JSValueConst new_target, JSValue pts[4])
+{
+    JSValue obj = JS_IsUndefined(new_target) ? JS_NewObjectClass(ctx, quad_class) :
+        aster_qjs_object_from_constructor(ctx, new_target, quad_class);
+    if (JS_IsException(obj)) {
+        for (int i = 0; i < 4; ++i) JS_FreeValue(ctx, pts[i]);
+        return obj;
+    }
+    ScriptQuad *q = js_malloc(ctx, sizeof(*q));
+    if (!q) {
+        for (int i = 0; i < 4; ++i) JS_FreeValue(ctx, pts[i]);
+        JS_FreeValue(ctx, obj);
+        return JS_EXCEPTION;
+    }
+    for (int i = 0; i < 4; ++i) q->p[i] = pts[i];
+    JS_SetOpaque(obj, q);
+    return obj;
+}
+
+static JSValue quad_ctor(JSContext *ctx, JSValueConst new_target, int argc, JSValueConst *argv)
+{
+    JSValue pts[4] = {JS_UNDEFINED, JS_UNDEFINED, JS_UNDEFINED, JS_UNDEFINED};
+    for (int i = 0; i < 4; ++i) {
+        pts[i] = script_new_dom_point_from_init(ctx, i < argc ? argv[i] : JS_UNDEFINED);
+        if (JS_IsException(pts[i])) {
+            for (int j = 0; j < i; ++j) JS_FreeValue(ctx, pts[j]);
+            return JS_EXCEPTION;
+        }
+    }
+    return new_quad_from_points(ctx, new_target, pts);
+}
+
+static JSValue quad_from_rect(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)self;
+    double r[4];
+    if (read_rect_dict(ctx, argc ? argv[0] : JS_UNDEFINED, r) < 0) return JS_EXCEPTION;
+    double coords[4][2] = {
+        {r[0], r[1]}, {r[0] + r[2], r[1]}, {r[0] + r[2], r[1] + r[3]}, {r[0], r[1] + r[3]}
+    };
+    JSValue pts[4];
+    for (int i = 0; i < 4; ++i) {
+        pts[i] = new_point_object(ctx, point_class, coords[i][0], coords[i][1], 0, 1);
+        if (JS_IsException(pts[i])) {
+            for (int j = 0; j < i; ++j) JS_FreeValue(ctx, pts[j]);
+            return JS_EXCEPTION;
+        }
+    }
+    return new_quad_from_points(ctx, JS_UNDEFINED, pts);
+}
+
+static JSValue quad_from_quad(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)self;
+    JSValueConst other = argc ? argv[0] : JS_UNDEFINED;
+    JSValue raw[4] = {JS_UNDEFINED, JS_UNDEFINED, JS_UNDEFINED, JS_UNDEFINED};
+    if (!JS_IsUndefined(other) && !JS_IsNull(other)) {
+        if (!JS_IsObject(other) && !JS_IsFunction(ctx, other))
+            return JS_ThrowTypeError(ctx, "DOMQuadInit dictionary required");
+        static const char *const pnames[4] = {"p1", "p2", "p3", "p4"};
+        for (int i = 0; i < 4; ++i) {
+            raw[i] = JS_GetPropertyStr(ctx, other, pnames[i]);
+            if (JS_IsException(raw[i])) {
+                for (int j = 0; j < i; ++j) JS_FreeValue(ctx, raw[j]);
+                return JS_EXCEPTION;
+            }
+        }
+    }
+    JSValue pts[4];
+    for (int i = 0; i < 4; ++i) {
+        pts[i] = script_new_dom_point_from_init(ctx, raw[i]);
+        JS_FreeValue(ctx, raw[i]);
+        if (JS_IsException(pts[i])) {
+            for (int j = i + 1; j < 4; ++j) JS_FreeValue(ctx, raw[j]);
+            for (int j = 0; j < i; ++j) JS_FreeValue(ctx, pts[j]);
+            return JS_EXCEPTION;
+        }
+    }
+    return new_quad_from_points(ctx, JS_UNDEFINED, pts);
+}
+
+static JSValue quad_get_p(JSContext *ctx, JSValueConst self, int idx)
+{
+    ScriptQuad *q = quad_data(ctx, self);
+    return q ? JS_DupValue(ctx, q->p[idx]) : JS_EXCEPTION;
+}
+
+static JSValue quad_get_bounds(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)argc; (void)argv;
+    ScriptQuad *q = quad_data(ctx, self);
+    if (!q) return JS_EXCEPTION;
+    double left = 0, top = 0, right = 0, bottom = 0;
+    for (int i = 0; i < 4; ++i) {
+        ScriptPoint *pt = point_data(ctx, q->p[i]);
+        if (!pt) return JS_EXCEPTION;
+        if (i == 0) {
+            left = right = pt->x;
+            top = bottom = pt->y;
+        } else {
+            left = js_min(left, pt->x);
+            right = js_max(right, pt->x);
+            top = js_min(top, pt->y);
+            bottom = js_max(bottom, pt->y);
+        }
+    }
+    return new_rect_object(ctx, rect_class, left, top, right - left, bottom - top);
+}
+
+static JSValue quad_to_json(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    (void)argc; (void)argv;
+    ScriptQuad *q = quad_data(ctx, self);
+    if (!q) return JS_EXCEPTION;
+    JSValue o = JS_NewObject(ctx);
+    if (JS_IsException(o)) return o;
+    static const char *const keys[4] = {"p1", "p2", "p3", "p4"};
+    for (int i = 0; i < 4; ++i) {
+        JSValue pj = point_to_json(ctx, q->p[i], 0, NULL);
+        if (JS_IsException(pj) || JS_DefinePropertyValueStr(ctx, o, keys[i], pj, JS_PROP_C_W_E) < 0) {
+            JS_FreeValue(ctx, o);
+            return JS_EXCEPTION;
+        }
+    }
+    return o;
+}
+
+static int read_bool_prop(JSContext *ctx, JSValueConst obj, const char *name)
+{
+    JSValue v = JS_GetPropertyStr(ctx, obj, name);
+    if (JS_IsException(v)) return -1;
+    int b = JS_ToBool(ctx, v);
+    JS_FreeValue(ctx, v);
+    return b;
+}
+
+static JSValue elem_check_visibility(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    uint32_t flags = 0;
+    if (argc > 0 && !JS_IsUndefined(argv[0]) && !JS_IsNull(argv[0])) {
+        JSValueConst o = argv[0];
+        if (!JS_IsObject(o) && !JS_IsFunction(ctx, o))
+            return JS_ThrowTypeError(ctx, "CheckVisibilityOptions dictionary required");
+        int b1 = read_bool_prop(ctx, o, "checkOpacity");
+        if (b1 < 0) return JS_EXCEPTION;
+        if (!b1) { b1 = read_bool_prop(ctx, o, "opacityProperty"); if (b1 < 0) return JS_EXCEPTION; }
+        if (b1) flags |= 1u;
+
+        int b2 = read_bool_prop(ctx, o, "checkVisibilityCSS");
+        if (b2 < 0) return JS_EXCEPTION;
+        if (!b2) { b2 = read_bool_prop(ctx, o, "visibilityProperty"); if (b2 < 0) return JS_EXCEPTION; }
+        if (b2) flags |= 2u;
+
+        int b3 = read_bool_prop(ctx, o, "contentVisibilityAuto");
+        if (b3 < 0) return JS_EXCEPTION;
+        if (b3) flags |= 4u;
+    }
+    AsterNode *node = script_node(ctx, self);
+    if (!node) return JS_EXCEPTION;
     if (node->type != ASTER_NODE_ELEMENT) return JS_ThrowTypeError(ctx, "Element required");
-    uint32_t flags = 0; if (JS_ToUint32(ctx, &flags, argv[1]) < 0) return JS_EXCEPTION;
     AsterDocument *doc = node->document;
     if (dom_tree_root(node, true) != doc->root) return JS_FALSE;
     CssDocumentStyle *styles = NULL;
@@ -668,7 +833,7 @@ static JSValue check_visibility(JSContext *ctx, JSValueConst self, int argc, JSV
     if (status != ASTER_OK) return script_status(ctx, status);
     if (css_computed_keyword(style, CSS_DISPLAY, "none") || css_computed_keyword(style, CSS_DISPLAY, "contents"))
         return JS_FALSE;
-    if ((flags & 2) && !css_computed_keyword(style, CSS_VISIBILITY, "visible"))
+    if ((flags & 2u) && !css_computed_keyword(style, CSS_VISIBILITY, "visible"))
         return JS_FALSE;
     for (AsterNode *p = node; p && p->type == ASTER_NODE_ELEMENT; p = dom_flat_parent(p)) {
         const CssComputed *ps = NULL;
@@ -678,12 +843,182 @@ static JSValue check_visibility(JSContext *ctx, JSValueConst self, int argc, JSV
         if (css_computed_keyword(ps, CSS_DISPLAY, "none")) return JS_FALSE;
         if (p != node) {
             if (css_computed_keyword(ps, CSS_CONTENT_VISIBILITY, "hidden")) return JS_FALSE;
-            if ((flags & 4) && css_computed_keyword(ps, CSS_CONTENT_VISIBILITY, "auto") &&
+            if ((flags & 4u) && css_computed_keyword(ps, CSS_CONTENT_VISIBILITY, "auto") &&
                 css_document_window_state(p) == 0) return JS_FALSE;
         }
-        if ((flags & 1) && ps->values[CSS_OPACITY].data.number == 0) return JS_FALSE;
+        if ((flags & 1u) && ps->values[CSS_OPACITY].data.number == 0) return JS_FALSE;
     }
     return JS_TRUE;
+}
+
+static int parse_scroll_enum(JSContext *ctx, JSValueConst obj, const char *prop,
+                             const char *const *allowed, int count, int fallback, const char *err_msg)
+{
+    JSValue v = JS_GetPropertyStr(ctx, obj, prop);
+    if (JS_IsException(v)) return -1;
+    if (JS_IsUndefined(v)) return fallback;
+    size_t len = 0;
+    const char *text = JS_ToCStringLen(ctx, &len, v);
+    JS_FreeValue(ctx, v);
+    if (!text) return -1;
+    int found = -1;
+    for (int i = 0; i < count; ++i) {
+        if (strlen(allowed[i]) == len && !memcmp(allowed[i], text, len)) { found = i; break; }
+    }
+    JS_FreeCString(ctx, text);
+    if (found < 0) JS_ThrowTypeError(ctx, "%s", err_msg);
+    return found;
+}
+
+static JSValue reject_scroll_promise(JSContext *ctx, JSValue promise, JSValue funcs[2])
+{
+    JSValue err = JS_GetException(ctx);
+    JSValue res = JS_Call(ctx, funcs[1], JS_UNDEFINED, 1, &err);
+    JS_FreeValue(ctx, res);
+    JS_FreeValue(ctx, err);
+    JS_FreeValue(ctx, funcs[0]);
+    JS_FreeValue(ctx, funcs[1]);
+    return promise;
+}
+
+static JSValue elem_scroll_into_view(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
+{
+    JSValue funcs[2];
+    JSValue promise = JS_NewPromiseCapability(ctx, funcs);
+    if (JS_IsException(promise)) return promise;
+
+    AsterNode *node = script_node(ctx, self);
+    if (!node) return reject_scroll_promise(ctx, promise, funcs);
+    if (node->type != ASTER_NODE_ELEMENT) {
+        JS_ThrowTypeError(ctx, "Element required");
+        return reject_scroll_promise(ctx, promise, funcs);
+    }
+
+    static const char *const behaviors[3] = {"auto", "instant", "smooth"};
+    static const char *const alignments[4] = {"start", "center", "end", "nearest"};
+    static const char *const containers[2] = {"all", "nearest"};
+    int block = 0, inl = 3, nearest = 0, behavior = 0;
+    JSValueConst arg = argc ? argv[0] : JS_UNDEFINED;
+    if (!JS_IsUndefined(arg) && !JS_IsNull(arg)) {
+        if (JS_IsObject(arg) || JS_IsFunction(ctx, arg)) {
+            behavior = parse_scroll_enum(ctx, arg, "behavior", behaviors, 3, 0, "Invalid scroll option");
+            if (behavior < 0) return reject_scroll_promise(ctx, promise, funcs);
+            block = parse_scroll_enum(ctx, arg, "block", alignments, 4, 0, "Invalid scroll option");
+            if (block < 0) return reject_scroll_promise(ctx, promise, funcs);
+            nearest = parse_scroll_enum(ctx, arg, "container", containers, 2, 0, "Invalid scroll option");
+            if (nearest < 0) return reject_scroll_promise(ctx, promise, funcs);
+            inl = parse_scroll_enum(ctx, arg, "inline", alignments, 4, 3, "Invalid scroll option");
+            if (inl < 0) return reject_scroll_promise(ctx, promise, funcs);
+        } else if (!JS_ToBool(ctx, arg)) {
+            block = 2;
+        }
+    }
+
+    DomScrollIntoOptions opts = {(DomScrollAlignment)block, (DomScrollAlignment)inl, nearest != 0};
+    JSValue res = script_scroll(script_context(ctx), node->document, node, 0, 0, (unsigned)behavior, &opts, funcs[0]);
+    if (JS_IsException(res)) return reject_scroll_promise(ctx, promise, funcs);
+    JS_FreeValue(ctx, res);
+    JS_FreeValue(ctx, funcs[0]);
+    JS_FreeValue(ctx, funcs[1]);
+    return promise;
+}
+
+static int parse_scroll_to_args(JSContext *ctx, int argc, JSValueConst *argv,
+                                double *out_x, double *out_y, unsigned *out_mask, unsigned *out_behavior)
+{
+    if (argc >= 2) {
+        if (JS_ToFloat64(ctx, out_x, argv[0]) < 0 || JS_ToFloat64(ctx, out_y, argv[1]) < 0) return -1;
+        *out_mask = 3u;
+        *out_behavior = 0u;
+        return 0;
+    }
+    *out_x = 0; *out_y = 0; *out_mask = 0; *out_behavior = 0;
+    if (argc == 0 || JS_IsUndefined(argv[0]) || JS_IsNull(argv[0])) return 0;
+    JSValueConst opts = argv[0];
+    if (!JS_IsObject(opts) && !JS_IsFunction(ctx, opts)) {
+        JS_ThrowTypeError(ctx, "ScrollToOptions required");
+        return -1;
+    }
+    static const char *const behaviors[3] = {"auto", "instant", "smooth"};
+    int beh = parse_scroll_enum(ctx, opts, "behavior", behaviors, 3, 0, "Invalid scroll behavior");
+    if (beh < 0) return -1;
+    *out_behavior = (unsigned)beh;
+
+    JSValue left_v = JS_GetPropertyStr(ctx, opts, "left");
+    if (JS_IsException(left_v)) return -1;
+    if (!JS_IsUndefined(left_v)) {
+        int rc = JS_ToFloat64(ctx, out_x, left_v);
+        JS_FreeValue(ctx, left_v);
+        if (rc < 0) return -1;
+        *out_mask |= 1u;
+    }
+    JSValue top_v = JS_GetPropertyStr(ctx, opts, "top");
+    if (JS_IsException(top_v)) return -1;
+    if (!JS_IsUndefined(top_v)) {
+        int rc = JS_ToFloat64(ctx, out_y, top_v);
+        JS_FreeValue(ctx, top_v);
+        if (rc < 0) return -1;
+        *out_mask |= 2u;
+    }
+    return 0;
+}
+
+/* magic: bit 0 = is_by, bit 1 = is_window */
+static JSValue scroll_method(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv, int magic)
+{
+    JSValue funcs[2];
+    JSValue promise = JS_NewPromiseCapability(ctx, funcs);
+    if (JS_IsException(promise)) return promise;
+
+    bool is_by = (magic & 1) != 0;
+    bool is_win = (magic & 2) != 0;
+    AsterScript *s = script_context(ctx);
+    AsterDocument *doc = s->document;
+    AsterNode *node = NULL;
+
+    if (is_win) {
+        if (!JS_IsUndefined(self) && !JS_IsNull(self)) {
+            JSValue global = JS_GetGlobalObject(ctx);
+            bool eq = JS_StrictEq(ctx, self, global);
+            JS_FreeValue(ctx, global);
+            if (!eq) {
+                JS_ThrowTypeError(ctx, "Window required");
+                return reject_scroll_promise(ctx, promise, funcs);
+            }
+        }
+    } else {
+        node = script_node(ctx, self);
+        if (!node) return reject_scroll_promise(ctx, promise, funcs);
+        if (node->type != ASTER_NODE_ELEMENT) {
+            JS_ThrowTypeError(ctx, "Element required");
+            return reject_scroll_promise(ctx, promise, funcs);
+        }
+        doc = node->document;
+    }
+
+    double x = 0, y = 0;
+    unsigned mask = 0, behavior = 0;
+    if (parse_scroll_to_args(ctx, argc, argv, &x, &y, &mask, &behavior) < 0)
+        return reject_scroll_promise(ctx, promise, funcs);
+
+    if (node) doc = node->document;
+    if (!isfinite(x)) x = 0;
+    if (!isfinite(y)) y = 0;
+    double current[4] = {0};
+    AsterStatus st = doc->view_scroll_metrics ? doc->view_scroll_metrics(doc->view, node, current) : ASTER_OK;
+    if (st != ASTER_OK) {
+        script_status(ctx, st);
+        return reject_scroll_promise(ctx, promise, funcs);
+    }
+    x = is_by ? current[0] + x : ((mask & 1u) ? x : current[0]);
+    y = is_by ? current[1] + y : ((mask & 2u) ? y : current[1]);
+
+    JSValue res = script_scroll(s, doc, node, x, y, behavior, NULL, funcs[0]);
+    if (JS_IsException(res)) return reject_scroll_promise(ctx, promise, funcs);
+    JS_FreeValue(ctx, res);
+    JS_FreeValue(ctx, funcs[0]);
+    JS_FreeValue(ctx, funcs[1]);
+    return promise;
 }
 
 static JSValue illegal_constructor(JSContext *ctx, JSValueConst self, int argc, JSValueConst *argv)
@@ -700,17 +1035,20 @@ int script_geometry_init(AsterScript *script)
     JS_NewClassID(&rect_list_class);
     JS_NewClassID(&point_ro_class);
     JS_NewClassID(&point_class);
+    JS_NewClassID(&quad_class);
 
     JSClassDef rect_ro_def = {.class_name = "DOMRectReadOnly", .finalizer = rect_finalize};
     JSClassDef rect_def = {.class_name = "DOMRect", .finalizer = rect_finalize};
     JSClassDef list_def = {.class_name = "DOMRectList", .finalizer = rect_list_finalize, .gc_mark = rect_list_mark, .exotic = &rect_list_exotic};
     JSClassDef pt_ro_def = {.class_name = "DOMPointReadOnly", .finalizer = point_finalize};
     JSClassDef pt_def = {.class_name = "DOMPoint", .finalizer = point_finalize};
+    JSClassDef quad_def = {.class_name = "DOMQuad", .finalizer = quad_finalize, .gc_mark = quad_mark};
     if (script_ensure_class(script->runtime, rect_ro_class, &rect_ro_def) < 0 ||
         script_ensure_class(script->runtime, rect_class, &rect_def) < 0 ||
         script_ensure_class(script->runtime, rect_list_class, &list_def) < 0 ||
         script_ensure_class(script->runtime, point_ro_class, &pt_ro_def) < 0 ||
-        script_ensure_class(script->runtime, point_class, &pt_def) < 0)
+        script_ensure_class(script->runtime, point_class, &pt_def) < 0 ||
+        script_ensure_class(script->runtime, quad_class, &quad_def) < 0)
         return -1;
 
     JSValue global = JS_GetGlobalObject(ctx);
@@ -724,6 +1062,8 @@ int script_geometry_init(AsterScript *script)
     JSValue pro_ctor = JS_NewCFunctionMagic(ctx, point_ctor, "DOMPointReadOnly", 0, JS_CFUNC_constructor_magic, 0);
     JSValue p_proto = JS_IsException(pro_proto) ? JS_EXCEPTION : JS_NewObjectProto(ctx, pro_proto);
     JSValue p_ctor = JS_NewCFunctionMagic(ctx, point_ctor, "DOMPoint", 0, JS_CFUNC_constructor_magic, 1);
+    JSValue q_proto = JS_NewObject(ctx);
+    JSValue q_ctor = JS_NewCFunction2(ctx, quad_ctor, "DOMQuad", 0, JS_CFUNC_constructor, 0);
     JSValue range_ctor = JS_IsException(global) ? JS_EXCEPTION : JS_GetPropertyStr(ctx, global, "Range");
     JSValue range_proto = JS_IsException(range_ctor) ? JS_EXCEPTION : JS_GetPropertyStr(ctx, range_ctor, "prototype");
     int error = -1;
@@ -731,6 +1071,7 @@ int script_geometry_init(AsterScript *script)
     if (JS_IsException(global) || JS_IsException(ro_proto) || JS_IsException(ro_ctor) ||
         JS_IsException(r_proto) || JS_IsException(r_ctor) || JS_IsException(rl_proto) || JS_IsException(rl_ctor) ||
         JS_IsException(pro_proto) || JS_IsException(pro_ctor) || JS_IsException(p_proto) || JS_IsException(p_ctor) ||
+        JS_IsException(q_proto) || JS_IsException(q_ctor) ||
         JS_IsException(range_proto))
         goto done;
 
@@ -787,6 +1128,19 @@ int script_geometry_init(AsterScript *script)
     static const JSCFunctionListEntry pt_static[] = {
         {"fromPoint", JS_PROP_C_W_E, JS_DEF_CFUNC, 1, .u.func = {0, JS_CFUNC_generic_magic, {.generic_magic = point_from_point}}}
     };
+    static const JSCFunctionListEntry quad_members[] = {
+        SCRIPT_IDL_GETTER_MAGIC("p1", quad_get_p, 0),
+        SCRIPT_IDL_GETTER_MAGIC("p2", quad_get_p, 1),
+        SCRIPT_IDL_GETTER_MAGIC("p3", quad_get_p, 2),
+        SCRIPT_IDL_GETTER_MAGIC("p4", quad_get_p, 3),
+        SCRIPT_IDL_METHOD("getBounds", 0, quad_get_bounds),
+        SCRIPT_IDL_METHOD("toJSON", 0, quad_to_json),
+        JS_PROP_STRING_DEF("[Symbol.toStringTag]", "DOMQuad", JS_PROP_CONFIGURABLE)
+    };
+    static const JSCFunctionListEntry quad_static[] = {
+        SCRIPT_IDL_METHOD("fromRect", 0, quad_from_rect),
+        SCRIPT_IDL_METHOD("fromQuad", 0, quad_from_quad)
+    };
 
     if (JS_SetPropertyFunctionList(ctx, ro_proto, rect_ro_members, sizeof(rect_ro_members) / sizeof(*rect_ro_members)) < 0 ||
         JS_SetPropertyFunctionList(ctx, r_proto, rect_members, sizeof(rect_members) / sizeof(*rect_members)) < 0 ||
@@ -796,7 +1150,9 @@ int script_geometry_init(AsterScript *script)
         JS_SetPropertyFunctionList(ctx, pro_proto, pt_ro_members, sizeof(pt_ro_members) / sizeof(*pt_ro_members)) < 0 ||
         JS_SetPropertyFunctionList(ctx, p_proto, pt_members, sizeof(pt_members) / sizeof(*pt_members)) < 0 ||
         JS_SetPropertyFunctionList(ctx, pro_ctor, pt_ro_static, 1) < 0 ||
-        JS_SetPropertyFunctionList(ctx, p_ctor, pt_static, 1) < 0)
+        JS_SetPropertyFunctionList(ctx, p_ctor, pt_static, 1) < 0 ||
+        JS_SetPropertyFunctionList(ctx, q_proto, quad_members, sizeof(quad_members) / sizeof(*quad_members)) < 0 ||
+        JS_SetPropertyFunctionList(ctx, q_ctor, quad_static, sizeof(quad_static) / sizeof(*quad_static)) < 0)
         goto done;
 
     if (JS_SetConstructor(ctx, ro_ctor, ro_proto) < 0 ||
@@ -805,7 +1161,8 @@ int script_geometry_init(AsterScript *script)
         JS_SetConstructor(ctx, rl_ctor, rl_proto) < 0 ||
         JS_SetConstructor(ctx, pro_ctor, pro_proto) < 0 ||
         JS_SetConstructor(ctx, p_ctor, p_proto) < 0 ||
-        JS_SetPrototype(ctx, p_ctor, pro_ctor) < 0)
+        JS_SetPrototype(ctx, p_ctor, pro_ctor) < 0 ||
+        JS_SetConstructor(ctx, q_ctor, q_proto) < 0)
         goto done;
 
     JS_SetClassProto(ctx, rect_ro_class, JS_DupValue(ctx, ro_proto));
@@ -813,17 +1170,24 @@ int script_geometry_init(AsterScript *script)
     JS_SetClassProto(ctx, rect_list_class, JS_DupValue(ctx, rl_proto));
     JS_SetClassProto(ctx, point_ro_class, JS_DupValue(ctx, pro_proto));
     JS_SetClassProto(ctx, point_class, JS_DupValue(ctx, p_proto));
+    JS_SetClassProto(ctx, quad_class, JS_DupValue(ctx, q_proto));
 
     if (JS_DefinePropertyValueStr(ctx, global, "DOMRectReadOnly", JS_DupValue(ctx, ro_ctor), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0 ||
         JS_DefinePropertyValueStr(ctx, global, "DOMRect", JS_DupValue(ctx, r_ctor), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0 ||
         JS_DefinePropertyValueStr(ctx, global, "DOMRectList", JS_DupValue(ctx, rl_ctor), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0 ||
         JS_DefinePropertyValueStr(ctx, global, "DOMPointReadOnly", JS_DupValue(ctx, pro_ctor), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0 ||
-        JS_DefinePropertyValueStr(ctx, global, "DOMPoint", JS_DupValue(ctx, p_ctor), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
+        JS_DefinePropertyValueStr(ctx, global, "DOMPoint", JS_DupValue(ctx, p_ctor), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0 ||
+        JS_DefinePropertyValueStr(ctx, global, "DOMQuad", JS_DupValue(ctx, q_ctor), JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE) < 0)
         goto done;
 
     static const JSCFunctionListEntry elem_geom[] = {
         {"getBoundingClientRect", JS_PROP_C_W_E, JS_DEF_CFUNC, 0, .u.func = {0, JS_CFUNC_generic, {.generic = elem_get_bounding_client_rect}}},
         {"getClientRects", JS_PROP_C_W_E, JS_DEF_CFUNC, 0, .u.func = {0, JS_CFUNC_generic, {.generic = elem_get_client_rects}}},
+        SCRIPT_IDL_METHOD("checkVisibility", 0, elem_check_visibility),
+        SCRIPT_IDL_METHOD("scrollIntoView", 0, elem_scroll_into_view),
+        SCRIPT_IDL_METHOD_MAGIC("scroll", 0, scroll_method, 0),
+        SCRIPT_IDL_METHOD_MAGIC("scrollTo", 0, scroll_method, 0),
+        SCRIPT_IDL_METHOD_MAGIC("scrollBy", 0, scroll_method, 1),
         {"clientLeft", JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE, JS_DEF_CGETSET_MAGIC, 4, .u.getset = {.get.getter_magic = box_metric_get}},
         {"clientTop", JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE, JS_DEF_CGETSET_MAGIC, 5, .u.getset = {.get.getter_magic = box_metric_get}},
         {"clientWidth", JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE, JS_DEF_CGETSET_MAGIC, 6, .u.getset = {.get.getter_magic = box_metric_get}},
@@ -848,7 +1212,10 @@ int script_geometry_init(AsterScript *script)
         {"scrollX", JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE, JS_DEF_CGETSET_MAGIC, 0, .u.getset = {.get.getter_magic = window_scroll_get}},
         {"pageXOffset", JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE, JS_DEF_CGETSET_MAGIC, 0, .u.getset = {.get.getter_magic = window_scroll_get}},
         {"scrollY", JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE, JS_DEF_CGETSET_MAGIC, 1, .u.getset = {.get.getter_magic = window_scroll_get}},
-        {"pageYOffset", JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE, JS_DEF_CGETSET_MAGIC, 1, .u.getset = {.get.getter_magic = window_scroll_get}}
+        {"pageYOffset", JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE, JS_DEF_CGETSET_MAGIC, 1, .u.getset = {.get.getter_magic = window_scroll_get}},
+        SCRIPT_IDL_METHOD_MAGIC("scroll", 0, scroll_method, 2),
+        SCRIPT_IDL_METHOD_MAGIC("scrollTo", 0, scroll_method, 2),
+        SCRIPT_IDL_METHOD_MAGIC("scrollBy", 0, scroll_method, 3)
     };
     static const JSCFunctionListEntry doc_geom[] = {
         {"scrollingElement", JS_PROP_CONFIGURABLE | JS_PROP_ENUMERABLE, JS_DEF_CGETSET, 0, .u.getset = {.get.getter = doc_scrolling_element_get}}
@@ -861,24 +1228,13 @@ int script_geometry_init(AsterScript *script)
         JS_SetPropertyFunctionList(ctx, script->prototypes[1], doc_geom, 1) < 0)
         goto done;
 
-    {
-        JSValue native[] = {
-            JS_NewCFunction(ctx, scroll_control, "scrollControl", 2),
-            JS_NewCFunction(ctx, check_visibility, "checkVisibility", 2)
-        };
-        bool failed = JS_IsException(native[0]) || JS_IsException(native[1]);
-        JSValue initializer = failed ? JS_EXCEPTION : script_eval_builtin(ctx, geometry_bytecode, sizeof(geometry_bytecode));
-        JSValue result = JS_IsException(initializer) ? JS_EXCEPTION : JS_Call(ctx, initializer, JS_UNDEFINED, 2, native);
-        error = JS_IsException(result) ? -1 : script_caret_init(script, result);
-        JS_FreeValue(ctx, result);
-        JS_FreeValue(ctx, initializer);
-        JS_FreeValue(ctx, native[0]);
-        JS_FreeValue(ctx, native[1]);
-    }
+    error = script_caret_init(script);
 
 done:
     JS_FreeValue(ctx, range_proto);
     JS_FreeValue(ctx, range_ctor);
+    JS_FreeValue(ctx, q_ctor);
+    JS_FreeValue(ctx, q_proto);
     JS_FreeValue(ctx, p_ctor);
     JS_FreeValue(ctx, p_proto);
     JS_FreeValue(ctx, pro_ctor);

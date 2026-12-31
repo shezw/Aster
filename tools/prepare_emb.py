@@ -37,272 +37,109 @@ def write_cmake(out_path: Path) -> None:
     out_path.write_text(content, encoding="utf-8")
 
 
-def build_emb_js(enabled_domains: list[str]) -> str:
+def _c_str(s: str | None) -> str:
+    if s is None:
+        return "NULL"
+    return json.dumps(s)
+
+
+def build_emb_c_schema(enabled_domains: list[str]) -> str:
     enabled_set = set(enabled_domains)
-    schema = {}
-    runtime_enums = {
-        "ErrorCode": {k: v for k, v in ERROR_CODES},
-        "RingOverflow": {k: v for k, v in RING_OVERFLOW},
-        "RingFormat": {k: v for k, v in RING_FORMATS},
-        "BleProperty": {k: v for k, v in BLE_PROPERTIES},
-    }
+    methods_flat: list[tuple[str, str | None, str | None, str | None, int]] = []
+    domains_flat: list[tuple[str, str, int, int]] = []
+    enum_entries_flat: list[tuple[str, str]] = []
+    enums_flat: list[tuple[str, int, int]] = []
+
+    def add_enum(name: str, pairs: list[tuple[str, str]]) -> None:
+        off = len(enum_entries_flat)
+        enum_entries_flat.extend(pairs)
+        enums_flat.append((name, off, len(pairs)))
+
+    add_enum("ErrorCode", list(ERROR_CODES))
+    add_enum("RingOverflow", list(RING_OVERFLOW))
+    add_enum("RingFormat", list(RING_FORMATS))
+    add_enum("BleProperty", list(BLE_PROPERTIES))
+
     for d in DOMAINS:
         if d["name"] not in enabled_set:
             continue
-        slim_methods = []
+        m_off = len(methods_flat)
         for m in d["methods"]:
-            entry = {"name": m["name"]}
-            if m.get("sync"):
-                entry["sync"] = True
-            if m.get("shorthand"):
-                entry["shorthand"] = m["shorthand"]
-            if m.get("pair"):
-                entry["pair"] = list(m["pair"])
-            slim_methods.append(entry)
-        ev_names = [e["name"] for e in d["events"]]
-        schema[d["name"]] = {
-            "methods": slim_methods,
-            "events": ev_names,
-            "rings": d["rings"],
-        }
+            pair = m.get("pair")
+            p0 = pair[0] if pair else None
+            p1 = pair[1] if pair and len(pair) > 1 else None
+            methods_flat.append((
+                m["name"],
+                m.get("shorthand"),
+                p0,
+                p1,
+                1 if m.get("sync") else 0,
+            ))
+        def_ring = d["rings"][0] if d.get("rings") else "default"
+        domains_flat.append((d["name"], def_ring, m_off, len(d["methods"])))
         if d["events"]:
-            runtime_enums[_domain_enum_name(d["name"])] = {
-                e["key"]: e["name"] for e in d["events"]
-            }
+            add_enum(
+                _domain_enum_name(d["name"]),
+                [(e["key"], e["name"]) for e in d["events"]],
+            )
 
-    schema_json = json.dumps(schema, separators=(",", ":"))
-    enums_json = json.dumps(runtime_enums, separators=(",", ":"))
-    return f"""/* Aster | A S T E R | Generated aster.emb JS bridge */
-(function(native) {{
-  "use strict";
-  const SCHEMA = {schema_json};
-  const ENUMS = {enums_json};
-
-  class AsterEmbError extends Error {{
-    constructor(code, message, nativeCode) {{
-      super(message || code || "INTERNAL");
-      this.name = "AsterEmbError";
-      this.code = code || "INTERNAL";
-      this.nativeCode = nativeCode | 0;
-    }}
-  }}
-
-  function toEmbError(err) {{
-    if (err instanceof AsterEmbError) return err;
-    if (err && typeof err === "object" && typeof err.code === "string") {{
-      return new AsterEmbError(err.code, err.message, err.nativeCode || 0);
-    }}
-    return new AsterEmbError("INTERNAL", err ? String(err.message || err) : "internal error", 0);
-  }}
-
-  function wrapRing(ringId, meta) {{
-    let closed = false;
-    return {{
-      id: ringId,
-      frameBytes: meta.frameBytes,
-      capacityFrames: meta.capacityFrames,
-      capacityBytes: meta.capacityBytes,
-      sampleFormat: meta.sampleFormat,
-      overflow: meta.overflow,
-      drainInto(typedArray) {{
-        if (closed) throw new AsterEmbError("CLOSED", "ring is closed", 0);
-        let kind = 0;
-        if (typedArray instanceof Int32Array) kind = 3;
-        else if (typedArray instanceof Int16Array) kind = 1;
-        else if (typedArray instanceof Float32Array) kind = 4;
-        else if (typedArray instanceof Uint8Array) kind = 0;
-        else throw new AsterEmbError("INVALID_ARG", "drainInto expects Uint8Array/Int16Array/Int32Array/Float32Array", 0);
-        return native(11, ringId, kind, typedArray);
-      }},
-      stats() {{
-        if (closed) throw new AsterEmbError("CLOSED", "ring is closed", 0);
-        return native(12, ringId);
-      }},
-      reset() {{
-        if (closed) throw new AsterEmbError("CLOSED", "ring is closed", 0);
-        native(13, ringId);
-      }},
-      close() {{
-        if (closed) return;
-        closed = true;
-        native(14, ringId);
-      }}
-    }};
-  }}
-
-  function normalizeArgs(spec, a0, a1) {{
-    if (spec.pair) {{
-      if (a0 !== null && typeof a0 === "object" && !(a0 instanceof Uint8Array) && !ArrayBuffer.isView(a0)) {{
-        return a0;
-      }}
-      const o = {{}};
-      o[spec.pair[0]] = a0;
-      if (a1 !== undefined) o[spec.pair[1]] = a1;
-      return o;
-    }}
-    if (spec.shorthand) {{
-      if (a0 === undefined || a0 === null) return {{}};
-      if (typeof a0 === "object" && !(a0 instanceof Uint8Array) && !ArrayBuffer.isView(a0)) {{
-        return a0;
-      }}
-      const o = {{}};
-      o[spec.shorthand] = a0;
-      return o;
-    }}
-    return a0 === undefined ? {{}} : a0;
-  }}
-
-  function wrapHandle(raw) {{
-    const info = raw.info;
-    const domSpec = SCHEMA[info.domain] || {{ methods: [], events: [], rings: [] }};
-
-    function call(method, args, options) {{
-      const signal = options && options.signal;
-      if (signal && signal.aborted) {{
-        return Promise.reject(new AsterEmbError("CANCELLED", "aborted before call", 0));
-      }}
-      let req;
-      try {{
-        req = native(4, raw, String(method), args === undefined ? null : args);
-      }} catch (e) {{
-        return Promise.reject(toEmbError(e));
-      }}
-      if (signal && typeof signal.addEventListener === "function") {{
-        const onAbort = () => {{ native(6, req.id); }};
-        signal.addEventListener("abort", onAbort, {{ once: true }});
-        req.promise.then(
-          () => signal.removeEventListener("abort", onAbort),
-          () => signal.removeEventListener("abort", onAbort)
-        );
-      }}
-      return req.promise.catch((e) => {{ throw toEmbError(e); }});
-    }}
-
-    function callSync(method, args) {{
-      try {{
-        return native(5, raw, String(method), args === undefined ? null : args);
-      }} catch (e) {{
-        throw toEmbError(e);
-      }}
-    }}
-
-    function on(eventName, callback, filter) {{
-      if (typeof callback !== "function") {{
-        throw new AsterEmbError("INVALID_ARG", "event listener must be a function", 0);
-      }}
-      const subId = native(7, raw, String(eventName), filter === undefined ? null : filter, callback);
-      let active = true;
-      return function unsubscribe() {{
-        if (!active) return false;
-        active = false;
-        return native(8, subId);
-      }};
-    }}
-
-    function openRing(sourceOrOpts, maybeOpts) {{
-      let source = (domSpec.rings && domSpec.rings[0]) || "default";
-      let opts = sourceOrOpts;
-      if (typeof sourceOrOpts === "string") {{
-        source = sourceOrOpts;
-        opts = maybeOpts || {{}};
-      }} else if (!opts || typeof opts !== "object") {{
-        opts = {{}};
-      }}
-      const onWatermark = typeof opts.onWatermark === "function" ? opts.onWatermark : null;
-      const meta = native(10, raw, source, opts, onWatermark);
-      return wrapRing(meta.id, meta);
-    }}
-
-    const handle = {{
-      provider: info,
-      call,
-      callSync,
-      on,
-      openRing,
-      snapshot() {{ return native(9, raw); }},
-      close() {{ native(3, raw); }}
-    }};
-
-    for (let i = 0; i < domSpec.methods.length; ++i) {{
-      const spec = domSpec.methods[i];
-      if (spec.sync) {{
-        handle[spec.name] = function(a0, a1) {{
-          return callSync(spec.name, normalizeArgs(spec, a0, a1));
-        }};
-      }} else {{
-        handle[spec.name] = function(a0, a1, a2) {{
-          let opts = undefined;
-          let args;
-          if (spec.pair) {{
-            if (a0 !== null && typeof a0 === "object" && !(a0 instanceof Uint8Array)) {{
-              args = a0;
-              opts = a1;
-            }} else {{
-              args = normalizeArgs(spec, a0, a1);
-              opts = a2;
-            }}
-          }} else {{
-            args = normalizeArgs(spec, a0, a1);
-            opts = a1 && typeof a1 === "object" && "signal" in a1 ? a1 : undefined;
-          }}
-          return call(spec.name, args, opts);
-        }};
-      }}
-    }}
-    return handle;
-  }}
-
-  const lazyDefaults = Object.create(null);
-
-  const emb = {{
-    Error: AsterEmbError,
-    domains() {{ return Object.keys(SCHEMA); }},
-    list() {{ return native(0); }},
-    stats() {{ return native(15); }},
-    open(name) {{
-      try {{
-        return wrapHandle(native(1, String(name)));
-      }} catch (e) {{
-        throw toEmbError(e);
-      }}
-    }},
-    custom(namespaceName) {{
-      try {{
-        return wrapHandle(native(2, String(namespaceName)));
-      }} catch (e) {{
-        throw toEmbError(e);
-      }}
-    }},
-    openRing(target, opts) {{
-      const h = (typeof target === "string") ? emb.open(target) : target;
-      return h.openRing(opts);
-    }}
-  }};
-
-  for (const enumKey of Object.keys(ENUMS)) {{
-    emb[enumKey] = Object.freeze(ENUMS[enumKey]);
-  }}
-
-  for (const domName of Object.keys(SCHEMA)) {{
-    if (domName === "custom") continue;
-    Object.defineProperty(emb, domName, {{
-      enumerable: true,
-      configurable: true,
-      get() {{
-        if (!lazyDefaults[domName]) {{
-          lazyDefaults[domName] = emb.open(domName);
-        }}
-        return lazyDefaults[domName];
-      }}
-    }});
-  }}
-
-  if (!globalThis.aster || typeof globalThis.aster !== "object") {{
-    globalThis.aster = {{}};
-  }}
-  globalThis.aster.emb = emb;
-}})
-"""
+    lines = [
+        "/* Aster | Generated C11 .rodata schema for aster.emb -- DO NOT EDIT */",
+        "typedef struct {",
+        "    const char *name;",
+        "    const char *shorthand;",
+        "    const char *pair0;",
+        "    const char *pair1;",
+        "    uint8_t is_sync;",
+        "} EmbMethodSpec;",
+        "",
+        "typedef struct {",
+        "    const char *name;",
+        "    const char *default_ring;",
+        "    uint16_t method_offset;",
+        "    uint16_t method_count;",
+        "} EmbDomainSpec;",
+        "",
+        "typedef struct {",
+        "    const char *key;",
+        "    const char *val;",
+        "} EmbEnumEntry;",
+        "",
+        "typedef struct {",
+        "    const char *name;",
+        "    uint16_t entry_offset;",
+        "    uint16_t entry_count;",
+        "} EmbEnumSpec;",
+        "",
+        f"#define EMB_SCHEMA_DOMAIN_COUNT {len(domains_flat)}u",
+        f"#define EMB_SCHEMA_ENUM_COUNT {len(enums_flat)}u",
+        "",
+        "static const EmbMethodSpec k_emb_methods[] = {",
+    ]
+    for name, sh, p0, p1, sync in methods_flat:
+        lines.append(f"    {{{_c_str(name)}, {_c_str(sh)}, {_c_str(p0)}, {_c_str(p1)}, {sync}u}},")
+    lines.append("    {NULL, NULL, NULL, NULL, 0u}")
+    lines.append("};")
+    lines.append("")
+    lines.append("static const EmbDomainSpec k_emb_domains[] = {")
+    for name, dring, off, cnt in domains_flat:
+        lines.append(f"    {{{_c_str(name)}, {_c_str(dring)}, {off}u, {cnt}u}},")
+    lines.append("    {NULL, NULL, 0u, 0u}")
+    lines.append("};")
+    lines.append("")
+    lines.append("static const EmbEnumEntry k_emb_enum_entries[] = {")
+    for k, v in enum_entries_flat:
+        lines.append(f"    {{{_c_str(k)}, {_c_str(v)}}},")
+    lines.append("    {NULL, NULL}")
+    lines.append("};")
+    lines.append("")
+    lines.append("static const EmbEnumSpec k_emb_enums[] = {")
+    for name, off, cnt in enums_flat:
+        lines.append(f"    {{{_c_str(name)}, {off}u, {cnt}u}},")
+    lines.append("    {NULL, 0u, 0u}")
+    lines.append("};")
+    lines.append("")
+    return "\n".join(lines)
 
 
 def _emit_enum(lines: list[str], name: str, items: list[tuple[str, str]]) -> None:
@@ -634,7 +471,7 @@ def main() -> int:
         write_cmake(args.out)
     elif args.cmd == "build":
         args.out_dir.mkdir(parents=True, exist_ok=True)
-        (args.out_dir / "emb.js").write_text(build_emb_js(args.domains), encoding="utf-8")
+        (args.out_dir / "emb_schema.inc").write_text(build_emb_c_schema(args.domains), encoding="utf-8")
         (args.out_dir / "aster-emb.d.ts").write_text(build_dts(), encoding="utf-8")
     elif args.cmd == "dts":
         args.out.parent.mkdir(parents=True, exist_ok=True)

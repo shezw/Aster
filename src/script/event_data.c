@@ -229,7 +229,7 @@ static int convert_member(JSContext *ctx,UIData *d,int kind,const Member *m,JSVa
     AsterScript *s=script_context(ctx);
     switch(m->conversion) {
     case OBJECT_REQUIRED:
-        if (!JS_IsObject(value)) { JS_ThrowTypeError(ctx,"promise must be an object"); return -1; }
+        if (!JS_IsObject(value) && !JS_IsFunction(ctx, value)) { JS_ThrowTypeError(ctx,"promise must be an object"); return -1; }
         /* fall through */
     case ANY_VALUE: d->values[m->offset]=JS_DupValue(ctx,value);return 0;
     case STATE_VALUE: d->related=JS_DupValue(ctx,value);return 0;
@@ -328,7 +328,7 @@ static JSValue from_init(JSContext *ctx,JSValueConst self,int argc,JSValueConst 
     bool flags[3]={false,false,false};
     JSValue result=JS_EXCEPTION;
     if (empty && kind==DOM_PROMISE_REJECTION) { JS_ThrowTypeError(ctx,"PromiseRejectionEventInit required"); goto done; }
-    if (!empty && !JS_IsObject(options)) { JS_ThrowTypeError(ctx,"Event dictionary required"); goto done; }
+    if (!empty && !JS_IsObject(options) && !JS_IsFunction(ctx, options)) { JS_ThrowTypeError(ctx,"Event dictionary required"); goto done; }
     for (size_t i=0;!empty && i<3;++i) {
         JSValue flag=JS_GetPropertyStr(ctx,options,flag_names[i]);
         if (JS_IsException(flag)) goto done;
@@ -420,6 +420,65 @@ int script_ui_bindings(JSContext *ctx,JSValueConst api)
         JS_CFUNC_DEF("modifier",3,modifier), JS_CFUNC_DEF("checkUI",2,check_ui)
     };
     return JS_SetPropertyFunctionList(ctx,api,ops,sizeof(ops)/sizeof(*ops));
+}
+
+JSValue script_ui_from_init(JSContext *ctx,JSValueConst new_target,int kind,int argc,JSValueConst *argv)
+{
+    if (kind == DOM_PROMISE_REJECTION) {
+        if (argc < 2) return JS_ThrowTypeError(ctx, "PromiseRejectionEvent requires type and init");
+    } else if (argc < 1) {
+        return JS_ThrowTypeError(ctx, "Event type required");
+    }
+    JSValue proto = JS_IsUndefined(new_target) ? JS_UNDEFINED : JS_GetPropertyStr(ctx, new_target, "prototype");
+    if (JS_IsException(proto)) return JS_EXCEPTION;
+    JSValueConst args[4] = { proto, JS_NewInt32(ctx, kind), argv[0], argc > 1 ? argv[1] : JS_UNDEFINED };
+    JSValue res = from_init(ctx, JS_UNDEFINED, 4, args);
+    JS_FreeValue(ctx, proto);
+    return res;
+}
+
+int script_ui_install_proto(JSContext *ctx,JSValueConst proto,int kind)
+{
+    JSValueConst args[2] = { proto, JS_NewInt32(ctx, kind) };
+    JSValue res = install_ui(ctx, JS_UNDEFINED, 2, args);
+    if (JS_IsException(res)) return -1;
+    JS_FreeValue(ctx, res);
+    return 0;
+}
+
+bool script_ui_check_kind(JSContext *ctx,JSValueConst self,int kind)
+{
+    return script_event_ui(ctx, self, interfaces[kind].own) != NULL;
+}
+
+JSValue script_ui_modifier_state(JSContext *ctx,JSValueConst self,int kind,JSValueConst key)
+{
+    JSValueConst args[3] = { self, JS_NewInt32(ctx, kind), key };
+    return modifier(ctx, JS_UNDEFINED, 3, args);
+}
+
+bool script_is_mouse_event(JSContext *ctx,JSValueConst event)
+{
+    AsterScript *s = script_context(ctx);
+    JSValue protos = JS_GetProperty(ctx, s->helpers, s->atom_event_prototypes);
+    JSValue mouse_proto = JS_IsException(protos) ? JS_EXCEPTION : JS_GetPropertyUint32(ctx, protos, DOM_UI_MOUSE);
+    JS_FreeValue(ctx, protos);
+    if (JS_IsException(mouse_proto)) {
+        JS_FreeValue(ctx, JS_GetException(ctx));
+        return false;
+    }
+    bool match = false;
+    JSValue cur = JS_IsObject(event) ? JS_GetPrototype(ctx, event) : JS_NULL;
+    while (JS_IsObject(cur)) {
+        if (JS_StrictEq(ctx, cur, mouse_proto)) { match = true; break; }
+        JSValue next = JS_GetPrototype(ctx, cur);
+        JS_FreeValue(ctx, cur);
+        cur = next;
+    }
+    if (JS_IsException(cur)) JS_FreeValue(ctx, JS_GetException(ctx));
+    else JS_FreeValue(ctx, cur);
+    JS_FreeValue(ctx, mouse_proto);
+    return match;
 }
 
 JSValue script_new_error_event(AsterScript *s,JSValueConst error,JSValueConst message,

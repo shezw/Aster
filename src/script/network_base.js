@@ -125,18 +125,7 @@
         get loaded(){return this.#loaded;}
         get total(){return this.#total;}
     }
-    const b64Alphabet='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
-    function bytesToBase64(bytes){
-        let out='';
-        for(let i=0;i<bytes.length;i+=3){
-            const b0=bytes[i],b1=i+1<bytes.length?bytes[i+1]:0,b2=i+2<bytes.length?bytes[i+2]:0;
-            const n=(b0<<16)|(b1<<8)|b2;
-            out+=b64Alphabet[(n>>18)&63]+b64Alphabet[(n>>12)&63]+
-                (i+1<bytes.length?b64Alphabet[(n>>6)&63]:'=')+
-                (i+2<bytes.length?b64Alphabet[n&63]:'=');
-        }
-        return out;
-    }
+    const bytesToBase64 = bytes => native.base64(bytes);
     function decodeBytes(bytes,encoding){
         const label=encoding===undefined?'utf-8':string(encoding).trim();
         if(!label || /^utf-?8$/i.test(label))return native.decode(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength));

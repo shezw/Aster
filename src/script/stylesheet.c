@@ -267,3 +267,14 @@ int script_stylesheets_init(AsterScript *s,JSValueConst node_state,JSValueConst 
     for(size_t i=0;i<4;++i)JS_FreeValue(ctx,args[i]);
     JS_FreeValue(ctx,init);ok=!JS_IsException(result);JS_FreeValue(ctx,result);return ok?0:-1;
 }
+
+int script_stylesheets_materialize(AsterScript *s)
+{
+    JSContext *ctx=s->context;
+    JSValue ns=script_node_state_fn(ctx);
+    JSValue ms=script_cssom_rule_style_fn(ctx);
+    int rc=(JS_IsException(ns) || JS_IsException(ms)) ? -1 : script_stylesheets_init(s,ns,ms);
+    JS_FreeValue(ctx,ms);
+    JS_FreeValue(ctx,ns);
+    return rc;
+}

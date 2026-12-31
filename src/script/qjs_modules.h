@@ -52,6 +52,19 @@ int aster_qjs_readonly_property(JSContext *,int flags,JSAtom);
 int aster_qjs_atom_array_index(JSContext *,JSAtom,uint32_t *);
 JSValue aster_qjs_object_from_constructor(JSContext *, JSValueConst, JSClassID);
 JSValue aster_qjs_new_latin1(JSContext *,size_t length,uint8_t **bytes);
+#ifdef XJS_QJS_TAG_MASK
+JSValue aster_qjs_dup_traced(JSContext *, JSValueConst);
+JSValue aster_qjs_own_traced(JSContext *, JSValue);
+void aster_qjs_prepare_teardown(JSContext *);
+static inline void aster_qjs_free_traced(JSRuntime *rt, JSValue v) { (void)rt; (void)v; }
+static inline void aster_qjs_free_traced_ctx(JSContext *ctx, JSValue v) { (void)ctx; (void)v; }
+#else
+static inline JSValue aster_qjs_dup_traced(JSContext *ctx, JSValueConst v) { return JS_DupValue(ctx, v); }
+static inline JSValue aster_qjs_own_traced(JSContext *ctx, JSValue v) { (void)ctx; return v; }
+static inline void aster_qjs_prepare_teardown(JSContext *ctx) { (void)ctx; }
+static inline void aster_qjs_free_traced(JSRuntime *rt, JSValue v) { JS_FreeValueRT(rt, v); }
+static inline void aster_qjs_free_traced_ctx(JSContext *ctx, JSValue v) { JS_FreeValue(ctx, v); }
+#endif
 /* A fixed, unshared Web IDL ArrayBufferView. The borrowed bytes are only
  * valid while the view is live and no JavaScript code is called. */
 typedef enum {

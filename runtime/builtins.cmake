@@ -32,18 +32,18 @@ if(ASTER_JS_ENGINE STREQUAL "XJS")
   set(xjs_stdlib_blob "${aster_builtin_dir}/xjs_stdlib_xjb.inc")
   add_custom_command(OUTPUT "${xjs_stdlib_blob}"
     COMMAND "${ASTER_HOST_CC}" -std=c11 -O1 "-I${aster_xjs_dir}/include" "-I${aster_xjs_dir}/src"
-      "${aster_xjs_dir}/bridge/qjs_compat/compile_stdlib.c" "${_aster_xjs_host_link}" -lm -o "${xjs_stdlib_compiler}"
+      "${aster_xjs_compat_dir}/compile_stdlib.c" "${_aster_xjs_host_link}" -lm -o "${xjs_stdlib_compiler}"
     COMMAND "${xjs_stdlib_compiler}" "${xjs_stdlib_blob}.tmp"
     COMMAND "${CMAKE_COMMAND}" -E rename "${xjs_stdlib_blob}.tmp" "${xjs_stdlib_blob}"
     DEPENDS "${_aster_xjs_host_link}" "${aster_xjs_dir}/include/xjs.h"
-      "${aster_xjs_dir}/bridge/qjs_compat/compile_stdlib.c" "${aster_xjs_dir}/src/xjs_stdlib_scripts.h"
+      "${aster_xjs_compat_dir}/compile_stdlib.c" "${aster_xjs_dir}/src/xjs_stdlib_scripts.h"
     BYPRODUCTS "${xjs_stdlib_compiler}" COMMENT "Compiling XJS standard library bytecode" VERBATIM)
   target_sources(aster_quickjs PRIVATE "${xjs_stdlib_blob}")
   target_include_directories(aster_quickjs PRIVATE "${aster_builtin_dir}")
   target_compile_definitions(aster_quickjs PRIVATE XJS_STDLIB_XJB=1)
   set(host_qjs_sources "${aster_root}/tools/compile_builtin.c"
-    "${aster_xjs_dir}/bridge/qjs_compat/xjs_qjs_shim.c"
-    "${aster_xjs_dir}/bridge/qjs_compat/xjs_aster_hooks.c"
+    "${aster_xjs_compat_dir}/xjs_qjs_shim.c"
+    "${aster_xjs_compat_dir}/xjs_aster_hooks.c"
     "${aster_xjs_dir}/src/xjs_stdlib.c"
     "${aster_xjs_dir}/src/xjs_stdlib_extra.c"
     "${aster_quickjs_generated}/libregexp.c"
@@ -53,7 +53,7 @@ if(ASTER_JS_ENGINE STREQUAL "XJS")
   add_custom_command(OUTPUT "${aster_builtin_compiler}"
     COMMAND "${ASTER_HOST_CC}" -std=gnu11 -O1 -fwrapv -funsigned-char -D_GNU_SOURCE
       -DASTER_QJS_HOST_COMPILER -DASTER_USE_REGEXP_ENV=1 -DXJS_NO_JIT=1 -DXJS_WITH_REGEXP=1
-      "-I${aster_xjs_dir}/bridge/qjs_compat" "-I${aster_xjs_dir}/include"
+      "-I${aster_xjs_compat_dir}" "-I${aster_xjs_dir}/include"
       "-I${aster_quickjs_source}" "-I${aster_quickjs_generated}"
       "-I${aster_root}/src/script" "-I${aster_root}/src/core"
       ${host_qjs_sources} "${_aster_xjs_host_link}" -lm -o "${aster_builtin_compiler}.tmp"
@@ -63,8 +63,8 @@ if(ASTER_JS_ENGINE STREQUAL "XJS")
       "${aster_xjs_dir}/src/xjs_iterator.inc" "${aster_xjs_dir}/src/xjs_date.inc"
       "${aster_xjs_dir}/src/xjs_atomics.inc" "${aster_xjs_dir}/src/xjs_uint8.inc"
       "${aster_xjs_dir}/include/xjs_stdlib.h"
-      "${aster_xjs_dir}/bridge/qjs_compat/xjs_qjs_internal.h" "${aster_xjs_dir}/bridge/qjs_compat/quickjs.h"
-      "${aster_xjs_dir}/bridge/qjs_compat/xjs_embed_alloc.h"
+      "${aster_xjs_compat_dir}/xjs_qjs_internal.h" "${aster_xjs_compat_dir}/quickjs.h"
+      "${aster_xjs_compat_dir}/xjs_embed_alloc.h"
       "${aster_root}/src/script/qjs_modules.h" "${aster_root}/src/script/qjs_encoding.h"
     COMMENT "Building native XJS compiler for Aster builtins" VERBATIM)
 else()
