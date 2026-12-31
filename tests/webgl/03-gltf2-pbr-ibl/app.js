@@ -12,8 +12,22 @@ import {
   mat4FromTrs
 } from './gltf_pbr_renderer.js';
 
-const WIDTH = 640;
-const HEIGHT = 480;
+let WIDTH = 640;
+let HEIGHT = 480;
+let CURRENT_DPR = 1;
+
+function syncCanvasBacking(canvas) {
+  CURRENT_DPR = Math.min(Math.max(window.devicePixelRatio || 1, 1), 2.5);
+  const rect = canvas.getBoundingClientRect();
+  const cssW = Math.max(320, Math.round(rect.width || 640));
+  const cssH = Math.max(240, Math.round(rect.height || 480));
+  WIDTH = Math.round(cssW * CURRENT_DPR);
+  HEIGHT = Math.round(cssH * CURRENT_DPR);
+  if (canvas.width !== WIDTH || canvas.height !== HEIGHT) {
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
+  }
+}
 
 function projectWorldToGl(worldPt, viewProj) {
   const x = worldPt[0], y = worldPt[1], z = worldPt[2];
@@ -43,11 +57,13 @@ async function main() {
   const badge = document.getElementById('gate-badge');
   const footerStats = document.getElementById('footer-stats');
 
+  syncCanvasBacking(canvas);
+
   const gl = canvas.getContext('webgl2', {
     alpha: false,
     depth: true,
     stencil: false,
-    antialias: false,
+    antialias: true,
     preserveDrawingBuffer: true
   });
 
@@ -65,26 +81,51 @@ async function main() {
     maxMip: envInfo.maxMip
   });
 
-  const camPos = [0.0, 0.38, 4.95];
-  const target = [0.0, 0.04, 0.0];
-  const proj = mat4Perspective((40 * Math.PI) / 180, WIDTH / HEIGHT, 0.1, 40.0);
-  const view = mat4LookAt(camPos, target, [0.0, 1.0, 0.0]);
-  const viewProj = mat4Mul(proj, view);
-
+  let camYaw = 0.0;
+  let camPitch = 0.068;
   let yawDeg = 0;
+  let pitchDeg = 0;
 
-  function renderAndVerify() {
+  function computeCamera() {
+    const dist = 4.95;
+    const cp = Math.cos(camPitch);
+    const camPos = [
+      Math.sin(camYaw) * cp * dist,
+      0.04 + Math.sin(camPitch) * dist,
+      Math.cos(camYaw) * cp * dist
+    ];
+    const target = [0.0, 0.04, 0.0];
+    const proj = mat4Perspective((40 * Math.PI) / 180, WIDTH / Math.max(1, HEIGHT), 0.1, 40.0);
+    const view = mat4LookAt(camPos, target, [0.0, 1.0, 0.0]);
+    return { camPos, viewProj: mat4Mul(proj, view) };
+  }
+
+  function buildRootMatrix() {
+    if (yawDeg === 0 && pitchDeg === 0) return mat4Identity();
+    const hy = ((yawDeg * Math.PI) / 180.0) * 0.5;
+    const hp = ((pitchDeg * Math.PI) / 180.0) * 0.5;
+    const cy = Math.cos(hy), sy = Math.sin(hy);
+    const cp = Math.cos(hp), sp = Math.sin(hp);
+    const qx = sp * cy;
+    const qy = cp * sy;
+    const qz = -sp * sy;
+    const qw = cp * cy;
+    return mat4FromTrs([0, 0, 0], [qx, qy, qz, qw], [1, 1, 1]);
+  }
+
+  function renderFrameOnly() {
+    syncCanvasBacking(canvas);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, WIDTH, HEIGHT);
     gl.clearColor(0.035, 0.063, 0.118, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    const { camPos, viewProj } = computeCamera();
+    const drawCount = viewer.renderScene(viewProj, camPos, buildRootMatrix());
+    return { drawCount, viewProj };
+  }
 
-    const halfRad = ((yawDeg * Math.PI) / 180.0) * 0.5;
-    const rootMat = yawDeg === 0
-      ? mat4Identity()
-      : mat4FromTrs([0, 0, 0], [0, Math.sin(halfRad), 0, Math.cos(halfRad)], [1, 1, 1]);
-
-    const drawCount = viewer.renderScene(viewProj, camPos, rootMat);
+  function renderAndVerify() {
+    const { drawCount, viewProj } = renderFrameOnly();
 
     /* Verification Sample Coordinates in World Space:
      * 1. Emissive Core seen THROUGH the OuterLatticeCage central alpha-masked window (0, 0.16, 0.54)
@@ -102,7 +143,7 @@ async function main() {
     const chromeSkyCoord = projectWorldToGl([-1.42, 0.44, 0.72], viewProj);
     const chromeGroundCoord = projectWorldToGl([-1.48, -0.20, 0.72], viewProj);
     const blendShieldCoord = projectWorldToGl([1.46, 0.18, 0.90], viewProj);
-    const bgSkyCoord = { x: 24, y: HEIGHT - 24 };
+    const bgSkyCoord = { x: Math.round(24 * CURRENT_DPR), y: HEIGHT - Math.round(24 * CURRENT_DPR) };
 
     const corePx = readGlPixel(gl, coreCoord.x, coreCoord.y);
     const maskCutoutPx = readGlPixel(gl, maskCutoutCoord.x, maskCutoutCoord.y);
@@ -205,12 +246,59 @@ async function main() {
     console.log(JSON.stringify(gate));
   }
 
+  let paused = false;
+  let dragging = false;
+  let lastMx = 0;
+  let lastMy = 0;
+
+  canvas.addEventListener('mousedown', (ev) => {
+    dragging = true;
+    lastMx = ev.clientX;
+    lastMy = ev.clientY;
+  });
+  window.addEventListener('mouseup', () => { dragging = false; });
+  window.addEventListener('mousemove', (ev) => {
+    if (!dragging) return;
+    const dx = ev.clientX - lastMx;
+    const dy = ev.clientY - lastMy;
+    lastMx = ev.clientX;
+    lastMy = ev.clientY;
+    camYaw -= dx * 0.007;
+    camPitch = Math.max(-0.55, Math.min(0.85, camPitch + dy * 0.006));
+  });
+
+  const btnToggle = document.getElementById('btn-toggle');
+  if (btnToggle) {
+    btnToggle.addEventListener('click', () => {
+      paused = !paused;
+      btnToggle.textContent = paused ? 'Resume' : 'Pause';
+    });
+  }
+
   document.getElementById('btn-orbit').addEventListener('click', () => {
     yawDeg = (yawDeg + 18) % 360;
-    renderAndVerify();
+    renderFrameOnly();
   });
 
   renderAndVerify();
+
+  let prevTs = performance.now();
+  let animSec = 0;
+  function animate(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - prevTs) * 0.001));
+    prevTs = now;
+    if (!paused) {
+      animSec += dt;
+      yawDeg = (yawDeg + dt * 34.0) % 360;
+      pitchDeg = Math.sin(animSec * 1.15) * 9.5;
+    }
+    const { drawCount } = renderFrameOnly();
+    footerStats.textContent =
+      'glTF 2.0 · 4x MSAA · DPR=' + CURRENT_DPR.toFixed(2) + ' (' + WIDTH + 'x' + HEIGHT + ')' +
+      ' · draws=' + drawCount + ' · yaw=' + yawDeg.toFixed(1) + 'deg · drag to orbit';
+    requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
 }
 
 main().catch((err) => {

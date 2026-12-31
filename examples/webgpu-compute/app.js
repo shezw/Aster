@@ -1,8 +1,9 @@
 /* Aster | WebGPU Compute (64x64 Tiled MatMul + 256-Particle N-Body) & 4x MSAA 3D Render | 2026-12-31
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 
-const CANVAS_W = 440;
-const CANVAS_H = 360;
+let CANVAS_W = 440;
+let CANVAS_H = 360;
+let CURRENT_DPR = 1.0;
 const MAT_N = 64;
 const PARTICLE_COUNT = 256;
 
@@ -53,7 +54,7 @@ struct SimParams {
   dt: f32,
   grav: f32,
   softeningSq: f32,
-  count: u32,
+  springK: f32,
 };
 
 var<workgroup> sharedBody: array<vec4<f32>, 64>;
@@ -94,10 +95,74 @@ fn main(
     tile = tile + 1u;
   }
 
+  /* Central harmonic confinement (0.0 during Frame-0 CPU parity gate, >0 during live 60 FPS orbit) */
+  if (params.springK > 0.0) {
+    acc = acc - myPos * params.springK;
+  }
+
   let nextVel = velIn[idx].xyz + acc * params.dt;
   let nextPos = myPos + nextVel * params.dt;
   posOut[idx] = vec4<f32>(nextPos, myBody.w);
   velOut[idx] = vec4<f32>(nextVel, 0.0);
+}
+`;
+
+const WGSL_PARTICLE_RENDER = `
+struct CameraUbo {
+  mvp: mat4x4<f32>,
+  model: mat4x4<f32>,
+  lightDir: vec4<f32>,
+  eyePos: vec4<f32>,
+  viewProj: mat4x4<f32>,
+};
+
+@group(0) @binding(0) var<uniform> cam: CameraUbo;
+@group(0) @binding(1) var<storage, read> bodies: array<vec4<f32>>;
+
+struct POut {
+  @builtin(position) clipPos: vec4<f32>,
+  @location(0) localUv: vec2<f32>,
+  @location(1) color: vec3<f32>,
+};
+
+@vertex
+fn vs_particle(
+  @builtin(vertex_index) vid: u32,
+  @builtin(instance_index) iid: u32
+) -> POut {
+  var corners = array<vec2<f32>, 6>(
+    vec2<f32>(-1.0, -1.0),
+    vec2<f32>( 1.0, -1.0),
+    vec2<f32>(-1.0,  1.0),
+    vec2<f32>(-1.0,  1.0),
+    vec2<f32>( 1.0, -1.0),
+    vec2<f32>( 1.0,  1.0)
+  );
+  let body = bodies[iid];
+  let centerClip = cam.viewProj * vec4<f32>(body.xyz * 0.82, 1.0);
+  let c = corners[vid];
+  let sizeNdc = (0.018 + 0.008 * body.w) * max(centerClip.w, 0.25);
+  var out: POut;
+  out.clipPos = vec4<f32>(
+    centerClip.x + c.x * sizeNdc * 0.82,
+    centerClip.y + c.y * sizeNdc,
+    centerClip.z,
+    centerClip.w
+  );
+  out.localUv = c;
+  let t = clamp((body.w - 0.75) / 1.0, 0.0, 1.0);
+  out.color = mix(vec3<f32>(0.22, 0.86, 1.0), vec3<f32>(0.98, 0.72, 0.28), t);
+  return out;
+}
+
+@fragment
+fn fs_particle(in: POut) -> @location(0) vec4<f32> {
+  let r2 = dot(in.localUv, in.localUv);
+  if (r2 > 1.0) {
+    discard;
+  }
+  let glow = pow(1.0 - r2, 1.4);
+  return vec4<f32>(in.color * (0.55 + 0.75 * glow), 1.0);
 }
 `;
 
@@ -107,6 +172,7 @@ struct CameraUbo {
   model: mat4x4<f32>,
   lightDir: vec4<f32>,
   eyePos: vec4<f32>,
+  viewProj: mat4x4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> cam: CameraUbo;
@@ -514,17 +580,17 @@ async function main() {
   const pBytes = particles.pos.byteLength;
   const simParamData = new ArrayBuffer(16);
   const simF32 = new Float32Array(simParamData);
-  const simU32 = new Uint32Array(simParamData);
   simF32[0] = dt;
   simF32[1] = grav;
   simF32[2] = softeningSq;
-  simU32[3] = PARTICLE_COUNT;
+  simF32[3] = 0.0; /* springK = 0.0 on Frame 0 for exact CPU parity */
 
   const bufSim = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-  const bufPosIn = device.createBuffer({ size: pBytes, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
-  const bufVelIn = device.createBuffer({ size: pBytes, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
-  const bufPosOut = device.createBuffer({ size: pBytes, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
-  const bufVelOut = device.createBuffer({ size: pBytes, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC });
+  const pingUsage = GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST | GPUBufferUsage.COPY_SRC;
+  const bufPosIn  = device.createBuffer({ size: pBytes, usage: pingUsage });
+  const bufVelIn  = device.createBuffer({ size: pBytes, usage: pingUsage });
+  const bufPosOut = device.createBuffer({ size: pBytes, usage: pingUsage });
+  const bufVelOut = device.createBuffer({ size: pBytes, usage: pingUsage });
   device.queue.writeBuffer(bufSim, 0, simParamData);
   device.queue.writeBuffer(bufPosIn, 0, particles.pos);
   device.queue.writeBuffer(bufVelIn, 0, particles.vel);
@@ -542,6 +608,16 @@ async function main() {
       { binding: 2, resource: { buffer: bufVelIn } },
       { binding: 3, resource: { buffer: bufPosOut } },
       { binding: 4, resource: { buffer: bufVelOut } }
+    ]
+  });
+  const nbodyBgReverse = device.createBindGroup({
+    layout: nbodyPipe.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: { buffer: bufSim } },
+      { binding: 1, resource: { buffer: bufPosOut } },
+      { binding: 2, resource: { buffer: bufVelOut } },
+      { binding: 3, resource: { buffer: bufPosIn } },
+      { binding: 4, resource: { buffer: bufVelIn } }
     ]
   });
 
@@ -585,9 +661,32 @@ async function main() {
   document.getElementById('m-energy').textContent = (relEnergyDrift * 100).toFixed(4) + '%';
 
   /* =========================================================================
-   * PART B: 4x MSAA + Depth32Float 3D Lit Crystal Render into GPUCanvasContext
+   * PART B: 4x MSAA + Depth32Float 3D Lit Crystal + 256 Live GPU Particles
    * ========================================================================= */
   const canvas = document.getElementById('webgpu-canvas');
+  const renderMeta = document.getElementById('render-meta');
+
+  function computeCanvasMetrics() {
+    const dpr = Math.max(1.0, Math.min(window.devicePixelRatio || 1.0, 2.0));
+    const rect = canvas.getBoundingClientRect();
+    const cw = (rect && rect.width >= 64) ? Math.round(rect.width) : 440;
+    const ch = (rect && rect.height >= 64) ? Math.round(rect.height) : 360;
+    return {
+      dpr: dpr,
+      pw: Math.max(128, Math.round(cw * dpr)),
+      ph: Math.max(128, Math.round(ch * dpr))
+    };
+  }
+
+  {
+    const m = computeCanvasMetrics();
+    CURRENT_DPR = m.dpr;
+    CANVAS_W = m.pw;
+    CANVAS_H = m.ph;
+    canvas.width = CANVAS_W;
+    canvas.height = CANVAS_H;
+  }
+
   const ctx = canvas.getContext('webgpu');
   const format = navigator.gpu.getPreferredCanvasFormat
     ? navigator.gpu.getPreferredCanvasFormat()
@@ -595,22 +694,26 @@ async function main() {
   document.getElementById('m-format').textContent = format;
 
   let canCopyCanvas = false;
-  try {
-    ctx.configure({
-      device: device,
-      format: format,
-      alphaMode: 'opaque',
-      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC
-    });
-    canCopyCanvas = true;
-  } catch (_) {
-    ctx.configure({
-      device: device,
-      format: format,
-      alphaMode: 'opaque',
-      usage: GPUTextureUsage.RENDER_ATTACHMENT
-    });
+  function configureCanvasContext() {
+    try {
+      ctx.configure({
+        device: device,
+        format: format,
+        alphaMode: 'opaque',
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC
+      });
+      canCopyCanvas = true;
+    } catch (_) {
+      ctx.configure({
+        device: device,
+        format: format,
+        alphaMode: 'opaque',
+        usage: GPUTextureUsage.RENDER_ATTACHMENT
+      });
+      canCopyCanvas = false;
+    }
   }
+  configureCanvasContext();
 
   const crystal = buildCrystalGeometry();
   const vbo = device.createBuffer({
@@ -629,7 +732,7 @@ async function main() {
   device.queue.writeBuffer(ibo, 0, paddedIndices);
 
   const camUbo = device.createBuffer({
-    size: 160,
+    size: 224,
     usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
   });
 
@@ -695,43 +798,130 @@ async function main() {
     ]
   });
 
-  const msaaColor = device.createTexture({
-    size: [CANVAS_W, CANVAS_H, 1],
-    sampleCount: 4,
-    format: format,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT
+  const particleModule = device.createShaderModule({ code: WGSL_PARTICLE_RENDER });
+  const particlePipe = device.createRenderPipeline({
+    layout: 'auto',
+    vertex: {
+      module: particleModule,
+      entryPoint: 'vs_particle'
+    },
+    fragment: {
+      module: particleModule,
+      entryPoint: 'fs_particle',
+      targets: [{ format: format }]
+    },
+    primitive: {
+      topology: 'triangle-list',
+      cullMode: 'none'
+    },
+    depthStencil: {
+      format: 'depth32float',
+      depthWriteEnabled: true,
+      depthCompare: 'less'
+    },
+    multisample: { count: 4 }
   });
-  const msaaDepth = device.createTexture({
-    size: [CANVAS_W, CANVAS_H, 1],
-    sampleCount: 4,
-    format: 'depth32float',
-    usage: GPUTextureUsage.RENDER_ATTACHMENT
+
+  const particleBgOut = device.createBindGroup({
+    layout: particlePipe.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: { buffer: camUbo } },
+      { binding: 1, resource: { buffer: bufPosOut } }
+    ]
   });
-  const fallbackResolve = canCopyCanvas ? null : device.createTexture({
-    size: [CANVAS_W, CANVAS_H, 1],
-    sampleCount: 1,
-    format: format,
-    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC
+  const particleBgIn = device.createBindGroup({
+    layout: particlePipe.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: { buffer: camUbo } },
+      { binding: 1, resource: { buffer: bufPosIn } }
+    ]
   });
+
+  let msaaColor = null;
+  let msaaDepth = null;
+  let fallbackResolve = null;
+
+  function rebuildMsaaAttachments() {
+    if (msaaColor) msaaColor.destroy();
+    if (msaaDepth) msaaDepth.destroy();
+    if (fallbackResolve) fallbackResolve.destroy();
+    msaaColor = device.createTexture({
+      size: [CANVAS_W, CANVAS_H, 1],
+      sampleCount: 4,
+      format: format,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT
+    });
+    msaaDepth = device.createTexture({
+      size: [CANVAS_W, CANVAS_H, 1],
+      sampleCount: 4,
+      format: 'depth32float',
+      usage: GPUTextureUsage.RENDER_ATTACHMENT
+    });
+    fallbackResolve = canCopyCanvas ? null : device.createTexture({
+      size: [CANVAS_W, CANVAS_H, 1],
+      sampleCount: 1,
+      format: format,
+      usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC
+    });
+    if (renderMeta) {
+      renderMeta.textContent =
+        '4x MSAA · DPR=' + CURRENT_DPR.toFixed(2) + ' (' + CANVAS_W + 'x' + CANVAS_H + ')';
+    }
+  }
+  rebuildMsaaAttachments();
 
   let yawAngle = 0.58;
-  const eye = [0.0, 0.75, 3.65];
-  const proj = mat4PerspectiveZO((42 * Math.PI) / 180, CANVAS_W / CANVAS_H, 0.1, 30.0);
-  const view = mat4LookAt(eye, [0.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
-  const vp = mat4Multiply(proj, view);
+  let pitchAngle = 0.24;
+  let pingForward = false; /* Frame 0 already wrote bufPosOut, so active body buffer is bufPosOut */
 
-  function drawCrystalFrame(captureRowBuf) {
-    const model = mat4RotationXY(0.24, yawAngle);
-    const mvp = mat4Multiply(vp, model);
-    const uboFloats = new Float32Array(40);
+  function computeViewProj() {
+    const eye = [0.0, 0.75, 3.65];
+    const proj = mat4PerspectiveZO((42 * Math.PI) / 180, CANVAS_W / CANVAS_H, 0.1, 30.0);
+    const view = mat4LookAt(eye, [0.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
+    return { eye: eye, vp: mat4Multiply(proj, view) };
+  }
+
+  function drawCrystalFrame(captureRowBuf, stepLiveCompute) {
+    const cam = computeViewProj();
+    const model = mat4RotationXY(pitchAngle, yawAngle);
+    const mvp = mat4Multiply(cam.vp, model);
+    const uboFloats = new Float32Array(56);
     uboFloats.set(mvp, 0);
     uboFloats.set(model, 16);
     uboFloats.set([0.55, 0.72, 0.65, 0.0], 32);
-    uboFloats.set([eye[0], eye[1], eye[2], 1.0], 36);
+    uboFloats.set([cam.eye[0], cam.eye[1], cam.eye[2], 1.0], 36);
+    uboFloats.set(cam.vp, 40);
     device.queue.writeBuffer(camUbo, 0, uboFloats);
 
     const canvasTex = ctx.getCurrentTexture();
     const enc = device.createCommandEncoder();
+
+    if (stepLiveCompute) {
+      const cPassLive = enc.beginComputePass();
+      cPassLive.setPipeline(nbodyPipe);
+      cPassLive.setBindGroup(0, pingForward ? nbodyBg : nbodyBgReverse);
+      cPassLive.dispatchWorkgroups(4, 1, 1);
+      cPassLive.end();
+      pingForward = !pingForward;
+    }
+
+    const activeParticleBg = pingForward ? particleBgIn : particleBgOut;
+
+    function recordSceneDraws(pass) {
+      pass.setPipeline(renderPipe);
+      pass.setBindGroup(0, renderBg);
+      pass.setVertexBuffer(0, vbo);
+      pass.setIndexBuffer(ibo, 'uint16');
+      pass.drawIndexed(crystal.indexCount, 1, 0, 0, 0);
+
+      /* Draw 256 live GPU-simulated orbiting N-body particles after Frame-0 crystal center check */
+      if (!captureRowBuf) {
+        pass.setPipeline(particlePipe);
+        pass.setBindGroup(0, activeParticleBg);
+        pass.draw(6, PARTICLE_COUNT, 0, 0);
+      }
+    }
+
     const pass = enc.beginRenderPass({
       colorAttachments: [{
         view: msaaColor.createView(),
@@ -747,11 +937,7 @@ async function main() {
         depthStoreOp: 'discard'
       }
     });
-    pass.setPipeline(renderPipe);
-    pass.setBindGroup(0, renderBg);
-    pass.setVertexBuffer(0, vbo);
-    pass.setIndexBuffer(ibo, 'uint16');
-    pass.drawIndexed(crystal.indexCount, 1, 0, 0, 0);
+    recordSceneDraws(pass);
     pass.end();
 
     if (captureRowBuf) {
@@ -772,16 +958,12 @@ async function main() {
             depthStoreOp: 'discard'
           }
         });
-        p2.setPipeline(renderPipe);
-        p2.setBindGroup(0, renderBg);
-        p2.setVertexBuffer(0, vbo);
-        p2.setIndexBuffer(ibo, 'uint16');
-        p2.drawIndexed(crystal.indexCount, 1, 0, 0, 0);
+        recordSceneDraws(p2);
         p2.end();
         srcTex = fallbackResolve;
       }
       enc.copyTextureToBuffer(
-        { texture: srcTex, origin: { x: Math.floor(CANVAS_W / 2) - 32, y: Math.floor(CANVAS_H / 2), z: 0 } },
+        { texture: srcTex, origin: { x: Math.max(0, Math.floor(CANVAS_W / 2) - 32), y: Math.floor(CANVAS_H / 2), z: 0 } },
         { buffer: captureRowBuf, bytesPerRow: 256, rowsPerImage: 1 },
         { width: 64, height: 1, depthOrArrayLayers: 1 }
       );
@@ -793,7 +975,7 @@ async function main() {
     size: 256,
     usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST
   });
-  drawCrystalFrame(pixelStage);
+  drawCrystalFrame(pixelStage, false);
   await pixelStage.mapAsync(GPUMapMode.READ);
   const rowBytes = new Uint8Array(pixelStage.getMappedRange().slice(0));
   pixelStage.unmap();
@@ -827,7 +1009,7 @@ async function main() {
 
   document.getElementById('btn-rotate').addEventListener('click', function () {
     yawAngle += (25 * Math.PI) / 180;
-    drawCrystalFrame(null);
+    drawCrystalFrame(null, false);
   });
 
   const ok = Boolean(
@@ -853,6 +1035,81 @@ async function main() {
   gatePill.textContent = ok ? 'WEBGPU GATE: PASS' : 'WEBGPU GATE: FAIL';
   if (ok) gatePill.classList.add('ok');
   console.log(JSON.stringify(gate));
+
+  /* Enable live orbital confinement for continuous 60 FPS GPU N-body swarm animation */
+  simF32[0] = Math.fround(0.016);
+  simF32[3] = Math.fround(0.24);
+  device.queue.writeBuffer(bufSim, 0, simParamData);
+
+  function syncCanvasSizeIfNeeded() {
+    const m = computeCanvasMetrics();
+    if (m.pw !== CANVAS_W || m.ph !== CANVAS_H || m.dpr !== CURRENT_DPR) {
+      CURRENT_DPR = m.dpr;
+      CANVAS_W = m.pw;
+      CANVAS_H = m.ph;
+      canvas.width = CANVAS_W;
+      canvas.height = CANVAS_H;
+      configureCanvasContext();
+      rebuildMsaaAttachments();
+      return true;
+    }
+    return false;
+  }
+
+  window.addEventListener('resize', function () {
+    if (syncCanvasSizeIfNeeded()) {
+      drawCrystalFrame(null, false);
+    }
+  });
+
+  let paused = false;
+  let simTime = 0.0;
+  let lastNow = performance.now();
+  let dragging = false;
+  let dragLastX = 0;
+  let dragLastY = 0;
+
+  document.getElementById('btn-pause').addEventListener('click', function (ev) {
+    paused = !paused;
+    ev.currentTarget.textContent = paused ? 'Resume' : 'Pause';
+    ev.currentTarget.className = paused ? 'active' : '';
+    lastNow = performance.now();
+  });
+
+  canvas.addEventListener('mousedown', function (ev) {
+    dragging = true;
+    dragLastX = ev.clientX;
+    dragLastY = ev.clientY;
+  });
+  window.addEventListener('mousemove', function (ev) {
+    if (!dragging) return;
+    const dx = ev.clientX - dragLastX;
+    const dy = ev.clientY - dragLastY;
+    dragLastX = ev.clientX;
+    dragLastY = ev.clientY;
+    yawAngle += dx * 0.008;
+    pitchAngle = Math.max(-1.2, Math.min(1.2, pitchAngle + dy * 0.008));
+    if (paused) drawCrystalFrame(null, false);
+  });
+  window.addEventListener('mouseup', function () {
+    dragging = false;
+  });
+
+  function tick(now) {
+    const dtSec = Math.min(0.05, Math.max(0.0, (now - lastNow) * 0.001));
+    lastNow = now;
+    syncCanvasSizeIfNeeded();
+    if (!paused) {
+      simTime += dtSec;
+      if (!dragging) {
+        yawAngle += dtSec * 0.92;
+        pitchAngle = 0.24 + 0.14 * Math.sin(simTime * 1.15);
+      }
+      drawCrystalFrame(null, true);
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
 }
 
 main().catch(function (err) {

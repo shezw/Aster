@@ -21,18 +21,31 @@ typedef enum {
 
 struct AsterWebGpuCanvas;
 
+#if ASTER_WEBGPU_ENABLE
+typedef struct AsterWebGpuCanvasOps {
+    AsterStatus (*snapshot)(struct AsterWebGpuCanvas *wgpu, Aster *owner,
+                            bool mark_composited, AsterBitmap **out_bitmap);
+    bool        (*export_gpu)(struct AsterWebGpuCanvas *wgpu, bool mark_composited,
+                              AsterGpuExternalTextureDesc *out_ext);
+    void        (*resize)(struct AsterWebGpuCanvas *wgpu, uint32_t w, uint32_t h);
+    void        (*destroy)(struct AsterWebGpuCanvas *wgpu);
+} AsterWebGpuCanvasOps;
+#endif
+
 typedef struct DomCanvas3D {
-    AsterNode                *node;
-    DomCanvas3DMode           mode;
-    uint64_t                  revision;
+    AsterNode                  *node;
+    DomCanvas3DMode             mode;
+    uint64_t                    revision;
 #if ASTER_WEBGL_ENABLE
-    X3dGlContext             *gl;
+    X3dGlContext               *gl;
 #endif
 #if ASTER_WEBGPU_ENABLE
-    struct AsterWebGpuCanvas *wgpu;
+    struct AsterWebGpuCanvas   *wgpu;
+    const AsterWebGpuCanvasOps *wgpu_ops;
 #endif
-    AsterBitmap              *cached_snapshot;
-    bool                      snapshot_dirty;
+    AsterBitmap                *cached_snapshot;
+    bool                        snapshot_dirty;
+    bool                        composited_since_draw;
 } DomCanvas3D;
 
 #if ASTER_WEBGL_ENABLE || ASTER_WEBGPU_ENABLE
@@ -48,7 +61,9 @@ AsterStatus  dom_canvas_3d_attach_webgl(AsterNode *canvas_node, bool is_webgl2,
 #endif
 #if ASTER_WEBGPU_ENABLE
 AsterStatus  dom_canvas_3d_attach_webgpu(AsterNode *canvas_node,
-                                         struct AsterWebGpuCanvas *wgpu, DomCanvas3D **out);
+                                         struct AsterWebGpuCanvas *wgpu,
+                                         const AsterWebGpuCanvasOps *ops,
+                                         DomCanvas3D **out);
 #endif
 
 void         dom_canvas_3d_mark_dirty(AsterNode *canvas_node);

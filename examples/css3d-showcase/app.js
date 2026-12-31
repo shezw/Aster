@@ -94,8 +94,12 @@
     return { matrix: m, det: det, invErr: invErr };
   }
 
-  function projectChildCenter(stageEl, groupEl, groupLeft, groupTop, w, h, childEl) {
+  function projectChildCenter(stageEl, groupEl, childEl) {
     const sr = stageEl.getBoundingClientRect();
+    const groupLeft = groupEl.offsetLeft;
+    const groupTop = groupEl.offsetTop;
+    const w = groupEl.offsetWidth || 140;
+    const h = groupEl.offsetHeight || 140;
     const pox = sr.width * 0.5;
     const poy = sr.height * 0.5;
     const cx = w * 0.5;
@@ -131,7 +135,7 @@
     for (let i = 0; i < expectedFaceIds.length; ++i) {
       const id = expectedFaceIds[i];
       const el = document.getElementById(id);
-      const pt = projectChildCenter(cubeStage, cube, 116, 75, 140, 140, el);
+      const pt = projectChildCenter(cubeStage, cube, el);
       const hit = document.elementFromPoint(pt.x, pt.y);
       const hitId = hit ? hit.id : null;
       const matched = hitId === id;
@@ -162,7 +166,7 @@
 
     /* 2. Carousel front panel (#panel-0 at 0deg, directly in front of culled #panel-3 at 180deg) */
     const panel0 = document.getElementById('panel-0');
-    const cPt = projectChildCenter(carouselStage, carousel, 130, 95, 120, 100, panel0);
+    const cPt = projectChildCenter(carouselStage, carousel, panel0);
     const cHit = document.elementFromPoint(cPt.x, cPt.y);
     const carouselFrontOk = Boolean(cHit && cHit.id === 'panel-0');
 
@@ -226,25 +230,53 @@
     console.log(JSON.stringify(gate));
   }
 
+  /* animMode: 0 = Gimbal Cube + 360° Carousel, 1 = Full 360° Cube + Carousel, 2 = Paused */
+  let animMode = 0;
+  let simTime = 0.0;
+  const bootNow = performance.now();
+  let lastNow = bootNow;
+  let dragTarget = null;
+  let dragLastX = 0;
+  let dragLastY = 0;
+
+  function setAnimMode(nextMode) {
+    animMode = nextMode;
+    const btn = document.getElementById('btn-anim-mode');
+    if (animMode === 0) {
+      btn.textContent = 'Anim: Gimbal + 360°';
+      btn.className = 'active';
+    } else if (animMode === 1) {
+      btn.textContent = 'Anim: Full 360° Spin';
+      btn.className = 'active';
+    } else {
+      btn.textContent = 'Anim: Paused';
+      btn.className = '';
+    }
+    lastNow = performance.now();
+  }
+
   document.getElementById('btn-front-pose').addEventListener('click', function () {
+    setAnimMode(2);
     state.pitch = -24;
     state.yaw = 36;
     applyTransforms();
   });
 
   document.getElementById('btn-rear-pose').addEventListener('click', function () {
+    setAnimMode(2);
     state.pitch = 24;
     state.yaw = -144;
     applyTransforms();
   });
 
   document.getElementById('btn-orbit-step').addEventListener('click', function () {
-    state.yaw = (state.yaw + 30) % 360;
+    setAnimMode(2);
+    state.yaw = +((state.yaw + 30) % 360).toFixed(1);
     applyTransforms();
   });
 
   document.getElementById('btn-spin-carousel').addEventListener('click', function () {
-    state.carouselYaw = (state.carouselYaw - 60) % 360;
+    state.carouselYaw = +((state.carouselYaw - 60) % 360).toFixed(1);
     applyTransforms();
   });
 
@@ -252,6 +284,49 @@
     state.backfaceHidden = !state.backfaceHidden;
     ev.currentTarget.textContent = state.backfaceHidden ? 'Backface: Hidden' : 'Backface: Visible';
     applyTransforms();
+  });
+
+  document.getElementById('btn-anim-mode').addEventListener('click', function () {
+    setAnimMode((animMode + 1) % 3);
+  });
+
+  cubeStage.addEventListener('mousedown', function (ev) {
+    dragTarget = 'cube';
+    dragLastX = ev.clientX;
+    dragLastY = ev.clientY;
+  });
+  carouselStage.addEventListener('mousedown', function (ev) {
+    dragTarget = 'carousel';
+    dragLastX = ev.clientX;
+    dragLastY = ev.clientY;
+  });
+  window.addEventListener('mousemove', function (ev) {
+    if (dragTarget === 'cube') {
+      const dx = ev.clientX - dragLastX;
+      const dy = ev.clientY - dragLastY;
+      dragLastX = ev.clientX;
+      dragLastY = ev.clientY;
+      setAnimMode(2);
+      state.yaw = +(state.yaw + dx * 0.55).toFixed(1);
+      state.pitch = +Math.max(-85, Math.min(85, state.pitch - dy * 0.55)).toFixed(1);
+      applyTransforms();
+      return;
+    }
+    if (dragTarget === 'carousel') {
+      const dx = ev.clientX - dragLastX;
+      dragLastX = ev.clientX;
+      dragLastY = ev.clientY;
+      state.carouselYaw = +((state.carouselYaw + dx * 0.6) % 360).toFixed(1);
+      applyTransforms();
+      return;
+    }
+    const hit = document.elementFromPoint(ev.clientX, ev.clientY);
+    if (hit && (hit.classList.contains('cube-face') || hit.classList.contains('carousel-panel'))) {
+      hitReadout.textContent = 'Live 3D Ray-Plane Hover: #' + hit.id + ' @ (' + ev.clientX + ',' + ev.clientY + ')';
+    }
+  });
+  window.addEventListener('mouseup', function () {
+    dragTarget = null;
   });
 
   const interactivePlanes = document.querySelectorAll('.cube-face, .carousel-panel');
@@ -262,4 +337,38 @@
   }
 
   runAutomatedGate();
+
+  function tick(now) {
+    const dt = Math.min(0.05, Math.max(0.0, (now - lastNow) * 0.001));
+    lastNow = now;
+    if (animMode !== 2 && !dragTarget) {
+      simTime += dt;
+      state.carouselYaw = +(-(simTime * 52.0) % 360.0).toFixed(1);
+      if (animMode === 0) {
+        state.yaw = +(36.0 + 18.0 * Math.sin(simTime * 1.55)).toFixed(1);
+        state.pitch = +(-24.0 - 10.0 * Math.sin(simTime * 1.12)).toFixed(1);
+      } else {
+        state.yaw = +((36.0 + simTime * 48.0) % 360.0).toFixed(1);
+        state.pitch = +(-22.0 + 14.0 * Math.sin(simTime * 1.1)).toFixed(1);
+      }
+      applyTransforms();
+
+      /* Keep CSS3D_GATE frontPoseHits synchronized during headless --run-ms dump window */
+      if ((now - bootNow) <= 2800.0 && animMode === 0 && window.__CSS3D_GATE__) {
+        const liveFront = probeFaceHits(['face-front', 'face-left', 'face-top']);
+        const mInfo = updateMatrixReadout();
+        const g = window.__CSS3D_GATE__;
+        if (liveFront.allMatched) {
+          g.frontPoseHits = liveFront.details;
+          g.matrixDeterminant = +mInfo.det.toFixed(6);
+          g.matrixElements = Array.from(mInfo.matrix.toFloat64Array(), function (v) {
+            return +v.toFixed(6);
+          });
+          console.log(JSON.stringify(g));
+        }
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
 })();

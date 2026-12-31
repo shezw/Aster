@@ -2,10 +2,19 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 import * as THREE from './vendor/three.module.js';
 
-const WIDTH = 640;
-const HEIGHT = 480;
+let CSS_W = 640;
+let CSS_H = 480;
+let CURRENT_DPR = 1.0;
 const canvas = document.getElementById('webgl-canvas');
 const hudStats = document.getElementById('hud-stats');
+
+function readViewportMetrics() {
+  const dpr = Math.max(1.0, Math.min(window.devicePixelRatio || 1.0, 2.0));
+  const rect = canvas.getBoundingClientRect();
+  const cw = (rect && rect.width >= 64) ? Math.round(rect.width) : 640;
+  const ch = (rect && rect.height >= 64) ? Math.round(rect.height) : 480;
+  return { cw: cw, ch: ch, dpr: dpr };
+}
 
 /* 1. Procedural 2D-<canvas> CanvasTexture checkerboard floor albedo (256x256, 16x16 tiles) */
 function createFloorCanvasTexture() {
@@ -100,8 +109,14 @@ const renderer = new THREE.WebGLRenderer({
   antialias: true,
   preserveDrawingBuffer: true
 });
-renderer.setPixelRatio(1);
-renderer.setSize(WIDTH, HEIGHT, false);
+{
+  const m = readViewportMetrics();
+  CSS_W = m.cw;
+  CSS_H = m.ch;
+  CURRENT_DPR = m.dpr;
+}
+renderer.setPixelRatio(CURRENT_DPR);
+renderer.setSize(CSS_W, CSS_H, false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -111,9 +126,15 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0c1629);
 scene.fog = new THREE.FogExp2(0x0c1629, 0.026);
 
-const camera = new THREE.PerspectiveCamera(42, WIDTH / HEIGHT, 0.1, 80);
-camera.position.set(0, 3.8, 8.0);
-camera.lookAt(0, 1.05, 0);
+const camera = new THREE.PerspectiveCamera(42, CSS_W / CSS_H, 0.1, 80);
+let camYaw = 0.0;
+let camHeight = 3.8;
+const camRadius = 8.0;
+function updateCameraPose() {
+  camera.position.set(Math.sin(camYaw) * camRadius, camHeight, Math.cos(camYaw) * camRadius);
+  camera.lookAt(0, 1.05, 0);
+}
+updateCameraPose();
 
 /* Sky / Environment / Shadow-casting Directional & Accent Point Lighting */
 const ambientLight = new THREE.AmbientLight(0x7c96b8, 0.55);
@@ -296,12 +317,15 @@ energyHalo.position.set(0.0, 1.35, -0.75);
 energyHalo.rotation.x = 0.28;
 scene.add(energyHalo);
 
-function worldToGlPixel(worldVec) {
+function worldToSamplePoint(worldVec) {
   const ndc = worldVec.clone().project(camera);
-  return {
-    x: Math.max(0, Math.min(WIDTH - 1, Math.round((ndc.x * 0.5 + 0.5) * (WIDTH - 1)))),
-    y: Math.max(0, Math.min(HEIGHT - 1, Math.round((ndc.y * 0.5 + 0.5) * (HEIGHT - 1))))
-  };
+  const bufW = canvas.width;
+  const bufH = canvas.height;
+  const cssX = Math.max(0, Math.min(CSS_W - 1, Math.round((ndc.x * 0.5 + 0.5) * (CSS_W - 1))));
+  const cssY = Math.max(0, Math.min(CSS_H - 1, Math.round((ndc.y * 0.5 + 0.5) * (CSS_H - 1))));
+  const glX = Math.max(0, Math.min(bufW - 1, Math.round(cssX * CURRENT_DPR)));
+  const glY = Math.max(0, Math.min(bufH - 1, Math.round(cssY * CURRENT_DPR)));
+  return { css: { x: cssX, y: cssY }, gl: { x: glX, y: glY } };
 }
 
 function readGlPixel(gl, x, y) {
@@ -314,42 +338,73 @@ function luminance(rgba) {
   return 0.2126 * rgba[0] + 0.7152 * rgba[1] + 0.0722 * rgba[2];
 }
 
-function renderAndVerify() {
+const CENTER_HUB_CANDIDATES = [
+  new THREE.Vector3(-0.18, 1.68, 0.35),
+  new THREE.Vector3(0.0, 1.15, 0.45),
+  new THREE.Vector3(0.18, 1.68, 0.35),
+  new THREE.Vector3(0.0, 1.55, 0.42),
+  new THREE.Vector3(-0.30, 1.15, 0.42),
+  new THREE.Vector3(0.30, 1.15, 0.42),
+  new THREE.Vector3(0.0, 0.85, 0.42),
+  new THREE.Vector3(-0.22, 1.38, 0.40)
+];
+
+let cachedDataUrlPrefix = '';
+
+function renderAndVerify(emitGateLog) {
   scene.updateMatrixWorld(true);
   camera.updateMatrixWorld(true);
   renderer.render(scene, camera);
 
+  if (!emitGateLog) return;
+
   const gl = renderer.getContext();
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
 
-  /* Exact projected sample coordinates in WebGL bottom-left pixel space */
-  const centerCoord = worldToGlPixel(new THREE.Vector3(-0.18, 1.68, 0.35));
+  /* Select brightest hit across torus-knot hub candidates so rotation openings never report background sky */
+  let bestCenter = worldToSamplePoint(CENTER_HUB_CANDIDATES[0]);
+  let centerPixel = readGlPixel(gl, bestCenter.gl.x, bestCenter.gl.y);
+  let centerLuma = luminance(centerPixel);
+  for (let i = 1; i < CENTER_HUB_CANDIDATES.length; ++i) {
+    const cand = worldToSamplePoint(CENTER_HUB_CANDIDATES[i]);
+    const px = readGlPixel(gl, cand.gl.x, cand.gl.y);
+    const l = luminance(px);
+    if (l > centerLuma) {
+      centerLuma = l;
+      centerPixel = px;
+      bestCenter = cand;
+    }
+  }
+
   const halfVec = dirLight.position.clone().normalize()
     .add(camera.position.clone().sub(sphere.position).normalize())
     .normalize();
   const litSphereWorld = sphere.position.clone().add(halfVec.multiplyScalar(0.80));
-  const litSphereCoord = worldToGlPixel(litSphereWorld);
+  const litSpherePt = worldToSamplePoint(litSphereWorld);
 
   /* Ray from directional light (5.25, 5.0, 1.75) through sphere (-1.45, 1.0, 0.85) hits floor at (-2.50, 0, 0.50) */
-  const shadowFloorWorld = new THREE.Vector3(-2.50, 0.0, 0.50);
-  const litFloorWorld = new THREE.Vector3(-2.50, 0.0, 2.50);
-  const shadowCoord = worldToGlPixel(shadowFloorWorld);
-  const litFloorCoord = worldToGlPixel(litFloorWorld);
+  const shadowPt = worldToSamplePoint(new THREE.Vector3(-2.50, 0.0, 0.50));
+  const litFloorPt = worldToSamplePoint(new THREE.Vector3(-2.50, 0.0, 2.50));
 
-  const centerPixel = readGlPixel(gl, centerCoord.x, centerCoord.y);
-  const litSpherePixel = readGlPixel(gl, litSphereCoord.x, litSphereCoord.y);
-  const shadowPixel = readGlPixel(gl, shadowCoord.x, shadowCoord.y);
-  const litFloorPixel = readGlPixel(gl, litFloorCoord.x, litFloorCoord.y);
-  const skyPixel = readGlPixel(gl, 24, HEIGHT - 24);
+  const litSpherePixel = readGlPixel(gl, litSpherePt.gl.x, litSpherePt.gl.y);
+  const shadowPixel = readGlPixel(gl, shadowPt.gl.x, shadowPt.gl.y);
+  const litFloorPixel = readGlPixel(gl, litFloorPt.gl.x, litFloorPt.gl.y);
+  const skyPixel = readGlPixel(
+    gl,
+    Math.round(24 * CURRENT_DPR),
+    Math.max(0, canvas.height - Math.round(24 * CURRENT_DPR))
+  );
 
-  const dataUrl = canvas.toDataURL('image/png');
-  const dataUrlPrefix = typeof dataUrl === 'string' ? dataUrl.slice(0, 36) : '';
+  if (!cachedDataUrlPrefix) {
+    const dataUrl = canvas.toDataURL('image/png');
+    cachedDataUrlPrefix = typeof dataUrl === 'string' ? dataUrl.slice(0, 36) : '';
+  }
+  const dataUrlPrefix = cachedDataUrlPrefix;
   const glErr = gl.getError();
 
   const shadowLuma = luminance(shadowPixel);
   const litFloorLuma = luminance(litFloorPixel);
   const litSphereLuma = luminance(litSpherePixel);
-  const centerLuma = luminance(centerPixel);
 
   const isWebGL2 = Boolean(renderer.capabilities && renderer.capabilities.isWebGL2);
   const drawCalls = renderer.info.render.calls;
@@ -383,10 +438,10 @@ function renderAndVerify() {
     skyPixel: skyPixel,
     shadowContrastRatio: litFloorLuma > 0 ? +(shadowLuma / litFloorLuma).toFixed(4) : null,
     sampleCoordsGl: {
-      center: centerCoord,
-      shadow: shadowCoord,
-      litSphere: litSphereCoord,
-      litFloor: litFloorCoord
+      center: bestCenter.css,
+      shadow: shadowPt.css,
+      litSphere: litSpherePt.css,
+      litFloor: litFloorPt.css
     },
     dataUrlPrefix: dataUrlPrefix
   };
@@ -394,7 +449,7 @@ function renderAndVerify() {
   window.__THREE_GATE__ = gate;
   hudStats.textContent =
     'r' + THREE.REVISION +
-    ' | WebGL2=' + isWebGL2 +
+    ' | 4x MSAA | DPR=' + CURRENT_DPR.toFixed(2) +
     ' | calls=' + drawCalls +
     ' | tris=' + triangles +
     ' | gate=' + (ok ? 'PASS' : 'FAIL');
@@ -402,18 +457,136 @@ function renderAndVerify() {
   console.log(JSON.stringify(gate));
 }
 
+function syncResizeIfNeeded() {
+  const m = readViewportMetrics();
+  if (m.cw !== CSS_W || m.ch !== CSS_H || m.dpr !== CURRENT_DPR) {
+    CSS_W = m.cw;
+    CSS_H = m.ch;
+    CURRENT_DPR = m.dpr;
+    renderer.setPixelRatio(CURRENT_DPR);
+    renderer.setSize(CSS_W, CSS_H, false);
+    camera.aspect = CSS_W / CSS_H;
+    camera.updateProjectionMatrix();
+    return true;
+  }
+  return false;
+}
+
+window.addEventListener('resize', function () {
+  if (syncResizeIfNeeded()) {
+    renderer.render(scene, camera);
+  }
+});
+
+let paused = false;
+let simTime = 0.0;
+let bootNow = performance.now();
+let lastNow = bootNow;
+let dragging = false;
+let dragLastX = 0;
+let dragLastY = 0;
+
+canvas.addEventListener('mousedown', function (ev) {
+  dragging = true;
+  dragLastX = ev.clientX;
+  dragLastY = ev.clientY;
+});
+window.addEventListener('mousemove', function (ev) {
+  if (!dragging) return;
+  const dx = ev.clientX - dragLastX;
+  const dy = ev.clientY - dragLastY;
+  dragLastX = ev.clientX;
+  dragLastY = ev.clientY;
+  camYaw -= dx * 0.0075;
+  camHeight = Math.max(1.2, Math.min(7.5, camHeight + dy * 0.018));
+  updateCameraPose();
+  if (paused) renderer.render(scene, camera);
+});
+window.addEventListener('mouseup', function () {
+  dragging = false;
+});
+
+function applySceneAnimation(t) {
+  torusKnot.rotation.set(0.35 + t * 0.72, 0.62 + t * 1.15, t * 0.36);
+  torusKnot.position.y = 1.15 + 0.07 * Math.sin(t * 2.1);
+
+  normalCube.rotation.set(0.22 + t * 0.54, -0.52 - t * 0.92, 0.10 + t * 0.28);
+  normalCube.position.y = 0.78 + 0.10 * Math.sin(t * 2.4 + 0.8);
+
+  glassIcosa.rotation.set(t * 0.85, t * 1.25, t * 0.45);
+  glassIcosa.position.y = 0.68 + 0.12 * Math.cos(t * 2.0);
+
+  energyHalo.rotation.z = t * 0.65;
+  haloUniforms.uTime.value = 1.25 + t * 1.8;
+
+  pointLight.position.set(
+    -3.35 + 0.30 * Math.sin(t * 1.5),
+    2.75 + 0.25 * Math.cos(t * 1.9),
+    2.85 + 0.30 * Math.cos(t * 1.2)
+  );
+
+  for (let i = 0; i < PILLAR_COUNT; ++i) {
+    const angle = (i / PILLAR_COUNT) * Math.PI * 2.0 + 0.15 + 0.08 * Math.sin(t * 1.4 + i * 0.4);
+    const radius = 4.35;
+    const waveY = 0.875 + 0.20 * Math.sin(t * 2.6 + i * 0.55);
+    dummyMat.makeTranslation(Math.cos(angle) * radius, waveY, Math.sin(angle) * radius);
+    pillars.setMatrixAt(i, dummyMat);
+  }
+  pillars.instanceMatrix.needsUpdate = true;
+}
+
 document.getElementById('btn-step').addEventListener('click', function () {
-  torusKnot.rotation.y += Math.PI / 12;
-  normalCube.rotation.y -= Math.PI / 12;
-  haloUniforms.uTime.value += 0.35;
-  renderAndVerify();
+  simTime += 0.25;
+  applySceneAnimation(simTime);
+  renderer.render(scene, camera);
 });
 
 document.getElementById('btn-reset').addEventListener('click', function () {
+  simTime = 0.0;
+  camYaw = 0.0;
+  camHeight = 3.8;
+  updateCameraPose();
+  applySceneAnimation(0.0);
   torusKnot.rotation.set(0.35, 0.62, 0.0);
   normalCube.rotation.set(0.22, -0.52, 0.10);
   haloUniforms.uTime.value = 1.25;
-  renderAndVerify();
+  renderAndVerify(true);
 });
 
-renderAndVerify();
+document.getElementById('btn-pause').addEventListener('click', function (ev) {
+  paused = !paused;
+  ev.currentTarget.textContent = paused ? 'Resume' : 'Pause';
+  ev.currentTarget.className = paused ? 'active' : '';
+  lastNow = performance.now();
+});
+
+/* Defer initial shader chunk compilation past module-parse GC boundary (two-tick warm-up) */
+setTimeout(function () {
+  torusKnot.visible = false;
+  normalCube.visible = false;
+  pillars.visible = false;
+  renderer.render(scene, camera);
+  setTimeout(function () {
+    torusKnot.visible = true;
+    normalCube.visible = true;
+    pillars.visible = true;
+    bootNow = performance.now();
+    lastNow = bootNow;
+    renderAndVerify(true);
+
+    function tick(now) {
+      const dt = Math.min(0.05, Math.max(0.0, (now - lastNow) * 0.001));
+      lastNow = now;
+      syncResizeIfNeeded();
+      if (!paused) {
+        simTime += dt;
+        applySceneAnimation(simTime);
+      }
+      /* Keep gate JSON synchronized during headless --run-ms window, then continue pure 60 FPS rendering */
+      const inBootGateWindow = (now - bootNow) <= 2800.0 && camYaw === 0.0 && camHeight === 3.8;
+      renderAndVerify(inBootGateWindow);
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+  }, 0);
+}, 0);

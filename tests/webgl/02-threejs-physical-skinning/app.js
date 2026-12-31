@@ -2,8 +2,11 @@
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 import * as THREE from './vendor/three.module.js';
 
-const WIDTH = 640;
-const HEIGHT = 480;
+let cssWidth = 640;
+let cssHeight = 480;
+let dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 2.5);
+const RT_W = 640;
+const RT_H = 480;
 const canvas = document.getElementById('webgl-canvas');
 const badge = document.getElementById('gate-badge');
 const footerStats = document.getElementById('footer-stats');
@@ -302,11 +305,9 @@ function buildMorphCrystalMesh() {
 
 const renderer = new THREE.WebGLRenderer({
   canvas: canvas,
-  antialias: false,
+  antialias: true,
   preserveDrawingBuffer: true
 });
-renderer.setPixelRatio(1);
-renderer.setSize(WIDTH, HEIGHT, false);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -321,9 +322,21 @@ const pmremGen = new THREE.PMREMGenerator(renderer);
 const pmremRT = pmremGen.fromEquirectangular(equirectTex);
 scene.environment = pmremRT.texture;
 
-const camera = new THREE.PerspectiveCamera(40, WIDTH / HEIGHT, 0.1, 80);
+const camera = new THREE.PerspectiveCamera(40, cssWidth / cssHeight, 0.1, 80);
 camera.position.set(0.0, 3.35, 7.60);
 camera.lookAt(0.0, 1.40, 0.0);
+
+function syncRendererSize() {
+  dpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 2.5);
+  const rect = canvas.getBoundingClientRect();
+  cssWidth = Math.max(320, Math.round(rect.width || 640));
+  cssHeight = Math.max(240, Math.round(rect.height || 480));
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(cssWidth, cssHeight, false);
+  camera.aspect = cssWidth / cssHeight;
+  camera.updateProjectionMatrix();
+}
+syncRendererSize();
 
 const ambientLight = new THREE.AmbientLight(0x88a4c8, 0.52);
 const hemiLight = new THREE.HemisphereLight(0xc2e2ff, 0x1e293b, 0.46);
@@ -411,8 +424,8 @@ applyArmPose(1.0);
 /* MorphTarget Crystal Mesh (added after Stage-1 shader warm-up tick) */
 const morphMesh = buildMorphCrystalMesh();
 
-/* Pass 1 Offscreen WebGLRenderTarget(640, 480) + Pass 2 GLSL3 Bloom/Vignette Composite */
-const offscreenRT = new THREE.WebGLRenderTarget(WIDTH, HEIGHT, {
+/* Offscreen WebGLRenderTarget(640, 480) + Corner Bloom PIP Overlay (main scene renders direct to 4x MSAA Retina FBO 0!) */
+const offscreenRT = new THREE.WebGLRenderTarget(RT_W, RT_H, {
   minFilter: THREE.LinearFilter,
   magFilter: THREE.LinearFilter,
   format: THREE.RGBAFormat,
@@ -425,12 +438,15 @@ const postScene = new THREE.Scene();
 const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
 const postUniforms = {
   uSceneTex: { value: offscreenRT.texture },
-  uTexelSize: { value: new THREE.Vector2(1.0 / WIDTH, 1.0 / HEIGHT) },
-  uBloomGain: { value: 0.24 }
+  uTexelSize: { value: new THREE.Vector2(1.0 / RT_W, 1.0 / RT_H) },
+  uBloomGain: { value: 0.32 }
 };
 
+/* Corner diagnostic PIP quad [0.795..0.980] x [0.030..0.210] in NDC [0.59..0.96] x [-0.94..-0.58] */
+const pipGeo = new THREE.PlaneGeometry(0.37, 0.36);
+pipGeo.translate(0.775, -0.76, 0);
 const postQuad = new THREE.Mesh(
-  new THREE.PlaneGeometry(2, 2),
+  pipGeo,
   new THREE.RawShaderMaterial({
     glslVersion: THREE.GLSL3,
     uniforms: postUniforms,
@@ -454,36 +470,21 @@ const postQuad = new THREE.Mesh(
       'out vec4 fragColor;',
       'vec3 brightPass(vec3 c) {',
       '  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));',
-      '  return c * smoothstep(0.52, 0.92, lum);',
+      '  return c * smoothstep(0.50, 0.90, lum);',
       '}',
       'void main() {',
-      '  vec4 base = texture(uSceneTex, vUv);',
-      '  vec3 bloom = vec3(0.0);',
-      '  vec2 step1 = uTexelSize * 2.5;',
-      '  vec2 step2 = uTexelSize * 5.5;',
-      '  bloom += brightPass(texture(uSceneTex, vUv + vec2( step1.x, 0.0)).rgb);',
-      '  bloom += brightPass(texture(uSceneTex, vUv + vec2(-step1.x, 0.0)).rgb);',
-      '  bloom += brightPass(texture(uSceneTex, vUv + vec2(0.0,  step1.y)).rgb);',
-      '  bloom += brightPass(texture(uSceneTex, vUv + vec2(0.0, -step1.y)).rgb);',
-      '  bloom += brightPass(texture(uSceneTex, vUv + vec2( step2.x,  step2.y)).rgb) * 0.7;',
-      '  bloom += brightPass(texture(uSceneTex, vUv + vec2(-step2.x,  step2.y)).rgb) * 0.7;',
-      '  bloom += brightPass(texture(uSceneTex, vUv + vec2( step2.x, -step2.y)).rgb) * 0.7;',
-      '  bloom += brightPass(texture(uSceneTex, vUv + vec2(-step2.x, -step2.y)).rgb) * 0.7;',
-      '  bloom /= 6.8;',
-      '  vec2 centered = vUv * 2.0 - 1.0;',
-      '  float vig = 1.0 - 0.16 * dot(centered, centered) * 0.5;',
-      '  vec3 col = clamp((base.rgb + bloom * uBloomGain) * vig, 0.0, 1.0);',
-      '  /* Bottom-right mini diagnostic PIP frame (116x84) showing Pass-1 raw + bloom energy */',
-      '  if (vUv.x > 0.795 && vUv.x < 0.980 && vUv.y > 0.030 && vUv.y < 0.210) {',
-      '    vec2 pipUv = (vUv - vec2(0.795, 0.030)) / vec2(0.185, 0.180);',
-      '    bool border = pipUv.x < 0.025 || pipUv.x > 0.975 || pipUv.y < 0.035 || pipUv.y > 0.965;',
-      '    if (border) {',
-      '      col = vec3(0.22, 0.74, 0.97);',
-      '    } else {',
-      '      vec3 pipCol = texture(uSceneTex, pipUv).rgb;',
-      '      col = clamp(pipCol * 1.08 + brightPass(pipCol) * 0.35, 0.0, 1.0);',
-      '    }',
+      '  bool border = vUv.x < 0.028 || vUv.x > 0.972 || vUv.y < 0.036 || vUv.y > 0.964;',
+      '  if (border) {',
+      '    fragColor = vec4(0.22, 0.74, 0.97, 1.0);',
+      '    return;',
       '  }',
+      '  vec3 base = texture(uSceneTex, vUv).rgb;',
+      '  vec2 s1 = uTexelSize * 2.5;',
+      '  vec3 bloom = brightPass(texture(uSceneTex, vUv + vec2(s1.x, 0.0)).rgb) +',
+      '               brightPass(texture(uSceneTex, vUv - vec2(s1.x, 0.0)).rgb) +',
+      '               brightPass(texture(uSceneTex, vUv + vec2(0.0, s1.y)).rgb) +',
+      '               brightPass(texture(uSceneTex, vUv - vec2(0.0, s1.y)).rgb);',
+      '  vec3 col = clamp(base * 1.06 + (bloom * 0.25) * uBloomGain, 0.0, 1.0);',
       '  fragColor = vec4(col, 1.0);',
       '}'
     ].join('\n')
@@ -491,11 +492,11 @@ const postQuad = new THREE.Mesh(
 );
 postScene.add(postQuad);
 
-function worldToGlPixel(worldVec) {
+function worldToTargetPixel(worldVec, w, h) {
   const ndc = worldVec.clone().project(camera);
   return {
-    x: Math.max(0, Math.min(WIDTH - 1, Math.round((ndc.x * 0.5 + 0.5) * (WIDTH - 1)))),
-    y: Math.max(0, Math.min(HEIGHT - 1, Math.round((ndc.y * 0.5 + 0.5) * (HEIGHT - 1))))
+    x: Math.max(0, Math.min(w - 1, Math.round((ndc.x * 0.5 + 0.5) * (w - 1)))),
+    y: Math.max(0, Math.min(h - 1, Math.round((ndc.y * 0.5 + 0.5) * (h - 1))))
   };
 }
 
@@ -515,53 +516,69 @@ function luma(rgba) {
   return 0.2126 * rgba[0] + 0.7152 * rgba[1] + 0.0722 * rgba[2];
 }
 
-function renderAndVerify() {
+function renderFrameOnly() {
   scene.updateMatrixWorld(true);
   camera.updateMatrixWorld(true);
   skeleton.update();
 
-  /* Pass 1: Render 3D PBR + Skinning + Morph + PCFSoftShadowMap into offscreen WebGLRenderTarget */
+  /* Offscreen RT Bloom PIP monitor */
   renderer.setRenderTarget(offscreenRT);
+  renderer.autoClear = true;
   renderer.clear(true, true, true);
   renderer.render(scene, camera);
-  const pass1Calls = renderer.info.render.calls;
-  const pass1Tris = renderer.info.render.triangles;
 
-  /* Pass 2: Fullscreen GLSL3 Bloom + Vignette + PIP Composite to default framebuffer */
+  /* Main 3D scene rendered DIRECTLY to 4x MSAA Retina default framebuffer! */
   renderer.setRenderTarget(null);
+  renderer.clear(true, true, true);
+  renderer.render(scene, camera);
+  const mainCalls = renderer.info.render.calls;
+  const mainTris = renderer.info.render.triangles;
+
+  renderer.autoClear = false;
   renderer.render(postScene, postCam);
+  renderer.autoClear = true;
+  return { calls: mainCalls, tris: mainTris };
+}
+
+function renderAndVerify() {
+  syncRendererSize();
+  const { calls: pass1Calls, tris: pass1Tris } = renderFrameOnly();
 
   const gl = renderer.getContext();
   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const fbW = gl.drawingBufferWidth;
+  const fbH = gl.drawingBufferHeight;
 
   /* 1. SkinnedMesh verification: bent tip world pos vs unbent straight-up rest pose */
   const bentTipWorld = bones[3].localToWorld(new THREE.Vector3(0.0, 0.30, 0.0));
   const restTipWorld = new THREE.Vector3(-2.15, 2.80, -0.20);
-  const bentTipCoord = worldToGlPixel(bentTipWorld);
-  const restTipCoord = worldToGlPixel(restTipWorld);
+  const bentTipRtCoord = worldToTargetPixel(bentTipWorld, RT_W, RT_H);
+  const restTipRtCoord = worldToTargetPixel(restTipWorld, RT_W, RT_H);
+  const bentTipCoord = worldToTargetPixel(bentTipWorld, fbW, fbH);
+  const restTipCoord = worldToTargetPixel(restTipWorld, fbW, fbH);
 
   /* 2. MorphTarget verification: extruded upper polar crown spire vs sky above crown */
   const morphCrownWorld = new THREE.Vector3(1.95, 2.22, 0.20);
   const morphSkyWorld = new THREE.Vector3(1.95, 2.92, 0.20);
-  const morphCrownCoord = worldToGlPixel(morphCrownWorld);
-  const morphSkyCoord = worldToGlPixel(morphSkyWorld);
+  const morphCrownCoord = worldToTargetPixel(morphCrownWorld, fbW, fbH);
+  const morphSkyCoord = worldToTargetPixel(morphSkyWorld, fbW, fbH);
 
   /* 3. MeshPhysicalMaterial clearcoat highlight on hero sphere */
   const toLight = dirLight.position.clone().sub(physicalSphere.position).normalize();
   const toCam = camera.position.clone().sub(physicalSphere.position).normalize();
   const halfVec = toLight.add(toCam).normalize();
   const clearcoatWorld = physicalSphere.position.clone().add(halfVec.multiplyScalar(0.78));
-  const clearcoatCoord = worldToGlPixel(clearcoatWorld);
+  const clearcoatCoord = worldToTargetPixel(clearcoatWorld, fbW, fbH);
 
   /* 4. PCFSoftShadowMap umbra ray from (4.8, 6.0, 3.0) through sphere (0, 1.10, 0.60) -> (-1.08, 0, 0.06) */
   const shadowWorld = new THREE.Vector3(-1.08, 0.0, 0.06);
   const litFloorWorld = new THREE.Vector3(-0.35, 0.0, 2.15);
-  const shadowCoord = worldToGlPixel(shadowWorld);
-  const litFloorCoord = worldToGlPixel(litFloorWorld);
+  const shadowCoord = worldToTargetPixel(shadowWorld, fbW, fbH);
+  const litFloorCoord = worldToTargetPixel(litFloorWorld, fbW, fbH);
 
-  /* Sample both offscreen RenderTarget (Pass 1) and composited screen (Pass 2) */
-  const rtBentTipPx = readRtPixel(offscreenRT, bentTipCoord.x, bentTipCoord.y);
-  const rtRestTipPx = readRtPixel(offscreenRT, restTipCoord.x, restTipCoord.y);
+  /* Sample both offscreen RenderTarget (Pass 1) and 4x MSAA Retina composited screen */
+  const rtBentTipPx = readRtPixel(offscreenRT, bentTipRtCoord.x, bentTipRtCoord.y);
+  const rtRestTipPx = readRtPixel(offscreenRT, restTipRtCoord.x, restTipRtCoord.y);
   const screenBentTipPx = readScreenPixel(gl, bentTipCoord.x, bentTipCoord.y);
   const screenRestTipPx = readScreenPixel(gl, restTipCoord.x, restTipCoord.y);
   const morphCrownPx = readScreenPixel(gl, morphCrownCoord.x, morphCrownCoord.y);
@@ -569,7 +586,7 @@ function renderAndVerify() {
   const clearcoatPx = readScreenPixel(gl, clearcoatCoord.x, clearcoatCoord.y);
   const shadowPx = readScreenPixel(gl, shadowCoord.x, shadowCoord.y);
   const litFloorPx = readScreenPixel(gl, litFloorCoord.x, litFloorCoord.y);
-  const pipBorderPx = readScreenPixel(gl, Math.round(WIDTH * 0.796), Math.round(HEIGHT * 0.12));
+  const pipBorderPx = readScreenPixel(gl, Math.round(fbW * 0.796), Math.round(fbH * 0.12));
 
   const skinTipLuma = luma(screenBentTipPx);
   const restTipLuma = luma(screenRestTipPx);
@@ -663,12 +680,98 @@ function renderAndVerify() {
 }
 
 let poseStep = 0;
+let paused = false;
+let animTime = 0;
+let camYaw = 0.0;
+let camPitch = 0.42;
+let dragging = false;
+let lastMx = 0;
+let lastMy = 0;
+
+function updateOrbitCamera() {
+  const dist = 8.15;
+  const cp = Math.cos(camPitch);
+  camera.position.set(
+    Math.sin(camYaw) * cp * dist,
+    1.25 + Math.sin(camPitch) * dist * 0.62,
+    Math.cos(camYaw) * cp * dist
+  );
+  camera.lookAt(0.0, 1.40, 0.0);
+}
+
+canvas.addEventListener('mousedown', (ev) => {
+  dragging = true;
+  lastMx = ev.clientX;
+  lastMy = ev.clientY;
+});
+window.addEventListener('mouseup', () => { dragging = false; });
+window.addEventListener('mousemove', (ev) => {
+  if (!dragging) return;
+  const dx = ev.clientX - lastMx;
+  const dy = ev.clientY - lastMy;
+  lastMx = ev.clientX;
+  lastMy = ev.clientY;
+  camYaw -= dx * 0.007;
+  camPitch = Math.max(0.08, Math.min(1.15, camPitch + dy * 0.006));
+  updateOrbitCamera();
+});
+window.addEventListener('resize', () => {
+  syncRendererSize();
+});
+
+const btnToggle = document.getElementById('btn-toggle');
+if (btnToggle) {
+  btnToggle.addEventListener('click', () => {
+    paused = !paused;
+    btnToggle.textContent = paused ? 'Resume' : 'Pause';
+  });
+}
+
 document.getElementById('btn-pose').addEventListener('click', () => {
   poseStep = (poseStep + 1) % 4;
-  applyArmPose(0.85 + poseStep * 0.10);
+  animTime += 0.65;
+  applyArmPose(0.85 + poseStep * 0.12);
   morphMesh.morphTargetInfluences[0] = 0.65 + (poseStep % 2) * 0.20;
-  renderAndVerify();
+  renderFrameOnly();
 });
+
+function startLiveLoop() {
+  let prev = performance.now();
+  function tick(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - prev) * 0.001));
+    prev = now;
+    if (!paused) {
+      animTime += dt;
+      /* Articulated 4-bone robotic spire fluid multi-axis wave */
+      const w0 = Math.sin(animTime * 1.85);
+      const w1 = Math.sin(animTime * 1.85 - 0.55);
+      const w2 = Math.sin(animTime * 1.85 - 1.10);
+      const twist = Math.cos(animTime * 1.25) * 0.35;
+      bones[0].rotation.set(0.08 * w0, twist * 0.5, -0.18 - 0.14 * w0);
+      bones[1].rotation.set(0.10 * w1, twist * 0.7, -0.34 - 0.22 * w1);
+      bones[2].rotation.set(0.12 * w2, twist, -0.38 - 0.26 * w2);
+      bones[3].rotation.set(0.0, twist * 1.2, -0.28 - 0.24 * Math.sin(animTime * 1.85 - 1.55));
+
+      /* Breathing dual morph-target crystal + turntable spin */
+      morphMesh.morphTargetInfluences[0] = 0.58 + 0.36 * (0.5 + 0.5 * Math.sin(animTime * 2.1));
+      morphMesh.morphTargetInfluences[1] = 0.25 + 0.55 * (0.5 + 0.5 * Math.cos(animTime * 1.6));
+      morphMesh.rotation.y = animTime * 0.85;
+
+      /* Clearcoat hero sphere micro-levitation + orbiting studio accent light */
+      physicalSphere.rotation.y = animTime * 0.65;
+      physicalSphere.position.y = 1.10 + 0.10 * Math.sin(animTime * 2.2);
+      accentLight.position.set(Math.cos(animTime * 1.2) * 3.2, 2.8 + 0.4 * Math.sin(animTime * 1.7), Math.sin(animTime * 1.2) * 3.2);
+    }
+    const info = renderFrameOnly();
+    document.getElementById('m-post').textContent = Math.round(cssWidth * dpr) + 'x' + Math.round(cssHeight * dpr);
+    footerStats.textContent =
+      'r' + THREE.REVISION + ' · 4x MSAA · DPR=' + dpr.toFixed(2) +
+      ' (' + Math.round(cssWidth * dpr) + 'x' + Math.round(cssHeight * dpr) + ')' +
+      ' · calls=' + info.calls + ' · tris=' + info.tris + ' · drag to orbit';
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
+}
 
 /* Two-tick shader warm-up avoids mid-regex GC stack overflow under 1 MiB host stack budget */
 setTimeout(() => {
@@ -677,5 +780,6 @@ setTimeout(() => {
   setTimeout(() => {
     scene.add(morphMesh);
     renderAndVerify();
+    startLiveLoop();
   }, 0);
 }, 0);

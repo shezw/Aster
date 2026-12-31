@@ -4938,8 +4938,14 @@ JSValue script_webgpu_get_canvas_context(JSContext *ctx, AsterNode *canvas_node)
         wgpu->height = dom_canvas_dimension(canvas_node, true);
         wgpu->alpha_opaque = true;
 
+        static const AsterWebGpuCanvasOps kWebGpuCanvasOps = {
+            .snapshot   = aster_webgpu_canvas_snapshot,
+            .export_gpu = aster_webgpu_canvas_export_gpu,
+            .resize     = aster_webgpu_canvas_resize,
+            .destroy    = aster_webgpu_canvas_destroy
+        };
         DomCanvas3D *c3d = NULL;
-        AsterStatus ast = dom_canvas_3d_attach_webgpu(canvas_node, wgpu, &c3d);
+        AsterStatus ast = dom_canvas_3d_attach_webgpu(canvas_node, wgpu, &kWebGpuCanvasOps, &c3d);
         if (ast != ASTER_OK) {
             aster_free(s->owner, wgpu);
             return (ast == ASTER_NOMEM) ? JS_ThrowOutOfMemory(ctx) : JS_NULL;

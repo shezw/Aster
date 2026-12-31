@@ -180,10 +180,12 @@ AsterStatus dom_canvas_3d_attach_webgl(AsterNode *canvas_node, bool is_webgl2,
 
 #if ASTER_WEBGPU_ENABLE
 AsterStatus dom_canvas_3d_attach_webgpu(AsterNode *canvas_node,
-                                        struct AsterWebGpuCanvas *wgpu, DomCanvas3D **out)
+                                        struct AsterWebGpuCanvas *wgpu,
+                                        const AsterWebGpuCanvasOps *ops,
+                                        DomCanvas3D **out)
 {
     if (out) *out = NULL;
-    if (!canvas_node || !dom_is(canvas_node, "canvas") || !canvas_node->document || !wgpu || !out) {
+    if (!canvas_node || !dom_is(canvas_node, "canvas") || !canvas_node->document || !wgpu || !ops || !out) {
         return ASTER_INVALID;
     }
     if (canvas_node->canvas != NULL) return ASTER_INVALID;
@@ -206,6 +208,7 @@ AsterStatus dom_canvas_3d_attach_webgpu(AsterNode *canvas_node,
     c3d->mode            = DOM_CANVAS_3D_WEBGPU;
     c3d->revision        = 1u;
     c3d->wgpu            = wgpu;
+    c3d->wgpu_ops        = ops;
     c3d->cached_snapshot = NULL;
     c3d->snapshot_dirty  = true;
     canvas_node->canvas_3d = c3d;
@@ -222,6 +225,7 @@ void dom_canvas_3d_mark_dirty(AsterNode *canvas_node)
     DomCanvas3D *c3d = canvas_node->canvas_3d;
     if (c3d) {
         drop_cached_snapshot(c3d);
+        c3d->composited_since_draw = false;
         ++c3d->revision;
     }
 #endif
@@ -235,14 +239,15 @@ void dom_canvas_3d_on_resize(AsterNode *canvas_node, uint32_t w, uint32_t h)
     DomCanvas3D *c3d = canvas_node->canvas_3d;
     if (!c3d) return;
     drop_cached_snapshot(c3d);
+    c3d->composited_since_draw = false;
 #if ASTER_WEBGL_ENABLE
     if ((c3d->mode == DOM_CANVAS_3D_WEBGL1 || c3d->mode == DOM_CANVAS_3D_WEBGL2) && c3d->gl) {
         (void)x3d_gl_resize(c3d->gl, w, h);
     }
 #endif
 #if ASTER_WEBGPU_ENABLE
-    if (c3d->mode == DOM_CANVAS_3D_WEBGPU && c3d->wgpu) {
-        aster_webgpu_canvas_resize(c3d->wgpu, w, h);
+    if (c3d->mode == DOM_CANVAS_3D_WEBGPU && c3d->wgpu && c3d->wgpu_ops && c3d->wgpu_ops->resize) {
+        c3d->wgpu_ops->resize(c3d->wgpu, w, h);
     }
 #endif
     ++c3d->revision;
@@ -265,8 +270,11 @@ void dom_canvas_3d_destroy(DomCanvas3D *c3d)
 #endif
 #if ASTER_WEBGPU_ENABLE
     if (c3d->wgpu) {
-        aster_webgpu_canvas_destroy(c3d->wgpu);
+        if (c3d->wgpu_ops && c3d->wgpu_ops->destroy) {
+            c3d->wgpu_ops->destroy(c3d->wgpu);
+        }
         c3d->wgpu = NULL;
+        c3d->wgpu_ops = NULL;
     }
 #endif
     if (owner) aster_free(owner, c3d);
@@ -354,15 +362,27 @@ AsterStatus dom_canvas_any_snapshot(AsterNode *canvas_node, bool mark_composited
             if (x3d_gl_is_context_lost(c3d->gl)) return ASTER_IO;
             const X3dGlConfig *cfg = x3d_gl_get_config(c3d->gl);
             bool preserve = cfg && cfg->preserve_drawing_buffer;
+            uint32_t w = 0u, h = 0u;
+            x3d_gl_get_drawing_buffer_size(c3d->gl, &w, &h);
+            if (!w || !h) return ASTER_INVALID;
+            /* WebGL 1/2 spec: non-compositor JS reads (toDataURL / drawImage / texImage2D) after
+             * composition without a new draw see a cleared drawing buffer when preserveDrawingBuffer:false,
+             * whereas pure DOM/selection repaints (mark_composited == true) retain the last presented frame. */
+            if (!mark_composited && !preserve && c3d->composited_since_draw) {
+                AsterStatus bst = alloc_blank_bitmap(owner, w, h, out_bitmap);
+                if (bst == ASTER_OK && *out_bitmap && cfg && !cfg->alpha) {
+                    size_t npx = (size_t)w * (size_t)h;
+                    for (size_t i = 0u; i < npx; ++i) (*out_bitmap)->pixels[i] = 0xFF000000u;
+                    aster_bitmap_mark_cpu_dirty(*out_bitmap);
+                }
+                return bst;
+            }
             if (!c3d->snapshot_dirty && c3d->cached_snapshot && (!mark_composited || preserve)) {
                 AsterStatus rst = aster_bitmap_retain(c3d->cached_snapshot);
                 if (rst != ASTER_OK) return rst;
                 *out_bitmap = c3d->cached_snapshot;
                 return ASTER_OK;
             }
-            uint32_t w = 0u, h = 0u;
-            x3d_gl_get_drawing_buffer_size(c3d->gl, &w, &h);
-            if (!w || !h) return ASTER_INVALID;
             AsterBitmap *b = (AsterBitmap *)aster_allocate(owner, sizeof(*b));
             if (!b) return ASTER_NOMEM;
             *b = (AsterBitmap){
@@ -385,14 +405,16 @@ AsterStatus dom_canvas_any_snapshot(AsterNode *canvas_node, bool mark_composited
                     c3d->cached_snapshot = b;
                     c3d->snapshot_dirty  = false;
                 }
+            } else {
+                c3d->composited_since_draw = true;
             }
             *out_bitmap = b;
             return ASTER_OK;
         }
 #endif
 #if ASTER_WEBGPU_ENABLE
-        if (c3d->mode == DOM_CANVAS_3D_WEBGPU && c3d->wgpu) {
-            return aster_webgpu_canvas_snapshot(c3d->wgpu, owner, mark_composited, out_bitmap);
+        if (c3d->mode == DOM_CANVAS_3D_WEBGPU && c3d->wgpu && c3d->wgpu_ops && c3d->wgpu_ops->snapshot) {
+            return c3d->wgpu_ops->snapshot(c3d->wgpu, owner, mark_composited, out_bitmap);
         }
 #endif
         return ASTER_INVALID;
@@ -441,6 +463,7 @@ bool dom_canvas_3d_export_gpu_texture(AsterNode *canvas_node, bool mark_composit
         }
         if (mark_composited && !cfg->preserve_drawing_buffer) {
             drop_cached_snapshot(c3d);
+            c3d->composited_since_draw = true;
         }
         out_ext->kind         = ekind;
         out_ext->handle       = surf.handle;
@@ -453,8 +476,8 @@ bool dom_canvas_3d_export_gpu_texture(AsterNode *canvas_node, bool mark_composit
     }
 #endif
 #if ASTER_WEBGPU_ENABLE
-    if (c3d->mode == DOM_CANVAS_3D_WEBGPU && c3d->wgpu) {
-        return aster_webgpu_canvas_export_gpu(c3d->wgpu, mark_composited, out_ext);
+    if (c3d->mode == DOM_CANVAS_3D_WEBGPU && c3d->wgpu && c3d->wgpu_ops && c3d->wgpu_ops->export_gpu) {
+        return c3d->wgpu_ops->export_gpu(c3d->wgpu, mark_composited, out_ext);
     }
 #endif
 #else
