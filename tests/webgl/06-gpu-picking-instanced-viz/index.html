@@ -1,0 +1,165 @@
+<!doctype html>
+<!--
+    Aster
+    tests/webgl/06-gpu-picking-instanced-viz/index.html    2026-12-31
+     ______     __  __     ______     ______     __     __
+    /\  ___\   /\ \_\ \   /\  ___\   /\___  \   /\ \  _ \ \
+    \ \___  \  \ \  __ \  \ \  __\   \/_/  /__  \ \ \/ ".\ \
+     \/\_____\  \ \_\ \_\  \ \_____\   /\_____\  \ \__/".~\_\
+      \/_____/   \/_/\/_/   \/_____/   \/_____/   \/_/   \/_/.com
+    @link    : https://shezw.com
+    @author  : shezw
+    @email   : hello@shezw.com
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aster WebGL2 · 06 8,192 Instanced 3D Geospatial Data-Viz + 24-Bit GPU Picking</title>
+<style>
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 800px;
+  height: 600px;
+  overflow: hidden;
+  background-color: #070d18;
+  color: #e2e8f0;
+  font-family: sans-serif;
+  font-size: 12px;
+}
+.top-bar {
+  width: 800px;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 20px;
+  background-color: #0c1527;
+  border-bottom: 1px solid #1e2f4d;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.proj-tag {
+  padding: 2px 7px;
+  border-radius: 4px;
+  background-color: #132f2c;
+  border: 1px solid #2dd4bf;
+  color: #5eead4;
+  font-family: monospace;
+  font-size: 11px;
+  font-weight: bold;
+}
+.proj-title {
+  font-weight: bold;
+  font-size: 13px;
+  color: #f8fafc;
+}
+.badge {
+  padding: 3px 10px;
+  border-radius: 4px;
+  font-family: monospace;
+  font-weight: bold;
+  font-size: 11px;
+  background-color: #1e293b;
+  color: #94a3b8;
+  border: 1px solid #334155;
+}
+.badge.pass {
+  background-color: #064e3b;
+  color: #6ee7b7;
+  border-color: #10b981;
+}
+.badge.fail {
+  background-color: #7f1d1d;
+  color: #fca5a5;
+  border-color: #ef4444;
+}
+.canvas-stage {
+  width: 800px;
+  height: 492px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #070d18;
+}
+#gl-canvas {
+  display: block;
+  width: 760px;
+  height: 480px;
+  border: 1px solid #1e3252;
+  background-color: #091224;
+  cursor: crosshair;
+}
+.hud-footer {
+  width: 800px;
+  height: 68px;
+  box-sizing: border-box;
+  padding: 8px 20px;
+  background-color: #0c1527;
+  border-top: 1px solid #1e2f4d;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.metrics-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: monospace;
+  font-size: 11px;
+  color: #5eead4;
+}
+.metrics-sub {
+  color: #94a3b8;
+}
+.controls {
+  display: flex;
+  gap: 6px;
+}
+button {
+  padding: 5px 10px;
+  background-color: #162a47;
+  color: #e0f2fe;
+  border: 1px solid #2b4c7e;
+  border-radius: 4px;
+  font-size: 11px;
+  cursor: pointer;
+}
+button.active {
+  background-color: #0f766e;
+  border-color: #2dd4bf;
+  color: #ffffff;
+}
+</style>
+</head>
+<body>
+<div class="top-bar">
+  <div class="title-wrap">
+    <span class="proj-tag">WEBGL2 · 06</span>
+    <span class="proj-title">8,192 Instanced 3D Hex Data-Viz · std140 UBO · 24-Bit GPU Color-ID Picking</span>
+  </div>
+  <span id="gate-badge" class="badge">VERIFYING...</span>
+</div>
+<div class="canvas-stage">
+  <canvas id="gl-canvas" width="760" height="480"></canvas>
+</div>
+<div class="hud-footer">
+  <div class="metrics-grid">
+    <div id="hud-line1">Initializing 128x64 (8,192) instanced hexagonal prisms + RGBA8 GPU picking FBO...</div>
+    <div id="hud-line2" class="metrics-sub">Click any 3D hexagon prism to inspect its 24-bit GPU-picked ID &amp; elevation...</div>
+  </div>
+  <div class="controls">
+    <button id="btn-viridis" class="active" type="button">Viridis</button>
+    <button id="btn-plasma" type="button">Plasma</button>
+    <button id="btn-orbit" type="button">Orbit +15°</button>
+    <button id="btn-reset" type="button">Reset View</button>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
