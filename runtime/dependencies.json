@@ -32,6 +32,11 @@
       "url": "https://codeload.github.com/shezw/xjs/tar.gz/d70c3d281874d0f93a5d8779d9ee212e4a0a65d3",
       "sha256": "1a85385b4948b17cede92a5da1a7195de707a012032d84eea32941ef5d874098"
     },
+    "xuper3d": {
+      "directory": "xuper3d-37a45bbe15e6aae04a5cabc799a787049b388227",
+      "url": "https://codeload.github.com/shezw/xuper3d/tar.gz/37a45bbe15e6aae04a5cabc799a787049b388227",
+      "sha256": "4e0faf98fc80280a58bcfa46b76f6c3f646e36d0019650ac19b0cb11b3f2d1e7"
+    },
     "brotli": {
       "directory": "brotli-1.2.1",
       "url": "https://codeload.github.com/google/brotli/tar.gz/refs/tags/v1.2.1",
