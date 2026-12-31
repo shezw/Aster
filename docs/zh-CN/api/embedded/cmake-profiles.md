@@ -25,7 +25,7 @@
 | `ASTER_BUILD_ALPHA` | `ON` | 构建正式运行时静态/共享库与桌面宿主（`runtime/`）。 |
 | `ASTER_BUILD_DOCUMENT` | `ON` | 构建 HTML/DOM/CSS/JS（`aster_html`、`aster_css`、`aster_script`）。 |
 | `ASTER_JS_ENGINE` | `XJS` | 选择 JavaScript 脚本引擎后端：默认纯 C11 `XJS`（自动发现本地源码或按 `dependencies.json` 拉取），或可选对照基线 `QUICKJS`。 |
-| `ASTER_XJS_ROOT` | `""` *（自动发现/拉取）* | 可选本地 `xjs` 源码根目录覆盖（含 `src/xjs.c` 与 `bridge/qjs_compat/quickjs.h`）。 |
+| `ASTER_XJS_ROOT` | `""` *（自动发现/拉取）* | 可选本地纯 C11 `xjs` 源码根目录覆盖（含 `include/xjs.h` 与 `src/xjs.c`；Aster 侧宿主适配层位于 `src/script/xjs_compat/`）。 |
 | `ASTER_BUILD_GRAPHICS` | `ON` | 构建文字、图像、图形与视图模块（`aster_graphics`、`aster_view`）。 |
 | `ASTER_BUILD_PLAYGROUNDS` | `ON` | 构建独立的 PBT（及显式开启时的 Cairo / ThorVG）实验台（`Playground/`）。 |
 | `ASTER_HEADLESS_ONLY` | `OFF` | 剥离 SDL2 与桌面窗口链接，保留纯软件绘制与 Meditation。 |

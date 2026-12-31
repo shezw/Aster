@@ -25,7 +25,7 @@ Select a pre-validated feature bundle via `-DASTER_PROFILE=<name>` (`runtime/pro
 | `ASTER_BUILD_ALPHA` | `ON` | Build runtime libraries & desktop hosts (`runtime/`). |
 | `ASTER_BUILD_DOCUMENT` | `ON` | Build HTML/DOM/CSS/JS (`aster_html`, `aster_css`, `aster_script`). |
 | `ASTER_JS_ENGINE` | `XJS` | Select the JavaScript engine backend: pure-C11 `XJS` (default, auto-discovered or fetched via `dependencies.json`) or `QUICKJS` (opt-in comparison baseline). |
-| `ASTER_XJS_ROOT` | `""` *(auto-discovered / fetched)* | Optional local override path to an `xjs` checkout containing `src/xjs.c` and `bridge/qjs_compat/quickjs.h`. |
+| `ASTER_XJS_ROOT` | `""` *(auto-discovered / fetched)* | Optional local override path to a pure-C11 `xjs` checkout containing `include/xjs.h` and `src/xjs.c` (Aster's host adapter lives in `src/script/xjs_compat/`). |
 | `ASTER_BUILD_GRAPHICS` | `ON` | Build text, image, graphics & view modules (`aster_graphics`, `aster_view`). |
 | `ASTER_BUILD_PLAYGROUNDS` | `ON` | Build independent PBT (and opt-in Cairo/ThorVG) experimental benches (`Playground/`). |
 | `ASTER_HEADLESS_ONLY` | `OFF` | Omit SDL2 and desktop window linkage; keep software rendering & Meditation. |

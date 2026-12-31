@@ -21,6 +21,7 @@ Aster 面向每一兆内存、每一毫秒启动耗时与每一条外设链路�
 - **文档与编解码**：独立开关 `XML_ENABLE`、`SVG_ENABLE`、`BACKDROP_FILTER_ENABLE`、`WOFF2_ENABLE`、`ASTER_HTTP_BROTLI`、`WEBP_ENABLE`、`ASTER_PBT_JIT_ENABLE`、`ASTER_INDEXED_DB`、`ASTER_SYSTEM_INTL`、`ASTER_POSIX_STORAGE`。
 - **预置裁剪 Profile 与 `find_package(Aster)`**：通过 `-DASTER_PROFILE=MCU_MINIMAL|EMBEDDED_LITE|EMBEDDED_UI|DESKTOP_FULL` 一键选档（支持单项覆盖），按需调整 `USE_AUDIO_SOLUTION`/`USE_VIDEO_SOLUTION`（`NONE`/`TINY`/`MID`/`FULL`）与 `ASTER_INSPECTOR_ENABLE=OFF|ON`，并支持标准 `cmake --install` 与 `find_package(Aster)`。运行期可通过 `aster_build_info()` 与 `aster_budget_tier()` 查询生效的构建开关与内存档位。
 - **单/双图形后端与无窗口模式**：自由选择 Cairo/Pixman、ThorVG 或双开（`ASTER_BACKEND_CAIRO`、`ASTER_BACKEND_THORVG`），`ASTER_HEADLESS_ONLY=ON` 彻底剥离 SDL 依赖。
+- **原生 C11 绑定优先与内置 JS 首次访问懒加载**：坚持“尽可能不用内置 JS，除非确有必要”原则（全库仅保留 `15` 份内置脚本）：DOM、XML、SVG、几何与矩阵、观察器、`URLSearchParams`、表单控件、Canvas 2D 与 `aster.emb` Schema 投影全部以纯 C11 原生实现；`aster_script_create()` 冷启动仅求值 `web.js` + `window.js`，其余 13 份异步流/Promise/`Proxy` 状态机内置脚本（`fetch`、`ReadableStream`、`AbortController`、`CSSStyleSheet`、`WAAPI`、`FontFaceSet`、`IndexedDB`、`WebRTC`、`Intl`）全部按首次属性访问懒加载，单实例冷启动节省约 500+ KiB 常驻堆内存。
 
 完整编译选项见 [CMake 裁剪配置 API](api/embedded/cmake-profiles.md)。
 

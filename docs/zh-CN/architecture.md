@@ -37,7 +37,7 @@ flowchart TD
 | `src/net/`、`src/emb/` | `aster` *（可选）* | 有界 HTTP/1.1（`llhttp`）、WebSocket、Mbed TLS、HTTP 磁盘缓存；标准化 `aster.emb` 嵌入式能力桥接与无锁 `AsterRing` SPSC 环形缓冲。 |
 | `src/html/`、`src/dom/`、`src/xml/` | `aster_html` | 增量 UTF-8 HTML5 分词与建树、DOM/Shadow DOM/Range/表单控件、可选 Expat XML DOM；不依赖 JS 引擎。 |
 | `src/css/` | `aster_css` | 分词解析、精确 `RuleMap` + 祖先 Bloom 选择器匹配、层叠（`@layer`/`@container`/`@media`/`@supports`）、CSS 变量、样式复用、细粒度失效、Transforms L2（`rotate`/`scale`）、过渡与 WAAPI。 |
-| `src/script/` | `aster_script` + `aster_pbt_natv` | 纯 C11 XJS（或可选 QuickJS）生命周期、DOM/CSSOM/Web/`aster.emb` 绑定、ES Module 图与 `importmap`、`.astbc` ROM 字节码钩子、Kernel SLOT ABI v1、PBT 原生发射器。 |
+| `src/script/` | `aster_script` + `aster_pbt_natv` | 纯 C11 XJS（或可选 QuickJS）生命周期（`src/script/xjs_compat/` 宿主适配层）、原生 C11 优先的 DOM/CSSOM/几何矩阵/Canvas/表单控件/`aster.emb` 绑定、非核心内置 JS 首次访问按需懒加载（冷启动 Realm 仅执行 `web.js` + `window.js`）、ES Module 图与 `importmap`、`.astbc` ROM 字节码钩子、Kernel SLOT ABI v1、PBT 原生发射器。 |
 | `src/text/`、`src/image/` | `aster_text`、`aster_bitmap` | 纯 C11 字体流式读取与 OpenType `GDEF`/`GSUB`/`GPOS` 整形（`XFont`，`MCU_OPTIMIZE=ON` 下切换 `XFONT_LITE`、OS 无关 `AsterFontStream`、内嵌 8.9 KiB Noto Sans ASCII 回退字体）、基于 Roman 的字形/COLRv0/CBDT 光栅化、Unicode BiDi（`ICU`）、断行（`libunibreak`）、`.astf` 静态字体；PNG/JPEG/WebP 流式解码。 |
 | `src/geometry/`、`src/canvas/`、`src/svg/`、`src/graphics/` | `aster_geometry`、`aster_canvas`、`aster_graphics` | 路径几何、Canvas 2D 状态与绘制（含零 Pixman GPU 合成与 Roman 矩形快路径）、内联/外部 SVG、统一保留场景、纯 C11 默认 **Roman** 后端（`backend_roman.c`、`roman_shadow.c`）、厂商无关 `ASTER_GPU` 后端（`Metal`/`GL`/`GLES`/`Vulkan` + 路径细分）、`acc2d.h` 分发，以及可选开启的 Cairo/ThorVG 历史对照适配层。 |
 | `src/view/` | `aster_view` | 块/行内/Flex/Grid/Table/Float 布局、`position: sticky`、滚动、釉白/天目原生表单与选择器、`<audio>`/`<video>` 原生控件、宿主 IME 与 2D 空间焦点、命中测试、Layer Compositor、`--aster-*` 缓存与多区域脏区追踪。 |
@@ -59,6 +59,7 @@ flowchart TD
 - `aster_budget_tier()` 按实例上限划分 `CONSTRAINED`（`<= 8 MiB`）、`STANDARD`（`<= 16 MiB`）与 `DESKTOP`（`> 16 MiB`）三档；`aster_build_info()` 返回编译期 Profile 与能力位掩码（`ASTER_DESKTOP_ENABLE` 与 `MCU_OPTIMIZE` 互斥）。
 - OOM 路径经过故障注入测试，统一 fail-closed 返回 `ASTER_NOMEM`，不泄漏内存也不崩溃宿主。
 - 大资源绝不整体拷入 RAM：`.astp` 将字体存为 ZIP `STORE` 按需随机读，XFont 对 SFNT 表与 CFF/CFF2 子程序全程按需流式读取，无需整块载入字体文件。
+- 原生 C11 绑定优先与内置 JS 零冷启动税懒加载：无状态 WebIDL/DOM/CSSOM/几何矩阵/观察器/表单控件/Canvas/`aster.emb` 绑定全部下沉至纯 C11 `.text`/`.rodata`，避免内置 JS 薄包装开销；`aster_script_create()` 冷启动仅执行 `web.js` + `window.js`，其余 13 份流/Promise/`Proxy` 状态机类内置脚本严格按首次访问懒加载。
 
 ### 3. 核心与卫星层解耦
 Aster 核心不内嵌任何操作系统头文件、窗口库或具体芯片厂商 SDK。平台接入通过清晰契约放在核心之外——桌面开发可直接使用内置参考适配（`platform/posix`、`platform/sdl`、`platform/meditation`），产品硬件则在各自的宿主/卫星仓对接。
