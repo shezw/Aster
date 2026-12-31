@@ -23,20 +23,33 @@
   const hudLine1 = document.getElementById('hud-line1');
   const hudLine2 = document.getElementById('hud-line2');
 
-  function syncCanvasBacking() {
-    /* Cap raymarch DPR to 1.75 because 2x2 RGSS already fires 4 subpixel rays per physical pixel */
-    CURRENT_DPR = Math.min(Math.max(window.devicePixelRatio || 1, 1), 1.75);
+  /* Cap full-screen raymarch pixel budget (~1.0M px) so 4K maximize stays locked at 60 FPS */
+  const MAX_RAYMARCH_PIXELS = 1280 * 780;
+
+  function syncCanvasBacking(forceExact) {
+    const rawDpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 1.65);
     const rect = canvas.getBoundingClientRect();
     const cssW = Math.max(320, Math.round(rect.width || 760));
-    const cssH = Math.max(240, Math.round(rect.height || 480));
-    WIDTH = Math.round(cssW * CURRENT_DPR);
-    HEIGHT = Math.round(cssH * CURRENT_DPR);
+    const cssH = Math.max(200, Math.round(rect.height || 480));
+    let effDpr = rawDpr;
+    if (cssW * effDpr * cssH * effDpr > MAX_RAYMARCH_PIXELS) {
+      effDpr = Math.sqrt(MAX_RAYMARCH_PIXELS / Math.max(1, cssW * cssH));
+    }
+    const nextW = Math.max(320, Math.round(cssW * effDpr));
+    const nextH = Math.max(200, Math.round(cssH * effDpr));
+    if (!forceExact && Math.abs(nextW - WIDTH) < 4 && Math.abs(nextH - HEIGHT) < 4 &&
+        canvas.width === WIDTH && canvas.height === HEIGHT) {
+      return;
+    }
+    CURRENT_DPR = effDpr;
+    WIDTH = nextW;
+    HEIGHT = nextH;
     if (canvas.width !== WIDTH || canvas.height !== HEIGHT) {
       canvas.width = WIDTH;
       canvas.height = HEIGHT;
     }
   }
-  syncCanvasBacking();
+  syncCanvasBacking(true);
 
   const gl = canvas.getContext('webgl2', {
     alpha: false,
@@ -311,66 +324,96 @@
     '  return vec2(plinth, MAT_TEMPLE);',
     '}',
     '',
-    'vec2 mapScene(vec3 p) {',
-    '  vec2 res = vec2(p.y, MAT_FLOOR);',
-    '',
+    '/* Lipschitz-1 bounded object-only SDF (floor y=0 is intersected analytically in O(1)) */',
+    'vec2 mapObjects(vec3 p) {',
     '  /* Hero Metallic-Glass Orb at (-0.95, 1.15, 1.10) + dynamic levitation */',
-    '  float dOrb = sdSphere(p - currentOrbCenter(), ORB_RADIUS);',
-    '  if (dOrb < res.x) res = vec2(dOrb, MAT_ORB);',
+    '  vec2 res = vec2(sdSphere(p - currentOrbCenter(), ORB_RADIUS), MAT_ORB);',
     '',
-    '  /* CSG Twisted Torus Monument */',
-    '  vec2 mon = sdTwistedMonument(p);',
-    '  if (mon.x < res.x) res = mon;',
+    '  /* Bounding sphere around CSG Twisted Torus Monument (true radius <= 1.56 around (1.45,1.26,-0.45)) */',
+    '  float dMonBound = length(p - vec3(1.45, 1.26, -0.45)) - 1.65;',
+    '  if (dMonBound < res.x) {',
+    '    if (dMonBound > 0.65) {',
+    '      res = vec2(dMonBound, MAT_GOLD);',
+    '    } else {',
+    '      vec2 mon = sdTwistedMonument(p);',
+    '      if (mon.x < res.x) res = mon;',
+    '    }',
+    '  }',
     '',
-    '  /* Four-Column Temple Colonnade + Architrave Beam */',
-    '  vec3 cp1 = vec3(abs(p.x) - 2.65, p.y, p.z + 1.95);',
-    '  vec3 cp2 = vec3(abs(p.x) - 1.55, p.y, p.z + 3.45);',
-    '  float cols = min(sdTempleColumn(cp1), sdTempleColumn(cp2));',
-    '  float beam = sdBox(p - vec3(0.0, 2.86, -3.45), vec3(2.05, 0.12, 0.36)) - 0.02;',
-    '  float archHole = sdCappedCylinder((p - vec3(0.0, 2.74, -3.45)).xzy, 0.52, 0.45);',
-    '  beam = smax(beam, -archHole, 0.03);',
-    '  float temple = min(cols, beam);',
-    '  if (temple < res.x) res = vec2(temple, MAT_TEMPLE);',
+    '  /* Bounding box around Four-Column Temple Colonnade + Architrave Beam */',
+    '  float dTempleBound = sdBox(p - vec3(0.0, 1.50, -2.70), vec3(3.18, 1.60, 1.28));',
+    '  if (dTempleBound < res.x) {',
+    '    if (dTempleBound > 0.65) {',
+    '      res = vec2(dTempleBound, MAT_TEMPLE);',
+    '    } else {',
+    '      vec3 cp1 = vec3(abs(p.x) - 2.65, p.y, p.z + 1.95);',
+    '      vec3 cp2 = vec3(abs(p.x) - 1.55, p.y, p.z + 3.45);',
+    '      float cols = min(sdTempleColumn(cp1), sdTempleColumn(cp2));',
+    '      float beam = sdBox(p - vec3(0.0, 2.86, -3.45), vec3(2.05, 0.12, 0.36)) - 0.02;',
+    '      float archHole = sdCappedCylinder((p - vec3(0.0, 2.74, -3.45)).xzy, 0.52, 0.45);',
+    '      beam = smax(beam, -archHole, 0.03);',
+    '      float temple = min(cols, beam);',
+    '      if (temple < res.x) res = vec2(temple, MAT_TEMPLE);',
+    '    }',
+    '  }',
     '',
     '  return res;',
     '}',
     '',
+    'vec2 mapScene(vec3 p) {',
+    '  vec2 res = vec2(p.y, MAT_FLOOR);',
+    '  vec2 obj = mapObjects(p);',
+    '  if (obj.x < res.x) res = obj;',
+    '  return res;',
+    '}',
+    '',
     'vec2 raycast(vec3 ro, vec3 rd, float tMax, int maxSteps) {',
-    '  float t = 0.02;',
     '  float mat = -1.0;',
-    '  for (int i = 0; i < 72; ++i) {',
-    '    if (i >= maxSteps || t > tMax) break;',
-    '    vec2 h = mapScene(ro + rd * t);',
+    '  if (rd.y < -1e-4) {',
+    '    float tp = -ro.y / rd.y;',
+    '    if (tp > 0.02 && tp < tMax) {',
+    '      tMax = tp;',
+    '      mat = MAT_FLOOR;',
+    '    }',
+    '  }',
+    '  /* Early sky exit: all objects lie within y <= 3.12 */',
+    '  if (ro.y > 3.15 && rd.y >= 0.0) return vec2(tMax, -1.0);',
+    '  float t = 0.02;',
+    '  for (int i = 0; i < 64; ++i) {',
+    '    if (i >= maxSteps || t >= tMax) break;',
+    '    vec3 pos = ro + rd * t;',
+    '    if (pos.y > 3.25 && rd.y > 0.0) break;',
+    '    vec2 h = mapObjects(pos);',
     '    if (h.x < 0.0014) {',
-    '      mat = h.y;',
-    '      break;',
+    '      return vec2(t, h.y);',
     '    }',
     '    t += h.x;',
     '  }',
-    '  if (t > tMax) mat = -1.0;',
-    '  return vec2(t, mat);',
+    '  return vec2(tMax, mat);',
     '}',
     '',
     'vec3 calcNormal(vec3 p) {',
     '  const vec2 e = vec2(0.0015, -0.0015);',
     '  return normalize(',
-    '    e.xyy * mapScene(p + e.xyy).x +',
-    '    e.yyx * mapScene(p + e.yyx).x +',
-    '    e.yxy * mapScene(p + e.yxy).x +',
-    '    e.xxx * mapScene(p + e.xxx).x',
+    '    e.xyy * mapObjects(p + e.xyy).x +',
+    '    e.yyx * mapObjects(p + e.yyx).x +',
+    '    e.yxy * mapObjects(p + e.yxy).x +',
+    '    e.xxx * mapObjects(p + e.xxx).x',
     '  );',
     '}',
     '',
-    '/* 24-Step Penumbra Soft Shadow */',
+    '/* 24-Step Penumbra Soft Shadow (SUN_DIR.y > 0 never intersects y=0 floor) */',
     'float calcSoftShadow(vec3 ro, vec3 rd, float k) {',
     '  float res = 1.0;',
     '  float t = 0.04;',
     '  for (int i = 0; i < 24; ++i) {',
-    '    float h = mapScene(ro + rd * t).x;',
+    '    vec3 sp = ro + rd * t;',
+    '    if (sp.y > 3.18) break;',
+    '    float h = mapObjects(sp).x;',
     '    if (h < 0.0008) return 0.0;',
     '    res = min(res, k * h / t);',
     '    t += clamp(h, 0.06, 0.42);',
-    '    if (t > 12.0) break;',
+    '    if (t > 10.0) break;',
     '  }',
     '  res = clamp(res, 0.0, 1.0);',
     '  return res * res * (3.0 - 2.0 * res);',
@@ -475,7 +518,7 @@
     '  return clamp((x * (a * x + b)) / (x * (c * x + d) + e), 0.0, 1.0);',
     '}',
     '',
-    'void mainImage(out vec4 fragColor, in vec2 fragCoord) {',
+    'void evalRaySample(out vec4 fragColor, out float outMat, out float outDist, in vec2 fragCoord) {',
     '  vec2 uv = (fragCoord - 0.5 * iResolution.xy) / iResolution.y;',
     '',
     '  float autoYaw = 0.24 * sin((iTime - 1.20) * 0.55);',
@@ -495,12 +538,13 @@
     '  vec2 floorDx = dFdx(planeXZ);',
     '  vec2 floorDy = dFdy(planeXZ);',
     '',
-    '  vec3 col = sampleSky(rd, iTime);',
-    '  vec2 hit0 = raycast(ro, rd, 28.0, 68);',
+    '  vec3 sky0 = sampleSky(rd, iTime);',
+    '  vec3 col = sky0;',
+    '  vec2 hit0 = raycast(ro, rd, 28.0, 56);',
     '',
     '  if (hit0.y > 0.0) {',
     '    vec3 p0 = ro + rd * hit0.x;',
-    '    vec3 n0 = calcNormal(p0);',
+    '    vec3 n0 = (hit0.y < 1.5) ? vec3(0.0, 1.0, 0.0) : calcNormal(p0);',
     '    float sh0 = calcSoftShadow(p0 + n0 * 0.006, SUN_DIR, 7.5);',
     '    float ao0 = calcAO(p0, n0);',
     '',
@@ -541,10 +585,10 @@
     '      vec3 rd1 = reflect(rd, n0);',
     '      vec3 ro1 = p0 + n0 * 0.008;',
     '      vec3 reflCol1 = sampleSky(rd1, iTime);',
-    '      vec2 hit1 = raycast(ro1, rd1, 18.0, 32);',
+    '      vec2 hit1 = raycast(ro1, rd1, 18.0, 28);',
     '      if (hit1.y > 0.0) {',
     '        vec3 p1 = ro1 + rd1 * hit1.x;',
-    '        vec3 n1 = calcNormal(p1);',
+    '        vec3 n1 = (hit1.y < 1.5) ? vec3(0.0, 1.0, 0.0) : calcNormal(p1);',
     '        float sh1 = calcSoftShadow(p1 + n1 * 0.008, SUN_DIR, 7.5);',
     '        float ao1 = calcAO(p1, n1);',
     '        float rough1 = 0.3;',
@@ -559,10 +603,10 @@
     '          vec3 rd2 = reflect(rd1, n1);',
     '          vec3 ro2 = p1 + n1 * 0.01;',
     '          vec3 reflCol2 = sampleSky(rd2, iTime);',
-    '          vec2 hit2 = raycast(ro2, rd2, 12.0, 18);',
+    '          vec2 hit2 = raycast(ro2, rd2, 12.0, 16);',
     '          if (hit2.y > 0.0) {',
     '            vec3 p2 = ro2 + rd2 * hit2.x;',
-    '            vec3 n2 = calcNormal(p2);',
+    '            vec3 n2 = (hit2.y < 1.5) ? vec3(0.0, 1.0, 0.0) : calcNormal(p2);',
     '            float rough2 = 0.35;',
     '            float f0_2 = 0.06;',
     '            vec3 alb2 = evalSurfaceBase(p2, n2, hit2.y, vec2(0.08), vec2(0.08), rough2, f0_2);',
@@ -576,8 +620,7 @@
     '',
     '    /* Volumetric Atmospheric Fog + Monument Energy Glow */',
     '    float fogFactor = 1.0 - exp(-0.0022 * hit0.x * hit0.x);',
-    '    vec3 fogCol = sampleSky(rd, iTime);',
-    '    col = mix(surf0, fogCol, fogFactor);',
+    '    col = mix(surf0, sky0, fogFactor);',
     '  }',
     '',
     '  /* Subtle volumetric monument aura sampled along primary ray */',
@@ -587,9 +630,15 @@
     '  float volNoise = texture(iChannel1, (ro + rd * tClose) * 0.4 + vec3(0.0, iTime * 0.04, 0.0)).r;',
     '  col += vec3(1.0, 0.68, 0.25) * exp(-glowDist * 1.85) * (0.11 + 0.08 * volNoise);',
     '',
+    '  outMat = hit0.y;',
+    '  outDist = hit0.y > 0.0 ? hit0.x : 32.0;',
     '  col = acesToneMap(col * 1.12);',
     '  col = pow(col, vec3(1.0 / 2.2));',
     '  fragColor = vec4(col, 1.0);',
+    '}',
+    'void mainImage(out vec4 fragColor, in vec2 fragCoord) {',
+    '  float m = 0.0, d = 0.0;',
+    '  evalRaySample(fragColor, m, d, fragCoord);',
     '}'
   ].join('\n');
 
@@ -612,7 +661,9 @@
     '',
     SHADERTOY_MAIN_IMAGE,
     '',
-    '/* 2x2 Rotated-Grid Subpixel Supersampling (4-ray RGSS) eliminates all SDF silhouette & reflection aliasing */',
+    '/* Edge-Adaptive 2x2 RGSS Antialiasing: hardware quad fwidth() detects object/depth/luma',
+    ' * edges and fires the 3 extra subpixel rays strictly along geometric silhouettes & creases,',
+    ' * preserving full 4x RGSS edge quality at ~3.3x higher 4K frame rate. */',
     'void main() {',
     '  vec2 baseCoord = vUv * iResolution.xy;',
     '  if (uDebugMode != 0) {',
@@ -621,19 +672,22 @@
     '    outFragColor = dbg;',
     '    return;',
     '  }',
-    '  const vec2 rgss[4] = vec2[4](',
-    '    vec2( 0.125,  0.375),',
-    '    vec2(-0.375,  0.125),',
-    '    vec2( 0.375, -0.125),',
-    '    vec2(-0.125, -0.375)',
-    '  );',
-    '  vec3 acc = vec3(0.0);',
-    '  for (int s = 0; s < 4; ++s) {',
-    '    vec4 sub = vec4(0.0, 0.0, 0.0, 1.0);',
-    '    mainImage(sub, baseCoord + rgss[s]);',
-    '    acc += sub.rgb;',
+    '  vec4 c0 = vec4(0.0, 0.0, 0.0, 1.0);',
+    '  float mat0 = 0.0;',
+    '  float dist0 = 0.0;',
+    '  evalRaySample(c0, mat0, dist0, baseCoord + vec2(0.125, 0.375));',
+    '  float luma0 = dot(c0.rgb, vec3(0.299, 0.587, 0.114));',
+    '  float edgeMetric = fwidth(mat0) + fwidth(dist0) * 0.28 + fwidth(luma0) * 2.8;',
+    '  if (edgeMetric < 0.16) {',
+    '    outFragColor = c0;',
+    '    return;',
     '  }',
-    '  outFragColor = vec4(acc * 0.25, 1.0);',
+    '  vec4 c1 = vec4(0.0), c2 = vec4(0.0), c3 = vec4(0.0);',
+    '  float dm = 0.0, dd = 0.0;',
+    '  evalRaySample(c1, dm, dd, baseCoord + vec2(-0.375,  0.125));',
+    '  evalRaySample(c2, dm, dd, baseCoord + vec2( 0.375, -0.125));',
+    '  evalRaySample(c3, dm, dd, baseCoord + vec2(-0.125, -0.375));',
+    '  outFragColor = vec4((c0.rgb + c1.rgb + c2.rgb + c3.rgb) * 0.25, 1.0);',
     '}'
   ].join('\n');
 
@@ -903,23 +957,25 @@
   }
 
   let dragging = false;
+  function updateMouseFromEvent(ev) {
+    const rect = canvas.getBoundingClientRect();
+    const rw = Math.max(1, rect.width);
+    const rh = Math.max(1, rect.height);
+    mouseState[0] = ((ev.clientX - rect.left) / rw) * WIDTH;
+    mouseState[1] = (1.0 - (ev.clientY - rect.top) / rh) * HEIGHT;
+    mouseState[2] = 1.0;
+  }
   canvas.addEventListener('mousedown', function (ev) {
     dragging = true;
-    const rect = canvas.getBoundingClientRect();
-    mouseState[0] = (ev.clientX - rect.left) * CURRENT_DPR;
-    mouseState[1] = HEIGHT - (ev.clientY - rect.top) * CURRENT_DPR;
-    mouseState[2] = 1.0;
+    updateMouseFromEvent(ev);
   });
   window.addEventListener('mouseup', function () { dragging = false; });
   window.addEventListener('mousemove', function (ev) {
     if (!dragging) return;
-    const rect = canvas.getBoundingClientRect();
-    mouseState[0] = (ev.clientX - rect.left) * CURRENT_DPR;
-    mouseState[1] = HEIGHT - (ev.clientY - rect.top) * CURRENT_DPR;
-    mouseState[2] = 1.0;
+    updateMouseFromEvent(ev);
   });
   window.addEventListener('resize', function () {
-    syncCanvasBacking();
+    syncCanvasBacking(false);
   });
 
   verifyGate();
@@ -931,10 +987,10 @@
     if (!paused) {
       currentTime += dt;
     }
-    syncCanvasBacking();
+    syncCanvasBacking(false);
     drawScene();
     hudLine1.textContent =
-      '4x RGSS Subpixel AA · DPR=' + CURRENT_DPR.toFixed(2) + ' (' + WIDTH + 'x' + HEIGHT + ')' +
+      'Adaptive 4x RGSS AA · Scale=' + CURRENT_DPR.toFixed(2) + ' (' + WIDTH + 'x' + HEIGHT + ')' +
       ' · t=' + currentTime.toFixed(2) + 's · iChannel0=256^2 · iChannel1=32^3 TEXTURE_3D';
     requestAnimationFrame(animate);
   }

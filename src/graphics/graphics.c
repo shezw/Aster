@@ -125,6 +125,8 @@ AsterStatus aster_gpu_video_import_external(AsterGpuVideoSurface *v,
                                             const AsterGpuExternalTextureDesc *p2)
 { (void)v; (void)p0; (void)p1; (void)p2; return ASTER_UNSUPPORTED; }
 void aster_gpu_video_destroy(AsterGpuVideoSurface *v) { (void)v; }
+AsterStatus aster_gpu_ensure_attached(AsterGraphics *g) { (void)g; return ASTER_OK; }
+AsterStatus aster_gpu_flush_present(AsterGraphicsDomain *d) { (void)d; return ASTER_OK; }
 #endif
 static AsterStatus new_node(AsterGraphics *g, AsterNodeKind kind, AsterDrawNode **out)
 {
@@ -308,6 +310,11 @@ AsterStatus aster_graphics_target(AsterGraphics *g, AsterDrawTarget t)
                          (uint64_t)t.stride_pixels * t.height > SIZE_MAX / sizeof(uint32_t))) ||
         t.width > INT32_MAX / 4 || t.height > INT32_MAX) return ASTER_INVALID;
     if (g->owner->closed) return ASTER_CLOSED;
+#if ASTER_BACKEND_GPU
+    if (g->backend == ASTER_GPU) {
+        (void)aster_gpu_ensure_attached(g);
+    }
+#endif
     if(g->target.pixels==t.pixels && g->target.width==t.width && g->target.height==t.height && g->target.stride_pixels==t.stride_pixels)return ASTER_OK;
     g->target = t;
     g->target_changed = true;
