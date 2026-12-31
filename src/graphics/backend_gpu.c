@@ -129,15 +129,7 @@ AsterStatus aster_graphics_set_gpu_device(AsterGraphics *g,
 
 AsterStatus aster_graphics_set_gpu_surface(AsterGraphics *g,
                                            void *native_surface,
-                                           uint32_t width, uint32_t height)
-{
-    if (!g || !g->domain || g->backend != ASTER_GPU) return ASTER_INVALID;
-    g->domain->gpu_surface = native_surface;
-    g->domain->gpu_surface_w = native_surface ? width : 0u;
-    g->domain->gpu_surface_h = native_surface ? height : 0u;
-    g->target_changed = true;
-    return ASTER_OK;
-}
+                                           uint32_t width, uint32_t height);
 
 /* =========================================================================
  * Domain-Shared GPU R8 Glyph Atlas (2048x1024, shelf-packed, hash-cached)
@@ -394,11 +386,21 @@ void aster_gpu_video_destroy(AsterGpuVideoSurface *v)
     free(v);
 }
 
+typedef struct GpuCtxState GpuCtxState;
+static void gpu_release_rts(AsterGraphics *g, GpuCtxState *st, bool keep_surface_rt);
+
 void aster_gpu_detach_domain(AsterGraphicsDomain *domain)
 {
     if (!domain) return;
     gpu_atlas_destroy(domain);
     if (!domain->gpu_attached) return;
+    for (AsterGraphics *g = domain->contexts; g; g = g->domain_next) {
+        if (g->backend != ASTER_GPU || !g->backend_data) continue;
+        for (AsterImage *i = g->images; i; i = i->next) {
+            if (i->gpu_texture || i->gpu_rt) aster_gpu_release_image(g, i);
+        }
+        gpu_release_rts(g, (GpuCtxState *)g->backend_data, false);
+    }
     if (domain->gpu_owned) {
         aster_gpu_device_destroy(&domain->gpu_device);
     } else {
@@ -463,16 +465,24 @@ typedef struct {
     uint32_t            icount;
 } GpuBatch;
 
-typedef struct {
+struct GpuCtxState {
+    /* Persistent window/surface backbuffer RT for direct GPU presentation (pixels == NULL) */
+    AsterGpuRenderTarget *surface_rt;
+    AsterGpuTexture      *surface_tex;
+    uint32_t              surface_w, surface_h;
+    void                 *surface_cookie;
+    bool                  surface_rt_valid;
+    /* Scratch/CPU-readback RT for CPU pixel targets & compositor bitmap caches (pixels != NULL) */
     AsterGpuRenderTarget *primary_rt;
     AsterGpuTexture      *primary_tex;
     uint32_t              rt_w, rt_h;
+    bool                  primary_rt_valid;
     GpuPoolSlot           pool[GPU_MAX_POOL_RTS];
     AsterGpuMeshBuilder   mesh;
     AsterGpuTexture      *upload_tex;
     uint32_t              upload_w, upload_h;
     GpuBatch              batch;
-} GpuCtxState;
+};
 
 typedef struct {
     AsterGraphics        *g;
@@ -647,15 +657,29 @@ static AsterStatus submit_mesh(GpuRenderCtx *rc, AsterGpuShaderKind shader, Aste
     return ASTER_OK;
 }
 
-static void gpu_release_rts(AsterGraphics *g, GpuCtxState *st)
+static void gpu_release_rts(AsterGraphics *g, GpuCtxState *st, bool keep_surface_rt)
 {
     if (!g || !g->domain || !st) return;
     AsterGpuDevice *dev = g->domain->gpu_attached ? &g->domain->gpu_device : NULL;
     if (dev && dev->destroy_render_target) {
+        if (!keep_surface_rt && st->surface_rt) {
+            dev->destroy_render_target(dev->context, st->surface_rt);
+            st->surface_rt = NULL;
+            st->surface_tex = NULL;
+            st->surface_w = st->surface_h = 0u;
+            st->surface_cookie = NULL;
+            st->surface_rt_valid = false;
+        }
         if (st->primary_rt) dev->destroy_render_target(dev->context, st->primary_rt);
         for (size_t i = 0u; i < GPU_MAX_POOL_RTS; ++i) {
             if (st->pool[i].rt) dev->destroy_render_target(dev->context, st->pool[i].rt);
         }
+    } else if (!keep_surface_rt) {
+        st->surface_rt = NULL;
+        st->surface_tex = NULL;
+        st->surface_w = st->surface_h = 0u;
+        st->surface_cookie = NULL;
+        st->surface_rt_valid = false;
     }
     if (dev && dev->destroy_texture && st->upload_tex) {
         dev->destroy_texture(dev->context, st->upload_tex);
@@ -663,9 +687,33 @@ static void gpu_release_rts(AsterGraphics *g, GpuCtxState *st)
     st->primary_rt = NULL;
     st->primary_tex = NULL;
     st->rt_w = st->rt_h = 0u;
+    st->primary_rt_valid = false;
     memset(st->pool, 0, sizeof(st->pool));
     st->upload_tex = NULL;
     st->upload_w = st->upload_h = 0u;
+}
+
+AsterStatus aster_graphics_set_gpu_surface(AsterGraphics *g,
+                                           void *native_surface,
+                                           uint32_t width, uint32_t height)
+{
+    if (!g || !g->domain || g->backend != ASTER_GPU) return ASTER_INVALID;
+    bool changed = (g->domain->gpu_surface != native_surface ||
+                    g->domain->gpu_surface_w != (native_surface ? width : 0u) ||
+                    g->domain->gpu_surface_h != (native_surface ? height : 0u));
+    g->domain->gpu_surface = native_surface;
+    g->domain->gpu_surface_w = native_surface ? width : 0u;
+    g->domain->gpu_surface_h = native_surface ? height : 0u;
+    if (changed) {
+        GpuCtxState *st = (GpuCtxState *)g->backend_data;
+        if (st && !native_surface) {
+            gpu_release_rts(g, st, false);
+        } else if (st && st->surface_cookie != native_surface) {
+            st->surface_rt_valid = false;
+        }
+        g->target_changed = true;
+    }
+    return ASTER_OK;
 }
 
 static AsterStatus gpu_ensure_device(AsterGraphics *g)
@@ -1708,8 +1756,32 @@ static AsterStatus render_persp_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTr
         if (pw <= 1e-4) return ASTER_OK; /* Behind camera plane */
     }
 
+    /* Pad offscreen layer by a 1px transparent gutter on all 4 sides so hardware
+     * bilinear sampling antialiases every perspective-projected CSS 3D outer edge. */
+    uint32_t pad = (sw <= 4094u && sh <= 4094u) ? 1u : 0u;
+    if (pad > 0u) {
+        double pad_x = (double)pad / sx, pad_y = (double)pad / sy;
+        double eff_w = (double)sw / sx, eff_h = (double)sh / sy;
+        double plx[4] = { pp->bounds.x - pad_x, pp->bounds.x + eff_w + pad_x,
+                          pp->bounds.x + eff_w + pad_x, pp->bounds.x - pad_x };
+        double ply[4] = { pp->bounds.y - pad_y, pp->bounds.y - pad_y,
+                          pp->bounds.y + eff_h + pad_y, pp->bounds.y + eff_h + pad_y };
+        bool pad_ok = true;
+        for (int i = 0; i < 4; ++i) {
+            if (M[6] * plx[i] + M[7] * ply[i] + M[8] <= 1e-4) { pad_ok = false; break; }
+        }
+        if (pad_ok) {
+            memcpy(lx, plx, sizeof(lx));
+            memcpy(ly, ply, sizeof(ly));
+        } else {
+            pad = 0u;
+        }
+    }
+    uint32_t rw = sw + pad * 2u;
+    uint32_t rh = sh + pad * 2u;
+
     GpuPoolSlot *slot = NULL;
-    AsterStatus st = gpu_acquire_pool_rt(rc, sw, sh, &slot);
+    AsterStatus st = gpu_acquire_pool_rt(rc, rw, rh, &slot);
     if (st != ASTER_OK) return st;
 
     st = flush_batch(rc);
@@ -1726,7 +1798,7 @@ static AsterStatus render_persp_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTr
     bool prev_rc = rc->has_round_clip;
 
     rc->cur_rt = slot->rt; rc->cur_tex = slot->tex;
-    rc->vp_w = sw; rc->vp_h = sh;
+    rc->vp_w = rw; rc->vp_h = rh;
     rc->has_scissor = false;
     rc->has_round_clip = false;
 
@@ -1735,7 +1807,7 @@ static AsterStatus render_persp_node(GpuRenderCtx *rc, AsterDrawNode *n, AsterTr
     if (st == ASTER_OK) {
         AsterTransform local_xf = {
             (float)sx, 0.0f, 0.0f, (float)sy,
-            (float)(-pp->bounds.x * sx), (float)(-pp->bounds.y * sy)
+            (float)(-pp->bounds.x * sx + (double)pad), (float)(-pp->bounds.y * sy + (double)pad)
         };
         bool prev_sp = rc->suppress_persp;
         bool prev_sb = rc->suppress_blend;
@@ -2347,10 +2419,12 @@ AsterStatus aster_graphics_gpu_present(AsterGraphics *g)
 {
     if (!g || !g->domain || g->backend != ASTER_GPU) return ASTER_UNSUPPORTED;
     GpuCtxState *st = (GpuCtxState *)g->backend_data;
-    if (!st || !st->primary_rt || !g->domain->gpu_attached) return ASTER_INVALID;
+    if (!st || !g->domain->gpu_attached) return ASTER_INVALID;
+    AsterGpuRenderTarget *rt = st->surface_rt ? st->surface_rt : st->primary_rt;
+    if (!rt) return ASTER_INVALID;
     AsterGpuDevice *dev = &g->domain->gpu_device;
     if (!dev->present || !g->domain->gpu_surface) return ASTER_UNSUPPORTED;
-    return dev->present(dev->context, st->primary_rt, g->domain->gpu_surface);
+    return dev->present(dev->context, rt, g->domain->gpu_surface);
 }
 
 static AsterStatus gpu_create(AsterGraphics *g)
@@ -2366,7 +2440,10 @@ static void gpu_reset(AsterGraphics *g)
 {
     GpuCtxState *st = (GpuCtxState *)g->backend_data;
     if (!st) return;
-    gpu_release_rts(g, st);
+    /* Preserve st->surface_rt across aster_graphics_clear_scene() and offscreen CPU cache
+     * captures so partial-damage repaints (e.g. text selection) retain all prior window pixels. */
+    bool keep_surf = (g->domain && g->domain->gpu_surface != NULL);
+    gpu_release_rts(g, st, keep_surf);
     aster_gpu_mesh_reset(&st->mesh);
     g->target_changed = true;
 }
@@ -2378,7 +2455,7 @@ static void gpu_destroy(AsterGraphics *g)
     for (AsterImage *i = g->images; i; i = i->next) {
         if (i->gpu_texture || i->gpu_rt) aster_gpu_release_image(g, i);
     }
-    gpu_release_rts(g, st);
+    gpu_release_rts(g, st, false);
     aster_gpu_mesh_free(g->owner, &st->mesh);
     aster_free(g->owner, st);
     g->backend_data = NULL;
@@ -2392,22 +2469,62 @@ static AsterStatus gpu_render(AsterGraphics *g, AsterColor clear, bool clear_tar
     if (err != ASTER_OK) return err;
 
     AsterGpuDevice *dev = &g->domain->gpu_device;
+    bool direct_surface = (!g->target.pixels && g->domain->gpu_surface != NULL);
     uint32_t w = g->target.width ? g->target.width : g->domain->gpu_surface_w;
     uint32_t h = g->target.height ? g->target.height : g->domain->gpu_surface_h;
     if (!w || !h) return ASTER_INVALID;
 
-    if (!st->primary_rt || st->rt_w != w || st->rt_h != h) {
-        if (st->primary_rt && dev->destroy_render_target) {
-            dev->destroy_render_target(dev->context, st->primary_rt);
-            st->primary_rt = NULL; st->primary_tex = NULL;
+    AsterGpuRenderTarget *target_rt = NULL;
+    AsterGpuTexture *target_tex = NULL;
+    bool target_rt_valid = false;
+
+    if (direct_surface) {
+        if (!st->surface_rt || st->surface_w != w || st->surface_h != h ||
+            st->surface_cookie != g->domain->gpu_surface) {
+            if (st->surface_rt && dev->destroy_render_target) {
+                dev->destroy_render_target(dev->context, st->surface_rt);
+                st->surface_rt = NULL; st->surface_tex = NULL;
+            }
+            st->surface_rt_valid = false;
+            err = dev->create_render_target(dev->context, w, h, &st->surface_rt, &st->surface_tex);
+            if (err != ASTER_OK) return err;
+            st->surface_w = w; st->surface_h = h;
+            st->surface_cookie = g->domain->gpu_surface;
         }
-        err = dev->create_render_target(dev->context, w, h, &st->primary_rt, &st->primary_tex);
-        if (err != ASTER_OK) return err;
-        st->rt_w = w; st->rt_h = h;
+        target_rt = st->surface_rt;
+        target_tex = st->surface_tex;
+        target_rt_valid = st->surface_rt_valid;
+    } else {
+        if (!st->primary_rt || st->rt_w != w || st->rt_h != h) {
+            if (st->primary_rt && dev->destroy_render_target) {
+                dev->destroy_render_target(dev->context, st->primary_rt);
+                st->primary_rt = NULL; st->primary_tex = NULL;
+            }
+            st->primary_rt_valid = false;
+            err = dev->create_render_target(dev->context, w, h, &st->primary_rt, &st->primary_tex);
+            if (err != ASTER_OK) return err;
+            st->rt_w = w; st->rt_h = h;
+        }
+        target_rt = st->primary_rt;
+        target_tex = st->primary_tex;
+        target_rt_valid = st->primary_rt_valid;
     }
 
-    AsterPixelRect dirty = (g->region.width && g->region.height)
-        ? g->region : (AsterPixelRect){ 0u, 0u, w, h };
+    bool has_region = (g->region.width > 0u && g->region.height > 0u);
+    AsterPixelRect dirty = { 0u, 0u, w, h };
+    if (has_region) {
+        uint32_t dx = g->region.x < w ? g->region.x : w;
+        uint32_t dy = g->region.y < h ? g->region.y : h;
+        uint32_t dw = (g->region.width <= w - dx) ? g->region.width : (w - dx);
+        uint32_t dh = (g->region.height <= h - dy) ? g->region.height : (h - dy);
+        if (dw == 0u || dh == 0u) return ASTER_OK;
+        dirty = (AsterPixelRect){ dx, dy, dw, dh };
+    }
+    bool is_partial = has_region && (dirty.x > 0u || dirty.y > 0u || dirty.width < w || dirty.height < h);
+    /* Metal MTLLoadActionClear and Vulkan full-extent rp_clear wipe the entire render target
+     * ignoring scissor. When target_rt already holds prior frame pixels and damage is partial,
+     * load existing pixels and emit a scissored BLEND_SRC clear quad strictly over `dirty`. */
+    bool use_partial_quad_clear = clear_target && is_partial && target_rt_valid;
 
     GpuSuspendedFrame suspended;
     err = gpu_suspend_active_frame(g->domain, &suspended);
@@ -2437,9 +2554,9 @@ static AsterStatus gpu_render(AsterGraphics *g, AsterColor clear, bool clear_tar
     }
 
     AsterGpuPassDesc pdesc = {
-        .clear = clear_target,
+        .clear = clear_target && !use_partial_quad_clear,
         .clear_color = clear,
-        .has_scissor = (g->region.width && g->region.height),
+        .has_scissor = is_partial,
         .scissor = dirty
     };
 
@@ -2454,7 +2571,7 @@ static AsterStatus gpu_render(AsterGraphics *g, AsterColor clear, bool clear_tar
 
     GpuRenderCtx rc = {
         .g = g, .st = st, .dev = dev,
-        .cur_rt = st->primary_rt, .cur_tex = st->primary_tex,
+        .cur_rt = target_rt, .cur_tex = target_tex,
         .parent_tex = NULL,
         .vp_w = w, .vp_h = h,
         .max_tex = max_tex,
@@ -2466,8 +2583,25 @@ static AsterStatus gpu_render(AsterGraphics *g, AsterColor clear, bool clear_tar
     st->batch.vcount = 0u;
     st->batch.icount = 0u;
 
-    if (err == ASTER_OK) err = gpu_open_pass(&rc, st->primary_rt, &pdesc);
+    if (err == ASTER_OK) err = gpu_open_pass(&rc, target_rt, &pdesc);
     g->domain->gpu_active_rc = &rc;
+
+    if (err == ASTER_OK && use_partial_quad_clear) {
+        AsterGpuUniforms uclr;
+        init_uniforms(&uclr, w, h, 1.0f);
+        uclr.params0[0] = 0.0f;
+        uint32_t pcol = aster_gpu_pack_premul(clear, 1.0f);
+        float x0 = (float)dirty.x, y0 = (float)dirty.y;
+        float x1 = (float)(dirty.x + dirty.width), y1 = (float)(dirty.y + dirty.height);
+        AsterGpuVertex cq[4] = {
+            { x0, y0, 0.0f, 0.0f, pcol },
+            { x1, y0, 0.0f, 0.0f, pcol },
+            { x1, y1, 0.0f, 0.0f, pcol },
+            { x0, y1, 0.0f, 0.0f, pcol },
+        };
+        err = emit_quad(&rc, ASTER_GPU_SHADER_PATH, ASTER_GPU_BLEND_SRC,
+                        ASTER_GPU_FILTER_NEAREST, NULL, NULL, NULL, cq, &uclr);
+    }
 
     if (err == ASTER_OK && !clear_target && g->target.pixels && st->upload_tex) {
         AsterGpuUniforms uu;
@@ -2492,13 +2626,18 @@ static AsterStatus gpu_render(AsterGraphics *g, AsterColor clear, bool clear_tar
     if (err == ASTER_OK) err = end_p;
     if (err == ASTER_OK) err = end_f;
 
+    if (err == ASTER_OK) {
+        if (direct_surface) st->surface_rt_valid = true;
+        else st->primary_rt_valid = true;
+    }
+
     /* Readback ONLY when caller supplied a CPU pixel buffer; direct GPU surfaces skip readback! */
     if (err == ASTER_OK && g->target.pixels && dev->readback) {
-        err = dev->readback(dev->context, st->primary_rt, dirty,
+        err = dev->readback(dev->context, target_rt, dirty,
                             g->target.pixels + (size_t)dirty.y * g->target.stride_pixels + dirty.x,
                             g->target.stride_pixels);
-    } else if (err == ASTER_OK && !g->target.pixels && g->domain->gpu_surface && dev->present) {
-        err = dev->present(dev->context, st->primary_rt, g->domain->gpu_surface);
+    } else if (err == ASTER_OK && direct_surface && dev->present) {
+        err = dev->present(dev->context, target_rt, g->domain->gpu_surface);
     }
     AsterStatus res_err = gpu_resume_active_frame(g->domain, &suspended);
     if (err == ASTER_OK) err = res_err;

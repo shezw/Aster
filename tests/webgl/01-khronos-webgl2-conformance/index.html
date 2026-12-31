@@ -9,13 +9,15 @@
 html, body {
   margin: 0;
   padding: 0;
-  width: 800px;
-  height: 600px;
+  width: 100vw;
+  height: 100vh;
   overflow: hidden;
   background-color: #070d19;
   color: #e2e8f0;
   font-family: sans-serif;
   font-size: 11px;
+  display: flex;
+  flex-direction: column;
 }
 .topbar {
   height: 40px;
@@ -77,24 +79,42 @@ html, body {
   border-color: #ef4444;
 }
 .canvas-wrap {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: 6px 20px 4px 20px;
   display: flex;
   justify-content: center;
+  align-items: stretch;
 }
 #webgl-canvas {
   display: block;
-  width: 760px;
-  height: 480px;
+  width: 100%;
+  height: 100%;
   background-color: #0b1324;
   border: 1px solid #1e2f4d;
   border-radius: 6px;
   box-sizing: border-box;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .cat-grid {
-  padding: 2px 20px 0 20px;
+  flex: 0 0 auto;
+  padding: 2px 20px 8px 20px;
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: 4px;
+}
+.ctrl-btn {
+  padding: 3px 9px;
+  background-color: #1e3a5f;
+  color: #e0f2fe;
+  border: 1px solid #38bdf8;
+  border-radius: 4px;
+  font-size: 10px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .cat-pill {
   width: 148px;
@@ -142,6 +162,7 @@ html, body {
   </div>
   <div class="topbar-right">
     <span id="hud-summary" class="summary-stat">Running assertions...</span>
+    <button id="btn-toggle" class="ctrl-btn" type="button">Pause</button>
     <span id="gate-badge" class="badge">INIT</span>
   </div>
 </div>

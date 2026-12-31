@@ -19,17 +19,20 @@
 html, body {
   margin: 0;
   padding: 0;
-  width: 800px;
-  height: 600px;
+  width: 100vw;
+  height: 100vh;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
   background-color: #070d18;
   color: #e2e8f0;
   font-family: sans-serif;
   font-size: 12px;
 }
 .top-bar {
-  width: 800px;
+  width: 100%;
   height: 40px;
+  flex: 0 0 40px;
   box-sizing: border-box;
   padding: 0 20px;
   background-color: #0c1527;
@@ -79,8 +82,11 @@ html, body {
   border-color: #ef4444;
 }
 .canvas-stage {
-  width: 800px;
-  height: 492px;
+  width: 100%;
+  flex: 1 1 auto;
+  min-height: 240px;
+  padding: 6px 20px;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -88,15 +94,19 @@ html, body {
 }
 #gl-canvas {
   display: block;
-  width: 760px;
-  height: 480px;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
   border: 1px solid #1e3252;
   background-color: #091224;
   cursor: crosshair;
+  user-select: none;
+  -webkit-user-select: none;
 }
 .hud-footer {
-  width: 800px;
-  height: 68px;
+  width: 100%;
+  min-height: 68px;
+  flex: 0 0 auto;
   box-sizing: border-box;
   padding: 8px 20px;
   background-color: #0c1527;
@@ -119,6 +129,7 @@ html, body {
 }
 .controls {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
 }
 button {
@@ -129,6 +140,8 @@ button {
   border-radius: 4px;
   font-size: 11px;
   cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
 }
 button.active {
   background-color: #0f766e;
@@ -141,7 +154,7 @@ button.active {
 <div class="top-bar">
   <div class="title-wrap">
     <span class="proj-tag">WEBGL2 · 06</span>
-    <span class="proj-title">8,192 Instanced 3D Hex Data-Viz · std140 UBO · 24-Bit GPU Color-ID Picking</span>
+    <span class="proj-title">8,192 Instanced 3D Hex Data-Viz · 4x MSAA · Retina · Live 24-Bit GPU Picking</span>
   </div>
   <span id="gate-badge" class="badge">VERIFYING...</span>
 </div>
@@ -151,13 +164,14 @@ button.active {
 <div class="hud-footer">
   <div class="metrics-grid">
     <div id="hud-line1">Initializing 128x64 (8,192) instanced hexagonal prisms + RGBA8 GPU picking FBO...</div>
-    <div id="hud-line2" class="metrics-sub">Click any 3D hexagon prism to inspect its 24-bit GPU-picked ID &amp; elevation...</div>
+    <div id="hud-line2" class="metrics-sub">Hover or click any 3D hexagon prism to inspect its live 24-bit GPU-picked ID &amp; elevation...</div>
   </div>
   <div class="controls">
     <button id="btn-viridis" class="active" type="button">Viridis</button>
     <button id="btn-plasma" type="button">Plasma</button>
     <button id="btn-orbit" type="button">Orbit +15°</button>
     <button id="btn-reset" type="button">Reset View</button>
+    <button id="btn-pause" type="button">Pause</button>
   </div>
 </div>
 <script src="app.js"></script>

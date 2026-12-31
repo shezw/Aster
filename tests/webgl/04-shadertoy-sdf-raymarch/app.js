@@ -14,13 +14,29 @@
   'use strict';
 
   const PROJECT_NAME = '04-shadertoy-sdf-raymarch';
-  const WIDTH = 760;
-  const HEIGHT = 480;
+  let WIDTH = 760;
+  let HEIGHT = 480;
+  let CURRENT_DPR = 1;
 
   const canvas = document.getElementById('gl-canvas');
   const gateBadge = document.getElementById('gate-badge');
   const hudLine1 = document.getElementById('hud-line1');
   const hudLine2 = document.getElementById('hud-line2');
+
+  function syncCanvasBacking() {
+    /* Cap raymarch DPR to 1.75 because 2x2 RGSS already fires 4 subpixel rays per physical pixel */
+    CURRENT_DPR = Math.min(Math.max(window.devicePixelRatio || 1, 1), 1.75);
+    const rect = canvas.getBoundingClientRect();
+    const cssW = Math.max(320, Math.round(rect.width || 760));
+    const cssH = Math.max(240, Math.round(rect.height || 480));
+    WIDTH = Math.round(cssW * CURRENT_DPR);
+    HEIGHT = Math.round(cssH * CURRENT_DPR);
+    if (canvas.width !== WIDTH || canvas.height !== HEIGHT) {
+      canvas.width = WIDTH;
+      canvas.height = HEIGHT;
+    }
+  }
+  syncCanvasBacking();
 
   const gl = canvas.getContext('webgl2', {
     alpha: false,
@@ -217,9 +233,13 @@
     'const float MAT_TEMPLE = 3.0;',
     'const float MAT_GOLD   = 4.0;',
     '',
-    'const vec3 ORB_CENTER = vec3(-0.95, 1.15, 1.10);',
+    'const vec3 ORB_BASE_CENTER = vec3(-0.95, 1.15, 1.10);',
     'const float ORB_RADIUS = 0.92;',
     'const vec3 SUN_DIR = vec3(0.719686, 0.579747, 0.379834);',
+    'vec3 currentOrbCenter() {',
+    '  float dt = iTime - 1.20;',
+    '  return ORB_BASE_CENTER + vec3(0.0, 0.16 * sin(dt * 1.65), 0.0);',
+    '}',
     '',
     'float sdSphere(vec3 p, float r) {',
     '  return length(p) - r;',
@@ -273,6 +293,9 @@
     '  float plinth = smax(min(step1, step2), -hollow, 0.03);',
     '',
     '  vec3 tp = q - vec3(0.0, 1.52, 0.0);',
+    '  float rotY = (iTime - 1.20) * 0.85;',
+    '  float cry = cos(rotY), sry = sin(rotY);',
+    '  tp = vec3(cry * tp.x + sry * tp.z, tp.y, -sry * tp.x + cry * tp.z);',
     '  float twist = tp.y * 1.65 + 0.35 * sin(iTime * 0.7);',
     '  float ct = cos(twist);',
     '  float st = sin(twist);',
@@ -291,8 +314,8 @@
     'vec2 mapScene(vec3 p) {',
     '  vec2 res = vec2(p.y, MAT_FLOOR);',
     '',
-    '  /* Hero Metallic-Glass Orb at (-0.95, 1.15, 1.10) */',
-    '  float dOrb = sdSphere(p - ORB_CENTER, ORB_RADIUS);',
+    '  /* Hero Metallic-Glass Orb at (-0.95, 1.15, 1.10) + dynamic levitation */',
+    '  float dOrb = sdSphere(p - currentOrbCenter(), ORB_RADIUS);',
     '  if (dOrb < res.x) res = vec2(dOrb, MAT_ORB);',
     '',
     '  /* CSG Twisted Torus Monument */',
@@ -455,9 +478,11 @@
     'void mainImage(out vec4 fragColor, in vec2 fragCoord) {',
     '  vec2 uv = (fragCoord - 0.5 * iResolution.xy) / iResolution.y;',
     '',
-    '  float yawOffset = (iMouse.z > 0.5) ? ((iMouse.x / iResolution.x - 0.5) * 1.4) : 0.0;',
+    '  float autoYaw = 0.24 * sin((iTime - 1.20) * 0.55);',
+    '  float yawOffset = (iMouse.z > 0.5) ? ((iMouse.x / iResolution.x - 0.5) * 2.2) : autoYaw;',
+    '  float pitchOffset = (iMouse.z > 0.5) ? ((iMouse.y / iResolution.y - 0.5) * 1.1) : (0.12 * sin((iTime - 1.20) * 0.38));',
     '  vec3 ta = vec3(0.0, 1.15, 0.0);',
-    '  vec3 ro = vec3(sin(yawOffset) * 6.20, 2.35, cos(yawOffset) * 6.20);',
+    '  vec3 ro = vec3(sin(yawOffset) * 6.20, 2.35 + pitchOffset * 1.4, cos(yawOffset) * 6.20);',
     '',
     '  vec3 fw = normalize(ta - ro);',
     '  vec3 rt = normalize(cross(fw, vec3(0.0, 1.0, 0.0)));',
@@ -498,10 +523,11 @@
     '',
     '    /* Refractive volumetric plasma interior for the Hero Metallic-Glass Orb */',
     '    if (hit0.y > 1.5 && hit0.y < 2.5) {',
+    '      vec3 oc = currentOrbCenter();',
     '      vec3 refrDir = refract(rd, n0, 1.0 / 1.46);',
-    '      vec3 innerSample = (p0 - ORB_CENTER) * 0.85 + refrDir * 0.55 + vec3(0.0, iTime * 0.06, 0.0);',
+    '      vec3 innerSample = (p0 - oc) * 0.85 + refrDir * 0.55 + vec3(0.0, iTime * 0.06, 0.0);',
     '      vec4 plasmaVol = texture(iChannel1, innerSample * 0.75 + 0.5);',
-    '      float coreDist = length(cross(refrDir, ORB_CENTER - p0));',
+    '      float coreDist = length(cross(refrDir, oc - p0));',
     '      float coreGlow = exp(-coreDist * 3.8);',
     '      vec3 glassTransmission = mix(vec3(0.05, 0.22, 0.42), vec3(0.22, 0.82, 1.00), plasmaVol.b) * (0.45 + 1.25 * coreGlow);',
     '      surf0 = mix(glassTransmission, surf0, 0.38);',
@@ -586,10 +612,28 @@
     '',
     SHADERTOY_MAIN_IMAGE,
     '',
+    '/* 2x2 Rotated-Grid Subpixel Supersampling (4-ray RGSS) eliminates all SDF silhouette & reflection aliasing */',
     'void main() {',
-    '  vec4 color = vec4(0.0, 0.0, 0.0, 1.0);',
-    '  mainImage(color, vUv * iResolution.xy);',
-    '  outFragColor = color;',
+    '  vec2 baseCoord = vUv * iResolution.xy;',
+    '  if (uDebugMode != 0) {',
+    '    vec4 dbg = vec4(0.0, 0.0, 0.0, 1.0);',
+    '    mainImage(dbg, baseCoord);',
+    '    outFragColor = dbg;',
+    '    return;',
+    '  }',
+    '  const vec2 rgss[4] = vec2[4](',
+    '    vec2( 0.125,  0.375),',
+    '    vec2(-0.375,  0.125),',
+    '    vec2( 0.375, -0.125),',
+    '    vec2(-0.125, -0.375)',
+    '  );',
+    '  vec3 acc = vec3(0.0);',
+    '  for (int s = 0; s < 4; ++s) {',
+    '    vec4 sub = vec4(0.0, 0.0, 0.0, 1.0);',
+    '    mainImage(sub, baseCoord + rgss[s]);',
+    '    acc += sub.rgb;',
+    '  }',
+    '  outFragColor = vec4(acc * 0.25, 1.0);',
     '}'
   ].join('\n');
 
@@ -757,9 +801,10 @@
     const fgDarkTileCoord   = projectWorldToPixel(0.90, 0.0, 2.90);  /* floor(0.45)+floor(1.45)  =  0+1 = 1 (odd=dark) */
     const farAaFloorCoord   = projectWorldToPixel(0.0, 0.0, -24.0);
 
-    /* 4. Sky zenith vs lower horizon volumetric glow (sampled through open central temple gap x=360) */
-    const skyZenithPx  = readPixel(360, HEIGHT - 14);
-    const skyHorizonPx = readPixel(360, Math.floor(HEIGHT * 0.52));
+    /* 4. Sky zenith vs lower horizon volumetric glow (sampled through open central temple gap) */
+    const skyX = Math.floor(WIDTH * (360.0 / 760.0));
+    const skyZenithPx  = readPixel(skyX, HEIGHT - Math.max(4, Math.round(14 * CURRENT_DPR)));
+    const skyHorizonPx = readPixel(skyX, Math.floor(HEIGHT * 0.52));
 
     const orbSpecPx  = readPixel(orbSpecCoord.x, orbSpecCoord.y);
     const orbCorePx  = readPixel(orbCoreCoord.x, orbCoreCoord.y);
@@ -847,20 +892,51 @@
   document.getElementById('btn-full').addEventListener('click', function () { setMode(0, 'btn-full'); });
   document.getElementById('btn-ao').addEventListener('click', function () { setMode(1, 'btn-ao'); });
   document.getElementById('btn-norm').addEventListener('click', function () { setMode(2, 'btn-norm'); });
-  document.getElementById('btn-step').addEventListener('click', function () {
-    currentTime += 0.8;
-    drawScene();
-  });
 
-  canvas.addEventListener('mousemove', function (ev) {
-    if (ev.buttons & 1) {
-      const rect = canvas.getBoundingClientRect();
-      mouseState[0] = ev.clientX - rect.left;
-      mouseState[1] = HEIGHT - (ev.clientY - rect.top);
-      mouseState[2] = 1.0;
-      drawScene();
-    }
+  let paused = false;
+  const btnToggle = document.getElementById('btn-toggle');
+  if (btnToggle) {
+    btnToggle.addEventListener('click', function () {
+      paused = !paused;
+      btnToggle.textContent = paused ? 'Resume' : 'Pause';
+    });
+  }
+
+  let dragging = false;
+  canvas.addEventListener('mousedown', function (ev) {
+    dragging = true;
+    const rect = canvas.getBoundingClientRect();
+    mouseState[0] = (ev.clientX - rect.left) * CURRENT_DPR;
+    mouseState[1] = HEIGHT - (ev.clientY - rect.top) * CURRENT_DPR;
+    mouseState[2] = 1.0;
+  });
+  window.addEventListener('mouseup', function () { dragging = false; });
+  window.addEventListener('mousemove', function (ev) {
+    if (!dragging) return;
+    const rect = canvas.getBoundingClientRect();
+    mouseState[0] = (ev.clientX - rect.left) * CURRENT_DPR;
+    mouseState[1] = HEIGHT - (ev.clientY - rect.top) * CURRENT_DPR;
+    mouseState[2] = 1.0;
+  });
+  window.addEventListener('resize', function () {
+    syncCanvasBacking();
   });
 
   verifyGate();
+
+  let prevTs = performance.now();
+  function animate(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - prevTs) * 0.001));
+    prevTs = now;
+    if (!paused) {
+      currentTime += dt;
+    }
+    syncCanvasBacking();
+    drawScene();
+    hudLine1.textContent =
+      '4x RGSS Subpixel AA · DPR=' + CURRENT_DPR.toFixed(2) + ' (' + WIDTH + 'x' + HEIGHT + ')' +
+      ' · t=' + currentTime.toFixed(2) + 's · iChannel0=256^2 · iChannel1=32^3 TEXTURE_3D';
+    requestAnimationFrame(animate);
+  }
+  requestAnimationFrame(animate);
 })();

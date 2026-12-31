@@ -1,12 +1,28 @@
 /* Aster | Khronos-Modeled WebGL 1.0 & 2.0 Core Conformance Matrix (10 Categories, 95 Assertions) | 2026-12-31
  * @link: https://shezw.com | @author: shezw | @email: hello@shezw.com */
 
-const CANVAS_W = 760;
-const CANVAS_H = 480;
+let CANVAS_W = 760;
+let CANVAS_H = 480;
+let CURRENT_DPR = 1;
 const TILE_COLS = 5;
 const TILE_ROWS = 2;
-const TILE_W = CANVAS_W / TILE_COLS; /* 152 */
-const TILE_H = CANVAS_H / TILE_ROWS; /* 240 */
+
+function syncMainCanvasBacking(canvas) {
+  CURRENT_DPR = Math.min(Math.max(window.devicePixelRatio || 1, 1), 2.5);
+  const rect = canvas.getBoundingClientRect();
+  const cssW = Math.max(320, Math.round(rect.width || 760));
+  const cssH = Math.max(240, Math.round(rect.height || 480));
+  const pw = Math.round(cssW * CURRENT_DPR);
+  const ph = Math.round(cssH * CURRENT_DPR);
+  CANVAS_W = pw;
+  CANVAS_H = ph;
+  if (canvas.width !== pw || canvas.height !== ph) {
+    canvas.width = pw;
+    canvas.height = ph;
+    return true;
+  }
+  return false;
+}
 
 const CATEGORY_SPECS = [
   { id: 'context-attributes-and-mutex', short: '01 Context/Mutex' },
@@ -104,21 +120,30 @@ function tileRectGl(tileIdx) {
   const col = tileIdx % TILE_COLS;
   const rowTop = Math.floor(tileIdx / TILE_COLS);
   const glRow = (TILE_ROWS - 1) - rowTop;
-  const pad = 6;
+  const tw = Math.floor(CANVAS_W / TILE_COLS);
+  const th = Math.floor(CANVAS_H / TILE_ROWS);
+  const s = CURRENT_DPR;
+  const m = Math.max(2, Math.round(3 * s));
+  const pad = Math.max(6, Math.round(10 * s));
+  const hdr = Math.max(16, Math.round(20 * s));
   return {
-    outerX: col * TILE_W + 3,
-    outerY: glRow * TILE_H + 3,
-    outerW: TILE_W - 6,
-    outerH: TILE_H - 6,
-    innerX: col * TILE_W + pad + 4,
-    innerY: glRow * TILE_H + pad + 4,
-    innerW: TILE_W - (pad + 4) * 2,
-    innerH: TILE_H - (pad + 4) * 2 - 20
+    outerX: col * tw + m,
+    outerY: glRow * th + m,
+    outerW: tw - m * 2,
+    outerH: th - m * 2,
+    innerX: col * tw + pad,
+    innerY: glRow * th + pad,
+    innerW: Math.max(16, tw - pad * 2),
+    innerH: Math.max(16, th - pad * 2 - hdr),
+    hdrH: hdr,
+    scale: s
   };
 }
 
 function drawTileChrome(gl, tileIdx, passed) {
   const r = tileRectGl(tileIdx);
+  const b2 = Math.max(2, Math.round(2 * r.scale));
+  const pipSz = Math.max(8, Math.round(10 * r.scale));
   gl.enable(gl.SCISSOR_TEST);
 
   /* Outer emerald (pass) or crimson (fail) frame */
@@ -131,7 +156,7 @@ function drawTileChrome(gl, tileIdx, passed) {
   gl.clear(gl.COLOR_BUFFER_BIT);
 
   /* Top status header bar inside tile */
-  gl.scissor(r.outerX + 2, r.outerY + r.outerH - 22, r.outerW - 4, 20);
+  gl.scissor(r.outerX + b2, r.outerY + r.outerH - r.hdrH - b2, r.outerW - b2 * 2, r.hdrH);
   if (passed) {
     gl.clearColor(0.04, 0.34, 0.26, 1.0);
   } else {
@@ -140,7 +165,8 @@ function drawTileChrome(gl, tileIdx, passed) {
   gl.clear(gl.COLOR_BUFFER_BIT);
 
   /* Bright status pip in top-right of tile */
-  gl.scissor(r.outerX + r.outerW - 18, r.outerY + r.outerH - 17, 10, 10);
+  gl.scissor(r.outerX + r.outerW - pipSz - Math.round(8 * r.scale),
+             r.outerY + r.outerH - pipSz - Math.round(7 * r.scale), pipSz, pipSz);
   if (passed) {
     gl.clearColor(0.20, 0.96, 0.68, 1.0);
   } else {
@@ -996,10 +1022,31 @@ function runCat06FboMrtMsaaBlit(mainGl, mainQuadVao) {
   mainGl.useProgram(pDiamond);
   mainGl.bindVertexArray(mainQuadVao);
   mainGl.drawArrays(mainGl.TRIANGLE_STRIP, 0, 4);
+
+  const tileResFbo = mainGl.createFramebuffer();
+  mainGl.bindFramebuffer(mainGl.DRAW_FRAMEBUFFER, tileResFbo);
+  const tileResTex = mainGl.createTexture();
+  mainGl.bindTexture(mainGl.TEXTURE_2D, tileResTex);
+  mainGl.texStorage2D(mainGl.TEXTURE_2D, 1, mainGl.RGBA8, r.innerW, r.innerH);
+  mainGl.texParameteri(mainGl.TEXTURE_2D, mainGl.TEXTURE_MIN_FILTER, mainGl.LINEAR);
+  mainGl.texParameteri(mainGl.TEXTURE_2D, mainGl.TEXTURE_MAG_FILTER, mainGl.LINEAR);
+  mainGl.framebufferTexture2D(mainGl.DRAW_FRAMEBUFFER, mainGl.COLOR_ATTACHMENT0, mainGl.TEXTURE_2D, tileResTex, 0);
   mainGl.bindFramebuffer(mainGl.READ_FRAMEBUFFER, tileMsFbo);
-  mainGl.bindFramebuffer(mainGl.DRAW_FRAMEBUFFER, null);
-  mainGl.blitFramebuffer(0, 0, r.innerW, r.innerH, r.innerX, r.innerY, r.innerX + r.innerW, r.innerY + r.innerH, mainGl.COLOR_BUFFER_BIT, mainGl.NEAREST);
+  mainGl.blitFramebuffer(0, 0, r.innerW, r.innerH, 0, 0, r.innerW, r.innerH, mainGl.COLOR_BUFFER_BIT, mainGl.NEAREST);
+
   mainGl.bindFramebuffer(mainGl.FRAMEBUFFER, null);
+  mainGl.enable(mainGl.SCISSOR_TEST);
+  mainGl.viewport(r.innerX, r.innerY, r.innerW, r.innerH);
+  mainGl.scissor(r.innerX, r.innerY, r.innerW, r.innerH);
+  const pBlitQuad = linkProg(mainGl,
+    '#version 300 es\nlayout(location=0) in vec2 aP;out vec2 vU;void main(){vU=aP*0.5+0.5;gl_Position=vec4(aP,0,1);}',
+    '#version 300 es\nprecision highp float;in vec2 vU;uniform sampler2D uT;out vec4 o;void main(){o=texture(uT,vU);}');
+  mainGl.useProgram(pBlitQuad);
+  mainGl.activeTexture(mainGl.TEXTURE0);
+  mainGl.bindTexture(mainGl.TEXTURE_2D, tileResTex);
+  mainGl.bindVertexArray(mainQuadVao);
+  mainGl.drawArrays(mainGl.TRIANGLE_STRIP, 0, 4);
+  mainGl.disable(mainGl.SCISSOR_TEST);
 }
 
 /* =========================================================================
@@ -1540,11 +1587,13 @@ async function main() {
   const hudSummary = document.getElementById('hud-summary');
   const catGrid = document.getElementById('cat-grid');
 
+  syncMainCanvasBacking(canvas);
+
   const mainGl = canvas.getContext('webgl2', {
     alpha: false,
     depth: true,
     stencil: true,
-    antialias: false,
+    antialias: true,
     preserveDrawingBuffer: true
   });
   const shadowBenchGl = mkCanvas(64, 64).getContext('webgl2', {
@@ -1648,6 +1697,205 @@ async function main() {
 
   window.__WEBGL_GATE__ = gate;
   console.log(JSON.stringify(gate));
+
+  /* =========================================================================
+   * Real-Time 60 FPS Dynamic 10-Tile Dashboard Renderer (4x MSAA + Retina DPR)
+   * ========================================================================= */
+  const liveShaderProg = linkProg(
+    mainGl,
+    '#version 300 es\nlayout(location=0) in vec2 aP;out vec2 vP;void main(){vP=aP;gl_Position=vec4(aP,0.0,1.0);}',
+    [
+      '#version 300 es',
+      'precision highp float;',
+      'in vec2 vP;',
+      'uniform float uTime;',
+      'uniform int uTile;',
+      'uniform float uAspect;',
+      'out vec4 o;',
+      'void main() {',
+      '  vec2 p = vec2(vP.x * uAspect, vP.y);',
+      '  float r = length(p);',
+      '  float a = atan(p.y, p.x);',
+      '  vec3 col = vec3(0.05, 0.09, 0.17);',
+      '  if (uTile == 0) {',
+      '    vec2 q = sign(vP);',
+      '    float idx = (q.x > 0.0 ? 1.0 : 0.0) + (q.y > 0.0 ? 2.0 : 0.0);',
+      '    float pulse = 0.78 + 0.22 * sin(uTime * 2.4 + idx * 1.57);',
+      '    vec3 base = idx < 0.5 ? vec3(0.10, 0.78, 0.62) : (idx < 1.5 ? vec3(0.18, 0.58, 0.92) : (idx < 2.5 ? vec3(0.56, 0.36, 0.94) : vec3(0.95, 0.64, 0.16)));',
+      '    float gap = smoothstep(0.03, 0.06, min(abs(vP.x), abs(vP.y)));',
+      '    col = mix(col, base * pulse, gap);',
+      '  } else if (uTile == 2) {',
+      '    float w1 = sin(p.x * 5.0 + uTime * 2.2) * cos(p.y * 5.0 - uTime * 1.7);',
+      '    float w2 = sin(r * 9.0 - uTime * 3.1);',
+      '    col = vec3(0.22 + 0.35 * w1, 0.56 + 0.35 * w2, 0.86 - 0.28 * w1);',
+      '  } else if (uTile == 3) {',
+      '    if (r < 0.78) {',
+      '      vec3 n = normalize(vec3(p / 0.78, sqrt(max(0.0, 1.0 - dot(p, p) / 0.6084))));',
+      '      float cs = cos(uTime * 1.2), sn = sin(uTime * 1.2);',
+      '      vec3 nr = vec3(n.x * cs - n.z * sn, n.y, n.x * sn + n.z * cs);',
+      '      vec3 env = 0.5 + 0.5 * cos(nr * 3.2 + vec3(0.0, 2.1, 4.2));',
+      '      float spec = pow(max(dot(n, normalize(vec3(0.45, 0.6, 0.7))), 0.0), 28.0);',
+      '      float edge = smoothstep(0.78, 0.75, r);',
+      '      col = mix(col, env * (0.35 + 0.7 * n.z) + vec3(spec * 0.7), edge);',
+      '    } else {',
+      '      col = vec3(0.08 + 0.18 * (vP.x * 0.5 + 0.5), 0.16 + 0.20 * (vP.y * 0.5 + 0.5), 0.34);',
+      '    }',
+      '  } else if (uTile == 4) {',
+      '    vec2 gv = floor((vP * 0.5 + 0.5) * 6.0);',
+      '    float h = 0.5 + 0.5 * sin(gv.x * 1.4 + gv.y * 1.9 + uTime * 2.8);',
+      '    col = mix(vec3(0.10, 0.32, 0.58), vec3(0.18, 0.90, 0.72), h);',
+      '  } else if (uTile == 5) {',
+      '    float gear = 0.52 + 0.14 * cos(a * 8.0 + uTime * 2.4);',
+      '    float d = r - gear;',
+      '    float fw = max(fwidth(d), 0.008);',
+      '    float mask = 1.0 - smoothstep(-fw, fw, d);',
+      '    float hole = smoothstep(-fw, fw, r - 0.18);',
+      '    vec3 gcol = mix(vec3(0.95, 0.52, 0.18), vec3(1.0, 0.84, 0.32), 0.5 + 0.5 * sin(a * 3.0 - uTime));',
+      '    col = mix(col, gcol, mask * hole);',
+      '  } else if (uTile == 6) {',
+      '    float waveY = 0.48 * sin(vP.x * 3.6 - uTime * 3.4) * cos(vP.x * 1.2 + uTime);',
+      '    float dist = abs(vP.y - waveY);',
+      '    float glow = exp(-dist * 10.0);',
+      '    float core = 1.0 - smoothstep(0.02, 0.045, dist);',
+      '    col += vec3(0.18, 0.74, 0.98) * glow * 0.8 + vec3(0.85, 0.96, 1.0) * core;',
+      '  } else if (uTile == 7) {',
+      '    vec2 lp = vec2(0.45 * cos(uTime * 1.5), 0.38 * sin(uTime * 1.5));',
+      '    float occl = length(p - vec2(0.0, 0.05)) < 0.28 ? 1.0 : 0.0;',
+      '    vec2 toC = normalize(vec2(0.0, 0.05) - lp);',
+      '    float sh = (dot(normalize(p - lp), toC) > 0.92 && length(p - lp) > length(vec2(0.0, 0.05) - lp)) ? 0.28 : 1.0;',
+      '    float fall = 1.0 / (1.0 + 2.4 * dot(p - lp, p - lp));',
+      '    col = occl > 0.5 ? vec3(0.32, 0.78, 0.96) : vec3(0.75, 0.82, 0.92) * fall * sh;',
+      '  } else if (uTile == 8) {',
+      '    float ring = abs(r - (0.46 + 0.06 * sin(uTime * 2.0)));',
+      '    float sweep = 0.5 + 0.5 * sin(a * 3.0 - uTime * 2.6);',
+      '    col = mix(vec3(0.08, 0.16, 0.30), vec3(0.96, 0.42, 0.68), exp(-ring * 11.0) * (0.4 + 0.6 * sweep));',
+      '  } else {',
+      '    float waves = 0.5 + 0.5 * cos(r * 22.0 - uTime * 4.2);',
+      '    float mask = smoothstep(0.92, 0.12, r);',
+      '    col = mix(vec3(0.06, 0.14, 0.24), vec3(0.16, 0.94, 0.66), waves * mask);',
+      '  }',
+      '  o = vec4(col, 1.0);',
+      '}'
+    ].join('\n')
+  );
+
+  /* Live hardware-instanced 3D turbine for Tile 1 (4x MSAA geometric triangles!) */
+  const instTileProg = linkProg(
+    mainGl,
+    [
+      '#version 300 es',
+      'layout(location=0) in vec2 aPos;',
+      'layout(location=1) in mat4 aInstMat;',
+      'layout(location=5) in vec3 aColor;',
+      'out vec3 vColor;',
+      'void main() {',
+      '  vColor = aColor;',
+      '  gl_Position = aInstMat * vec4(aPos, 0.0, 1.0);',
+      '}'
+    ].join('\n'),
+    '#version 300 es\nprecision highp float;in vec3 vColor;out vec4 o;void main(){o=vec4(vColor,1.0);}'
+  );
+  const instVao = mainGl.createVertexArray();
+  mainGl.bindVertexArray(instVao);
+  const instBladeVbo = mainGl.createBuffer();
+  mainGl.bindBuffer(mainGl.ARRAY_BUFFER, instBladeVbo);
+  mainGl.bufferData(mainGl.ARRAY_BUFFER, new Float32Array([-0.16, -0.10, 0.28, 0.0, -0.16, 0.10]), mainGl.STATIC_DRAW);
+  mainGl.enableVertexAttribArray(0);
+  mainGl.vertexAttribPointer(0, 2, mainGl.FLOAT, false, 0, 0);
+
+  const LIVE_INST = 10;
+  const liveMatData = new Float32Array(LIVE_INST * 16);
+  const liveColData = new Float32Array(LIVE_INST * 3);
+  for (let i = 0; i < LIVE_INST; ++i) {
+    const a = (i / LIVE_INST) * Math.PI * 2.0;
+    liveColData.set([0.30 + 0.65 * (0.5 + 0.5 * Math.cos(a)), 0.50 + 0.45 * (0.5 + 0.5 * Math.sin(a)), 0.95], i * 3);
+  }
+  const liveMatBuf = mainGl.createBuffer();
+  mainGl.bindBuffer(mainGl.ARRAY_BUFFER, liveMatBuf);
+  mainGl.bufferData(mainGl.ARRAY_BUFFER, liveMatData.byteLength, mainGl.DYNAMIC_DRAW);
+  for (let col = 0; col < 4; ++col) {
+    mainGl.enableVertexAttribArray(1 + col);
+    mainGl.vertexAttribPointer(1 + col, 4, mainGl.FLOAT, false, 64, col * 16);
+    mainGl.vertexAttribDivisor(1 + col, 1);
+  }
+  const liveColBuf = mainGl.createBuffer();
+  mainGl.bindBuffer(mainGl.ARRAY_BUFFER, liveColBuf);
+  mainGl.bufferData(mainGl.ARRAY_BUFFER, liveColData, mainGl.STATIC_DRAW);
+  mainGl.enableVertexAttribArray(5);
+  mainGl.vertexAttribPointer(5, 3, mainGl.FLOAT, false, 0, 0);
+  mainGl.vertexAttribDivisor(5, 1);
+  mainGl.bindVertexArray(null);
+
+  const uLiveTime = mainGl.getUniformLocation(liveShaderProg, 'uTime');
+  const uLiveTile = mainGl.getUniformLocation(liveShaderProg, 'uTile');
+  const uLiveAspect = mainGl.getUniformLocation(liveShaderProg, 'uAspect');
+
+  let paused = false;
+  let animTime = 0;
+  let lastTs = performance.now();
+  const btnToggle = document.getElementById('btn-toggle');
+  if (btnToggle) {
+    btnToggle.addEventListener('click', () => {
+      paused = !paused;
+      btnToggle.textContent = paused ? 'Resume' : 'Pause';
+    });
+  }
+  window.addEventListener('resize', () => {
+    syncMainCanvasBacking(canvas);
+  });
+
+  function renderAnimatedDashboard(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - lastTs) * 0.001));
+    lastTs = now;
+    if (!paused) animTime += dt;
+
+    syncMainCanvasBacking(canvas);
+    mainGl.bindFramebuffer(mainGl.FRAMEBUFFER, null);
+    mainGl.disable(mainGl.SCISSOR_TEST);
+    mainGl.viewport(0, 0, CANVAS_W, CANVAS_H);
+    mainGl.clearColor(0.043, 0.075, 0.141, 1.0);
+    mainGl.clear(mainGl.COLOR_BUFFER_BIT | mainGl.DEPTH_BUFFER_BIT | mainGl.STENCIL_BUFFER_BIT);
+
+    for (let t = 0; t < 10; ++t) {
+      const catOk = catStats[t].failures.length === 0;
+      drawTileChrome(mainGl, t, catOk);
+      const r = tileRectGl(t);
+      const aspect = r.innerW / Math.max(1, r.innerH);
+
+      if (t === 1) {
+        for (let i = 0; i < LIVE_INST; ++i) {
+          const ang = (i / LIVE_INST) * Math.PI * 2.0 + animTime * 1.65;
+          const rad = 0.54 + 0.08 * Math.sin(animTime * 2.5 + i);
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          const sx = 1.0 / Math.max(0.5, aspect);
+          liveMatData.set([
+            ca * sx, sa, 0, 0,
+            -sa * sx, ca, 0, 0,
+            0, 0, 1, 0,
+            Math.cos(ang) * rad * sx, Math.sin(ang) * rad, 0, 1
+          ], i * 16);
+        }
+        mainGl.bindBuffer(mainGl.ARRAY_BUFFER, liveMatBuf);
+        mainGl.bufferSubData(mainGl.ARRAY_BUFFER, 0, liveMatData);
+        mainGl.useProgram(instTileProg);
+        mainGl.bindVertexArray(instVao);
+        mainGl.drawArraysInstanced(mainGl.TRIANGLES, 0, 3, LIVE_INST);
+      } else {
+        mainGl.useProgram(liveShaderProg);
+        mainGl.uniform1f(uLiveTime, animTime);
+        mainGl.uniform1i(uLiveTile, t);
+        mainGl.uniform1f(uLiveAspect, aspect);
+        mainGl.bindVertexArray(mainQuadVao);
+        mainGl.drawArrays(mainGl.TRIANGLE_STRIP, 0, 4);
+      }
+    }
+    mainGl.disable(mainGl.SCISSOR_TEST);
+    hudSummary.textContent =
+      categoriesPassed + '/10 cats · ' + totalPassed + '/' + totalAssertions +
+      ' assertions · 4x MSAA · DPR=' + CURRENT_DPR.toFixed(2) + ' (' + CANVAS_W + 'x' + CANVAS_H + ')';
+    requestAnimationFrame(renderAnimatedDashboard);
+  }
+  requestAnimationFrame(renderAnimatedDashboard);
 }
 
 main().catch((err) => {

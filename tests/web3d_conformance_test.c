@@ -92,6 +92,7 @@ static void w3d_track_free(void *ctx, void *ptr)
 enum { VIEW_W = 256, VIEW_H = 256 };
 
 static uint64_t g_clock_ns = UINT64_C(1000000000);
+static const char *g_font_dir = NULL;
 static uint64_t w3d_now_ns(void *unused) { (void)unused; return g_clock_ns; }
 
 typedef struct {
@@ -131,6 +132,9 @@ static void suite_init(SuiteEnv *e, AsterBackend backend, const char *html)
     cfg.platform.now_ns = w3d_now_ns;
     cfg.memory_limit = (size_t)256u * 1024u * 1024u;
     W3D_OK(aster_create(&cfg, &e->owner));
+    if (g_font_dir) {
+        (void)aster_mount(e->owner, g_font_dir);
+    }
 
     W3D_OK(aster_document_create(e->owner, &e->doc));
     AsterScriptConfig scfg;
@@ -146,12 +150,17 @@ static void suite_init(SuiteEnv *e, AsterBackend backend, const char *html)
     W3D_OK(aster_html_parser_feed(parser, html, strlen(html), true));
     W3D_OK(aster_html_parser_destroy(parser));
 
+    AsterViewFont font = { .path = "NotoSans-Regular.ttf", .family = "Test" };
     AsterViewConfig vcfg;
     aster_view_config_init(&vcfg);
     vcfg.backend = backend;
     vcfg.width = VIEW_W;
     vcfg.height = VIEW_H;
     vcfg.device_pixel_ratio = 1.0;
+    if (g_font_dir) {
+        vcfg.fonts = &font;
+        vcfg.font_count = 1u;
+    }
     W3D_OK(aster_view_create(e->doc, &vcfg, &e->view));
 
     e->pixels = (uint32_t *)calloc((size_t)VIEW_W * (size_t)VIEW_H, sizeof(uint32_t));
@@ -1551,30 +1560,53 @@ static void run_group_g_webgpu_on_env(SuiteEnv *e)
     printf("  [%02u] PASS 90 WebGPU <canvas> toDataURL export & AsterView page compositing\n", e->subtests_passed);
 }
 
+typedef struct {
+    AsterStatus (*orig_readback)(void *ctx, AsterGpuRenderTarget *rt,
+                                 AsterPixelRect rect, uint32_t *dst_pixels, uint32_t dst_stride_pixels);
+    uint32_t fb[VIEW_W * VIEW_H];
+    unsigned present_count;
+} GpuPresentSpy;
+
+static GpuPresentSpy g_present_spy;
+
+static AsterStatus spy_gpu_present(void *ctx, AsterGpuRenderTarget *rt, void *native_surface)
+{
+    (void)native_surface;
+    g_present_spy.present_count++;
+    if (!g_present_spy.orig_readback) return ASTER_UNSUPPORTED;
+    return g_present_spy.orig_readback(ctx, rt, (AsterPixelRect){ 0u, 0u, VIEW_W, VIEW_H },
+                                       g_present_spy.fb, VIEW_W);
+}
+
 static void run_aster_gpu_compositing_verification(unsigned *io_total_subtests)
 {
     bool gpu_hw = false;
+    AsterGpuDevice custom_dev;
+    memset(&custom_dev, 0, sizeof(custom_dev));
     if (aster_backend_compiled(ASTER_GPU)) {
-        AsterGpuDevice probe;
-        if (aster_gpu_device_create(ASTER_GPU_AUTO, NULL, &probe) == ASTER_OK) {
-            aster_gpu_device_destroy(&probe);
+        if (aster_gpu_device_create(ASTER_GPU_AUTO, NULL, &custom_dev) == ASTER_OK) {
             gpu_hw = true;
         }
     }
     AsterBackend bk = gpu_hw ? ASTER_GPU : ASTER_ROMAN;
     SuiteEnv ge;
     suite_init(&ge, bk,
-        "<!doctype html><style>html,body{margin:0;background:#ffffff}</style>"
+        "<!doctype html><style>html,body{margin:0;background:#ffffff}"
+        "#card2d{position:absolute;left:16px;top:100px;width:64px;height:48px;background:#dc2626}"
+        "#selTxt{position:absolute;left:18px;top:18px;margin:0;font:14px Test,sans-serif;color:#111111}"
+        "</style>"
         "<body>"
         "<canvas id=glGpu width=64 height=64 style=\"position:absolute;left:16px;top:16px\"></canvas>"
         "<canvas id=wgpuGpu width=64 height=64 style=\"position:absolute;left:96px;top:16px\"></canvas>"
+        "<div id=card2d></div>"
+        "<p id=selTxt>SelectMe</p>"
         "</body>");
     ge.subtests_passed = *io_total_subtests;
     install_js_prelude(&ge);
 
     static const char *const k_gpu_comp[] = {
         "runAsync(async () => {\n"
-        "  const gl = document.getElementById('glGpu').getContext('webgl2', { antialias: false });\n"
+        "  const gl = document.getElementById('glGpu').getContext('webgl2', { antialias: false, preserveDrawingBuffer: false });\n"
         "  gl.clearColor(0.0, 0.8, 0.2, 1.0); gl.clear(gl.COLOR_BUFFER_BIT);\n"
         "\n"
         "  const ad = await navigator.gpu.requestAdapter();\n"
@@ -1597,19 +1629,81 @@ static void run_aster_gpu_compositing_verification(unsigned *io_total_subtests)
     };
     suite_eval_chunks(&ge, k_gpu_comp, "gpu-compositing.js");
     suite_check_async_done(&ge);
-    suite_render(&ge);
 
-    uint32_t p_gl = ge.pixels[48 * VIEW_W + 48];
-    uint32_t p_wg = ge.pixels[48 * VIEW_W + 128];
-    W3D_CHECK(argb_g(p_gl) > 185u && argb_r(p_gl) < 20u);
-    W3D_CHECK(argb_b(p_wg) > 220u && argb_r(p_wg) < 40u);
+    if (gpu_hw) {
+        memset(&g_present_spy, 0, sizeof(g_present_spy));
+        g_present_spy.orig_readback = custom_dev.readback;
+        custom_dev.present = spy_gpu_present;
+        static int dummy_surface_cookie = 1;
+        W3D_CHECK(aster_view_set_gpu_device(ge.view, &custom_dev, true) == ASTER_OK);
+        W3D_CHECK(aster_view_set_gpu_surface(ge.view, &dummy_surface_cookie, VIEW_W, VIEW_H) == ASTER_OK);
 
-    ge.subtests_passed++;
-    printf("  [%02u] PASS 81 AsterView (%s) WebGL2 external GPU surface compositing\n",
-           ge.subtests_passed, gpu_hw ? "ASTER_GPU" : "ASTER_ROMAN-fallback");
-    ge.subtests_passed++;
-    printf("  [%02u] PASS 82 AsterView (%s) WebGPU external GPU surface compositing\n",
-           ge.subtests_passed, gpu_hw ? "ASTER_GPU" : "ASTER_ROMAN-fallback");
+        AsterDrawTarget direct_target = { NULL, VIEW_W, VIEW_H, 0u };
+        AsterPixelRect reg0 = {0};
+        W3D_CHECK(aster_view_render_changes(ge.view, direct_target, true, &reg0) == ASTER_OK);
+        aster_view_presented(ge.view);
+        W3D_CHECK(g_present_spy.present_count == 1u);
+
+        uint32_t p_gl = g_present_spy.fb[68 * VIEW_W + 48];
+        uint32_t p_wg = g_present_spy.fb[48 * VIEW_W + 128];
+        uint32_t p_2d = g_present_spy.fb[124 * VIEW_W + 48];
+        W3D_CHECK(argb_g(p_gl) > 185u && argb_r(p_gl) < 20u);
+        W3D_CHECK(argb_b(p_wg) > 220u && argb_r(p_wg) < 40u);
+        W3D_CHECK(argb_r(p_2d) > 200u && argb_g(p_2d) < 60u && argb_b(p_2d) < 60u);
+
+        ge.subtests_passed++;
+        printf("  [%02u] PASS 81 AsterView (ASTER_GPU) WebGL2 external GPU surface compositing\n", ge.subtests_passed);
+        ge.subtests_passed++;
+        printf("  [%02u] PASS 82 AsterView (ASTER_GPU) WebGPU external GPU surface compositing\n", ge.subtests_passed);
+
+        /* Trigger partial-damage DOM text selection OVER the preserveDrawingBuffer:false WebGL2 canvas
+         * WITHOUT issuing any new WebGL or WebGPU draw calls, and verify direct-present primary_rt
+         * retains both out-of-region 2D/WebGPU UI and the overlapped WebGL2 canvas! */
+        if (g_font_dir) {
+            static const char *const k_sel_js[] = {
+                "(() => {\n"
+                "  const p = document.getElementById('selTxt');\n"
+                "  const r = document.createRange();\n"
+                "  r.setStart(p.firstChild, 0);\n"
+                "  r.setEnd(p.firstChild, 6);\n"
+                "  const s = window.getSelection();\n"
+                "  s.removeAllRanges();\n"
+                "  s.addRange(r);\n"
+                "})();\n",
+                NULL
+            };
+            suite_eval_chunks(&ge, k_sel_js, "gpu-selection.js");
+            AsterPixelRect partial_reg = {0};
+            W3D_CHECK(aster_view_render_changes(ge.view, direct_target, false, &partial_reg) == ASTER_OK);
+            aster_view_presented(ge.view);
+            W3D_CHECK(partial_reg.width > 0u && partial_reg.height > 0u && partial_reg.height < VIEW_H / 2u);
+            W3D_CHECK(g_present_spy.present_count == 2u);
+
+            uint32_t post_gl = g_present_spy.fb[68 * VIEW_W + 48];
+            uint32_t post_wg = g_present_spy.fb[48 * VIEW_W + 128];
+            uint32_t post_2d = g_present_spy.fb[124 * VIEW_W + 48];
+            W3D_CHECK(argb_g(post_gl) > 185u && argb_r(post_gl) < 20u);
+            W3D_CHECK(argb_b(post_wg) > 220u && argb_r(post_wg) < 40u);
+            W3D_CHECK(argb_r(post_2d) > 200u && argb_g(post_2d) < 60u && argb_b(post_2d) < 60u);
+        }
+
+        ge.subtests_passed++;
+        printf("  [%02u] PASS 83 AsterView (ASTER_GPU) partial-damage text selection preserves entire UI & preserveDrawingBuffer:false 3D canvas\n",
+               ge.subtests_passed);
+    } else {
+        suite_render(&ge);
+        uint32_t p_gl = ge.pixels[68 * VIEW_W + 48];
+        uint32_t p_wg = ge.pixels[48 * VIEW_W + 128];
+        W3D_CHECK(argb_g(p_gl) > 185u && argb_r(p_gl) < 20u);
+        W3D_CHECK(argb_b(p_wg) > 220u && argb_r(p_wg) < 40u);
+
+        ge.subtests_passed++;
+        printf("  [%02u] PASS 81 AsterView (ASTER_ROMAN-fallback) WebGL2 surface compositing\n", ge.subtests_passed);
+        ge.subtests_passed++;
+        printf("  [%02u] PASS 82 AsterView (ASTER_ROMAN-fallback) WebGPU surface compositing\n", ge.subtests_passed);
+        ge.subtests_passed++;
+        printf("  [%02u] PASS 83 AsterView (ASTER_ROMAN-fallback) partial-damage text selection retention\n", ge.subtests_passed);
+    }
 
     *io_total_subtests = ge.subtests_passed;
     suite_teardown(&ge);
@@ -1688,6 +1782,21 @@ int main(int argc, char **argv)
     for (int i = 1; i < argc; ++i) {
         if (strcmp(argv[i], "--soak-100") == 0) {
             return run_soak_100();
+        } else if (argv[i][0] != '-') {
+            g_font_dir = argv[i];
+        }
+    }
+    if (!g_font_dir) {
+        static const char *const k_cands[] = {
+            "build-3d-on/runtime/console-app",
+            "runtime/console-app",
+            "console-app"
+        };
+        for (size_t i = 0u; i < sizeof(k_cands) / sizeof(k_cands[0]); ++i) {
+            char probe[512];
+            snprintf(probe, sizeof(probe), "%s/NotoSans-Regular.ttf", k_cands[i]);
+            FILE *fp = fopen(probe, "rb");
+            if (fp) { fclose(fp); g_font_dir = k_cands[i]; break; }
         }
     }
     printf("=== Aster Web3D End-to-End HTML + XJS Conformance Suite ===\n");

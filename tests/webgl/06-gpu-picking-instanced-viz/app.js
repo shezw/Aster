@@ -14,8 +14,6 @@
   'use strict';
 
   const PROJECT_NAME = '06-gpu-picking-instanced-viz';
-  const WIDTH = 760;
-  const HEIGHT = 480;
   const COLS = 128;
   const ROWS = 64;
   const INSTANCE_COUNT = COLS * ROWS; /* 8,192 instances */
@@ -25,11 +23,42 @@
   const hudLine1 = document.getElementById('hud-line1');
   const hudLine2 = document.getElementById('hud-line2');
 
+  let CURRENT_DPR = 1.0;
+  let CSS_W = 760;
+  let CSS_H = 480;
+  let WIDTH = 760;
+  let HEIGHT = 480;
+
+  function computeCanvasMetrics() {
+    const dpr = Math.max(1.0, Math.min(window.devicePixelRatio || 1.0, 2.5));
+    const rect = canvas.getBoundingClientRect();
+    const cw = (rect && rect.width >= 64) ? Math.round(rect.width) : 760;
+    const ch = (rect && rect.height >= 64) ? Math.round(rect.height) : 480;
+    return {
+      dpr: dpr,
+      cw: cw,
+      ch: ch,
+      pw: Math.max(128, Math.round(cw * dpr)),
+      ph: Math.max(128, Math.round(ch * dpr))
+    };
+  }
+
+  {
+    const m = computeCanvasMetrics();
+    CURRENT_DPR = m.dpr;
+    CSS_W = m.cw;
+    CSS_H = m.ch;
+    WIDTH = m.pw;
+    HEIGHT = m.ph;
+    canvas.width = WIDTH;
+    canvas.height = HEIGHT;
+  }
+
   const gl = canvas.getContext('webgl2', {
     alpha: false,
     depth: true,
     stencil: false,
-    antialias: false,
+    antialias: true,
     preserveDrawingBuffer: true
   });
 
@@ -333,15 +362,19 @@
    * ========================================================================= */
   const HUD_W = 248;
   const HUD_H = 96;
-  const HUD_SCALE = 2;
   const hudCanvas = document.createElement('canvas');
-  hudCanvas.width = HUD_W * HUD_SCALE;
-  hudCanvas.height = HUD_H * HUD_SCALE;
   const hudTex = gl.createTexture();
+  let lastLegendSummary = '5/5 GPU ID PICKED (GOLD)';
 
   function updateLegendTexture(paletteName, pickedSummary) {
+    lastLegendSummary = pickedSummary;
+    const hudScale = Math.max(2, Math.ceil(2 * CURRENT_DPR));
+    if (hudCanvas.width !== HUD_W * hudScale || hudCanvas.height !== HUD_H * hudScale) {
+      hudCanvas.width = HUD_W * hudScale;
+      hudCanvas.height = HUD_H * hudScale;
+    }
     const ctx = hudCanvas.getContext('2d');
-    ctx.setTransform(HUD_SCALE, 0, 0, HUD_SCALE, 0, 0);
+    ctx.setTransform(hudScale, 0, 0, hudScale, 0, 0);
     ctx.clearRect(0, 0, HUD_W, HUD_H);
 
     /* Dark glass legend panel */
@@ -396,16 +429,16 @@
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   }
 
-  /* Screen-space overlay quad VAO in top-left corner: x=[14..250], y_gl=[HEIGHT-12-HUD_H .. HEIGHT-12] */
+  /* Screen-space overlay quad VAO in top-left corner: x=[14..14+HUD_W], y_css=[12..12+HUD_H] */
   const hudQuadVao = gl.createVertexArray();
-  gl.bindVertexArray(hudQuadVao);
   const hudQuadVbo = gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER, hudQuadVbo);
-  {
-    const x0 = (14.0 / WIDTH) * 2.0 - 1.0;
-    const x1 = ((14.0 + HUD_W) / WIDTH) * 2.0 - 1.0;
-    const y1 = ((HEIGHT - 12.0) / HEIGHT) * 2.0 - 1.0;
-    const y0 = ((HEIGHT - 12.0 - HUD_H) / HEIGHT) * 2.0 - 1.0;
+  function updateHudQuadGeometry() {
+    gl.bindVertexArray(hudQuadVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, hudQuadVbo);
+    const x0 = (14.0 / CSS_W) * 2.0 - 1.0;
+    const x1 = ((14.0 + HUD_W) / CSS_W) * 2.0 - 1.0;
+    const y1 = ((CSS_H - 12.0) / CSS_H) * 2.0 - 1.0;
+    const y0 = ((CSS_H - 12.0 - HUD_H) / CSS_H) * 2.0 - 1.0;
     gl.bufferData(
       gl.ARRAY_BUFFER,
       new Float32Array([
@@ -416,36 +449,42 @@
         x1, y0, 1.0, 0.0,
         x1, y1, 1.0, 1.0
       ]),
-      gl.STATIC_DRAW
+      gl.DYNAMIC_DRAW
     );
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 16, 0);
     gl.enableVertexAttribArray(1);
     gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 16, 8);
+    gl.bindVertexArray(null);
   }
-  gl.bindVertexArray(null);
+  updateHudQuadGeometry();
 
   /* =========================================================================
-   * Offscreen 24-Bit RGBA8 GPU Picking Framebuffer
+   * Offscreen 24-Bit RGBA8 GPU Picking Framebuffer (1x non-MSAA exact ID buffer)
    * ========================================================================= */
   const pickColorTex = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, pickColorTex);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, WIDTH, HEIGHT, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-
   const pickDepthRbo = gl.createRenderbuffer();
-  gl.bindRenderbuffer(gl.RENDERBUFFER, pickDepthRbo);
-  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, WIDTH, HEIGHT);
-
   const pickingFbo = gl.createFramebuffer();
-  gl.bindFramebuffer(gl.FRAMEBUFFER, pickingFbo);
-  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, pickColorTex, 0);
-  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, pickDepthRbo);
-  const pickingFboComplete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  let pickingFboComplete = false;
+
+  function rebuildPickingFbo() {
+    gl.bindTexture(gl.TEXTURE_2D, pickColorTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, WIDTH, HEIGHT, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+    gl.bindRenderbuffer(gl.RENDERBUFFER, pickDepthRbo);
+    gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, WIDTH, HEIGHT);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, pickingFbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, pickColorTex, 0);
+    gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, pickDepthRbo);
+    pickingFboComplete = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  }
+  rebuildPickingFbo();
 
   /* =========================================================================
    * std140 UBO: CameraAndPaletteBlock
@@ -509,7 +548,11 @@
     '};',
     'flat out int vEncodedId;',
     'void main() {',
-    '  vec3 worldPos = vec3(aInstData.x + aPos.x, aPos.y * aInstData.z, aInstData.y + aPos.z);',
+    '  float waveTime = uPickedIdsB.z;',
+    '  float waveAmp  = uPickedIdsB.w;',
+    '  float radial   = length(aInstData.xy);',
+    '  float dynScale = 1.0 + waveAmp * (0.22 * sin(radial * 1.35 - waveTime * 2.6) + 0.08 * cos(aInstData.x * 0.9 + waveTime * 1.9));',
+    '  vec3 worldPos = vec3(aInstData.x + aPos.x, aPos.y * aInstData.z * dynScale, aInstData.y + aPos.z);',
     '  /* Verify gl_InstanceID hardware counter matches integer divisor attribute */',
     '  int instId = (int(aInstTag) == gl_InstanceID) ? gl_InstanceID : -1;',
     '  vEncodedId = instId + 1;',
@@ -562,12 +605,18 @@
     '  return mix(uPaletteStops[i0].rgb, uPaletteStops[i0 + 1].rgb, f);',
     '}',
     'void main() {',
-    '  vec3 worldPos = vec3(aInstData.x + aPos.x, aPos.y * aInstData.z, aInstData.y + aPos.z);',
+    '  float waveTime = uPickedIdsB.z;',
+    '  float waveAmp  = uPickedIdsB.w;',
+    '  float radial   = length(aInstData.xy);',
+    '  float waveVal  = sin(radial * 1.35 - waveTime * 2.6);',
+    '  float dynScale = 1.0 + waveAmp * (0.22 * waveVal + 0.08 * cos(aInstData.x * 0.9 + waveTime * 1.9));',
+    '  vec3 worldPos = vec3(aInstData.x + aPos.x, aPos.y * aInstData.z * dynScale, aInstData.y + aPos.z);',
     '  vWorldPos = worldPos;',
     '  vNormal = aNormal;',
-    '  vMetric = aInstData.w;',
+    '  float dynMetric = clamp(aInstData.w + waveAmp * 0.12 * waveVal, 0.0, 1.0);',
+    '  vMetric = dynMetric;',
     '  vLocalY = aPos.y;',
-    '  vRampColor = sampleRamp(aInstData.w);',
+    '  vRampColor = sampleRamp(dynMetric);',
     '  int verifiedId = (int(aInstTag) == gl_InstanceID) ? gl_InstanceID : -99;',
     '  float fid = float(verifiedId);',
     '  bool picked =',
@@ -674,12 +723,15 @@
 
   let currentPalette = 'viridis';
   let orbitAngle = 0.0;
+  let camElevation = 7.65;
+  let waveTime = 0.0;
+  let waveAmp = 0.0;
   let interactivePickId = -1;
   let verifiedPickedIds = [-1, -1, -1, -1, -1];
 
   function computeCameraMatrices() {
     const rad = 8.15;
-    const eye = [Math.sin(orbitAngle) * rad, 7.65, Math.cos(orbitAngle) * rad];
+    const eye = [Math.sin(orbitAngle) * rad, camElevation, Math.cos(orbitAngle) * rad];
     const target = [0.0, 0.50, 0.15];
     const view = mat4LookAt(eye, target, [0.0, 1.0, 0.0]);
     const proj = mat4Perspective((44.0 * Math.PI) / 180.0, WIDTH / HEIGHT, 0.25, 36.0);
@@ -715,8 +767,8 @@
     uboFloats[59] = verifiedPickedIds[3];
     uboFloats[60] = verifiedPickedIds[4];
     uboFloats[61] = interactivePickId;
-    uboFloats[62] = -1.0;
-    uboFloats[63] = -1.0;
+    uboFloats[62] = waveTime;
+    uboFloats[63] = waveAmp;
 
     gl.bindBuffer(gl.UNIFORM_BUFFER, cameraPaletteUbo);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, uboFloats);
@@ -809,7 +861,8 @@
     }
 
     /* Also verify background sky pixel in picking FBO decodes to 0 (no hit) */
-    const skyPick = pickAtGlPixel(WIDTH - 16, HEIGHT - 16);
+    const skyMargin = Math.max(4, Math.round(16 * CURRENT_DPR));
+    const skyPick = pickAtGlPixel(WIDTH - skyMargin, HEIGHT - skyMargin);
     const skyPickZeroOk = skyPick.decodedId === 0;
 
     /* Step 3: Upload 2D <canvas> legend texture & render main pass highlighting the 5 picked instances in gold */
@@ -830,8 +883,8 @@
     const goldHighlightOk = goldPx[0] > 170 && goldPx[1] > 115 && goldPx[0] > goldPx[2] + 55;
 
     /* Sample inside 2D <canvas> legend teal border / color ramp region */
-    const legendSampleX = 120;
-    const legendSampleY = HEIGHT - 12 - 34;
+    const legendSampleX = Math.min(WIDTH - 1, Math.round(120 * CURRENT_DPR));
+    const legendSampleY = Math.max(0, Math.min(HEIGHT - 1, Math.round((CSS_H - 12 - 34) * CURRENT_DPR)));
     const legendPx = new Uint8Array(4);
     gl.readPixels(legendSampleX, legendSampleY, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, legendPx);
     const legendOverlayOk = (legendPx[0] + legendPx[1] + legendPx[2]) > 85;
@@ -883,12 +936,31 @@
       return '#' + r.expectedInstanceId + (r.matched ? '✓' : '✗');
     }).join(' ');
     hudLine1.textContent =
-      'Instances=8,192 (128x64) | Tris=147,456/pass | 24-Bit GPU Pick=' + exactMatches + '/5 [' + matchedIdsStr + ']';
+      'Instances=8,192 (128x64) | 4x MSAA | DPR=' + CURRENT_DPR.toFixed(2) + ' (' + WIDTH + 'x' + HEIGHT + ')' +
+      ' | 24-Bit Pick=' + exactMatches + '/5 [' + matchedIdsStr + ']';
     hudLine2.textContent =
       'std140 UBO=256B | 2D Canvas Legend=' + HUD_W + 'x' + HUD_H +
       ' | GoldRGB=(' + goldPx[0] + ',' + goldPx[1] + ',' + goldPx[2] + ') | glError=' + glErr;
 
     console.log(JSON.stringify(gate));
+  }
+
+  function syncCanvasSizeIfNeeded() {
+    const m = computeCanvasMetrics();
+    if (m.pw !== WIDTH || m.ph !== HEIGHT || m.dpr !== CURRENT_DPR) {
+      CURRENT_DPR = m.dpr;
+      CSS_W = m.cw;
+      CSS_H = m.ch;
+      WIDTH = m.pw;
+      HEIGHT = m.ph;
+      canvas.width = WIDTH;
+      canvas.height = HEIGHT;
+      rebuildPickingFbo();
+      updateHudQuadGeometry();
+      updateLegendTexture(currentPalette, lastLegendSummary);
+      return true;
+    }
+    return false;
   }
 
   function redrawInteractive() {
@@ -898,11 +970,25 @@
     renderMainScenePass();
   }
 
+  let paused = false;
+  let lastNow = performance.now();
+  let dragging = false;
+  let dragMoved = false;
+  let dragLastX = 0;
+  let dragLastY = 0;
+  let pendingHoverPt = null;
+
+  window.addEventListener('resize', function () {
+    if (syncCanvasSizeIfNeeded()) {
+      redrawInteractive();
+    }
+  });
+
   document.getElementById('btn-viridis').addEventListener('click', function () {
     currentPalette = 'viridis';
     document.getElementById('btn-viridis').className = 'active';
     document.getElementById('btn-plasma').className = '';
-    updateLegendTexture(currentPalette, '5/5 GPU ID PICKED (GOLD)');
+    updateLegendTexture(currentPalette, lastLegendSummary);
     redrawInteractive();
   });
 
@@ -910,7 +996,7 @@
     currentPalette = 'plasma';
     document.getElementById('btn-plasma').className = 'active';
     document.getElementById('btn-viridis').className = '';
-    updateLegendTexture(currentPalette, '5/5 GPU ID PICKED (GOLD)');
+    updateLegendTexture(currentPalette, lastLegendSummary);
     redrawInteractive();
   });
 
@@ -921,29 +1007,99 @@
 
   document.getElementById('btn-reset').addEventListener('click', function () {
     orbitAngle = 0.0;
+    camElevation = 7.65;
     interactivePickId = -1;
+    updateLegendTexture(currentPalette, '5/5 GPU ID PICKED (GOLD)');
     redrawInteractive();
   });
 
-  canvas.addEventListener('click', function (ev) {
+  document.getElementById('btn-pause').addEventListener('click', function (ev) {
+    paused = !paused;
+    ev.currentTarget.textContent = paused ? 'Resume' : 'Pause';
+    ev.currentTarget.className = paused ? 'active' : '';
+    lastNow = performance.now();
+  });
+
+  function inspectPickAtClient(clientX, clientY, actionLabel) {
     const rect = canvas.getBoundingClientRect();
-    const px = Math.max(0, Math.min(WIDTH - 1, Math.floor(ev.clientX - rect.left)));
-    const py = Math.max(0, Math.min(HEIGHT - 1, Math.floor(HEIGHT - (ev.clientY - rect.top))));
+    if (!rect || rect.width < 1 || rect.height < 1) return;
+    const px = Math.max(0, Math.min(WIDTH - 1, Math.floor(((clientX - rect.left) / rect.width) * WIDTH)));
+    const py = Math.max(0, Math.min(HEIGHT - 1, Math.floor((1.0 - (clientY - rect.top) / rect.height) * HEIGHT)));
     const hit = pickAtGlPixel(px, py);
     if (hit.instanceId >= 0 && hit.instanceId < INSTANCE_COUNT) {
-      interactivePickId = hit.instanceId;
-      const base = hit.instanceId * 4;
-      const elev = instFloatData[base + 2];
-      const metric = instFloatData[base + 3];
-      const col = hit.instanceId % COLS;
-      const row = Math.floor(hit.instanceId / COLS);
-      updateLegendTexture(currentPalette, 'PICK #' + hit.instanceId + ' (' + elev.toFixed(2) + 'm)');
-      redrawInteractive();
-      hudLine2.textContent =
-        'Clicked Pixel=(' + px + ',' + py + ') -> Decoded24Bit=' + hit.decodedId +
-        ' -> Instance #' + hit.instanceId + ' [col=' + col + ', row=' + row + ', elev=' + elev.toFixed(2) + 'm, val=' + metric.toFixed(2) + ']';
+      if (interactivePickId !== hit.instanceId || actionLabel === 'Clicked') {
+        interactivePickId = hit.instanceId;
+        const base = hit.instanceId * 4;
+        const elev = instFloatData[base + 2];
+        const metric = instFloatData[base + 3];
+        const col = hit.instanceId % COLS;
+        const row = Math.floor(hit.instanceId / COLS);
+        updateLegendTexture(currentPalette, 'PICK #' + hit.instanceId + ' (' + elev.toFixed(2) + 'm)');
+        hudLine2.textContent =
+          actionLabel + ' Pixel=(' + px + ',' + py + ') -> 24Bit=' + hit.decodedId +
+          ' -> Instance #' + hit.instanceId + ' [col=' + col + ', row=' + row + ', elev=' + elev.toFixed(2) + 'm, val=' + metric.toFixed(2) + ']';
+      }
+    }
+  }
+
+  canvas.addEventListener('mousedown', function (ev) {
+    dragging = true;
+    dragMoved = false;
+    dragLastX = ev.clientX;
+    dragLastY = ev.clientY;
+  });
+
+  window.addEventListener('mousemove', function (ev) {
+    if (dragging) {
+      const dx = ev.clientX - dragLastX;
+      const dy = ev.clientY - dragLastY;
+      if (Math.abs(dx) + Math.abs(dy) > 2) dragMoved = true;
+      dragLastX = ev.clientX;
+      dragLastY = ev.clientY;
+      orbitAngle -= dx * 0.0075;
+      camElevation = Math.max(2.6, Math.min(12.5, camElevation + dy * 0.02));
+      if (paused) redrawInteractive();
+    } else if (ev.target === canvas) {
+      pendingHoverPt = { x: ev.clientX, y: ev.clientY };
     }
   });
 
+  window.addEventListener('mouseup', function () {
+    dragging = false;
+  });
+
+  canvas.addEventListener('click', function (ev) {
+    if (dragMoved) return;
+    renderPickingPass();
+    inspectPickAtClient(ev.clientX, ev.clientY, 'Clicked');
+    redrawInteractive();
+  });
+
   verifyGate();
+
+  /* Activate live harmonic 3D elevation wave & camera orbit after Frame-0 deterministic gate */
+  waveAmp = 1.0;
+
+  function tick(now) {
+    const dt = Math.min(0.05, Math.max(0.0, (now - lastNow) * 0.001));
+    lastNow = now;
+    syncCanvasSizeIfNeeded();
+    if (!paused) {
+      waveTime += dt;
+      if (!dragging) {
+        orbitAngle += dt * 0.16;
+      }
+    }
+    const cam = computeCameraMatrices();
+    syncUbo(cam);
+    if (pendingHoverPt) {
+      renderPickingPass();
+      inspectPickAtClient(pendingHoverPt.x, pendingHoverPt.y, 'Hover');
+      pendingHoverPt = null;
+      syncUbo(cam);
+    }
+    renderMainScenePass();
+    requestAnimationFrame(tick);
+  }
+  requestAnimationFrame(tick);
 })();
