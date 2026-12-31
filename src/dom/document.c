@@ -10,6 +10,9 @@
 #if ENABLE_IFRAME
 #include "iframe.h"
 #endif
+#if ASTER_ENABLE_3D
+void dom_canvas_3d_destroy(struct DomCanvas3D *c3d);
+#endif
 static void free_node(AsterNode *n)
 {
     AsterDocument *d=n->document; Aster *a=d->owner;
@@ -33,6 +36,9 @@ static void free_node(AsterNode *n)
     if(n->iframe)dom_iframe_destroy_node(n);
 #endif
     canvas_paint_destroy(n->canvas);
+#if ASTER_ENABLE_3D
+    if(n->canvas_3d){dom_canvas_3d_destroy(n->canvas_3d);n->canvas_3d=NULL;}
+#endif
     if (n->type==ASTER_NODE_ATTRIBUTE) dom_attribute_forget(n);
     if (n->template_content) n->template_content->template_host=NULL;
     if (n->template_host) n->template_host->template_content=NULL;

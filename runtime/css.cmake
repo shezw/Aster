@@ -20,7 +20,8 @@ if(NOT aster_ok_color_sha256 STREQUAL "c4177a8c7b9363e83c7cc1125c0d6979f78c9c666
 endif()
 target_include_directories(aster_css SYSTEM PRIVATE "${aster_root}/src/css/vendor")
 target_link_libraries(aster_css PUBLIC aster_html PRIVATE m)
-target_compile_definitions(aster_css PRIVATE WOFF2_ENABLE=$<BOOL:${WOFF2_ENABLE}>
+target_compile_definitions(aster_css PUBLIC ASTER_CSS3D_ENABLE=$<BOOL:${CSS3D_ENABLE}>
+  PRIVATE WOFF2_ENABLE=$<BOOL:${WOFF2_ENABLE}>
   ASTER_CSS_TEXT_RENDERING=$<BOOL:${ASTER_BUILD_GRAPHICS}>)
 target_sources(aster_css PRIVATE "${aster_root}/src/css/computed_store.c"
   "${aster_root}/src/a11y/a11y_roles.c" "${aster_root}/src/a11y/a11y_name.c"

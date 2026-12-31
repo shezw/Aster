@@ -206,6 +206,19 @@ void view_paint_clear(AsterView *v)
     while(v->scroll_draws){ViewScrollDraw *next=v->scroll_draws->next;aster_free(v->owner,v->scroll_draws);v->scroll_draws=next;}
     view_filter_clear(v);v->backdrop_painted=false;v->effect_bounds=(ViewEffectBounds){0};
 }
+#if ASTER_CSS3D_ENABLE
+typedef struct {
+    uint32_t node,item_begin,item_end,order;
+    bool is_slice;
+    double z_depth,h[9];
+    AsterRect box;
+} ViewPlane3D;
+extern bool view_is_3d_context_root(const AsterView *,uint32_t);
+extern bool view_node_has_3d_local(const AsterView *,uint32_t);
+extern bool view_node_3d_plane(const AsterView *,uint32_t,double out_h[9],AsterRect *,double *,bool *);
+extern bool view_node_backface_hidden(const AsterView *,uint32_t);
+extern AsterStatus view_collect_3d_planes(const AsterView *,uint32_t,bool,ViewPlane3D **,size_t *);
+#endif
 static AsterStatus transform_draw(AsterDrawNode *draw,CssAffine matrix);
 static AsterStatus apply_scroll_fx_node(AsterView *v,uint32_t idx,AsterDrawNode *draw,bool is_opacity)
 {
@@ -340,6 +353,48 @@ static void damage_old_persp_node(AsterView *v,uint32_t idx,const AsterPerspPayl
 static AsterStatus apply_node_transform_draw(AsterView *v,uint32_t idx,AsterDrawNode *draw,bool damage)
 {
     double h[9];AsterRect box={0};
+#if ASTER_CSS3D_ENABLE
+    if(view_node_has_3d_local(v,idx)){
+        double z_depth=0.0;bool culled=false;
+        bool ok=view_node_3d_plane(v,idx,h,&box,&z_depth,&culled);
+        if(!ok || culled){
+            if(draw->persp){
+                if(damage)damage_old_persp_node(v,idx,draw->persp);
+                aster_free(v->owner,draw->persp);
+                draw->persp=NULL;
+                ++draw->revision;
+                aster_draw_invalidate_bounds(draw);
+            }
+            AsterStatus st=aster_draw_transform(draw,ASTER_TRANSFORM_IDENTITY);
+            return st==ASTER_OK?aster_draw_opacity(draw,0):st;
+        }
+        if(fabs(h[6])<1e-11 && fabs(h[7])<1e-11){
+            if(draw->persp){
+                if(damage)damage_old_persp_node(v,idx,draw->persp);
+                aster_free(v->owner,draw->persp);
+                draw->persp=NULL;
+                ++draw->revision;
+                aster_draw_invalidate_bounds(draw);
+            }
+            return transform_draw(draw,(CssAffine){h[0],h[3],h[1],h[4],h[2],h[5]});
+        }
+        if(draw->persp){
+            bool same=fabs(draw->persp->bounds.x-box.x)<1e-3 &&
+                      fabs(draw->persp->bounds.y-box.y)<1e-3 &&
+                      fabs(draw->persp->bounds.width-box.width)<1e-3 &&
+                      fabs(draw->persp->bounds.height-box.height)<1e-3;
+            for(unsigned k=0;same && k<9;++k)
+                if(fabs(draw->persp->h[k]-h[k])>=1e-6)same=false;
+            if(same)return aster_draw_opacity(draw,255);
+            if(damage)damage_old_persp_node(v,idx,draw->persp);
+        }
+        AsterStatus st=aster_draw_transform(draw,ASTER_TRANSFORM_IDENTITY);
+        if(st==ASTER_OK)st=aster_draw_perspective(draw,h,box);
+        if(st==ASTER_OK)st=aster_draw_opacity(draw,255);
+        if(st==ASTER_OK && damage && draw->persp)damage_old_persp_node(v,idx,draw->persp);
+        return st;
+    }
+#endif
     if(view_node_persp_homography(v,idx,h,&box)){
         if(draw->persp){
             bool same=fabs(draw->persp->bounds.x-box.x)<1e-3 &&
@@ -742,6 +797,86 @@ static AsterStatus video_content(AsterView *v,ViewNode *n,AsterDrawNode *parent)
         status=view_media_video_controls_paint(v,n,parent,false);
     return status;
 }
+#if ASTER_ENABLE_3D && ASTER_BACKEND_GPU
+static AsterStatus canvas_gpu_external_content(AsterView *v,ViewNode *n,AsterDrawNode *parent,
+                                               const AsterGpuExternalTextureDesc *ext)
+{
+    if(n->box.content_width<=0 || n->box.content_height<=0 ||
+       !css_computed_keyword(n->style,CSS_VISIBILITY,"visible") || !ext->width || !ext->height)
+        return ASTER_OK;
+    double x=n->x+n->box.border[VIEW_LEFT]+n->box.padding[VIEW_LEFT];
+    double y=n->y+n->box.border[VIEW_TOP]+n->box.padding[VIEW_TOP];
+    const double area[]={n->box.content_width,n->box.content_height};
+    double object[]={area[0],area[1]},offset[]={0,0};
+    bool overflow=false;
+    CssObjectFit mode=(CssObjectFit)n->style->values[CSS_OBJECT_FIT].keyword;
+    if(mode!=CSS_FIT_FILL){
+        CssImageDimensions natural={(double)ext->width,(double)ext->height,0};
+        natural.width=dom_image_css_length(n->node,natural.width);
+        natural.height=dom_image_css_length(n->node,natural.height);
+        css_image_concrete_size(mode,natural,area,object);
+    }
+    const CssPosition *position=&n->style->values[CSS_OBJECT_POSITION].data.position->value;
+    for(unsigned axis=0;axis<2;++axis){
+        offset[axis]=css_position_resolve(position,axis,area[axis]-object[axis]);
+        if(!isfinite(offset[axis]) || !isfinite(object[axis]))return ASTER_LIMIT;
+        if(object[axis]<=0 || offset[axis]>=area[axis] || offset[axis]+object[axis]<=0)return ASTER_OK;
+        overflow|=offset[axis]<0 || offset[axis]+object[axis]>area[axis];
+    }
+    double radii[4][2];view_corner_radii(n,radii);bool rounded_clip=false;
+    const unsigned horizontal[]={VIEW_LEFT,VIEW_RIGHT,VIEW_RIGHT,VIEW_LEFT};
+    const unsigned vertical[]={VIEW_TOP,VIEW_TOP,VIEW_BOTTOM,VIEW_BOTTOM};
+    for(unsigned i=0;i<4;++i){
+        radii[i][0]=fmax(0,radii[i][0]-n->box.border[horizontal[i]]-n->box.padding[horizontal[i]]);
+        radii[i][1]=fmax(0,radii[i][1]-n->box.border[vertical[i]]-n->box.padding[vertical[i]]);
+        rounded_clip|=radii[i][0]>0 && radii[i][1]>0;
+    }
+    AsterGpuDevice *dev=&v->graphics->domain->gpu_device;
+    AsterGpuTexture *gtex=NULL;
+    AsterStatus status=dev->import_external_texture(dev->context,ext,&gtex);
+    if(status!=ASTER_OK || !gtex)return status!=ASTER_OK?status:ASTER_UNSUPPORTED;
+    uint32_t *stub=aster_allocate(v->owner,sizeof(uint32_t));
+    AsterImage *image=stub?aster_allocate(v->owner,sizeof(*image)):NULL;
+    if(!stub || !image){
+        aster_free(v->owner,stub);
+        if(dev->destroy_texture)dev->destroy_texture(dev->context,gtex);
+        return ASTER_NOMEM;
+    }
+    *stub=0u;
+    *image=(AsterImage){
+        .graphics=v->graphics,.width=ext->width,.height=ext->height,.pixels=stub,
+        .revision=1u,.layer_hash=dom_canvas_any_revision(n->node),
+        .layer_hash_revision=1u,.layer_hash_valid=true,
+        .gpu_texture=gtex,.gpu_texture_revision=1u,.next=v->graphics->images
+    };
+    v->graphics->images=image;
+    AsterDrawNode *group=parent,*draw=NULL,*guard=NULL;
+    if(rounded_clip || overflow){
+        AsterPathCommand commands[10];
+        size_t count=view_round_rect(commands,x,y,n->box.content_width,n->box.content_height,radii);
+        AsterPath *clip=NULL;
+        status=aster_draw_group(v->graphics,&group);
+        if(status==ASTER_OK)status=aster_draw_append(parent,group);
+        if(status==ASTER_OK)status=path(v,commands,count,&clip);
+        if(status==ASTER_OK)status=aster_draw_clip(group,clip,ASTER_FILL_NONZERO);
+    }
+    if(status==ASTER_OK)status=aster_draw_image(v->graphics,image,&draw);
+    if(status==ASTER_OK)status=aster_draw_transform(draw,(AsterTransform){
+        (float)(object[0]/(double)ext->width),0,0,(float)(object[1]/(double)ext->height),
+        (float)(x+offset[0]),(float)(y+offset[1])});
+    if(status==ASTER_OK)status=aster_draw_append(group,draw);
+    if(status==ASTER_OK)status=aster_draw_group(v->graphics,&guard);
+    if(status==ASTER_OK)status=aster_draw_append(group,guard);
+    if(status==ASTER_OK && !v->filter_root){
+        struct ViewCanvasDraw *cd=aster_allocate(v->owner,sizeof(*cd));
+        if(!cd)return ASTER_NOMEM;
+        *cd=(struct ViewCanvasDraw){.next=v->canvas_draws,.draw=draw,.image=image,
+            .node=(uint32_t)(n-v->nodes),.width=ext->width,.height=ext->height,.dirty=false};
+        v->canvas_draws=cd;
+    }
+    return status;
+}
+#endif
 static AsterStatus image_content(AsterView *v,ViewNode *n,AsterDrawNode *parent)
 {
     if(dom_is(n->node,"video"))return video_content(v,n,parent);
@@ -750,8 +885,19 @@ static AsterStatus image_content(AsterView *v,ViewNode *n,AsterDrawNode *parent)
 #endif
     AsterBitmap *bitmap=NULL;
     if(!dom_is(n->node,"canvas"))return image_pixels(v,n,parent,dom_image_bitmap(n->node),false);
-    if(!n->node->canvas || canvas_paint_info(n->node->canvas).lost)return ASTER_OK;
-    AsterStatus status=canvas_paint_snapshot(n->node->canvas,&bitmap);
+    if(!dom_canvas_has_any_context(n->node) || dom_canvas_any_lost(n->node))return ASTER_OK;
+#if ASTER_ENABLE_3D && ASTER_BACKEND_GPU
+    if(v->graphics->backend==ASTER_GPU && !v->filter_root && v->graphics->domain &&
+       v->graphics->domain->gpu_attached && v->graphics->domain->gpu_device.import_external_texture){
+        AsterGpuExternalTextureDesc ext;
+        if(dom_canvas_3d_export_gpu_texture(n->node,true,&ext) &&
+           ext.width<=8192u && ext.height<=8192u){
+            AsterStatus gst=canvas_gpu_external_content(v,n,parent,&ext);
+            if(gst==ASTER_OK || gst==ASTER_NOMEM)return gst;
+        }
+    }
+#endif
+    AsterStatus status=dom_canvas_any_snapshot(n->node,true,&bitmap);
     if(status==ASTER_OK)status=image_pixels(v,n,parent,bitmap,true);
     aster_bitmap_release(bitmap);return status;
 }
@@ -883,7 +1029,11 @@ static AsterStatus visible_group(AsterView *v,uint32_t index,uint32_t canvas,uns
             /* A filter may bring offscreen ink into view. Suppress viewport
              * culling inside it, while retaining CSS visibility on each leaf. */
             uint32_t enclosing=v->filter_root;
+#if ASTER_CSS3D_ENABLE
+            if(view_has_filter(n) || view_node_has_3d_local(v,item->node))v->filter_root=item->node;
+#else
             if(view_has_filter(n))v->filter_root=item->node;
+#endif
             AsterStatus status=visible_group(v,item->node,canvas,depth+1,&item->visible);
             v->filter_root=enclosing;
             if(status!=ASTER_OK)return status;
@@ -947,6 +1097,50 @@ static AsterStatus visible_group(AsterView *v,uint32_t index,uint32_t canvas,uns
     return ASTER_OK;
 }
 static AsterStatus paint_group_content(AsterView *,uint32_t,AsterDrawNode *,uint32_t,unsigned,AsterDrawNode *);
+#if ASTER_CSS3D_ENABLE
+static AsterStatus paint_group_items_range(AsterView *,uint32_t,uint32_t,uint32_t,AsterDrawNode *,uint32_t,unsigned,AsterDrawNode *);
+static AsterStatus paint_3d_context(AsterView *v,uint32_t index,AsterDrawNode *parent,uint32_t canvas,unsigned depth,AsterDrawNode *scope)
+{
+    if(depth>256)return ASTER_LIMIT;
+    AsterDrawNode *ctx_parent=parent;
+    uint32_t p_root=view_effect_parent(v,index);
+    if(p_root!=UINT32_MAX){
+        AsterStatus st=effects(v,effect(v,p_root,true),parent,&ctx_parent,0);
+        if(st!=ASTER_OK)return st;
+    }
+    ViewPlane3D *planes=NULL;size_t count=0;
+    AsterStatus status=view_collect_3d_planes(v,index,true,&planes,&count);
+    if(status!=ASTER_OK)return status;
+    for(size_t k=0;k<count;++k){
+        const ViewPlane3D *pl=&planes[k];
+        AsterDrawNode *pdraw=NULL;
+        status=aster_draw_group(v->graphics,&pdraw);
+        if(status==ASTER_OK)status=aster_draw_append(ctx_parent,pdraw);
+        if(status==ASTER_OK){
+            if(fabs(pl->h[6])>=1e-11 || fabs(pl->h[7])>=1e-11)
+                status=aster_draw_perspective(pdraw,pl->h,pl->box);
+            else
+                status=transform_draw(pdraw,(CssAffine){pl->h[0],pl->h[3],pl->h[1],pl->h[4],pl->h[2],pl->h[5]});
+        }
+        if(status!=ASTER_OK)break;
+        uint32_t prev_persp=v->persp_root;
+        v->persp_root=pl->node;
+        if(pl->is_slice){
+            status=paint_group_items_range(v,pl->node,pl->item_begin,pl->item_end,pdraw,canvas,depth+1,pdraw);
+        }else{
+            AsterDrawNode *dst=pdraw;
+            if(view_has_clip_shape(&v->nodes[pl->node]))
+                status=view_clip_shape_apply(v,pl->node,pdraw,&dst);
+            if(status==ASTER_OK)
+                status=paint_group_content(v,pl->node,dst,canvas,depth+1,scope);
+        }
+        v->persp_root=prev_persp;
+        if(status!=ASTER_OK)break;
+    }
+    aster_free(v->owner,planes);
+    return status;
+}
+#endif
 static AsterStatus paint_group(AsterView *v,uint32_t index,AsterDrawNode *parent,uint32_t canvas,unsigned depth,AsterDrawNode *scope)
 {
     if(!v->filter_root && !v->layer_root && index &&
@@ -964,9 +1158,22 @@ static AsterStatus paint_group(AsterView *v,uint32_t index,AsterDrawNode *parent
         v->nodes[index].z_draw=z_wrap;
         parent=z_wrap;
     }
-    if(!v->filter_root && !v->layer_root && !v->strip_root && index && card_eligible(v,index))
+    if(!v->filter_root && !v->layer_root && !v->strip_root && !v->persp_root && index && card_eligible(v,index))
         v->has_standalone_cards=true;
     if(!v->filter_root && !v->layer_root && !v->strip_root && !v->persp_root && index){
+#if ASTER_CSS3D_ENABLE
+        if(view_is_3d_context_root(v,index))
+            return paint_3d_context(v,index,parent,canvas,depth,scope);
+        if(view_node_has_3d_local(v,index)){
+            AsterDrawNode *position=NULL;
+            AsterStatus status=effects(v,effect(v,index,false),parent,&position,0);
+            if(status!=ASTER_OK)return status;
+            v->persp_root=index;
+            status=paint_group_content(v,index,position,canvas,depth,scope);
+            v->persp_root=0;
+            return status;
+        }
+#endif
         double h_tmp[9]; AsterRect b_tmp={0};
         if(view_node_persp_homography(v,index,h_tmp,&b_tmp)){
             AsterDrawNode *position=NULL;
@@ -978,7 +1185,7 @@ static AsterStatus paint_group(AsterView *v,uint32_t index,AsterDrawNode *parent
             return status;
         }
     }
-    if(!v->filter_root && !v->layer_root && !v->strip_root && index && strip_eligible(v,index)){
+    if(!v->filter_root && !v->layer_root && !v->strip_root && !v->persp_root && index && strip_eligible(v,index)){
         AsterDrawNode *position=NULL;
         AsterStatus status=effects(v,effect(v,index,false),parent,&position,0);
         if(status!=ASTER_OK)return status;
@@ -989,7 +1196,7 @@ static AsterStatus paint_group(AsterView *v,uint32_t index,AsterDrawNode *parent
     v->persp_root=0;
         return status;
     }
-    if(!v->layer_root && !v->filter_root && !v->strip_root && index && view_layer_candidate(v,index)){
+    if(!v->layer_root && !v->filter_root && !v->strip_root && !v->persp_root && index && view_layer_candidate(v,index)){
         AsterDrawNode *position=NULL,*content=NULL;
         AsterStatus status=effects(v,effect(v,index,false),parent,&position,0);
         const CssComputed *style=v->nodes[index].style;
@@ -1010,7 +1217,7 @@ static AsterStatus paint_group(AsterView *v,uint32_t index,AsterDrawNode *parent
         v->layer_root=0;
         return status;
     }
-    if(!v->filter_root && !v->layer_root && !v->backdrop_painted && !v->ui &&
+    if(!v->filter_root && !v->layer_root && !v->persp_root && !v->backdrop_painted && !v->ui &&
        index && v->nodes[index].z_draw && card_eligible(v,index) &&
        view_aster_cache_try_paint_card(v,index,v->nodes[index].z_draw)){
         return ASTER_OK;
@@ -1058,12 +1265,11 @@ typedef struct {
 } PaintProf;
 static PaintProf g_pprof;
 
-static AsterStatus paint_group_items(AsterView *v,uint32_t index,AsterDrawNode *group,uint32_t canvas,unsigned depth,AsterDrawNode *scope)
+static AsterStatus paint_group_items_range(AsterView *v,uint32_t index,uint32_t begin,uint32_t end,AsterDrawNode *group,uint32_t canvas,unsigned depth,AsterDrawNode *scope)
 {
-    const ViewNode *node=&v->nodes[index];
     AsterStatus status=ASTER_OK;
     Effect cached={UINT32_MAX,false};bool valid=false;AsterDrawNode *target=NULL;
-    for(uint32_t i=node->paint_begin;i<node->paint_end && status==ASTER_OK;++i){
+    for(uint32_t i=begin;i<end && status==ASTER_OK;++i){
         const ViewPaintItem *item=&v->paint_items[i];ViewNode *n=&v->nodes[item->node];
         if(!item->visible){
             /* Keep an empty retained z_draw placeholder for offscreen strip cards
@@ -1082,6 +1288,9 @@ static AsterStatus paint_group_items(AsterView *v,uint32_t index,AsterDrawNode *
         }
         if(v->has_ellipsis && n->ellipsis_hidden)continue;
         if(item->kind==VIEW_PAINT_GROUP){status=paint_group(v,item->node,group,canvas,depth+1,scope);valid=false;continue;}
+#if ASTER_CSS3D_ENABLE
+        if(v->persp_root && view_node_backface_hidden(v,item->node))continue;
+#endif
         if(item->kind==VIEW_PAINT_SCROLLBAR && !item->node){status=view_scrollbar_paint(v,0,group);continue;}
         Effect start=effect(v,item->node,item->kind==VIEW_PAINT_ELLIPSIS || item->kind==VIEW_PAINT_CONTROL || item->kind==VIEW_PAINT_IMAGE || (view_svg(n) && item->kind!=VIEW_PAINT_OUTLINE));
         /* Reuse consecutive identical effects only: reusing a group across an
@@ -1118,6 +1327,8 @@ static AsterStatus paint_group_items(AsterView *v,uint32_t index,AsterDrawNode *
     }
     return status;
 }
+static AsterStatus paint_group_items(AsterView *v,uint32_t index,AsterDrawNode *group,uint32_t canvas,unsigned depth,AsterDrawNode *scope)
+{ return paint_group_items_range(v,index,v->nodes[index].paint_begin,v->nodes[index].paint_end,group,canvas,depth,scope); }
 AsterStatus view_paint_motion_slot(AsterView *v,uint32_t index,bool *updated)
 {
     *updated=false;
@@ -1383,13 +1594,40 @@ static AsterStatus view_canvas_repaint_in_place(AsterView *v)
             return ASTER_OK;
         }
         ViewNode *n=&v->nodes[cd->node];
-        if(!n->node || !dom_is(n->node,"canvas") || !n->node->canvas ||
-           canvas_paint_info(n->node->canvas).lost){
+        if(!n->node || !dom_is(n->node,"canvas") || !dom_canvas_has_any_context(n->node) ||
+           dom_canvas_any_lost(n->node)){
             v->paint_dirty=true;
             return ASTER_OK;
         }
+#if ASTER_ENABLE_3D && ASTER_BACKEND_GPU
+        if(!cd->image->bitmap && !cd->image->hw_surface){
+            if(v->graphics->backend==ASTER_GPU && v->graphics->domain &&
+               v->graphics->domain->gpu_attached && v->graphics->domain->gpu_device.import_external_texture){
+                AsterGpuExternalTextureDesc ext;
+                if(dom_canvas_3d_export_gpu_texture(n->node,true,&ext) &&
+                   ext.width==cd->width && ext.height==cd->height){
+                    AsterGpuDevice *dev=&v->graphics->domain->gpu_device;
+                    AsterGpuTexture *gtex=NULL;
+                    if(dev->import_external_texture(dev->context,&ext,&gtex)==ASTER_OK && gtex){
+                        aster_gpu_release_image(v->graphics,cd->image);
+                        ++cd->image->revision;
+                        cd->image->gpu_texture=gtex;
+                        cd->image->gpu_texture_revision=cd->image->revision;
+                        cd->image->layer_hash=dom_canvas_any_revision(n->node);
+                        cd->image->layer_hash_revision=cd->image->revision;
+                        cd->image->layer_hash_valid=true;
+                        ++cd->draw->revision;
+                        ++updated;
+                        continue;
+                    }
+                }
+            }
+            v->paint_dirty=true;
+            return ASTER_OK;
+        }
+#endif
         AsterBitmap *bitmap=NULL;
-        AsterStatus status=canvas_paint_snapshot(n->node->canvas,&bitmap);
+        AsterStatus status=dom_canvas_any_snapshot(n->node,true,&bitmap);
         if(status!=ASTER_OK)return status;
         AsterImageSize sz=aster_bitmap_size(bitmap);
         if(!bitmap || sz.width!=cd->width || sz.height!=cd->height){

@@ -1,0 +1,279 @@
+<!doctype html>
+<!-- Aster | CSS Transforms Level 2 3D Architectural Cube & Carousel Showcase | 2026-12-31
+@link: https://shezw.com | @author: shezw | @email: hello@shezw.com -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aster / CSS 3D Architectural Showcase</title>
+<style>
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 800px;
+  height: 600px;
+  overflow: hidden;
+  background-color: #0b1120;
+  color: #e2e8f0;
+  font-family: sans-serif;
+  font-size: 13px;
+}
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  padding: 0 16px;
+  background-color: #11192e;
+  border-bottom: 1px solid #1e2d4a;
+}
+.topbar h1 {
+  margin: 0;
+  font-size: 16px;
+  color: #f8fafc;
+  letter-spacing: 0.4px;
+}
+.badge {
+  padding: 4px 10px;
+  border-radius: 4px;
+  background-color: #1e3a5f;
+  color: #7dd3fc;
+  font-size: 12px;
+}
+.badge.pass {
+  background-color: #064e3b;
+  color: #6ee7b7;
+}
+.stages {
+  display: flex;
+  gap: 16px;
+  padding: 12px 16px 8px;
+}
+.stage-card {
+  position: relative;
+  height: 290px;
+  background-color: #111c33;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px #243556;
+  perspective: 800px;
+  perspective-origin: 50% 50%;
+}
+#cube-stage {
+  width: 372px;
+}
+#carousel-stage {
+  width: 380px;
+}
+.stage-caption {
+  position: absolute;
+  left: 12px;
+  top: 10px;
+  color: #94a3b8;
+  font-size: 11px;
+  pointer-events: none;
+}
+#cube {
+  position: absolute;
+  left: 116px;
+  top: 75px;
+  width: 140px;
+  height: 140px;
+  transform-style: preserve-3d;
+  transform: rotateX(-24deg) rotateY(36deg);
+}
+.cube-face {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 140px;
+  height: 140px;
+  box-sizing: border-box;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  backface-visibility: hidden;
+  border: 2px solid rgba(255, 255, 255, 0.38);
+  color: #ffffff;
+  cursor: pointer;
+}
+.cube-face * {
+  pointer-events: none;
+}
+.face-code {
+  font-size: 11px;
+  opacity: 0.88;
+}
+.face-title {
+  font-size: 15px;
+  font-weight: bold;
+}
+.face-axis {
+  font-size: 11px;
+  opacity: 0.85;
+}
+#face-front  { background-color: #2563eb; transform: translateZ(70px); }
+#face-left   { background-color: #059669; transform: rotateY(-90deg) translateZ(70px); }
+#face-top    { background-color: #d97706; transform: rotateX(90deg) translateZ(70px); }
+#face-bottom { background-color: #7c3aed; transform: rotateX(-90deg) translateZ(70px); }
+#face-right  { background-color: #e11d48; transform: rotateY(90deg) translateZ(70px); }
+#face-back   { background-color: #0891b2; transform: rotateY(180deg) translateZ(70px); }
+
+#carousel {
+  position: absolute;
+  left: 130px;
+  top: 95px;
+  width: 120px;
+  height: 100px;
+  transform-style: preserve-3d;
+  transform: rotateX(-8deg) rotateY(0deg);
+}
+.carousel-panel {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 120px;
+  height: 100px;
+  box-sizing: border-box;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-radius: 8px;
+  border: 2px solid rgba(255, 255, 255, 0.34);
+  backface-visibility: hidden;
+  color: #ffffff;
+  cursor: pointer;
+}
+.carousel-panel * {
+  pointer-events: none;
+}
+#panel-0 { background-color: #0284c7; transform: rotateY(0deg) translateZ(132px); }
+#panel-1 { background-color: #4f46e5; transform: rotateY(60deg) translateZ(132px); }
+#panel-2 { background-color: #db2777; transform: rotateY(120deg) translateZ(132px); }
+#panel-3 { background-color: #e11d48; transform: rotateY(180deg) translateZ(132px); }
+#panel-4 { background-color: #d97706; transform: rotateY(240deg) translateZ(132px); }
+#panel-5 { background-color: #0d9488; transform: rotateY(300deg) translateZ(132px); }
+
+.dashboard {
+  display: flex;
+  gap: 16px;
+  padding: 8px 16px;
+}
+.controls-card {
+  width: 372px;
+  box-sizing: border-box;
+  padding: 12px;
+  background-color: #11192e;
+  border: 1px solid #1f2e4d;
+  border-radius: 8px;
+}
+.btn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+button {
+  padding: 7px 11px;
+  background-color: #1e3a5f;
+  color: #e0f2fe;
+  border: 1px solid #38bdf8;
+  border-radius: 5px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.telemetry-line {
+  margin: 5px 0;
+  color: #cbd5e1;
+  font-size: 12px;
+}
+.matrix-card {
+  width: 380px;
+  box-sizing: border-box;
+  padding: 12px;
+  background-color: #11192e;
+  border: 1px solid #1f2e4d;
+  border-radius: 8px;
+}
+.matrix-header {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  color: #93c5fd;
+  font-size: 12px;
+}
+.matrix-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+.matrix-cell {
+  padding: 5px 6px;
+  background-color: #0b1325;
+  border: 1px solid #1e293b;
+  border-radius: 4px;
+  text-align: right;
+  font-family: monospace;
+  font-size: 11px;
+  color: #7dd3fc;
+}
+</style>
+</head>
+<body>
+<div class="topbar">
+  <h1>CSS 3D Preserve-3D Architectural Cube &amp; Carousel</h1>
+  <span id="gate-badge" class="badge">Verifying 3D Pipeline...</span>
+</div>
+
+<div class="stages">
+  <div id="cube-stage" class="stage-card">
+    <span class="stage-caption">6-FACE PRESERVE-3D CUBE · perspective: 800px · backface-visibility: hidden</span>
+    <div id="cube">
+      <div id="face-front" class="cube-face"><span class="face-code">01 / +Z</span><span class="face-title">NORTH FACADE</span><span class="face-axis">translateZ(70px)</span></div>
+      <div id="face-left" class="cube-face"><span class="face-code">02 / -X</span><span class="face-title">WEST WING</span><span class="face-axis">rotateY(-90deg)</span></div>
+      <div id="face-top" class="cube-face"><span class="face-code">03 / +Y</span><span class="face-title">ROOF DECK</span><span class="face-axis">rotateX(90deg)</span></div>
+      <div id="face-bottom" class="cube-face"><span class="face-code">04 / -Y</span><span class="face-title">FOUNDATION</span><span class="face-axis">rotateX(-90deg)</span></div>
+      <div id="face-right" class="cube-face"><span class="face-code">05 / +X</span><span class="face-title">EAST ATRIUM</span><span class="face-axis">rotateY(90deg)</span></div>
+      <div id="face-back" class="cube-face"><span class="face-code">06 / -Z</span><span class="face-title">SOUTH COURT</span><span class="face-axis">rotateY(180deg)</span></div>
+    </div>
+  </div>
+
+  <div id="carousel-stage" class="stage-card">
+    <span class="stage-caption">6-PANEL 3D RING CAROUSEL · 60deg STEP · RADIUS 132px</span>
+    <div id="carousel">
+      <div id="panel-0" class="carousel-panel"><span class="face-code">BAY A · 0deg</span><span class="face-title">LOBBY</span><span class="face-axis">Front Active</span></div>
+      <div id="panel-1" class="carousel-panel"><span class="face-code">BAY B · 60deg</span><span class="face-title">GALLERY</span><span class="face-axis">Starboard</span></div>
+      <div id="panel-2" class="carousel-panel"><span class="face-code">BAY C · 120deg</span><span class="face-title">VAULT</span><span class="face-axis">Culled Rear</span></div>
+      <div id="panel-3" class="carousel-panel"><span class="face-code">BAY D · 180deg</span><span class="face-title">ARCHIVE</span><span class="face-axis">Culled Rear</span></div>
+      <div id="panel-4" class="carousel-panel"><span class="face-code">BAY E · 240deg</span><span class="face-title">STUDIO</span><span class="face-axis">Culled Rear</span></div>
+      <div id="panel-5" class="carousel-panel"><span class="face-code">BAY F · 300deg</span><span class="face-title">TERRACE</span><span class="face-axis">Port</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="dashboard">
+  <div class="controls-card">
+    <div class="btn-row">
+      <button id="btn-front-pose" type="button">Front Pose</button>
+      <button id="btn-rear-pose" type="button">Rear Pose</button>
+      <button id="btn-orbit-step" type="button">Orbit +30deg</button>
+      <button id="btn-spin-carousel" type="button">Carousel +60deg</button>
+      <button id="btn-toggle-backface" type="button">Backface: Hidden</button>
+    </div>
+    <div id="pose-readout" class="telemetry-line">Cube: pitch -24deg, yaw 36deg | Carousel: yaw 0deg</div>
+    <div id="hit-readout" class="telemetry-line">3D Hit-Test: pending automated ray-plane verification</div>
+    <div id="inv-readout" class="telemetry-line">DOMMatrix Inverse Residual: --</div>
+  </div>
+
+  <div class="matrix-card">
+    <div class="matrix-header">
+      <span>Live 4x4 DOMMatrix (#cube)</span>
+      <span id="matrix-meta">is2D=false det=1.000</span>
+    </div>
+    <div id="matrix-grid" class="matrix-grid"></div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

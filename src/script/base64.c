@@ -25,14 +25,82 @@ static JSValue atob_string(JSContext *ctx, AsterQJSStringView input)
     size_t length = decode(input, NULL);
     if (length == SIZE_MAX)
         return script_dom_error(ctx, "InvalidCharacterError", "Invalid Base64 data");
+#if defined(ASTER_JS_ENGINE_XJS)
+    if (length == 0) return JS_NewStringLen(ctx, "", 0);
+    uint8_t *raw = (uint8_t *)js_malloc(ctx, length);
+    if (!raw) return JS_EXCEPTION;
+    decode(input, raw);
+    size_t utf8_len = length;
+    for (size_t i = 0; i < length; ++i) {
+        if (raw[i] >= 0x80u) ++utf8_len;
+    }
+    char *utf8 = (char *)js_malloc(ctx, utf8_len + 1u);
+    if (!utf8) {
+        js_free(ctx, raw);
+        return JS_EXCEPTION;
+    }
+    size_t p = 0;
+    for (size_t i = 0; i < length; ++i) {
+        uint8_t b = raw[i];
+        if (b < 0x80u) {
+            utf8[p++] = (char)b;
+        } else {
+            utf8[p++] = (char)(0xC0u | (b >> 6u));
+            utf8[p++] = (char)(0x80u | (b & 0x3Fu));
+        }
+    }
+    utf8[p] = '\0';
+    js_free(ctx, raw);
+    JSValue result = JS_NewStringLen(ctx, utf8, p);
+    js_free(ctx, utf8);
+    return result;
+#else
     uint8_t *out;
     JSValue result = aster_qjs_new_latin1(ctx, length, &out);
     if (out) decode(input, out);
     return result;
+#endif
 }
 
 static JSValue btoa_string(JSContext *ctx, AsterQJSStringView input)
 {
+#if defined(ASTER_JS_ENGINE_XJS)
+    if (input.bytes) {
+        uint8_t *latin1 = (uint8_t *)js_malloc(ctx, input.length ? input.length : 1u);
+        if (!latin1) return JS_EXCEPTION;
+        size_t n = 0;
+        for (size_t i = 0; i < input.length; ) {
+            uint8_t b0 = input.bytes[i];
+            if (b0 < 0x80u) {
+                latin1[n++] = b0;
+                ++i;
+            } else if ((b0 & 0xE0u) == 0xC0u && i + 1u < input.length &&
+                       (input.bytes[i + 1u] & 0xC0u) == 0x80u) {
+                uint32_t cp = ((uint32_t)(b0 & 0x1Fu) << 6u) | (uint32_t)(input.bytes[i + 1u] & 0x3Fu);
+                if (cp > 0xFFu) {
+                    js_free(ctx, latin1);
+                    return script_dom_error(ctx, "InvalidCharacterError", "Expected a binary string");
+                }
+                latin1[n++] = (uint8_t)cp;
+                i += 2u;
+            } else {
+                js_free(ctx, latin1);
+                return script_dom_error(ctx, "InvalidCharacterError", "Expected a binary string");
+            }
+        }
+        size_t b64_len = 4u * ((n + 2u) / 3u);
+        uint8_t *b64 = (uint8_t *)js_malloc(ctx, b64_len + 1u);
+        if (!b64) {
+            js_free(ctx, latin1);
+            return JS_EXCEPTION;
+        }
+        aster_base64_encode(latin1, n, b64);
+        js_free(ctx, latin1);
+        JSValue result = JS_NewStringLen(ctx, (const char *)b64, b64_len);
+        js_free(ctx, b64);
+        return result;
+    }
+#endif
     if (input.wide) {
         for (size_t i = 0; i < input.length; ++i)
             if (input.wide[i] > 255)
