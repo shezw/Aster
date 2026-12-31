@@ -713,22 +713,48 @@ AsterStatus aster_graphics_set_gpu_surface(AsterGraphics *g,
         }
         g->target_changed = true;
     }
+    if (native_surface) {
+        (void)gpu_ensure_device(g);
+    }
     return ASTER_OK;
 }
 
 static AsterStatus gpu_ensure_device(AsterGraphics *g)
 {
+    if (!g || !g->domain) return ASTER_INVALID;
     if (g->domain->gpu_attached) return ASTER_OK;
     AsterGpuConfig cfg;
     memset(&cfg, 0, sizeof(cfg));
-    cfg.width = g->target.width ? g->target.width : 64u;
-    cfg.height = g->target.height ? g->target.height : 64u;
+    cfg.width = g->target.width ? g->target.width : (g->domain->gpu_surface_w ? g->domain->gpu_surface_w : 64u);
+    cfg.height = g->target.height ? g->target.height : (g->domain->gpu_surface_h ? g->domain->gpu_surface_h : 64u);
     AsterStatus st = aster_gpu_device_create(ASTER_GPU_AUTO, &cfg, &g->domain->gpu_device);
     if (st == ASTER_OK) {
         g->domain->gpu_attached = true;
         g->domain->gpu_owned = true;
     }
     return st;
+}
+
+AsterStatus aster_gpu_ensure_attached(AsterGraphics *g)
+{
+    if (!g || g->backend != ASTER_GPU) return ASTER_OK;
+    return gpu_ensure_device(g);
+}
+
+AsterStatus aster_gpu_flush_present(AsterGraphicsDomain *domain)
+{
+    if (!domain || !domain->gpu_present_pending) return ASTER_OK;
+    AsterGraphics *g = domain->gpu_present_ctx;
+    domain->gpu_present_pending = false;
+    domain->gpu_present_ctx = NULL;
+    if (!g || !domain->gpu_attached || !domain->gpu_surface || !domain->gpu_device.present) {
+        return ASTER_OK;
+    }
+    GpuCtxState *st = (GpuCtxState *)g->backend_data;
+    if (!st || !st->surface_rt || !st->surface_rt_valid) return ASTER_OK;
+    AsterStatus pst = domain->gpu_device.present(domain->gpu_device.context,
+                                                 st->surface_rt, domain->gpu_surface);
+    return (pst == ASTER_OK || pst == ASTER_BUSY) ? ASTER_OK : pst;
 }
 
 static AsterStatus gpu_acquire_pool_rt(GpuRenderCtx *rc, uint32_t w, uint32_t h, GpuPoolSlot **out_slot)
@@ -2450,6 +2476,10 @@ static void gpu_reset(AsterGraphics *g)
 
 static void gpu_destroy(AsterGraphics *g)
 {
+    if (g && g->domain && g->domain->gpu_present_ctx == g) {
+        g->domain->gpu_present_ctx = NULL;
+        g->domain->gpu_present_pending = false;
+    }
     GpuCtxState *st = (GpuCtxState *)g->backend_data;
     if (!st) return;
     for (AsterImage *i = g->images; i; i = i->next) {
@@ -2637,7 +2667,15 @@ static AsterStatus gpu_render(AsterGraphics *g, AsterColor clear, bool clear_tar
                             g->target.pixels + (size_t)dirty.y * g->target.stride_pixels + dirty.x,
                             g->target.stride_pixels);
     } else if (err == ASTER_OK && direct_surface && dev->present) {
-        err = dev->present(dev->context, target_rt, g->domain->gpu_surface);
+        if (g->domain->acc2d_frame_depth > 0u) {
+            /* Coalesce swapchain presentation across multi-cluster dirty regions within one frame. */
+            g->domain->gpu_present_ctx = g;
+            g->domain->gpu_present_pending = true;
+        } else {
+            AsterStatus pst = dev->present(dev->context, target_rt, g->domain->gpu_surface);
+            /* Transient swapchain exhaustion during live window resize drops only the swapchain blit. */
+            if (pst != ASTER_OK && pst != ASTER_BUSY) err = pst;
+        }
     }
     AsterStatus res_err = gpu_resume_active_frame(g->domain, &suspended);
     if (err == ASTER_OK) err = res_err;

@@ -23,6 +23,7 @@
   const hudLine1 = document.getElementById('hud-line1');
   const hudLine2 = document.getElementById('hud-line2');
 
+  const MAX_VIZ_PIXELS = 2560 * 1440; /* Cap 4x MSAA + picking FBO budget during 4K live resize */
   let CURRENT_DPR = 1.0;
   let CSS_W = 760;
   let CSS_H = 480;
@@ -30,16 +31,23 @@
   let HEIGHT = 480;
 
   function computeCanvasMetrics() {
-    const dpr = Math.max(1.0, Math.min(window.devicePixelRatio || 1.0, 2.5));
+    const rawDpr = Math.max(1.0, Math.min(window.devicePixelRatio || 1.0, 2.5));
     const rect = canvas.getBoundingClientRect();
     const cw = (rect && rect.width >= 64) ? Math.round(rect.width) : 760;
     const ch = (rect && rect.height >= 64) ? Math.round(rect.height) : 480;
+    let pw = Math.max(128, Math.round(cw * rawDpr));
+    let ph = Math.max(128, Math.round(ch * rawDpr));
+    if (pw * ph > MAX_VIZ_PIXELS) {
+      const scale = Math.sqrt(MAX_VIZ_PIXELS / (pw * ph));
+      pw = Math.max(128, Math.round(pw * scale));
+      ph = Math.max(128, Math.round(ph * scale));
+    }
     return {
-      dpr: dpr,
+      dpr: pw / Math.max(1, cw),
       cw: cw,
       ch: ch,
-      pw: Math.max(128, Math.round(cw * dpr)),
-      ph: Math.max(128, Math.round(ch * dpr))
+      pw: pw,
+      ph: ph
     };
   }
 
@@ -947,7 +955,7 @@
 
   function syncCanvasSizeIfNeeded() {
     const m = computeCanvasMetrics();
-    if (m.pw !== WIDTH || m.ph !== HEIGHT || m.dpr !== CURRENT_DPR) {
+    if (Math.abs(m.pw - WIDTH) >= 4 || Math.abs(m.ph - HEIGHT) >= 4 || Math.abs(m.dpr - CURRENT_DPR) > 0.02) {
       CURRENT_DPR = m.dpr;
       CSS_W = m.cw;
       CSS_H = m.ch;

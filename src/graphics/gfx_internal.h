@@ -196,12 +196,16 @@ typedef struct AsterGraphicsDomain {
     uint32_t gpu_surface_w, gpu_surface_h;
     void *gpu_atlas;
     void *gpu_active_rc;
+    AsterGraphics *gpu_present_ctx;
+    bool gpu_present_pending;
 } AsterGraphicsDomain;
 AsterStatus aster_graphics_recolor(AsterDrawNode *,bool stroke,AsterColor);
 AsterStatus aster_image_create_cpu(AsterGraphics *,uint32_t width,uint32_t height,AsterImage **out);
 AsterStatus aster_image_set_bitmap(AsterImage *,AsterBitmap *);
 void aster_draw_replace_image(AsterDrawNode *,AsterImage *);
 void aster_graphics_clear_scene(AsterGraphics *);
+AsterStatus aster_gpu_ensure_attached(AsterGraphics *);
+AsterStatus aster_gpu_flush_present(AsterGraphicsDomain *);
 void aster_draw_clear_children(AsterDrawNode *);
 void aster_clip_release_tree(AsterClip *);
 void aster_pixels_close(AsterGraphicsDomain *);

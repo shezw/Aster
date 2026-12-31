@@ -1189,7 +1189,7 @@ AsterStatus aster_view_update(AsterView *v)
     uint64_t ut0=uprof?aster_now_ns(v->owner):0, ut_style=0, ut_tree=0, ut_layout=0, ut_post=0;
     ViewDiffSnap *diff_snaps=NULL; size_t diff_count=0, diff_mask=0; uint32_t *diff_ht=NULL;
     uint64_t diff_fonts=view_web_fonts_revision(v->web_fonts);
-    bool can_diff=v->retained_target.pixels!=NULL && !v->damage_all && v->count>1 &&
+    bool can_diff=view_has_retained_target(v) && !v->damage_all && v->count>1 &&
         v->layout_width==v->width && v->layout_height==v->height &&
         v->layout_environment==css_document_environment_revision(v->styles) &&
         !v->filters && !v->ui && !v->document_highlight &&

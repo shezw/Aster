@@ -228,9 +228,16 @@ void view_damage_paragraph(AsterView *v,const ViewParagraph *p)
         }
     }
 }
+bool view_has_retained_target(const AsterView *v)
+{
+    if(!v || !v->retained_target.width || !v->retained_target.height)return false;
+    if(v->retained_target.pixels!=NULL)return true;
+    return v->graphics && v->graphics->backend==ASTER_GPU &&
+           v->graphics->domain && v->graphics->domain->gpu_surface!=NULL;
+}
 void view_damage_box(AsterView *v,uint32_t index)
 {
-    if(v->damage_all || !v->retained_target.pixels)return;
+    if(v->damage_all || !view_has_retained_target(v))return;
     ViewNode *root=&v->nodes[index];
     /* A transformed overflow box establishes the containing block even for
      * fixed descendants. Its own ink can extend beyond the content clip. */
@@ -378,7 +385,7 @@ bool view_motion_context(void *opaque,AsterNode *node,unsigned pseudo,bool trans
 {
     AsterView *v=opaque;
     if(pseudo==CSS_PSEUDO_BACKDROP || pseudo==CSS_PSEUDO_SPIN_BUTTON || pseudo==CSS_PSEUDO_PLACEHOLDER || pseudo==CSS_PSEUDO_DETAILS_CONTENT)return false;
-    if(node->ns!=ASTER_NS_HTML || !node->view_slot || !v->retained_target.pixels ||
+    if(node->ns!=ASTER_NS_HTML || !node->view_slot || !view_has_retained_target(v) ||
        (v->revision!=v->document->revision && (!v->attribute_change || v->covered_revision!=v->document->revision)) || dom_name_in(node,"html body"))return false;
     uint32_t index=node->view_slot-1;
     if(pseudo){
@@ -539,7 +546,7 @@ void view_damage_style(void *opaque,AsterNode *node,unsigned pseudo,unsigned sco
         if(scope==DOM_DAMAGE_OPAQUE_BACKGROUND && !pseudo && box->kind==VIEW_BLOCK &&
            view_is_flex(box) && box->has_bounds && !box->control && !box->transform &&
            !v->filters && !v->backdrop_painted && !view_svg(box)){
-            if(!v->damage_all && v->retained_target.pixels)view_damage_visible_bounds(v,index,box->bounds);
+            if(!v->damage_all && view_has_retained_target(v))view_damage_visible_bounds(v,index,box->bounds);
         }else view_damage_box(v,index);
     }
     if(scope==DOM_DAMAGE_BACKGROUND && view_effects_intersect_damage(v))v->paint_dirty=true;

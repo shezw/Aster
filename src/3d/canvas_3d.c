@@ -437,7 +437,9 @@ bool dom_canvas_3d_export_gpu_texture(AsterNode *canvas_node, bool mark_composit
     if ((c3d->mode == DOM_CANVAS_3D_WEBGL1 || c3d->mode == DOM_CANVAS_3D_WEBGL2) && c3d->gl) {
         if (x3d_gl_is_context_lost(c3d->gl)) return false;
         const X3dGlConfig *cfg = x3d_gl_get_config(c3d->gl);
-        if (!cfg || !cfg->alpha || !cfg->premultiplied_alpha) return false;
+        /* alpha:false enforces A=1.0 in hardware on FBO 0 (already premultiplied opaque);
+         * alpha:true requires premultipliedAlpha:true for direct zero-copy compositing. */
+        if (!cfg || (cfg->alpha && !cfg->premultiplied_alpha)) return false;
 
         X3dExternalSurfaceDesc surf;
         if (x3d_gl_present_export_surface(c3d->gl, &surf, mark_composited) != X3D_OK ||

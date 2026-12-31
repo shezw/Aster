@@ -1777,7 +1777,7 @@ AsterStatus view_apply_dirty_boundaries(AsterView *v,bool *handled)
     bool scroll_only_damage=v && v->damage_all && v->damage_reason && !strcmp(v->damage_reason,"scroll");
     if(!v || !v->count || !v->dirty_boundary_count || v->dirty_boundary_overflow ||
        v->tree_op_count || v->tree_op_overflow || v->dirty_subtree_count ||
-       v->range_change || v->motion_size_overflow || !v->retained_target.pixels ||
+       v->range_change || v->motion_size_overflow || !view_has_retained_target(v) ||
        (v->damage_all && !scroll_only_damage) || (v->paint_dirty && !scroll_only_damage) ||
        v->overscan_ready || v->picker ||
        v->filters || v->backdrop_painted || v->ui || v->has_sticky || v->has_windows ||
@@ -1882,7 +1882,7 @@ AsterStatus view_apply_tree_ops(AsterView *v,uint64_t now,bool *handled)
     }
     bool entry_paint_dirty=v->paint_dirty;
     bool scroll_only_damage=v->damage_all && v->damage_reason && !strcmp(v->damage_reason,"scroll");
-    if(!v->retained_target.pixels || (v->damage_all && !scroll_only_damage) || v->overscan_ready ||
+    if(!view_has_retained_target(v) || (v->damage_all && !scroll_only_damage) || v->overscan_ready ||
        v->picker || v->filters || v->backdrop_painted || v->ui || v->has_sticky || v->has_windows ||
        v->window_pending || v->image_layout_dirty || v->document_highlight){bail=2;goto out_bail;}
     if(v->layout_width!=v->width || v->layout_height!=v->height ||

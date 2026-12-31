@@ -27,11 +27,17 @@
   let HALF_W = WIDTH >> 1;
   let HALF_H = HEIGHT >> 1;
 
+  const MAX_DEFERRED_PIXELS = 1760 * 1080;
+
   function computeCanvasMetrics() {
-    const dpr = Math.max(1.0, Math.min(window.devicePixelRatio || 1.0, 2.0));
+    const rawDpr = Math.max(1.0, Math.min(window.devicePixelRatio || 1.0, 2.0));
     const rect = canvas.getBoundingClientRect();
     const cw = (rect && rect.width >= 64) ? Math.round(rect.width) : 760;
     const ch = (rect && rect.height >= 64) ? Math.round(rect.height) : 480;
+    let dpr = rawDpr;
+    if (cw * dpr * ch * dpr > MAX_DEFERRED_PIXELS) {
+      dpr = Math.sqrt(MAX_DEFERRED_PIXELS / Math.max(1, cw * ch));
+    }
     const pw = Math.max(128, Math.round(cw * dpr));
     const ph = Math.max(128, Math.round(ch * dpr));
     return { dpr: dpr, cw: cw, ch: ch, pw: pw, ph: ph };
@@ -1318,7 +1324,7 @@
     gateBadge.textContent = allOk ? ('PASS ' + passedCount + '/' + checks.length) : ('FAIL ' + passedCount + '/' + checks.length);
     gateBadge.className = allOk ? 'badge pass' : 'badge fail';
     hudLine1.textContent =
-      '4x RGBA16F MRT + DEPTH24 | 16 UBO Lights |FXAA | DPR=' + CURRENT_DPR.toFixed(2) + ' (' + WIDTH + 'x' + HEIGHT + ')' +
+      '4x RGBA16F MRT + DEPTH24 | 16 UBO Lights | FXAA | Scale=' + CURRENT_DPR.toFixed(2) + ' (' + WIDTH + 'x' + HEIGHT + ')' +
       ' | SSAO=(' + ssaoCornerU8 + ' vs ' + ssaoOpenU8 + ')';
     hudLine2.textContent =
       'HDR RGBA16F=' + gEmissiveCore[2].toFixed(2) +
@@ -1337,7 +1343,7 @@
 
   function syncCanvasSizeIfNeeded() {
     const m = computeCanvasMetrics();
-    if (m.pw !== WIDTH || m.ph !== HEIGHT || m.dpr !== CURRENT_DPR) {
+    if (Math.abs(m.pw - WIDTH) >= 6 || Math.abs(m.ph - HEIGHT) >= 6) {
       CURRENT_DPR = m.dpr;
       CSS_W = m.cw;
       CSS_H = m.ch;
