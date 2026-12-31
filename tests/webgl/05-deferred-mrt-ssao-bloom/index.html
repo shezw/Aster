@@ -1,0 +1,165 @@
+<!doctype html>
+<!--
+    Aster
+    tests/webgl/05-deferred-mrt-ssao-bloom/index.html    2026-12-31
+     ______     __  __     ______     ______     __     __
+    /\  ___\   /\ \_\ \   /\  ___\   /\___  \   /\ \  _ \ \
+    \ \___  \  \ \  __ \  \ \  __\   \/_/  /__  \ \ \/ ".\ \
+     \/\_____\  \ \_\ \_\  \ \_____\   /\_____\  \ \__/".~\_\
+      \/_____/   \/_/\/_/   \/_____/   \/_____/   \/_/   \/_/.com
+    @link    : https://shezw.com
+    @author  : shezw
+    @email   : hello@shezw.com
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aster WebGL2 · 05 Deferred RGBA16F MRT + 16-Tap SSAO + HDR Bloom</title>
+<style>
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 800px;
+  height: 600px;
+  overflow: hidden;
+  background-color: #070d18;
+  color: #e2e8f0;
+  font-family: sans-serif;
+  font-size: 12px;
+}
+.top-bar {
+  width: 800px;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 20px;
+  background-color: #0c1527;
+  border-bottom: 1px solid #1e2f4d;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.proj-tag {
+  padding: 2px 7px;
+  border-radius: 4px;
+  background-color: #1f1b4b;
+  border: 1px solid #818cf8;
+  color: #c7d2fe;
+  font-family: monospace;
+  font-size: 11px;
+  font-weight: bold;
+}
+.proj-title {
+  font-weight: bold;
+  font-size: 13px;
+  color: #f8fafc;
+}
+.badge {
+  padding: 3px 10px;
+  border-radius: 4px;
+  font-family: monospace;
+  font-weight: bold;
+  font-size: 11px;
+  background-color: #1e293b;
+  color: #94a3b8;
+  border: 1px solid #334155;
+}
+.badge.pass {
+  background-color: #064e3b;
+  color: #6ee7b7;
+  border-color: #10b981;
+}
+.badge.fail {
+  background-color: #7f1d1d;
+  color: #fca5a5;
+  border-color: #ef4444;
+}
+.canvas-stage {
+  width: 800px;
+  height: 492px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background-color: #070d18;
+}
+#gl-canvas {
+  display: block;
+  width: 760px;
+  height: 480px;
+  border: 1px solid #1e3252;
+  background-color: #091224;
+}
+.hud-footer {
+  width: 800px;
+  height: 68px;
+  box-sizing: border-box;
+  padding: 8px 20px;
+  background-color: #0c1527;
+  border-top: 1px solid #1e2f4d;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.metrics-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: monospace;
+  font-size: 11px;
+  color: #a5b4fc;
+}
+.metrics-sub {
+  color: #94a3b8;
+}
+.controls {
+  display: flex;
+  gap: 5px;
+}
+button {
+  padding: 5px 9px;
+  background-color: #162a47;
+  color: #e0f2fe;
+  border: 1px solid #2b4c7e;
+  border-radius: 4px;
+  font-size: 11px;
+  cursor: pointer;
+}
+button.active {
+  background-color: #4338ca;
+  border-color: #818cf8;
+  color: #ffffff;
+}
+</style>
+</head>
+<body>
+<div class="top-bar">
+  <div class="title-wrap">
+    <span class="proj-tag">WEBGL2 · 05</span>
+    <span class="proj-title">Deferred 4x RGBA16F MRT · 16-Tap SSAO + Bilateral Blur · 16-Light HDR Bloom</span>
+  </div>
+  <span id="gate-badge" class="badge">VERIFYING...</span>
+</div>
+<div class="canvas-stage">
+  <canvas id="gl-canvas" width="760" height="480"></canvas>
+</div>
+<div class="hud-footer">
+  <div class="metrics-grid">
+    <div id="hud-line1">Initializing EXT_color_buffer_float 4x RGBA16F G-Buffer + DEPTH_COMPONENT24...</div>
+    <div id="hud-line2" class="metrics-sub">Pending G-Buffer float readback, SSAO corner occlusion &amp; HDR bloom checks...</div>
+  </div>
+  <div class="controls">
+    <button id="btn-comp" class="active" type="button">HDR+Bloom</button>
+    <button id="btn-ssao" type="button">SSAO</button>
+    <button id="btn-norm" type="button">G-Normal</button>
+    <button id="btn-pos" type="button">G-Depth</button>
+    <button id="btn-orbit" type="button">Orbit +18°</button>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

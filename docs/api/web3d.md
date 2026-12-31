@@ -131,4 +131,21 @@ python3 tests/web3d_pruning_and_linux_gate.py --off-build-dir ./build-xjs
 
 # 5. 无窗口文档宿主零图形符号审计
 python3 tests/audit_document.py
+
+# 6. tests/webgl 主流 WebGL 验证子组（CTest webgl 标签：6 套主流工程 × roman/gpu 双后端）
+ctest --test-dir build-3d-on -L webgl --output-on-failure -j4
+python3 tests/webgl/run_webgl_suite.py \
+  --aster-view-demo ./build-3d-on/runtime/aster_view_demo \
+  --backend both \
+  --output-dir ./build-3d-on/webgl-suite-out
 ```
+
+### `tests/webgl/` 主流验证项目子组
+
+详见 `tests/webgl/README.md`，子组覆盖 6 类主流生产级 WebGL 1.0 / 2.0 工程负载：
+1. `01-khronos-webgl2-conformance/`：对标 Khronos WebGL 1.0.4 / 2.0.1 Conformance 的 10 大分类、95 项一致性断言与十宫格诊断视图。
+2. `02-threejs-physical-skinning/`：原生未修改 Three.js `r176` `MeshPhysicalMaterial`（Clearcoat / Sheen / 法线贴图 / PMREM 环境反射）、`SkinnedMesh` 四骨骼蒙皮、`MorphTarget` 变形、PCF 软阴影与离屏 `WebGLRenderTarget` 后处理。
+3. `03-gltf2-pbr-ibl/`：标准 glTF 2.0 JSON + 二进制 Buffer/Accessor 加载器、GPU 预积分 Hammersley Split-Sum BRDF LUT、6 级 Mipmap 立方体贴图 `textureLod` IBL，以及 `OPAQUE` / `MASK` / `BLEND` 三种材质模式。
+4. `04-shadertoy-sdf-raymarch/`：Shadertoy 风格 `#version 300 es` CSG SDF 光线步进、24 步软阴影、5 采样 AO、双次菲涅尔反射、`dFdx`/`dFdy` 导数抗锯齿及 2D + `32×32×32` 3D 体积噪声采样。
+5. `05-deferred-mrt-ssao-bloom/`：`EXT_color_buffer_float` 4 附件 `RGBA16F` G-Buffer MRT + 硬件深度纹理、16 采样 `std140` UBO SSAO 与双边滤波、16 动态点光源延迟着色、半分辨率高斯 HDR Bloom 与 ACES 色调映射。
+6. `06-gpu-picking-instanced-viz/`：对标 Deck.gl / Cesium 的 `8,192`（`128×64`）六棱柱单次硬件实例化、整型顶点属性 `vertexAttribIPointer`、`std140` UBO 科学色带、2D `<canvas>` HUD 纹理，以及离屏 24 位 RGBA 对象 ID 帧缓冲 GPU 精确拾取。

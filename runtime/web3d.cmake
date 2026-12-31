@@ -59,6 +59,36 @@ if((WEBGL_ENABLE OR WEBGPU_ENABLE) AND ASTER_BUILD_GRAPHICS)
       target_compile_options(aster_web3d_conformance_test PRIVATE -Wall -Wextra -Wpedantic -Werror)
       aster_apply_desktop_stack(aster_web3d_conformance_test)
       add_test(NAME aster_web3d_conformance COMMAND aster_web3d_conformance_test)
+      set_tests_properties(aster_web3d_conformance PROPERTIES LABELS "webgl;web3d")
+    endif()
+
+    if(WEBGL_ENABLE AND TARGET aster_view_demo AND EXISTS "${aster_root}/tests/webgl/run_webgl_suite.py")
+      find_package(Python3 COMPONENTS Interpreter QUIET)
+      if(Python3_Interpreter_FOUND)
+        set(_aster_webgl_suite_backend "roman")
+        if(ASTER_BACKEND_ROMAN AND ASTER_BACKEND_GPU)
+          set(_aster_webgl_suite_backend "both")
+        elseif(ASTER_BACKEND_GPU)
+          set(_aster_webgl_suite_backend "gpu")
+        endif()
+
+        foreach(_wgl_proj IN ITEMS
+            "01-khronos-webgl2-conformance"
+            "02-threejs-physical-skinning"
+            "03-gltf2-pbr-ibl"
+            "04-shadertoy-sdf-raymarch"
+            "05-deferred-mrt-ssao-bloom"
+            "06-gpu-picking-instanced-viz")
+          string(REPLACE "-" "_" _wgl_test_suffix "${_wgl_proj}")
+          add_test(
+            NAME "aster_webgl_${_wgl_test_suffix}"
+            COMMAND "${Python3_EXECUTABLE}" "${aster_root}/tests/webgl/run_webgl_suite.py"
+                    "--aster-view-demo" "$<TARGET_FILE:aster_view_demo>"
+                    "--project" "${_wgl_proj}"
+                    "--backend" "${_aster_webgl_suite_backend}")
+          set_tests_properties("aster_webgl_${_wgl_test_suffix}" PROPERTIES LABELS "webgl;web3d")
+        endforeach()
+      endif()
     endif()
   endif()
 endif()
