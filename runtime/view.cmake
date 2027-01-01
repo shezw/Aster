@@ -12,6 +12,7 @@ add_library(aster_view STATIC
   "${aster_root}/src/view/text_shadow.c"
   "${aster_root}/src/view/touch_pan.c" "${aster_root}/src/view/scroll_physics.c"
   "${aster_root}/src/view/scrollbar.c" "${aster_root}/src/view/ui.c" "${aster_root}/src/view/ui_paint.c"
+  "${aster_root}/src/view/ui_theme.c"
   "${aster_root}/src/view/filter_layer.c"
   "${aster_root}/src/view/float_layout.c"
   "${aster_root}/src/view/canvas_text.c"

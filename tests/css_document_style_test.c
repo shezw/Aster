@@ -233,9 +233,42 @@ static void ancestor_classes(bool quirks)
     CHECK(css_computed_length(computed,CSS_WIDTH,0,0)==3);
     OK(aster_document_destroy(doc));OK(aster_destroy(a));CHECK(!memory.blocks && !memory.bytes);
 }
+static void document_theme(void)
+{
+    TestMemory memory={0}; Aster *a=test_instance(&memory);
+    AsterDocument *doc; OK(aster_document_create(a,&doc));
+    AsterHTMLParser *parser; OK(aster_html_parser_create(doc,NULL,NULL,&parser));
+    const char html[]="<!doctype html><html><body data-aster-theme=celadon>"
+        "<button>OK</button><input type=submit><input type=hidden id=hidden>"
+        "<textarea style='padding:3px'></textarea><dialog></dialog><div popover></div>";
+    OK(aster_html_parser_feed(parser,html,sizeof(html)-1,true)); OK(aster_html_parser_destroy(parser));
+    AsterNode *root=aster_document_node(doc),*element=find(root,"html",NULL);
+    CssDocumentStyle *styles; OK(css_document_style_acquire(doc,&styles));
+    const CssComputed *s;
+    for(unsigned i=0;i<3;++i){
+        bool themed=i==1;
+        if(themed)OK(aster_node_set_attribute(element,"data-aster-theme","celadon",7));
+        if(i==2)OK(aster_node_remove_attribute(element,"data-aster-theme"));
+        OK(css_document_style_get(styles,find(root,"button",NULL),&s));
+        CHECK(css_document_uses_celadon(styles)==themed);
+        CHECK(css_computed_length(s,CSS_PADDING_LEFT,0,0)==(themed?14:6));
+        CHECK((s->values[CSS_BOX_SHADOW].kind==CSS_COMPUTED_SHADOW)==themed);
+        OK(css_document_style_get(styles,find(root,"input",NULL),&s));
+        CHECK(css_computed_length(s,CSS_PADDING_TOP,0,0)==(themed?7:1));
+        OK(css_document_style_get(styles,find(root,"textarea",NULL),&s));
+        CHECK(css_computed_length(s,CSS_PADDING_LEFT,0,0)==3);
+        OK(css_document_style_get(styles,find(root,NULL,"hidden"),&s));
+        CHECK(css_computed_keyword(s,CSS_DISPLAY,"none"));
+        OK(css_document_style_get(styles,find(root,"dialog",NULL),&s));
+        CHECK(css_computed_keyword(s,CSS_DISPLAY,"none"));
+        OK(css_document_style_get(styles,find(root,"div",NULL),&s));
+        CHECK(css_computed_keyword(s,CSS_DISPLAY,"none"));
+    }
+    OK(aster_document_destroy(doc)); OK(aster_destroy(a)); CHECK(!memory.blocks && !memory.bytes);
+}
 int main(int argc,char **argv)
 {
-    CHECK(argc==2); char path[4096]; media_queries();ancestor_classes(false);ancestor_classes(true);
+    CHECK(argc==2); char path[4096]; media_queries();document_theme();ancestor_classes(false);ancestor_classes(true);
     CHECK(snprintf(path,sizeof(path),"%s/style-app",argv[1])>0); behavior(path); failures(path); inline_transactions(path);
     CHECK(snprintf(path,sizeof(path),"%s/style-app.astp",argv[1])>0); behavior(path); return 0;
 }

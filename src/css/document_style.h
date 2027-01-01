@@ -14,6 +14,8 @@ void css_document_resources_cancel(AsterDocument *);
 /* One cache per document, owned by its document lifetime. The view updates the
  * environment on resize/font changes and supplies interaction selector state. */
 AsterStatus css_document_style_create(AsterDocument *,const CssComputeEnvironment *,CssDocumentStyle **);
+/* The UA sheet and native paint must use the same document-local theme. */
+bool css_document_uses_celadon(const CssDocumentStyle *);
 void css_document_scripting_changed(AsterDocument *);
 void css_document_style_configure(CssDocumentStyle *,const CssComputeEnvironment *,const AsterSelectorContext *);
 void css_document_style_invalidate(CssDocumentStyle *);

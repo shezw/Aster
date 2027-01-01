@@ -241,9 +241,9 @@ static void run_suite(State *s, AsterBackend backend, uint32_t *pixels)
          "check(ncb.getBoundingClientRect().width===16 && ncb.getBoundingClientRect().height===16,'native 16x16');"
          "check(nrad.getBoundingClientRect().width===16 && nrad.getBoundingClientRect().height===16,'native radio 16x16');"
          "check(cb.getBoundingClientRect().width===28 && cb.getBoundingClientRect().height===28,'custom 28x28');"
-         "check(by('txt').getBoundingClientRect().width===86 && by('num').getBoundingClientRect().width===86,'text/number keep UA padding+border');"
-         "check(by('dt').getBoundingClientRect().width===116 && by('rng').getBoundingClientRect().width===60,'date/range keep UA sizing');"
-         "check(getComputedStyle(by('txt')).paddingLeft==='12px' && getComputedStyle(by('txt')).borderTopWidth==='1px','text UA chrome untouched');");
+         "check(by('txt').getBoundingClientRect().width===68 && by('num').getBoundingClientRect().width===68,'text/number keep UA padding+border');"
+         "check(by('dt').getBoundingClientRect().width===98 && by('rng').getBoundingClientRect().width===60,'date/range keep UA sizing');"
+         "check(getComputedStyle(by('txt')).paddingLeft==='2px' && getComputedStyle(by('txt')).borderTopWidth==='2px','text UA chrome untouched');");
 
     /* 2. Initial render: repro custom checkbox & radio center 20x20 = 400 exact pixels. */
     render(s, pixels);
@@ -344,6 +344,14 @@ static void run_suite(State *s, AsterBackend backend, uint32_t *pixels)
 
     /* 7. Dynamic CSS cascade: auto -> none -> -webkit-appearance:none -> removeProperty -> class toggle -> revert/initial. */
     render(s, pixels);
+    /* The untouched document uses a neutral palette in both color schemes. */
+    CHECK(count_near(pixels, 132, 62, 24, 24, 0x1469dfu, 16) > 200);
+    CHECK(count_near(pixels, 42, 112, 12, 12, 0x8ab4f8u, 16) > 40);
+    eval(s, "document.documentElement.setAttribute('data-aster-theme','celadon');");
+    render(s, pixels);
+    eval(s, "check(by('txt').getBoundingClientRect().width===86 && by('num').getBoundingClientRect().width===86,'Celadon padding+border');"
+            "check(by('dt').getBoundingClientRect().width===116 && by('rng').getBoundingClientRect().width===60,'Celadon date/range');"
+            "check(getComputedStyle(by('txt')).paddingLeft==='12px' && getComputedStyle(by('txt')).borderTopWidth==='1px','Celadon chrome');");
     /* #dyn starts native checked at (130, 60) 28x28: has Celadon primary fill and Porcelain checkmark. */
     CHECK(count_near(pixels, 132, 62, 24, 24, 0x2f6973u, 16) > 200);
     CHECK(count_near(pixels, 132, 62, 24, 24, 0xfdfdfcu, 32) > 20);
@@ -464,6 +472,12 @@ static void run_suite(State *s, AsterBackend backend, uint32_t *pixels)
 
     /* Non-choice range control still renders track/thumb pixels. */
     CHECK(count_deviating(pixels, 250, 160, 60, 20, 0xffffffu) > 80);
+
+    eval(s, "document.documentElement.removeAttribute('data-aster-theme');");
+    render(s, pixels);
+    CHECK(count_near(pixels, 42, 62, 12, 12, 0x1469dfu, 16) > 30);
+    CHECK(count_near(pixels, 42, 112, 12, 12, 0x8ab4f8u, 16) > 40);
+    CHECK(count_deviating(pixels, 114, 110, 20, 20, 0x964262u) == 0);
 
     /* Verify 8 MiB budget. */
     AsterMemoryStats stats = aster_memory_stats(s->owner);

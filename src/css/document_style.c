@@ -38,43 +38,76 @@ static const char ua_css_base[]=
     "table{display:table;border-spacing:2px}thead{display:table-header-group}tbody{display:table-row-group}tfoot{display:table-footer-group}"
     "thead,tbody,tfoot{vertical-align:middle}tr{display:table-row;vertical-align:inherit}td,th{display:table-cell;vertical-align:inherit;padding:1px}"
     "caption{display:table-caption;text-align:center}col{display:table-column}colgroup{display:table-column-group}th{font-weight:bold;text-align:center}"
+    "slot{display:contents}head,style,title,link,meta,script,template,rp{display:none}body{margin:8px}p,blockquote,pre,ul,ol,dl{margin:1em 0}"
+    "h1{font-size:2em;font-weight:bold;margin:.67em 0}h2{font-size:1.5em;font-weight:bold;margin:.83em 0}"
+    "h3{font-size:1.17em;font-weight:bold;margin:1em 0}h4,h5,h6,b,strong{font-weight:bold}i,em{font-style:italic}"
+    "u,ins{text-decoration:underline}s,strike,del{text-decoration:line-through}"
+    "pre{white-space:pre;font-family:monospace}code,kbd,samp{font-family:monospace}"
+    "button,input,select,textarea{display:inline-block;font-family:sans-serif;font-size:13.333333px}"
+    "input{overflow:hidden}textarea{white-space:pre-wrap;overflow:auto}textarea[wrap=off i]{white-space:pre}"
+    "input[type=number i]{appearance:auto}input[type=number i]::-webkit-inner-spin-button{appearance:auto;display:inline-block;opacity:1}";
+static const char ua_css_end[]=
+    "dialog:not([open]){display:none}"
+    "[popover]:not(:popover-open):not(dialog[open]){display:none}"
+    "[popover]::backdrop{display:block;position:fixed;left:0;top:0;right:0;bottom:0;background-color:transparent;pointer-events:none}"
+    "input[type=hidden i]{display:none!important}"
+    "input[type=file i]{border:0;padding:0;white-space:nowrap;background-color:transparent;overflow:visible}"
+    "input[type=image i]{padding:0;border:0;background-color:transparent}"
+    "input[type=checkbox i],input[type=radio i]{appearance:auto;box-sizing:border-box;padding:0;background-color:transparent;border:0;border-radius:0}"
+    "audio:not([controls]){display:none}audio[controls]{display:inline-block}video{display:inline-block}"
+    "@media (scripting){noscript{display:none!important}}"
+    "[hidden]{display:none}";
+/* Ordinary HTML keeps compact controls. Native UI decoration is opt-in. */
+static const char ua_css_web[]=
+    "dialog{display:block;position:absolute;left:0;right:0;width:fit-content;height:fit-content;margin:auto;"
+    "border:3px solid;padding:1em;color:light-dark(black,white);background-color:light-dark(white,#202020)}"
+    "dialog:modal{position:fixed;top:0;bottom:0;overflow:auto}dialog::backdrop{display:block;position:fixed;"
+    "left:0;top:0;right:0;bottom:0;background-color:rgba(0,0,0,.1)}"
+    "[popover]{position:fixed;left:0;top:0;right:0;bottom:0;width:fit-content;height:fit-content;margin:auto;"
+    "border:2px solid;padding:.25em;overflow:auto;color:light-dark(black,white);background-color:light-dark(white,#202020)}"
+    "a:any-link,area:any-link{text-decoration:underline;color:light-dark(#0000ee,#9ecbff)}"
+    "button,input,select,textarea{line-height:normal;color:light-dark(black,white);background-color:light-dark(white,#292929);"
+    "border:2px solid light-dark(#777,#999);padding:2px}"
+    "button,input[type=button i],input[type=submit i],input[type=reset i],input[type=file i]::file-selector-button{"
+    "box-sizing:border-box;background-color:light-dark(#efefef,#404040);border:1px solid light-dark(#767676,#999);"
+    "border-radius:2px;text-align:center;padding:1px 6px}"
+    "input::placeholder,textarea::placeholder{color:light-dark(#757575,#aaa)}"
+    "input[type=file i]::file-selector-button{display:inline-block;color:light-dark(black,white);margin-inline-end:4px;white-space:nowrap}"
+    "button:disabled,input:not([type=checkbox i]):not([type=radio i]):disabled,select:disabled,textarea:disabled{opacity:.5}"
+    ":focus-visible{outline:2px solid light-dark(#1469df,#8ab4f8)}"
+    "input[type=range i]{appearance:auto;touch-action:pan-y;margin:2px;border:0;padding:0;background-color:transparent;"
+    "color:light-dark(#0075ff,#8ab4f8);overflow:visible}"
+    "input[type=range i]:not(:disabled):hover{color:light-dark(#005cc8,#aecbfa)}"
+    "input[type=range i]:not(:disabled):active{color:light-dark(#3793ff,#669df6)}"
+    "progress{display:inline-block;width:10em;height:1em;color:light-dark(#1469df,#8ab4f8)}";
+static const char ua_css_celadon[]=
     "dialog{display:block;position:absolute;left:12px;right:12px;width:fit-content;height:fit-content;margin:auto;"
     "border:1px solid light-dark(#d7dcd8,#2f3633);border-radius:10px;padding:20px 24px;color:light-dark(#1e2321,#eef1ef);"
-    "background-color:light-dark(#fdfdfc,#1d2220);box-shadow:0 2px 0 1px light-dark(rgba(30,35,33,.06),rgba(0,0,0,.28)),0 5px 0 2px light-dark(rgba(30,35,33,.04),rgba(0,0,0,.18))}dialog:not([open]){display:none}"
+    "background-color:light-dark(#fdfdfc,#1d2220);box-shadow:0 2px 0 1px light-dark(rgba(30,35,33,.06),rgba(0,0,0,.28)),0 5px 0 2px light-dark(rgba(30,35,33,.04),rgba(0,0,0,.18))}"
     "dialog:modal{position:fixed;top:12px;bottom:12px;max-height:calc(100% - 66px);overflow:auto}dialog::backdrop{display:block;position:fixed;"
     "left:0;top:0;right:0;bottom:0;background-color:light-dark(rgba(30,35,33,.18),rgba(10,12,11,.48))}"
     "[popover]{position:fixed;left:12px;top:12px;right:12px;bottom:12px;width:fit-content;height:fit-content;max-height:calc(100% - 46px);margin:auto;"
     "border:1px solid light-dark(#d7dcd8,#2f3633);border-radius:10px;padding:10px 14px;overflow:auto;"
     "color:light-dark(#1e2321,#eef1ef);background-color:light-dark(#fdfdfc,#1d2220);"
     "box-shadow:0 2px 0 1px light-dark(rgba(30,35,33,.06),rgba(0,0,0,.28)),0 5px 0 2px light-dark(rgba(30,35,33,.04),rgba(0,0,0,.18))}"
-    "[popover]:not(:popover-open):not(dialog[open]){display:none}"
-    "[popover]::backdrop{display:block;position:fixed;left:0;top:0;right:0;bottom:0;background-color:transparent;pointer-events:none}"
-    "slot{display:contents}head,style,title,link,meta,script,template,rp{display:none}body{margin:8px}p,blockquote,pre,ul,ol,dl{margin:1em 0}"
-    "h1{font-size:2em;font-weight:bold;margin:.67em 0}h2{font-size:1.5em;font-weight:bold;margin:.83em 0}"
-    "h3{font-size:1.17em;font-weight:bold;margin:1em 0}h4,h5,h6,b,strong{font-weight:bold}i,em{font-style:italic}"
-    "a:any-link,area:any-link{text-decoration:underline;color:light-dark(#2f6973,#6eb0bc)}u,ins{text-decoration:underline}s,strike,del{text-decoration:line-through}"
-    "pre{white-space:pre;font-family:monospace}code,kbd,samp{font-family:monospace}";
-static const char ua_css_controls[]=
-    "button,input,select,textarea{display:inline-block;font-family:sans-serif;font-size:13.333333px;line-height:1.4;"
+    "a:any-link,area:any-link{text-decoration:underline;color:light-dark(#2f6973,#6eb0bc)}"
+    "button,input,select,textarea{line-height:1.4;"
     "color:light-dark(#1e2321,#eef1ef);background-color:light-dark(#e9ecea,#0f1211);"
     "border:1px solid light-dark(#d7dcd8,#2f3633);border-radius:6px;padding:7px 12px}"
     "select{background-color:light-dark(#fdfdfc,#1d2220);padding:5px 12px;box-shadow:inset 0 1px 0 light-dark(rgba(255,255,255,.85),rgba(255,255,255,.06))}"
     "select[multiple]{padding:4px;border-radius:10px;box-shadow:none}"
     "button{box-sizing:border-box;background-color:light-dark(#fdfdfc,#1d2220);border:1px solid light-dark(#b0b9b4,#525e59);"
     "border-radius:6px;padding:7px 14px;text-align:center;box-shadow:inset 0 1px 0 light-dark(rgba(255,255,255,.95),rgba(255,255,255,.06))}"
-    "input{overflow:hidden}input[type=hidden i]{display:none!important}textarea{white-space:pre-wrap;overflow:auto;padding:10px 12px;line-height:1.5}textarea[wrap=off i]{white-space:pre}"
+    "textarea{padding:10px 12px;line-height:1.5}"
     "input::placeholder,textarea::placeholder{color:light-dark(#646d69,#97a29d)}"
-    "input[type=number i]{appearance:auto}input[type=number i]::-webkit-inner-spin-button{appearance:auto;display:inline-block;opacity:1}"
-    "input[type=file i]{border:0;padding:0;white-space:nowrap;background-color:transparent;overflow:visible}"
     "input[type=file i]::file-selector-button{display:inline-block;border:1px solid light-dark(#b0b9b4,#525e59);border-radius:6px;"
     "padding:6px 12px;margin-inline-end:8px;background-color:light-dark(#fdfdfc,#1d2220);color:light-dark(#1e2321,#eef1ef);"
     "box-shadow:inset 0 1px 0 light-dark(rgba(255,255,255,.9),rgba(255,255,255,.06));white-space:nowrap}"
-    "input[type=image i]{padding:0;border:0;background-color:transparent}"
     "input[type=color i]{background-color:light-dark(#fdfdfc,#1d2220);padding:4px}"
     "input[type=button i],input[type=submit i],input[type=reset i]{box-sizing:border-box;background-color:light-dark(#fdfdfc,#1d2220);"
     "border:1px solid light-dark(#b0b9b4,#525e59);border-radius:6px;text-align:center;padding:7px 14px;"
     "box-shadow:inset 0 1px 0 light-dark(rgba(255,255,255,.95),rgba(255,255,255,.06))}";
-static const char ua_css_states[]=
+static const char ua_css_celadon_states[]=
     "button:not(:disabled):hover,input[type=button i]:not(:disabled):hover,input[type=reset i]:not(:disabled):hover,select:not(:disabled):hover,"
     "input[type=date i]:not(:disabled):hover,input[type=time i]:not(:disabled):hover,input[type=month i]:not(:disabled):hover,"
     "input[type=week i]:not(:disabled):hover,input[type=datetime-local i]:not(:disabled):hover,input[type=color i]:not(:disabled):hover"
@@ -88,16 +121,12 @@ static const char ua_css_states[]=
     "select:focus{background-color:light-dark(#fdfdfc,#1d2220);border-color:light-dark(#2f6973,#6eb0bc);outline:2px solid light-dark(#2f6973,#6eb0bc)}"
     "input:user-invalid,textarea:user-invalid,input[aria-invalid=true i],textarea[aria-invalid=true i]{background-color:light-dark(#fdfdfc,#0f1211);border-color:light-dark(#c63d30,#e06b5e)}"
     "input:user-invalid:focus,textarea:user-invalid:focus,input[aria-invalid=true i]:focus,textarea[aria-invalid=true i]:focus{border-color:light-dark(#c63d30,#e06b5e);outline:2px solid light-dark(#c63d30,#e06b5e)}"
-    "input[type=checkbox i],input[type=radio i]{appearance:auto;box-sizing:border-box;padding:0;background-color:transparent;border:0;border-radius:0}"
     "button:disabled,input[type=button i]:disabled,input[type=reset i]:disabled{background-color:light-dark(#f4f5f3,#0f1211);border-color:light-dark(#d7dcd8,#2f3633);color:light-dark(#69726e,#808b86);box-shadow:none}"
     "input:not([type=checkbox i]):not([type=radio i]):disabled,select:disabled,textarea:disabled{opacity:.55;box-shadow:none}"
     ":focus-visible{outline:2px solid light-dark(#2f6973,#6eb0bc)}"
     "input[type=range i]{appearance:auto;touch-action:pan-y;margin:2px;border:0;padding:0;background-color:transparent;color:light-dark(#2f6973,#6eb0bc);overflow:visible}"
     "input[type=range i]:not(:disabled):hover{color:light-dark(#25555e,#82beca)}input[type=range i]:not(:disabled):active{color:light-dark(#1c434a,#5a9aa6)}"
-    "progress{display:inline-block;width:10em;height:1em;color:light-dark(#2f6973,#6eb0bc)}"
-    "audio:not([controls]){display:none}audio[controls]{display:inline-block}video{display:inline-block}"
-    "@media (scripting){noscript{display:none!important}}"
-    "[hidden]{display:none}";
+    "progress{display:inline-block;width:10em;height:1em;color:light-dark(#2f6973,#6eb0bc)}";
 /* HTML rendering rules apply only to HTML subjects. A foreign element may
  * still match an author's :dir() selector through its HTML ancestors. */
 static const char html_direction_css[]=
@@ -414,6 +443,11 @@ static void record_attribute_scope(CssDocumentStyle *d,AsterNode *scope)
 static void attribute_changed(void *context,AsterNode *node,const char *name,const AsterStringView *old_val)
 {
     CssDocumentStyle *d=context;
+    if(node->parent==d->document->root && !strcmp(name,"data-aster-theme")){
+        d->theme_dirty=true;
+        css_document_style_invalidate(d);
+        return;
+    }
     if(d->document->shadow_count && (!strcmp(name,"part") || !strcmp(name,"exportparts")) &&
        dom_shadow_host(dom_tree_root(node,false))){
         css_document_style_invalidate(d);return;
@@ -654,6 +688,11 @@ static bool doc_has_tree_affected(CssDocumentStyle *d,AsterNode *parent,AsterNod
 static void tree_changed(void *context,AsterNode *parent,AsterNode *child,bool inserted,bool connected)
 {
     CssDocumentStyle *d=context;
+    if(parent==d->document->root && child && child->type==ASTER_NODE_ELEMENT){
+        d->theme_dirty=true;
+        css_document_style_invalidate(d);
+        return;
+    }
     if(!d->generation || d->busy || d->dirty)return;
     uint64_t previous=d->document->revision-1;
     if(!connected){
@@ -828,6 +867,49 @@ void css_document_style_destroy(CssDocumentStyle *d)
     css_sheet_cache_destroy(d->sheet_cache);
     css_sheet_destroy(d->html_direction); css_sheet_destroy(d->ua); css_computed_destroy(d->initial); css_cascade_destroy(d->cascade); css_value_pool_clear(&d->value_pool); aster_free(d->owner,d);
 }
+bool css_document_uses_celadon(const CssDocumentStyle *d)
+{
+    return d && d->celadon;
+}
+static bool requests_celadon(const AsterDocument *doc)
+{
+    for(AsterNode *n=doc->root->first;n;n=n->next){
+        if(n->type!=ASTER_NODE_ELEMENT)continue;
+        if(!dom_is(n,"html"))return false;
+        AsterStringView value=aster_node_attribute(n,"data-aster-theme",NULL);
+        return value.length==7 && !memcmp(value.data,"celadon",7);
+    }
+    return false;
+}
+/* Parse one UA profile per document. A failed change keeps the previous
+ * sheet and native palette together until the next style flush retries. */
+static AsterStatus update_ua_sheet(CssDocumentStyle *d)
+{
+    bool celadon=requests_celadon(d->document);
+    if(!d->ua || d->celadon!=celadon){
+        const char *controls=celadon?ua_css_celadon:ua_css_web;
+        size_t controls_length=celadon?sizeof(ua_css_celadon)-1:sizeof(ua_css_web)-1;
+        size_t states_length=celadon?sizeof(ua_css_celadon_states)-1:0;
+        size_t length=sizeof(ua_css_base)-1+controls_length+states_length+sizeof(ua_css_end)-1;
+        char *text=aster_allocate(d->owner,length);
+        if(!text)return ASTER_NOMEM;
+        size_t at=sizeof(ua_css_base)-1;
+        memcpy(text,ua_css_base,at);
+        memcpy(text+at,controls,controls_length);at+=controls_length;
+        memcpy(text+at,ua_css_celadon_states,states_length);at+=states_length;
+        memcpy(text+at,ua_css_end,sizeof(ua_css_end)-1);
+        CssSheet *sheet=NULL;
+        AsterStatus status=css_sheet_parse(d->owner,text,length,&sheet);
+        aster_free(d->owner,text);
+        if(status!=ASTER_OK)return status;
+        css_sheet_destroy(d->ua);
+        d->ua=sheet;
+        d->celadon=celadon;
+        d->source_revision=0;
+    }
+    d->theme_dirty=false;
+    return ASTER_OK;
+}
 static void destroy(void *opaque) { css_document_style_destroy(opaque); }
 AsterStatus css_document_style_create(AsterDocument *document,const CssComputeEnvironment *environment,CssDocumentStyle **out)
 {
@@ -838,11 +920,7 @@ AsterStatus css_document_style_create(AsterDocument *document,const CssComputeEn
     CssDocumentStyle *d=aster_allocate(document->owner,sizeof(*d)); if (!d) return ASTER_NOMEM;
     *d=(CssDocumentStyle){.document=document,.owner=document->owner,.environment=*environment,.dirty=true};
     d->environment.scripting=document->script!=NULL;
-    char ua_buf[sizeof(ua_css_base)+sizeof(ua_css_controls)+sizeof(ua_css_states)-2];
-    memcpy(ua_buf,ua_css_base,sizeof(ua_css_base)-1);
-    memcpy(ua_buf+sizeof(ua_css_base)-1,ua_css_controls,sizeof(ua_css_controls)-1);
-    memcpy(ua_buf+sizeof(ua_css_base)+sizeof(ua_css_controls)-2,ua_css_states,sizeof(ua_css_states));
-    AsterStatus status=css_sheet_parse(d->owner,ua_buf,sizeof(ua_buf)-1,&d->ua);
+    AsterStatus status=update_ua_sheet(d);
     if(status==ASTER_OK)status=css_sheet_parse(d->owner,html_direction_css,sizeof(html_direction_css)-1,&d->html_direction);
     if (status==ASTER_OK) status=css_cascade_create(d->owner,&d->cascade);
     if (status==ASTER_OK) css_cascade_require_supported(d->cascade);
@@ -3093,6 +3171,10 @@ AsterStatus css_document_style_flush_at(CssDocumentStyle *d,uint64_t now)
     if (d->busy) return ASTER_BUSY;
     AsterStatus deferred=css_document_motion_take_error(d); if(deferred!=ASTER_OK)return deferred;
     if (!css_document_style_needs_update(d)) return ASTER_OK;
+    if(d->theme_dirty || !d->generation){
+        AsterStatus status=update_ua_sheet(d);
+        if(status!=ASTER_OK)return status;
+    }
     AsterNode *inline_scopes[INLINE_SCOPES];
     AsterNode **scopes=inline_scopes;
     uint8_t scope_flags[INLINE_SCOPES];

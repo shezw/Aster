@@ -98,7 +98,7 @@ struct CssDocumentStyle {
     CssSheet *svg_ua;
     SvgHintCacheEntry svg_hints_cache[32];
 #endif
-    bool destroying;
+    bool destroying,celadon,theme_dirty;
     CssComputed *initial;
     CssCascade *cascade;
     CssShadowStyles sheet_scope;
