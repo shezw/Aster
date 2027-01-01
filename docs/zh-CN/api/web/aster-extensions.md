@@ -80,7 +80,7 @@
 
 ## 5. 内建 `aster.ui`（釉白/天目 Native UI）与 `aster.fps`
 
-在图形宿主中默认可用（即便关闭 `EMB_ENABLE=OFF`），内置 **Porcelain 釉白 / Tenmoku 天目暗黑** 主题、自适应 Bottom Sheet / Right Drawer 触控选择器与不透明弹层局部重绘快路径：
+在图形宿主中默认可用（即便关闭 `EMB_ENABLE=OFF`）。普通 HTML 页面默认采用紧凑通用控件样式；在根元素显式声明 `<html data-aster-theme="celadon">`（配合 `color-scheme` 切换亮暗）即可启用 **Porcelain 釉白 / Tenmoku 天目暗黑** 主题、自适应 Bottom Sheet / Right Drawer 触控选择器与不透明弹层局部重绘快路径：
 
 ```js
 // 异步弹窗与语义化可关闭 Toast（'info' | 'success' | 'warning' | 'error'）

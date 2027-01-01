@@ -80,7 +80,7 @@ English | [简体中文](../../zh-CN/api/web/aster-extensions.md)
 
 ## 5. Built-in `aster.ui` (Porcelain & Celadon Native UI) & `aster.fps`
 
-Always available in graphical hosts (even when `EMB_ENABLE=OFF`), styled in Aster's **Porcelain Light** and **Tenmoku Dark** Native UI themes (with adaptive Bottom Sheet / Right Drawer touch pickers and opaque overlay partial-paint fast-path):
+Always available in graphical hosts (even when `EMB_ENABLE=OFF`). Standard HTML pages use compact neutral controls by default; set `<html data-aster-theme="celadon">` on the root element (paired with `color-scheme` for light/dark) to opt into Aster's **Porcelain Light** and **Tenmoku Dark** Native UI themes (with adaptive Bottom Sheet / Right Drawer touch pickers and opaque overlay partial-paint fast-path):
 
 ```js
 // Async alert / confirm / prompt + semantic closable toast ('info' | 'success' | 'warning' | 'error')

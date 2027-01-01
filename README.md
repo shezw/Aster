@@ -1,5 +1,7 @@
 # Aster
 
+![Aster](docs/album_covers/04-surreal-monolith-banner-16x4.jpg)
+
 **A minimal, modern, embedded-first Web runtime engineered for severely resource-constrained devices.**
 
 English | [简体中文](README.zh-CN.md)

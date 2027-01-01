@@ -1,5 +1,7 @@
 # Aster
 
+![Aster](docs/album_covers/04-surreal-monolith-banner-16x4.jpg)
+
 **极简、现代、嵌入式优先的标准 Web 运行时，面向资源极致受限的设备与边缘终端。**
 
 [English](README.md) | 简体中文
